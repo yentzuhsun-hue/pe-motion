@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 2,
+  "id": "vb_serve_under",
+  "name": "低手發球",
+  "category": "排球",
+  "mode": "trial",
+  "summary": "前後腳站、手臂像鐘擺往後再往前擺，在腰的高度擊球",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，擊球手那一側朝向鏡頭，全身入鏡",
+  "guide": "tall",
+  "unit": "球",
+  "defaults": {"sets": 1, "reps": 10},
+  "landmarksRequired": ["dom_shoulder", "dom_elbow", "dom_wrist", "dom_hip"],
+  "metrics": {
+    "wrist_speed": {"fn": "speed", "point": "dom_wrist"},
+    "front_w_raw": {"fn": "forward", "points": ["dom_wrist", "dom_hip"]},
+    "dom_up_raw": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]},
+    "elbow_up_raw": {"fn": "height", "points": ["dom_elbow", "dom_shoulder"]},
+    "elbow_raw": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
+    "stance_raw": {"fn": "forward", "points": ["off_ankle", "dom_ankle"]},
+    "front_w": {"fn": "median", "of": "front_w_raw", "frames": 3},
+    "dom_up": {"fn": "median", "of": "dom_up_raw", "frames": 3},
+    "elbow_up": {"fn": "median", "of": "elbow_up_raw", "frames": 3},
+    "elbow": {"fn": "median", "of": "elbow_raw", "frames": 3},
+    "stance": {"fn": "median", "of": "stance_raw", "frames": 3},
+    "speed_m": {"fn": "median", "of": "wrist_speed", "frames": 3},
+    "ankle_l": {"fn": "speed", "point": "left_ankle"},
+    "ankle_r": {"fn": "speed", "point": "right_ankle"},
+    "feet_raw": {"fn": "max", "of": ["ankle_l", "ankle_r"]},
+    "feet_speed": {"fn": "median", "of": "feet_raw", "frames": 3},
+    "trunk_raw": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "trunk": {"fn": "median", "of": "trunk_raw", "frames": 3}
+  },
+  "events": {
+    "pass": {"detector": "crossAbove", "metric": "front_w", "value": 0.1, "hysteresis": 0.22, "armedWithinMs": 1000},
+    "contact": {"detector": "peak", "metric": "speed_m", "within": ["pass-250ms", "pass+300ms"]},
+    "done": {"detector": "timer", "after": "pass", "ms": 900}
+  },
+  "trigger": {
+    "start": "pass",
+    "end": "done",
+    "endPlusMs": 0,
+    "preRollMs": 1500,
+    "cooldownMs": 1200,
+    "maxMs": 1500,
+    "requires": [
+      {"metric": "speed_m", "range": [1.8, null]},
+      {"metric": "elbow_up", "range": [null, -0.1]},
+      {"metric": "elbow", "range": [130, null]},
+      {"metric": "dom_up", "range": [null, -0.25]},
+      {"metric": "trunk", "range": [null, 50]},
+      {"metric": "feet_speed", "range": [null, 2.5]}
+    ]
+  },
+  "features": {
+    "contact_elbow": {"fn": "valueAt", "metric": "elbow", "at": "contact"},
+    "contact_h": {"fn": "valueAt", "metric": "dom_up", "at": "contact"},
+    "backswing": {"fn": "min", "metric": "front_w", "window": ["pass-1000ms", "pass"]},
+    "follow": {"fn": "max", "metric": "dom_up", "window": ["contact", "contact+600ms"]},
+    "stance_d": {"fn": "valueAt", "metric": "stance", "at": "pass"}
+  },
+  "display": [["dom_up", "擊球手比肩膀高", "公尺", -0.8, 0.5], ["elbow", "擊球手手肘角", "°"]],
+  "checks": [
+    {
+      "id": "bent_arm",
+      "label": "擊球手彎曲",
+      "feature": "contact_elbow",
+      "range": [150, null],
+      "slack": 10,
+      "cue": "手臂打直，像鐘擺一樣往前擺",
+      "praise": "手臂打直擊球，很好！",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_wrist"]
+    },
+    {
+      "id": "high_contact",
+      "label": "擊球點太高",
+      "feature": "contact_h",
+      "range": [null, -0.25],
+      "slack": 0.05,
+      "cue": "在腰的高度擊球，手不要先抬起來",
+      "praise": "擊球點在腰的高度，很好！",
+      "severity": "form",
+      "parts": ["dom_wrist", "dom_shoulder"]
+    },
+    {
+      "id": "no_backswing",
+      "label": "後擺不足",
+      "feature": "backswing",
+      "range": [null, -0.15],
+      "slack": 0.05,
+      "cue": "擊球前手臂先往後擺",
+      "praise": "有往後擺再擊球，很好！",
+      "severity": "polish",
+      "parts": ["dom_shoulder", "dom_wrist"]
+    },
+    {
+      "id": "no_follow",
+      "label": "沒有往前送",
+      "feature": "follow",
+      "range": [-0.3, null],
+      "slack": 0.05,
+      "cue": "擊球後手臂順勢往前上方送",
+      "praise": "擊球後有往前送，很好！",
+      "severity": "polish",
+      "parts": ["dom_elbow", "dom_wrist"]
+    },
+    {
+      "id": "feet_square",
+      "label": "兩腳沒有前後站",
+      "feature": "stance_d",
+      "range": [0.1, null],
+      "slack": 0.05,
+      "cue": "擊球手另一邊的腳在前，前後站開",
+      "praise": "前後腳站得很好！",
+      "severity": "polish",
+      "parts": ["left_ankle", "right_ankle"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "contact_h", "label": "擊球點比肩膀高", "unit": "公尺", "digits": 2}
+  ]
+}

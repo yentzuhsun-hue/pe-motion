@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import squat from '../actions/squat.json';
+import type { EngineEvent, FrameResult, Violation } from '../rules/engine';
+import type { ActionDef, CheckDef } from '../rules/schema';
+import { scoreRep, summarizeSet } from '../rules/score';
+import { Coach, GENERIC_PRAISE, type Voice } from './coach';
+
+const SQUAT = squat as unknown as ActionDef;
+const byId = new Map(SQUAT.checks.map((c) => [c.id, c]));
+const C = (id: string) => byId.get(id)!;
+const ALL = SQUAT.checks.map((c) => c.id);
+
+class FakeVoice implements Voice { said: [string, boolean][] = []; say(text: string, urgent = false) { this.said.push([text, urgent]); } }
+
+function frame(violations: CheckDef[] = [], events: EngineEvent[] = []): FrameResult {
+  return {
+    phase: 'bottom', phaseLabel: '最低點', repCount: 0, holdSeconds: 0, metrics: {},
+    violations: violations.map((check): Violation => ({ check, value: 0 })), checks: [], missing: [], events,
+    lastRep: null, set: summarizeSet([]),
+  };
+}
+
+function rep(count: number, failed: string[] = [], evaluated = ALL): EngineEvent {
+  return {
+    type: 'rep', count, t: 0, partial: false, failed, skipped: ALL.filter((x) => !evaluated.includes(x)),
+    score: scoreRep(SQUAT.checks, new Set(evaluated), new Set(failed)), durationMs: 2000, features: {}, rejectedBy: [],
+  };
+}
+
+const make = (formTiming: 'live' | 'setEnd' = 'live') => {
+  const v = new FakeVoice();
+  return { v, coach: new Coach({ voice: true, formTiming }, v, '下') };
+};
+
+describe('同一時間只講一件事', () => {
+  it('安全與形式同時違規，只顯示安全那一句', () => {
+    const { coach } = make();
+    const out = coach.onFrame(0, frame([C('knee_valgus'), C('trunk_lean')]), byId);
+    expect(out.text).toBe(C('knee_valgus').cue);
+    expect(out.tone).toBe('safety');
+  });
+
+  it('同一句 2 秒內不重唸，2 秒後才再唸一次', () => {
+    const { coach, v } = make();
+    for (let t = 0; t <= 2500; t += 33) coach.onFrame(t, frame([C('knee_valgus')]), byId);
+    const times = v.said.filter(([s]) => s === C('knee_valgus').cue);
+    expect(times).toHaveLength(2);
+    expect(times[0][1]).toBe(true); // 安全類用插話（urgent）
+  });
+
+  it('安全提示顯示中，不會被形式提示蓋掉', () => {
+    const { coach } = make();
+    coach.onFrame(0, frame([C('knee_valgus')]), byId);
+    const out = coach.onFrame(100, frame([C('trunk_lean')]), byId);
+    expect(out.text).toBe(C('knee_valgus').cue);
+  });
+
+  it('沒有違規時什麼都不說', () => {
+    const { coach, v } = make();
+    const out = coach.onFrame(0, frame(), byId);
+    expect(out.text).toBe('');
+    expect(v.said).toHaveLength(0);
+  });
+});
+
+describe('「做完一組再講」', () => {
+  it('形式類不即時講，但骨架照樣變色；安全類照樣即時講', () => {
+    const { coach, v } = make('setEnd');
+    const out = coach.onFrame(0, frame([C('trunk_lean')]), byId);
+    expect(out.text).not.toBe(C('trunk_lean').cue);
+    expect(out.highlight).toEqual(expect.arrayContaining(C('trunk_lean').parts));
+    expect(v.said.some(([s]) => s === C('trunk_lean').cue)).toBe(false);
+    expect(coach.onFrame(100, frame([C('knee_valgus')]), byId).text).toBe(C('knee_valgus').cue);
+  });
+
+  it('組間提醒這組反覆出現的問題', () => {
+    const { coach } = make('setEnd');
+    coach.onFrame(0, frame([], [rep(1, ['trunk_lean'])]), byId);
+    coach.onFrame(3000, frame([], [rep(2, ['trunk_lean'])]), byId);
+    expect(coach.endSet(1, 80)).toBe(`下一組注意：${C('trunk_lean').cue}`);
+  });
+});
+
+describe('正向回饋', () => {
+  it('乾淨的一下：報數並顯示「好！第 N 下」', () => {
+    const { coach, v } = make();
+    const out = coach.onFrame(0, frame([], [rep(3)]), byId);
+    expect(out).toMatchObject({ text: '好！第 3 下', tone: 'good' });
+    expect(v.said.map(([s]) => s)).toContain('3');
+  });
+
+  it('上一下沒蹲夠深、這一下做到了：稱讚那一項', () => {
+    const { coach, v } = make();
+    coach.onFrame(0, frame([], [rep(1, ['depth'])]), byId);
+    const out = coach.onFrame(3000, frame([], [rep(2)]), byId);
+    expect(out.text).toBe(C('depth').praise);
+    expect(v.said.map(([s]) => s)).toContain(C('depth').praise);
+  });
+
+  it('沒寫 praise 的檢查用通用稱讚；被跳過（沒評到）的不算改正', () => {
+    const { coach } = make();
+    const noPraise = new Map([...byId].map(([k, c]) => [k, { ...c, praise: undefined }]));
+    coach.onFrame(0, frame([], [rep(1, ['trunk_lean'])]), noPraise);
+    expect(coach.onFrame(3000, frame([], [rep(2)]), noPraise).text).toBe(GENERIC_PRAISE);
+
+    const { coach: c2 } = make();
+    c2.onFrame(0, frame([], [rep(1, ['knee_valgus'])]), byId);
+    const out = c2.onFrame(3000, frame([], [rep(2, [], ALL.filter((x) => x !== 'knee_valgus'))]), byId);
+    expect(out.text).not.toBe(C('knee_valgus').praise);
+  });
+
+  it('稱讚不會蓋掉還在顯示的安全提示', () => {
+    const { coach } = make();
+    coach.onFrame(0, frame([], [rep(1, ['depth'])]), byId);
+    coach.onFrame(2900, frame([C('knee_valgus')]), byId);
+    const out = coach.onFrame(3000, frame([], [rep(2, ['knee_valgus'])]), byId);
+    expect(out.text).toBe(C('knee_valgus').cue);
+  });
+
+  it('這組分數比上一組高：說進步了幾分；換下一位學生就不比', () => {
+    const { coach } = make();
+    coach.endSet(1, 70);
+    expect(coach.endSet(2, 82)).toBe('比上一組進步 12 分！');
+    expect(coach.endSet(3, 83)).toBe('動作很穩，繼續保持！'); // 只多 1 分不算進步
+    coach.newStudent();
+    expect(coach.endSet(1, 95)).toBe('動作很穩，繼續保持！');
+  });
+
+  it('有進步也有問題：先肯定，再給一件事', () => {
+    const { coach } = make();
+    coach.endSet(1, 60);
+    coach.onFrame(0, frame([], [rep(1, ['knee_valgus'])]), byId);
+    coach.onFrame(3000, frame([], [rep(2, ['knee_valgus', 'trunk_lean'])]), byId);
+    coach.onFrame(6000, frame([], [rep(3, ['trunk_lean'])]), byId);
+    // 兩項都出現 2 次：安全類優先
+    expect(coach.endSet(2, 70)).toBe(`比上一組進步 10 分！下一組注意：${C('knee_valgus').cue}`);
+  });
+});
+
+describe('學生看得到的字', () => {
+  const BANNED = ['無法判定', '推估', '偵測失敗', '辨識失敗', '信心', '可信度', '看不清楚'];
+  const ACTIONS = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
+  const SOURCES = import.meta.glob(['./coach.ts', '../ui/app.ts', '../ui/help.ts'], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+
+  it('動作定義裡的提示、稱讚、站位說明不含「無法判定」「推估」這類字', () => {
+    for (const [path, a] of Object.entries(ACTIONS)) {
+      const texts = [a.name, a.summary ?? '', a.viewHint, ...a.checks.flatMap((c) => [c.cue, c.praise ?? '', c.label])];
+      for (const s of texts) for (const w of BANNED) if (s.includes(w)) throw new Error(`${path}：「${s}」含有「${w}」`);
+    }
+  });
+
+  it('coach 與畫面程式裡的字串（不含註解）不含這類字', () => {
+    for (const [path, src] of Object.entries(SOURCES)) {
+      const code = src.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).join('\n');
+      const strings = code.match(/'[^'\n]*'|`[^`]*`|"[^"\n]*"/g) ?? [];
+      for (const s of strings) for (const w of BANNED) if (s.includes(w)) throw new Error(`${path}：${s} 含有「${w}」`);
+    }
+  });
+});

@@ -1,0 +1,489 @@
+// 負責：動作定義檔（JSON）v2 的型別、驗證，以及把舊版（v1）定義自動升級成 v2。
+// 新增動作只要照這個格式寫一份 JSON 放進 src/actions/，不用改任何 .ts。
+// 不負責：執行規則（engine.ts）、計分（score.ts）、載入檔案（registry.ts）。
+//
+// 關鍵點名稱用 pose/landmarks.ts 的英文名，另外可用虛擬點：
+// mid_hip = 左右髖中點，mid_shoulder、mid_knee… 以此類推（mid_ + 去掉 left_/right_ 的名稱）。
+// best_hip = 左右兩側中看得比較清楚的那一側。同一個 metric 裡的 best_ 點一律取同一側（見 metrics.ts）。
+// dom_wrist = 慣用手那一側（設定頁選左右手），off_wrist = 另一側。
+//
+// mode: "rep" = 反覆動作，每幀跑狀態機數次數（engine.ts）。
+// mode: "trial" = 單次技術動作（扣球、上籃、起跑）：從逐幀量偵測事件（離地、著地、踏步…），
+// 觸發事件出現就自動切出一次評量，算彙總量（features）、檢查、分數（trial.ts）。不需要按任何按鈕。
+
+import type { ToleranceLevel } from '../config';
+import { isLandmarkName } from '../pose/landmarks';
+
+export const SCHEMA_VERSION = 2;
+
+export type Severity = 'safety' | 'form' | 'polish';
+export const SEVERITY_RANK: Record<Severity, number> = { safety: 0, form: 1, polish: 2 };
+export const SEVERITY_LABEL: Record<Severity, string> = { safety: '安全', form: '動作', polish: '細節' };
+
+export type SpeedAxis = 'any' | 'h' | 'up';
+
+export type MetricDef =
+  | { fn: 'angle'; points: [string, string, string] }        // 以中間點為頂點的夾角（度）
+  | { fn: 'incline'; points: [string, string] }               // 線段與垂直線夾角（度）
+  | { fn: 'ratio'; points: [string, string, string, string] } // 水平距離比 d(p0,p1)/d(p2,p3)
+  | { fn: 'lineOffset'; points: [string, string, string] }    // p1 偏離 p0→p2 直線量，正 = 往下
+  | { fn: 'height'; points: [string, string] }               // p0 比 p1 高多少（公尺），正 = 在上方
+  | { fn: 'vertical'; points: [string, string] }             // p0 比 p1 高多少，以「身高」為單位（畫面座標，需要對位時的身高校正）
+  | { fn: 'lateral'; points: [string, string, string, string] } // p0 相對 p1 往慣用側偏多少（以 p2→p3 距離正規化）
+  | { fn: 'absDiff'; of: [string, string] }                   // 兩個 metric 差的絕對值（左右對稱差）
+  | { fn: 'min' | 'max' | 'avg'; of: string[] }               // 多個 metric 取最小 / 最大 / 平均
+  | { fn: 'rate'; of: string }                                // 另一個 metric 每秒的變化量（角度 → 角速度）
+  | { fn: 'median'; of: string; frames?: number }             // 另一個 metric 最近 frames 幀（預設 5）的中位數：濾掉單幀跳動（手腕偶爾被認錯邊），延遲約 frames/2 幀
+  | { fn: 'speed'; point: string; axis?: SpeedAxis }          // 關鍵點相對髖部中心的速度（公尺/秒），見 kinematics.velocity
+  | { fn: 'elev'; point: string }                             // 點在畫面中的高度，以「身高」為單位、往上為正（需要身高校正；用來判斷離地、著地、起跳高度）
+  | { fn: 'xpos'; point: string }                             // 點在畫面中的水平位置，以「身高」為單位（需要身高校正；側面拍攝時可量步幅）
+  | { fn: 'distance'; points: [string, string] }             // 兩點的三維距離（公尺），例：兩手腕距離 → 雙手持球
+  | { fn: 'forward'; points: [string, string] }              // p0 在 p1 前方多少（公尺），「前」= 臉朝的方向（鼻子相對耳朵），適用側面拍攝
+  | { fn: 'yaw'; points: [string, string] }                  // p0→p1 線段在水平面上的方向角（度，0–180），例：肩線轉動
+  | { fn: 'angSpeed'; points: [string, string] }             // p0→p1 線段方向每秒轉幾度（不分方向），例：前臂角速度
+  | { fn: 'vis'; point: string }                             // 點的 visibility（0–1）。例：從背後拍，接棒者的鼻子看得到 = 回頭
+  | { fn: 'imgDist'; points: [string, string] }              // 兩點在畫面上的距離，以 p0 那個人的軀幹長度為單位（多人時不需要身高校正）
+  | { fn: 'sizeRate'; role?: string }
+  | { fn: 'ballAbove'; point: string };                      // 球心比 point 高幾個身高（畫面座標，需要身高校正與球體偵測；球碰到畫面邊緣時不給值）                       // 這個人在畫面上變小的速度（每秒，正 = 遠離鏡頭）；同一人前後比可看出減速
+
+export type Op = '<' | '>';
+
+export interface Transition { to: string; metric: string; op: Op; value: number }
+export interface PhaseDef { id: string; label: string; transitions: Transition[] }
+
+/**
+ * 一次動作要「算數」還得滿足的條件：feature 有把握算出來、而且落在 range 外，這次就不算（當作未完成）。
+ * 例：深蹲要求軀幹最大前傾 ≤ 60 度，否則是彎腰撿東西，不是深蹲。沒把握算出來時不影響計數。
+ */
+export interface RepRequirement {
+  feature: string;
+  range: [number | null, number | null];
+  /** 這一下沒把握算出 feature 時怎麼辦：count = 照算（預設）；reject = 不算。例：伏地挺身看不到腳時無法確認身體是橫的，不算 */
+  ifUnknown?: 'count' | 'reject';
+}
+
+export type RepRule =
+  /** 往下再回來的週期動作。遲滯：須先 < enterBelow，再 > exitAbove 才算一次；只過 startBelow 就回來算「半次」 */
+  | { type: 'cycle'; direction?: 'down'; metric: string; startBelow: number; enterBelow: number; exitAbove: number; requires?: RepRequirement[] }
+  /** 往上再回來的週期動作（舉手投籃、揮拍）。須先 > enterAbove，再 < exitBelow 才算一次 */
+  | { type: 'cycle'; direction: 'up'; metric: string; startAbove: number; enterAbove: number; exitBelow: number; requires?: RepRequirement[] }
+  /** 維持型動作（棒式）：在 phase 內、且沒有安全違規時累計秒數；每滿一秒算一個評分區間 */
+  | { type: 'hold'; phase: string };
+
+/**
+ * 事件時間的寫法：事件名稱，可加減毫秒。例："takeoff"、"landing+300ms"、"takeoff-2500ms"。
+ * 事件名稱是 events 裡定義的，或 trigger 的 start / end。
+ */
+export type EventRef = string;
+
+/**
+ * 一次動作的彙總量。rep 模式的 window 只能是 "rep"（這一下從開始到結束）；
+ * trial 模式的 window 是兩個事件時間 [開始, 結束]。
+ */
+export type FeatureDef =
+  | { fn: 'min' | 'max' | 'mean'; metric: string; window: 'rep' | [EventRef, EventRef] }
+  /** 這一次動作花了幾秒 */
+  | { fn: 'duration'; window: 'rep' | [EventRef, EventRef] }
+  /** 某個事件那一刻的值 */
+  | { fn: 'valueAt'; metric: string; at: EventRef }
+  /** 視窗內的最大值 − 視窗開始那一刻的值（例：起跳高度 = 髖部最高點 − 起跳前的髖部高度） */
+  | { fn: 'rise'; metric: string; window: [EventRef, EventRef] }
+  /** 從 from 到 to 幾秒；to 比 from 早時為負（例：雙臂上擺比起跳早多少） */
+  | { fn: 'timeBetween'; from: EventRef; to: EventRef }
+  /** 視窗內某個重複事件發生幾次（例：助跑步數） */
+  | { fn: 'count'; event: string; window: [EventRef, EventRef] }
+  /** before 之前某個重複事件的第 index 個間隔（秒），-1 = 最後一個間隔、-2 = 倒數第二個 */
+  | { fn: 'interval'; event: string; index: number; before: EventRef }
+  /** 某個 metric 在重複事件第 index 次與前一次之間的變化（例：髖部水平位置 → 步幅），abs = 取絕對值 */
+  | { fn: 'deltaAt'; metric: string; event: string; index: number; before: EventRef; abs?: boolean }
+  /** 兩個 feature 相除 */
+  | { fn: 'ratio'; a: string; b: string }
+  /** 依序取第一個有值的 feature（例：運球高度優先用球，看不到球時用手） */
+  | { fn: 'coalesce'; of: string[] }
+  /** 兩個 feature 相減（a − b），abs = 取絕對值 */
+  | { fn: 'diff'; a: string; b: string; abs?: boolean }
+  /** 視窗內最大值 − 最小值（例：肩線轉動幅度） */
+  | { fn: 'range'; metric: string; window: [EventRef, EventRef] }
+  /** 起跳腳（最後離地的那隻腳）和慣用手同一側 = 1，不同側 = 0（例：上籃同手同腳） */
+  | { fn: 'sameSide'; event: string }
+  /** 這次的 feature 減去「之前被分類為 class 的那幾次」的平均（例：切球的準備動作和自己的殺球比） */
+  | { fn: 'vsClass'; feature: string; class: string };
+
+/** trial 模式的分類（例：殺球／切球）。依序找第一個條件全部成立的類別，都不成立就是 default。信心度只寫進 console 與老師報告 */
+export interface ClassifyDef {
+  rules: { class: string; when: { feature: string; range: [number | null, number | null] }[] }[];
+  default: string;
+  /** 類別的中文名稱（給老師報告） */
+  labels?: Record<string, string>;
+}
+
+/** trial 模式的事件偵測器（rules/events.ts） */
+export type EventDef =
+  /** 兩腳（elev metric）都離開地面超過門檻：起跳。when = 起跳那一刻還要滿足的條件（例：身體直立，排除波比跳往後跳成棒式） */
+  | { detector: 'leaveGround'; metrics: [string, string]; when?: { metric: string; range: [number | null, number | null] }[] }
+  /** after 事件之後，任一腳回到地面：著地 */
+  | { detector: 'touchGround'; metrics: [string, string]; after: string }
+  /** 每一次踏步（任一腳從空中回到地面）。會重複發生 */
+  | { detector: 'footStrike'; metrics: [string, string] }
+  /** metric 往上（下）穿過 value，含遲滯。會重複發生 */
+  | { detector: 'crossAbove' | 'crossBelow'; metric: string; value: number; hysteresis?: number; armedWithinMs?: number }
+  /** within 兩個事件之間 metric 的最大（最小）值發生的時間 */
+  | { detector: 'peak' | 'trough'; metric: string; within: [EventRef, EventRef]; peakStrict?: boolean }
+  /** 系統事件：由 app 通知（例：起跑訊號 signal、「各就位」marks） */
+  | { detector: 'system' }
+  /** after 事件之後 ms 毫秒 */
+  | { detector: 'timer'; after: string; ms: number }
+  /**
+   * after 事件之後，metric 第一次比「after 那一刻的值」多出 delta（或少於 −delta）的時間，
+   * 再往回找到離基準不到 delta/3 的最後一幀（減少門檻延遲）。例：起跑訊號後腳第一次抬起 → 反應時間
+   */
+  | { detector: 'rise'; metric: string; after: string; delta: number; within?: number };
+
+/** trial 模式：什麼時候切出一次評量 */
+export interface TriggerDef {
+  /** 開始事件（例：takeoff） */
+  start: string;
+  /** 結束事件（例：landing） */
+  end: string;
+  /** 結束事件之後再收多久的資料（看落地緩衝、收臂） */
+  endPlusMs?: number;
+  /** 開始事件之前要保留多久的資料（看助跑、擺臂） */
+  preRollMs: number;
+  /** 兩次評量之間的最短間隔 */
+  cooldownMs: number;
+  /** 開始之後最多等多久結束事件，等不到就放棄這次（不說話） */
+  maxMs?: number;
+  /** 開始那一刻要滿足的條件，不滿足就不算一次（例：起跳時身體是直立的，不是做波比跳趴下時腳離地） */
+  requires?: { metric: string; range: [number | null, number | null] }[];
+}
+
+export interface CheckDef {
+  id: string;
+  label: string;
+  /** 逐幀檢查：看這個 metric。與 feature 二選一 */
+  metric?: string;
+  /** 只在這些 phase 檢查；省略 = 全程。只用於逐幀檢查 */
+  phases?: string[];
+  /** 彙總檢查：一次動作結束時看這個 feature。與 metric 二選一 */
+  feature?: string;
+  /** [下限, 上限]，null = 不設限 */
+  range: [number | null, number | null];
+  /** 給學生的一句話：具體動作語言，不評論身體 */
+  cue: string;
+  /** 上一下沒做到、這一下做到時的稱讚（省略用通用的一句） */
+  praise?: string;
+  severity: Severity;
+  /** 違規時要變色的骨架部位 */
+  parts: string[];
+  /** 寬鬆度縮放的基準量（與 metric 同單位），省略用 CONFIG.rules.defaultSlack */
+  slack?: number;
+  /** 計分權重，省略依 severity 用 CONFIG.score.weights */
+  weight?: number;
+  /** 用到的關鍵點可信度低於此值，這項就跳過：不顯示、不提示、不計分。省略用 CONFIG.rules.defaultMinConfidence */
+  minConfidence?: number;
+  /** trial 有 classify 時：只在這些類別檢查（例：["smash"]），其他類別不檢查也不計分 */
+  onlyFor?: string[];
+}
+
+export const CATEGORIES = ['體能', '籃球', '排球', '桌球', '羽球', '田徑'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** 老師細節的儀表：[metric, 標籤, 單位, 刻度下限?, 刻度上限?]。角度預設 0–180。 */
+export type DisplayDef = [string, string, string, number?, number?];
+
+export interface ActionDef {
+  schemaVersion: 2;
+  id: string;
+  name: string;
+  /** rep = 反覆動作，數次數；trial = 單次技術動作，一次一評 */
+  mode: 'rep' | 'trial';
+  /** 同時追幾個人，預設 1（接力 = 2） */
+  numPoses?: 1 | 2;
+  /** 多人時的角色：關鍵點寫成「角色:點」，例 "receiver:left_wrist"。assign = 兩人都出現時怎麼決定誰是誰 */
+  roles?: { names: string[]; assign: 'nearFirst' | 'farFirst' | 'leftFirst' | 'rightFirst' };
+  /** 分類，選單依此分組；省略 = 體能 */
+  category?: Category;
+  /** 一句話說明這個動作在練什麼 */
+  summary?: string;
+  view: 'side' | 'front' | 'oblique45' | 'rearOblique';
+  viewHint: string;
+  /** 對位框形狀：tall = 站姿（預設），wide = 趴姿 */
+  guide?: 'tall' | 'wide';
+  /** 計數最少需要看到的點。缺了會在畫面上給具體指引（例如「讓鏡頭看到你的腳踝」）。只影響單項檢查的點不要放這裡，那些看不到時會安靜跳過 */
+  landmarksRequired: string[];
+  metrics: Record<string, MetricDef>;
+  features?: Record<string, FeatureDef>;
+  display: DisplayDef[];
+  /** rep 必填。trial 省略時用 TRIAL_PHASES（只給畫面顯示） */
+  phases: PhaseDef[];
+  /** rep 必填 */
+  repRule?: RepRule;
+  /** trial：事件偵測器 */
+  events?: Record<string, EventDef>;
+  /** trial 必填：何時切出一次評量 */
+  trigger?: TriggerDef;
+  /** trial 選填：把每次評量分類（例：殺球／切球） */
+  classify?: ClassifyDef;
+  /** 老師報告要列的量（學生畫面不顯示）。heightCm = 這個量以身高為單位，另外用全班平均身高換算成公分（標為推估） */
+  reportFields?: { feature: string; label: string; unit: string; digits?: number; heightCm?: boolean }[];
+  /** trial 選填：每次評量後唸給學生聽的一個量（例：「反應 0.18 秒」），取代「好！第 N 次」 */
+  announce?: { feature: string; label: string; unit: string; digits?: number };
+  checks: CheckDef[];
+  /**
+   * 這個動作需要的前置條件。calibration = 要先完成身高校正才能開始（有用到 vertical / elev / xpos 時）；
+   * startSignal = 由系統發出起跑口令與訊號（各就位 → 預備 → 隨機 1–3 秒 → 嗶），並偵測搶跑
+   */
+  needs?: { calibration?: boolean; startSignal?: boolean; objects?: 'ball'[] };
+  /** 覆寫全域的寬鬆度倍率（見 CONFIG.rules.toleranceFactor） */
+  tolerance?: Partial<Record<ToleranceLevel, number>>;
+  defaults: { sets: number; reps: number };
+  /** 次數單位：「下」或「秒」 */
+  unit: string;
+}
+
+export const VIEW_LABEL: Record<ActionDef['view'], string> = { side: '側面', front: '正面', oblique45: '斜 45 度', rearOblique: '斜後方' };
+
+/** trial 動作沒寫 phases 時的預設階段（只給老師細節顯示） */
+export const TRIAL_PHASES: PhaseDef[] = [
+  { id: 'waiting', label: '準備', transitions: [] },
+  { id: 'inTrial', label: '動作中', transitions: [] },
+  { id: 'review', label: '評量', transitions: [] },
+];
+
+/** 解析事件時間寫法："landing+300ms" → { name: 'landing', offsetMs: 300 } */
+export function parseEventRef(ref: string): { name: string; offsetMs: number } | null {
+  const m = /^([A-Za-z_][\w]*)(?:([+-])(\d+)ms)?$/.exec(ref);
+  if (!m) return null;
+  return { name: m[1], offsetMs: m[2] ? (m[2] === '-' ? -1 : 1) * parseInt(m[3], 10) : 0 };
+}
+
+/** trial 動作可用的事件名稱：events 裡的 + trigger 的 start / end */
+export function eventNames(a: Pick<ActionDef, 'events' | 'trigger'>): Set<string> {
+  const n = new Set(Object.keys(a.events ?? {}));
+  if (a.trigger) { n.add(a.trigger.start); n.add(a.trigger.end); }
+  return n;
+}
+
+/** feature 參照的 metric（給 checkMetric 與儀表用） */
+export function featureMetric(f: FeatureDef): string | undefined {
+  return 'metric' in f ? f.metric : undefined;
+}
+
+/** 補上 trial 動作省略的欄位 */
+export function normalizeAction(a: ActionDef): ActionDef {
+  if (a.mode === 'trial' && (!a.phases || a.phases.length === 0)) return { ...a, phases: TRIAL_PHASES };
+  return a;
+}
+
+export function isPointName(s: string, roles?: string[]): boolean {
+  const i = s.indexOf(':');
+  if (i > 0) return !!roles?.includes(s.slice(0, i)) && isPointName(s.slice(i + 1));
+  if (isLandmarkName(s)) return true;
+  for (const pre of ['mid_', 'best_', 'dom_', 'off_']) if (s.startsWith(pre)) return isLandmarkName(`left_${s.slice(pre.length)}`);
+  return false;
+}
+
+/** 這項檢查實際看的 metric（彙總檢查就看 feature 的來源 metric） */
+export function checkMetric(a: Pick<ActionDef, 'features'>, c: CheckDef): string | undefined {
+  if (c.metric) return c.metric;
+  const f = c.feature ? a.features?.[c.feature] : undefined;
+  return f ? featureMetric(f) : undefined;
+}
+
+/** metric 用到的關鍵點（不展開 of 參照） */
+export function metricPoints(m: MetricDef): string[] {
+  if ('points' in m) return m.points;
+  if ('point' in m) return [m.point];
+  return [];
+}
+
+/** metric 參照的其他 metric */
+export function metricRefs(m: MetricDef): string[] {
+  if (m.fn === 'rate' || m.fn === 'median') return [m.of];
+  if ('of' in m && Array.isArray(m.of)) return m.of;
+  return [];
+}
+
+// ───────────── v1 → v2 ─────────────
+
+interface CheckDefV1 extends Omit<CheckDef, 'feature'> { metric: string; evaluate?: 'frame' | 'repMin' | 'repMax' }
+
+/**
+ * 舊版定義檔（沒有 schemaVersion）自動升級：
+ * evaluate: "repMin" / "repMax" 的檢查改成 feature（fn: min / max，window: rep），其餘欄位不變。
+ * 已經是 v2 的原樣回傳。老師以前匯出的 JSON 因此仍可匯入。
+ */
+export function upgradeAction(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const a = raw as Record<string, unknown>;
+  if (a.schemaVersion !== undefined) return raw;
+  const features: Record<string, FeatureDef> = { ...((a.features as Record<string, FeatureDef>) ?? {}) };
+  const checks = ((a.checks as CheckDefV1[]) ?? []).map((c) => {
+    const { evaluate, ...rest } = c;
+    if (evaluate !== 'repMin' && evaluate !== 'repMax') return rest;
+    const fn = evaluate === 'repMin' ? 'min' : 'max';
+    const name = `${c.metric}_${fn}`;
+    features[name] = { fn, metric: c.metric, window: 'rep' };
+    const { metric: _m, phases: _p, ...noMetric } = rest;
+    return { ...noMetric, feature: name };
+  });
+  const { checks: _c, features: _f, ...others } = a;
+  return { schemaVersion: SCHEMA_VERSION, ...others, mode: a.mode ?? 'rep', features, checks };
+}
+
+// ───────────── 驗證 ─────────────
+
+const isRange = (r: unknown): boolean => Array.isArray(r) && r.length === 2 && r.every((x) => x === null || typeof x === 'number');
+
+/** 驗證 v2 動作定義；回傳錯誤訊息陣列，空陣列代表合格。 */
+export function validateAction(raw: unknown): string[] {
+  const errs: string[] = [];
+  const a = raw as Partial<ActionDef>;
+  if (!a || typeof a !== 'object') return ['不是 JSON 物件'];
+  if (a.schemaVersion !== SCHEMA_VERSION) errs.push(`schemaVersion 必須是 ${SCHEMA_VERSION}`);
+  for (const k of ['id', 'name', 'view', 'viewHint', 'unit'] as const) {
+    if (typeof a[k] !== 'string') errs.push(`缺少字串欄位 ${k}`);
+  }
+  if (a.mode !== 'rep' && a.mode !== 'trial') errs.push('mode 必須是 rep 或 trial');
+  const trial = a.mode === 'trial';
+  if (a.numPoses !== undefined && a.numPoses !== 1 && a.numPoses !== 2) errs.push('numPoses 只能是 1 或 2');
+  if (a.roles && (a.numPoses ?? 1) < a.roles.names.length) errs.push('roles 的人數比 numPoses 多');
+  if (a.view && !(a.view in VIEW_LABEL)) errs.push('view 必須是 side / front / oblique45 / rearOblique');
+  if (a.category !== undefined && !(CATEGORIES as readonly string[]).includes(a.category)) errs.push(`category 必須是 ${CATEGORIES.join(' / ')}`);
+  if (!a.defaults || typeof a.defaults.sets !== 'number' || typeof a.defaults.reps !== 'number') errs.push('缺少 defaults.sets / defaults.reps');
+  if (a.tolerance) for (const [k, v] of Object.entries(a.tolerance)) {
+    if (!['beginner', 'normal', 'advanced'].includes(k) || typeof v !== 'number' || v <= 0) errs.push(`tolerance.${k} 必須是正數`);
+  }
+
+  if (!Array.isArray(a.landmarksRequired)) errs.push('缺少 landmarksRequired');
+  else for (const p of a.landmarksRequired) if (!isPointName(p, a.roles?.names)) errs.push(`landmarksRequired 有未知關鍵點 ${p}`);
+
+  const metrics = a.metrics ?? {};
+  if (!a.metrics) errs.push('缺少 metrics');
+  for (const [name, m] of Object.entries(metrics)) {
+    for (const p of metricPoints(m)) if (!isPointName(p, a.roles?.names)) errs.push(`metric ${name} 有未知關鍵點 ${p}`);
+    for (const ref of metricRefs(m)) if (!(ref in metrics)) errs.push(`metric ${name} 參照不存在的 metric ${ref}`);
+    if (m.fn === 'sizeRate' && m.role !== undefined && !a.roles?.names.includes(m.role)) errs.push(`metric ${name} 的 role ${m.role} 不存在`);
+    if (m.fn === 'median' && m.frames !== undefined && (!Number.isInteger(m.frames) || m.frames < 3 || m.frames > 15)) errs.push(`metric ${name} 的 frames 要是 3–15 的整數`);
+    if (m.fn === 'speed' && m.axis !== undefined && !['any', 'h', 'up'].includes(m.axis)) errs.push(`metric ${name} 的 axis 必須是 any / h / up`);
+  }
+  const has = (m: string) => m in metrics;
+  const usesScale = Object.values(metrics).some((m) => m.fn === 'vertical' || m.fn === 'elev' || m.fn === 'xpos' || m.fn === 'ballAbove');
+  if (Object.values(metrics).some((m) => m.fn === 'ballAbove') && !a.needs?.objects?.includes('ball')) errs.push('有用到 ballAbove 的動作要寫 "needs": { "objects": ["ball"] }');
+  if (usesScale && !a.needs?.calibration) errs.push('有用到 vertical / elev / xpos 的動作要寫 "needs": { "calibration": true }');
+
+  // 事件與觸發（trial）
+  const evNames = eventNames(a);
+  const refOk = (ref: unknown, where: string) => {
+    const r = typeof ref === 'string' ? parseEventRef(ref) : null;
+    if (!r) errs.push(`${where} 的事件時間「${String(ref)}」寫法錯誤（例："takeoff"、"landing+300ms"）`);
+    else if (!evNames.has(r.name)) errs.push(`${where} 用了不存在的事件 ${r.name}`);
+  };
+  if (trial) {
+    const tr = a.trigger;
+    if (!tr) errs.push('trial 動作必須有 trigger');
+    else {
+      if (!(a.events ?? {})[tr.start]) errs.push(`trigger.start ${tr.start} 必須是 events 裡的事件`);
+      if (!(a.events ?? {})[tr.end]) errs.push(`trigger.end ${tr.end} 必須是 events 裡的事件`);
+      if (!(tr.preRollMs >= 0) || !(tr.cooldownMs >= 0)) errs.push('trigger.preRollMs / cooldownMs 要是非負數');
+      for (const q of tr.requires ?? []) {
+        if (!has(q.metric)) errs.push(`trigger.requires 用了不存在的 metric ${q.metric}`);
+        if (!isRange(q.range)) errs.push('trigger.requires 的 range 格式錯誤');
+      }
+    }
+    for (const [name, e] of Object.entries(a.events ?? {})) {
+      const ms: string[] = 'metrics' in e ? e.metrics : 'metric' in e ? [e.metric] : [];
+      for (const m of ms) if (!has(m)) errs.push(`event ${name} 用了不存在的 metric ${m}`);
+      if (!['leaveGround', 'touchGround', 'footStrike', 'crossAbove', 'crossBelow', 'peak', 'trough', 'system', 'timer', 'rise'].includes(e.detector)) errs.push(`event ${name} 的 detector 錯誤`);
+      if ((e.detector === 'crossAbove' || e.detector === 'crossBelow') && e.armedWithinMs !== undefined && !(e.armedWithinMs > 0)) errs.push(`event ${name} 的 armedWithinMs 要大於 0`);
+      if ((e.detector === 'timer' || e.detector === 'rise') && !evNames.has(e.after)) errs.push(`event ${name} 的 after 事件 ${e.after} 不存在`);
+      if (e.detector === 'timer' && !(e.ms > 0)) errs.push(`event ${name} 的 ms 要是正數`);
+      if (e.detector === 'rise' && !(e.delta > 0)) errs.push(`event ${name} 的 delta 要是正數`);
+      if (e.detector === 'system' && name === 'signal' && !a.needs?.startSignal) errs.push('用到 signal 事件的動作要寫 "needs": { "startSignal": true }');
+      if (e.detector === 'touchGround' && !evNames.has(e.after)) errs.push(`event ${name} 的 after 事件 ${e.after} 不存在`);
+      if (e.detector === 'leaveGround') for (const q of e.when ?? []) if (!has(q.metric) || !isRange(q.range)) errs.push(`event ${name} 的 when 條件錯誤`);
+      if (e.detector === 'peak' || e.detector === 'trough') e.within.forEach((w) => refOk(w, `event ${name}`));
+    }
+  } else if (a.events || a.trigger || a.classify) errs.push('events / trigger / classify 只用於 trial 動作');
+  for (const r of a.reportFields ?? []) if (!(r.feature in (a.features ?? {}))) errs.push(`reportFields 用了不存在的 feature ${r.feature}`);
+  if (a.announce && !(a.announce.feature in (a.features ?? {}))) errs.push(`announce 用了不存在的 feature ${a.announce.feature}`);
+  const classes = new Set(a.classify ? [a.classify.default, ...a.classify.rules.map((r) => r.class)] : []);
+  if (a.classify) for (const r of a.classify.rules) for (const q of r.when) {
+    if (!(q.feature in (a.features ?? {}))) errs.push(`classify 的 ${r.class} 用了不存在的 feature ${q.feature}`);
+    if (!isRange(q.range)) errs.push(`classify 的 ${r.class} range 格式錯誤`);
+  }
+
+  const features = a.features ?? {};
+  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'sameSide', 'vsClass', 'coalesce'];
+  for (const [name, f] of Object.entries(features)) {
+    if (!FNS.includes(f.fn)) { errs.push(`feature ${name} 的 fn 錯誤`); continue; }
+    const where = `feature ${name}`;
+    if ('metric' in f && !has(f.metric)) errs.push(`${where} 用了不存在的 metric ${f.metric}`);
+    if ((f.fn === 'min' || f.fn === 'max' || f.fn === 'mean') && !('metric' in f)) errs.push(`${where} 缺少 metric`);
+    if ('window' in f) {
+      if (f.window === 'rep') { if (trial) errs.push(`${where}：trial 動作的 window 要寫成 [開始事件, 結束事件]`); }
+      else if (Array.isArray(f.window) && f.window.length === 2 && trial) f.window.forEach((w) => refOk(w, where));
+      else errs.push(`${where} 的 window 錯誤（rep 動作只能寫 "rep"）`);
+    }
+    if (!trial && !['min', 'max', 'mean', 'duration', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
+    if (f.fn === 'valueAt') refOk(f.at, where);
+    if (f.fn === 'timeBetween') { refOk(f.from, where); refOk(f.to, where); }
+    if ((f.fn === 'count' || f.fn === 'interval' || f.fn === 'deltaAt') && !(a.events ?? {})[f.event]) errs.push(`${where} 用了不存在的事件 ${f.event}`);
+    if (f.fn === 'interval' || f.fn === 'deltaAt') { refOk(f.before, where); if (!Number.isInteger(f.index) || f.index >= 0) errs.push(`${where} 的 index 要是負整數（-1 = 最後一個）`); }
+    if (f.fn === 'coalesce') for (const x of f.of) if (!(x in features)) errs.push(`${where} 參照不存在的 feature ${x}`);
+    if (f.fn === 'ratio' || f.fn === 'diff') for (const x of [f.a, f.b]) if (!(x in features)) errs.push(`${where} 參照不存在的 feature ${x}`);
+    if (f.fn === 'sameSide') { const e = (a.events ?? {})[f.event]; if (!e || e.detector !== 'leaveGround') errs.push(`${where} 的 event 必須是 leaveGround 事件`); }
+    if (f.fn === 'vsClass') {
+      if (!(f.feature in features)) errs.push(`${where} 參照不存在的 feature ${f.feature}`);
+      if (!a.classify) errs.push(`${where}：vsClass 需要 classify`);
+    }
+  }
+
+  if (!trial && (!Array.isArray(a.phases) || a.phases.length === 0)) errs.push('phases 至少要有一個');
+  const phaseIds = new Set((a.phases ?? []).map((p) => p.id));
+  for (const p of a.phases ?? []) for (const t of p.transitions) {
+    if (!phaseIds.has(t.to)) errs.push(`phase ${p.id} 轉移到不存在的 ${t.to}`);
+    if (!has(t.metric)) errs.push(`phase ${p.id} 用了不存在的 metric ${t.metric}`);
+  }
+
+  const r = a.repRule;
+  if (trial) { if (r) errs.push('trial 動作不用 repRule（用 trigger）'); }
+  else if (!r) errs.push('缺少 repRule');
+  else if (r.type === 'cycle') {
+    if (!has(r.metric)) errs.push(`repRule 用了不存在的 metric ${r.metric}`);
+    if (r.direction === 'up') {
+      if (!(r.exitBelow < r.startAbove && r.startAbove < r.enterAbove)) errs.push('repRule（up）需滿足 exitBelow < startAbove < enterAbove（遲滯）');
+    } else if (!(r.enterBelow < r.startBelow && r.startBelow < r.exitAbove)) errs.push('repRule 需滿足 enterBelow < startBelow < exitAbove（遲滯）');
+    for (const q of r.requires ?? []) {
+      const f = features[q.feature];
+      if (!f) errs.push(`repRule.requires 用了不存在的 feature ${q.feature}`);
+      else if (f.fn !== 'min' && f.fn !== 'max' && f.fn !== 'mean') errs.push('repRule.requires 只支援 min / max / mean 的 feature');
+      if (!isRange(q.range)) errs.push('repRule.requires 的 range 必須是 [下限或 null, 上限或 null]');
+      if (q.ifUnknown !== undefined && q.ifUnknown !== 'count' && q.ifUnknown !== 'reject') errs.push('repRule.requires 的 ifUnknown 必須是 count 或 reject');
+    }
+  } else if (r?.type === 'hold') {
+    if (!phaseIds.has(r.phase)) errs.push(`repRule.phase ${r.phase} 不存在`);
+  } else if (r) errs.push('repRule.type 必須是 cycle 或 hold');
+
+  const ids = new Set<string>();
+  for (const c of a.checks ?? []) {
+    if (ids.has(c.id)) errs.push(`check id ${c.id} 重複`);
+    ids.add(c.id);
+    if (!!c.metric === !!c.feature) errs.push(`check ${c.id} 要指定 metric 或 feature 其中一個`);
+    if (c.metric && !has(c.metric)) errs.push(`check ${c.id} 用了不存在的 metric ${c.metric}`);
+    if (c.feature && !(c.feature in features)) errs.push(`check ${c.id} 用了不存在的 feature ${c.feature}`);
+    if (c.feature && c.phases) errs.push(`check ${c.id}：彙總檢查不能指定 phases`);
+    if (trial && c.metric) errs.push(`check ${c.id}：trial 動作的檢查要用 feature（一次評量結束時判斷）`);
+    for (const k of c.onlyFor ?? []) if (!classes.has(k)) errs.push(`check ${c.id} 的 onlyFor 用了不存在的類別 ${k}`);
+    if (!isRange(c.range)) errs.push(`check ${c.id} 的 range 必須是 [下限或 null, 上限或 null]`);
+    if (!['safety', 'form', 'polish'].includes(c.severity)) errs.push(`check ${c.id} severity 錯誤`);
+    if (typeof c.cue !== 'string' || !c.cue) errs.push(`check ${c.id} 缺少 cue`);
+    if (c.praise !== undefined && (typeof c.praise !== 'string' || !c.praise)) errs.push(`check ${c.id} 的 praise 要是一句話`);
+    if (c.weight !== undefined && !(c.weight >= 0)) errs.push(`check ${c.id} 的 weight 不能是負數`);
+    if (c.minConfidence !== undefined && !(c.minConfidence >= 0 && c.minConfidence <= 1)) errs.push(`check ${c.id} 的 minConfidence 要在 0–1 之間`);
+    for (const ph of c.phases ?? []) if (!phaseIds.has(ph)) errs.push(`check ${c.id} 用了不存在的 phase ${ph}`);
+    for (const p of c.parts ?? []) if (!isPointName(p, a.roles?.names)) errs.push(`check ${c.id} 的 parts 有未知關鍵點 ${p}`);
+  }
+  for (const [m] of a.display ?? []) if (!has(m)) errs.push(`display 用了不存在的 metric ${m}`);
+  return errs;
+}

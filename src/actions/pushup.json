@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "id": "pushup",
+  "name": "伏地挺身",
+  "category": "體能",
+  "mode": "rep",
+  "summary": "身體成一直線的上肢推撐",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，頭到腳全部入鏡",
+  "guide": "wide",
+  "unit": "下",
+  "defaults": {"sets": 3, "reps": 10},
+  "landmarksRequired": ["best_shoulder", "best_elbow", "best_wrist", "best_hip", "best_ankle"],
+  "metrics": {
+    "elbow": {"fn": "angle", "points": ["best_shoulder", "best_elbow", "best_wrist"]},
+    "body_offset": {"fn": "lineOffset", "points": ["best_shoulder", "best_hip", "best_ankle"]},
+    "body_incline": {"fn": "incline", "points": ["best_ankle", "best_shoulder"]},
+    "neck": {"fn": "angle", "points": ["best_ear", "best_shoulder", "best_hip"]}
+  },
+  "features": {
+    "depth": {"fn": "min", "metric": "elbow", "window": "rep"},
+    "incline_min": {"fn": "min", "metric": "body_incline", "window": "rep"}
+  },
+  "display": [["elbow", "肘角", "°"], ["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"]],
+  "phases": [
+    {
+      "id": "setup",
+      "label": "準備",
+      "transitions": [{"to": "top", "metric": "body_incline", "op": ">", "value": 60}]
+    },
+    {
+      "id": "top",
+      "label": "撐起",
+      "transitions": [
+        {"to": "setup", "metric": "body_incline", "op": "<", "value": 45},
+        {"to": "lowering", "metric": "elbow", "op": "<", "value": 130}
+      ]
+    },
+    {
+      "id": "lowering",
+      "label": "下降中",
+      "transitions": [
+        {"to": "setup", "metric": "body_incline", "op": "<", "value": 45},
+        {"to": "bottom", "metric": "elbow", "op": "<", "value": 110},
+        {"to": "top", "metric": "elbow", "op": ">", "value": 140}
+      ]
+    },
+    {
+      "id": "bottom",
+      "label": "最低點",
+      "transitions": [
+        {"to": "setup", "metric": "body_incline", "op": "<", "value": 45},
+        {"to": "pushing", "metric": "elbow", "op": ">", "value": 120}
+      ]
+    },
+    {
+      "id": "pushing",
+      "label": "推起中",
+      "transitions": [
+        {"to": "setup", "metric": "body_incline", "op": "<", "value": 45},
+        {"to": "top", "metric": "elbow", "op": ">", "value": 140},
+        {"to": "bottom", "metric": "elbow", "op": "<", "value": 110}
+      ]
+    }
+  ],
+  "repRule": {
+    "type": "cycle",
+    "metric": "elbow",
+    "startBelow": 130,
+    "enterBelow": 110,
+    "exitAbove": 140,
+    "requires": [{"feature": "incline_min", "range": [55, null], "ifUnknown": "reject"}]
+  },
+  "checks": [
+    {
+      "id": "hip_sag",
+      "label": "塌腰",
+      "metric": "body_offset",
+      "phases": ["top", "lowering", "bottom", "pushing"],
+      "range": [null, 0.06],
+      "slack": 0.04,
+      "cue": "收緊腹部，屁股不要往下掉",
+      "praise": "身體成一直線了，很好！",
+      "severity": "safety",
+      "parts": ["best_hip", "best_shoulder", "best_ankle"]
+    },
+    {
+      "id": "hip_pike",
+      "label": "屁股翹高",
+      "metric": "body_offset",
+      "phases": ["lowering", "bottom", "pushing"],
+      "range": [-0.08, null],
+      "slack": 0.04,
+      "cue": "屁股放低，身體成一直線",
+      "praise": "身體成一直線了，很好！",
+      "severity": "form",
+      "parts": ["best_hip"]
+    },
+    {
+      "id": "depth",
+      "label": "下降深度不足",
+      "feature": "depth",
+      "range": [null, 95],
+      "slack": 10,
+      "cue": "胸口再往下一點，手肘彎到 90 度",
+      "praise": "下得夠深，很好！",
+      "severity": "form",
+      "parts": ["best_elbow", "best_shoulder"]
+    },
+    {
+      "id": "head_drop",
+      "label": "低頭",
+      "metric": "neck",
+      "phases": ["lowering", "bottom", "pushing"],
+      "range": [125, null],
+      "slack": 10,
+      "cue": "頭跟身體成一直線，眼睛看前面的地板",
+      "praise": "頭的位置對了，很好！",
+      "severity": "polish",
+      "parts": ["nose", "best_shoulder"]
+    }
+  ],
+  "reportFields": [{"feature": "depth", "label": "最低肘角", "unit": "°", "digits": 0}]
+}

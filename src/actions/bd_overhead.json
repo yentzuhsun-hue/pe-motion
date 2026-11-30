@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "id": "bd_overhead",
+  "name": "切球與殺球",
+  "category": "羽球",
+  "mode": "trial",
+  "summary": "頭頂擊球：自動分出殺球或切球；看擊球點、轉肩、非持拍手、收拍",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，持拍手那一側朝向鏡頭",
+  "unit": "球",
+  "defaults": {"sets": 1, "reps": 10},
+  "needs": {"calibration": true},
+  "landmarksRequired": ["dom_shoulder", "dom_elbow", "dom_wrist", "nose"],
+  "metrics": {
+    "wrist_speed": {"fn": "speed", "point": "dom_wrist"},
+    "contact_h": {"fn": "vertical", "points": ["dom_wrist", "nose"]},
+    "front": {"fn": "forward", "points": ["dom_wrist", "dom_shoulder"]},
+    "shoulder_yaw": {"fn": "yaw", "points": ["left_shoulder", "right_shoulder"]},
+    "forearm_w": {"fn": "angSpeed", "points": ["dom_elbow", "dom_wrist"]},
+    "off_up": {"fn": "height", "points": ["off_wrist", "off_shoulder"]},
+    "dom_up": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]},
+    "elbow_up": {"fn": "height", "points": ["dom_elbow", "dom_shoulder"]}
+  },
+  "events": {
+    "swing": {"detector": "crossAbove", "metric": "wrist_speed", "value": 3, "hysteresis": 1.5},
+    "settle": {"detector": "crossBelow", "metric": "wrist_speed", "value": 1, "hysteresis": 0.5},
+    "contact": {"detector": "peak", "metric": "wrist_speed", "within": ["swing-200ms", "settle"]}
+  },
+  "trigger": {
+    "start": "swing",
+    "end": "settle",
+    "endPlusMs": 700,
+    "preRollMs": 1500,
+    "cooldownMs": 800,
+    "maxMs": 1200,
+    "requires": [{"metric": "dom_up", "range": [-0.1, null]}]
+  },
+  "features": {
+    "contact_top": {"fn": "valueAt", "metric": "contact_h", "at": "contact"},
+    "contact_front": {"fn": "valueAt", "metric": "front", "at": "contact"},
+    "fa_peak": {"fn": "max", "metric": "forearm_w", "window": ["swing-200ms", "settle"]},
+    "rotation": {"fn": "range", "metric": "shoulder_yaw", "window": ["swing-800ms", "contact"]},
+    "off_raise": {"fn": "max", "metric": "off_up", "window": ["swing-1000ms", "swing"]},
+    "recover": {"fn": "valueAt", "metric": "dom_up", "at": "contact+600ms"},
+    "prep_elbow": {"fn": "max", "metric": "elbow_up", "window": ["swing-800ms", "swing"]},
+    "prep_rot_vs_smash": {"fn": "vsClass", "feature": "rotation", "class": "smash"},
+    "prep_elbow_vs_smash": {"fn": "vsClass", "feature": "prep_elbow", "class": "smash"}
+  },
+  "classify": {
+    "rules": [{"class": "smash", "when": [{"feature": "fa_peak", "range": [900, null]}]}],
+    "default": "drop",
+    "labels": {"smash": "殺球", "drop": "切球"}
+  },
+  "display": [["contact_h", "手腕高於鼻子", "個身高", -0.3, 0.5], ["wrist_speed", "手腕速度", "m/s", 0, 15]],
+  "checks": [
+    {
+      "id": "low_contact",
+      "label": "擊球點太低",
+      "feature": "contact_top",
+      "range": [0.2, null],
+      "slack": 0.05,
+      "cue": "手臂伸直，在頭的前上方擊球",
+      "praise": "擊球點夠高，很好！",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_wrist"]
+    },
+    {
+      "id": "behind",
+      "label": "擊球點在頭後面",
+      "feature": "contact_front",
+      "range": [0, null],
+      "slack": 0.05,
+      "cue": "擊球點在身體前面，不要讓球飛過頭",
+      "praise": "在身體前面擊球，很好！",
+      "severity": "form",
+      "parts": ["dom_wrist", "dom_shoulder"]
+    },
+    {
+      "id": "no_rotation",
+      "label": "轉肩不足",
+      "feature": "rotation",
+      "range": [25, null],
+      "slack": 8,
+      "cue": "側身準備，揮拍時肩膀先轉過來",
+      "praise": "有轉肩帶動，很好！",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder"]
+    },
+    {
+      "id": "no_point",
+      "label": "非持拍手沒抬",
+      "feature": "off_raise",
+      "range": [0, null],
+      "slack": 0.05,
+      "cue": "另一隻手抬起來指向來球",
+      "praise": "非持拍手抬起來了，很好！",
+      "severity": "polish",
+      "parts": ["off_wrist", "off_elbow"]
+    },
+    {
+      "id": "no_recover",
+      "label": "沒有收拍",
+      "feature": "recover",
+      "range": [null, 0],
+      "slack": 0.05,
+      "cue": "擊完收拍回到身前，準備下一球",
+      "praise": "有收拍，很好！",
+      "severity": "polish",
+      "parts": ["dom_wrist"]
+    },
+    {
+      "id": "smash_soft",
+      "label": "殺球甩臂太慢",
+      "feature": "fa_peak",
+      "range": [1500, null],
+      "slack": 200,
+      "cue": "殺球手臂甩快一點，手腕往下壓",
+      "praise": "殺球甩得夠快，很好！",
+      "severity": "polish",
+      "parts": ["dom_elbow", "dom_wrist"],
+      "onlyFor": ["smash"]
+    },
+    {
+      "id": "drop_tells",
+      "label": "切球動作太早露餡",
+      "feature": "prep_rot_vs_smash",
+      "range": [-15, null],
+      "slack": 5,
+      "cue": "切球前的準備動作要和殺球一樣，最後才放慢",
+      "praise": "切球偽裝得很好！",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder"],
+      "onlyFor": ["drop"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "fa_peak", "label": "前臂角速度峰值", "unit": "度/秒", "digits": 0},
+    {"feature": "contact_top", "label": "擊球點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
+  ]
+}

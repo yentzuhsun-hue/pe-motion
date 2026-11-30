@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "id": "relay_downsweep",
+  "name": "接力（下壓式）",
+  "category": "田徑",
+  "mode": "trial",
+  "summary": "下壓式交接棒：接棒者不回頭、手伸直穩住、不減速",
+  "view": "rearOblique",
+  "viewHint": "鏡頭放在兩人斜後方，傳棒和接棒的人都要在畫面內",
+  "unit": "次",
+  "defaults": {"sets": 1, "reps": 5},
+  "numPoses": 2,
+  "roles": {"names": ["passer", "receiver"], "assign": "nearFirst"},
+  "landmarksRequired": ["receiver:mid_hip", "passer:mid_hip"],
+  "metrics": {
+    "gap_a": {"fn": "imgDist", "points": ["receiver:dom_wrist", "passer:left_wrist"]},
+    "gap_b": {"fn": "imgDist", "points": ["receiver:dom_wrist", "passer:right_wrist"]},
+    "hand_gap": {"fn": "min", "of": ["gap_a", "gap_b"]},
+    "look": {"fn": "vis", "point": "receiver:nose"},
+    "recv_arm": {"fn": "angle", "points": ["receiver:dom_shoulder", "receiver:dom_elbow", "receiver:dom_wrist"]},
+    "recv_rel": {"fn": "imgDist", "points": ["receiver:dom_wrist", "receiver:mid_hip"]},
+    "recv_hip_h": {"fn": "height", "points": ["receiver:dom_wrist", "receiver:mid_hip"]},
+    "recv_sh_h": {"fn": "height", "points": ["receiver:dom_wrist", "receiver:dom_shoulder"]},
+    "pass_l": {"fn": "angle", "points": ["passer:left_shoulder", "passer:left_elbow", "passer:left_wrist"]},
+    "pass_r": {"fn": "angle", "points": ["passer:right_shoulder", "passer:right_elbow", "passer:right_wrist"]},
+    "pass_arm": {"fn": "max", "of": ["pass_l", "pass_r"]},
+    "bodies": {"fn": "imgDist", "points": ["receiver:mid_hip", "passer:mid_hip"]},
+    "recv_speed": {"fn": "sizeRate", "role": "receiver"}
+  },
+  "events": {"handoff": {"detector": "crossBelow", "metric": "hand_gap", "value": 0.4, "hysteresis": 0.3}},
+  "trigger": {
+    "start": "handoff",
+    "end": "handoff",
+    "endPlusMs": 800,
+    "preRollMs": 2000,
+    "cooldownMs": 2000,
+    "maxMs": 1500
+  },
+  "features": {
+    "look_back": {"fn": "max", "metric": "look", "window": ["handoff-1500ms", "handoff+200ms"]},
+    "reach": {"fn": "valueAt", "metric": "recv_arm", "at": "handoff-100ms"},
+    "steady": {"fn": "range", "metric": "recv_rel", "window": ["handoff-600ms", "handoff"]},
+    "pass_extend": {"fn": "valueAt", "metric": "pass_arm", "at": "handoff"},
+    "speed_late": {"fn": "mean", "metric": "recv_speed", "window": ["handoff-200ms", "handoff+200ms"]},
+    "speed_early": {"fn": "mean", "metric": "recv_speed", "window": ["handoff-1000ms", "handoff-500ms"]},
+    "keep_speed": {"fn": "ratio", "a": "speed_late", "b": "speed_early"},
+    "spacing": {"fn": "valueAt", "metric": "bodies", "at": "handoff"},
+    "hand_pos": {"fn": "valueAt", "metric": "recv_sh_h", "at": "handoff-100ms"}
+  },
+  "display": [["hand_gap", "兩手距離", "軀幹", 0, 3], ["look", "接棒者回頭", "", 0, 1]],
+  "checks": [
+    {
+      "id": "look_back",
+      "label": "接棒時回頭看",
+      "feature": "look_back",
+      "range": [null, 0.5],
+      "slack": 0.1,
+      "cue": "接棒時不要回頭看，手往後伸穩、相信傳棒的人",
+      "praise": "沒有回頭，很好！",
+      "severity": "form",
+      "parts": ["receiver:nose"]
+    },
+    {
+      "id": "reach",
+      "label": "接棒手臂未伸直",
+      "feature": "reach",
+      "range": [150, null],
+      "slack": 10,
+      "cue": "接棒手臂往後伸直",
+      "praise": "接棒手伸直了，很好！",
+      "severity": "form",
+      "parts": ["receiver:dom_shoulder", "receiver:dom_elbow", "receiver:dom_wrist"]
+    },
+    {
+      "id": "steady",
+      "label": "接棒的手在晃",
+      "feature": "steady",
+      "range": [null, 0.6],
+      "slack": 0.2,
+      "cue": "接棒的手固定住，不要晃",
+      "praise": "手很穩，很好！",
+      "severity": "polish",
+      "parts": ["receiver:dom_wrist"]
+    },
+    {
+      "id": "hand_pos",
+      "label": "下壓式手太低",
+      "feature": "hand_pos",
+      "range": [-0.15, null],
+      "slack": 0.05,
+      "cue": "下壓式：手抬到肩膀高度，掌心朝上",
+      "praise": "接棒手的位置對了，很好！",
+      "severity": "polish",
+      "parts": ["receiver:dom_wrist"]
+    },
+    {
+      "id": "pass_extend",
+      "label": "傳棒手臂未伸直",
+      "feature": "pass_extend",
+      "range": [150, null],
+      "slack": 10,
+      "cue": "傳棒的人手臂往前伸直送出",
+      "praise": "傳棒手送得很遠，很好！",
+      "severity": "polish",
+      "parts": ["passer:left_wrist", "passer:right_wrist"]
+    },
+    {
+      "id": "decel",
+      "label": "接棒時減速",
+      "feature": "keep_speed",
+      "range": [0.8, null],
+      "slack": 0.1,
+      "minConfidence": 0.5,
+      "cue": "接棒時不要減速，繼續加速往前跑",
+      "praise": "接棒時保持速度，很好！",
+      "severity": "form",
+      "parts": ["receiver:mid_hip"]
+    },
+    {
+      "id": "too_close",
+      "label": "兩人距離過近",
+      "feature": "spacing",
+      "range": [1.5, null],
+      "slack": 0.3,
+      "cue": "兩人太近了，接棒的人早一點起跑",
+      "praise": "交接距離剛好，很好！",
+      "severity": "form",
+      "parts": ["receiver:mid_hip", "passer:mid_hip"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "look_back", "label": "回頭（鼻子可見度最大值）", "unit": "", "digits": 2},
+    {"feature": "keep_speed", "label": "交接前後速度比", "unit": "", "digits": 2}
+  ]
+}

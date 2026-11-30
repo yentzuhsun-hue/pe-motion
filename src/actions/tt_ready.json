@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "id": "tt_ready",
+  "name": "準備姿勢",
+  "category": "桌球",
+  "mode": "rep",
+  "summary": "屈膝前傾、球拍在身前的接發球站姿",
+  "view": "front",
+  "viewHint": "正面對著鏡頭，像面對球桌一樣站好，全身入鏡",
+  "guide": "tall",
+  "unit": "秒",
+  "defaults": { "sets": 3, "reps": 20 },
+  "landmarksRequired": [
+    "left_shoulder",
+    "right_shoulder",
+    "dom_elbow",
+    "dom_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle"
+  ],
+  "metrics": {
+    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
+    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
+    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
+    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] },
+    "stance": { "fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"] },
+    "elbow": { "fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"] },
+    "racket_h": { "fn": "height", "points": ["dom_wrist", "mid_hip"] }
+  },
+  "display": [["knee", "膝角", "°"], ["trunk", "上身前傾", "°"], ["elbow", "持拍手肘角", "°"]],
+  "phases": [
+    {
+      "id": "setup",
+      "label": "準備",
+      "transitions": [{ "to": "holding", "metric": "knee", "op": "<", "value": 165 }]
+    },
+    {
+      "id": "holding",
+      "label": "維持中",
+      "transitions": [{ "to": "setup", "metric": "knee", "op": ">", "value": 172 }]
+    }
+  ],
+  "repRule": { "type": "hold", "phase": "holding" },
+  "checks": [
+    {
+      "id": "knees",
+      "label": "膝蓋太直",
+      "metric": "knee",
+      "range": [null, 155],
+      "phases": ["holding"],
+      "cue": "膝蓋微彎，重心放在前腳掌",
+      "severity": "form",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 8
+    },
+    {
+      "id": "stance",
+      "label": "腳距太窄",
+      "metric": "stance",
+      "range": [1.2, null],
+      "phases": ["holding"],
+      "cue": "雙腳比肩稍寬",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"],
+      "slack": 0.2
+    },
+    {
+      "id": "elbow",
+      "label": "手肘角度不對",
+      "metric": "elbow",
+      "range": [70, 130],
+      "phases": ["holding"],
+      "cue": "持拍手肘彎曲，球拍放在身體前方",
+      "severity": "form",
+      "parts": ["dom_elbow"],
+      "slack": 15
+    },
+    {
+      "id": "lean",
+      "label": "上身太直",
+      "metric": "trunk",
+      "range": [12, null],
+      "phases": ["holding"],
+      "cue": "上身微微前傾",
+      "severity": "polish",
+      "parts": ["mid_shoulder", "mid_hip"],
+      "slack": 6
+    },
+    {
+      "id": "racket",
+      "label": "球拍太低",
+      "metric": "racket_h",
+      "range": [0.05, null],
+      "phases": ["holding"],
+      "cue": "球拍舉到腰部以上",
+      "severity": "polish",
+      "parts": ["dom_wrist"],
+      "slack": 0.08
+    }
+  ]
+}

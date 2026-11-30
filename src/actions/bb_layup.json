@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "id": "bb_layup",
+  "name": "上籃",
+  "category": "籃球",
+  "mode": "trial",
+  "summary": "收球後兩步、起跳腳與出手手異側、高點出手",
+  "view": "oblique45",
+  "viewHint": "斜 45 度對著鏡頭，從收球到落地都要在畫面內",
+  "unit": "次",
+  "defaults": {"sets": 1, "reps": 5},
+  "needs": {"calibration": true},
+  "landmarksRequired": ["best_hip", "left_foot_index", "right_foot_index", "dom_wrist"],
+  "metrics": {
+    "foot_l": {"fn": "elev", "point": "left_foot_index"},
+    "foot_r": {"fn": "elev", "point": "right_foot_index"},
+    "hip_x": {"fn": "xpos", "point": "mid_hip"},
+    "hands_gap": {"fn": "distance", "points": ["left_wrist", "right_wrist"]},
+    "release_h": {"fn": "vertical", "points": ["dom_wrist", "nose"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee_max": {"fn": "max", "of": ["knee_l", "knee_r"]}
+  },
+  "events": {
+    "gather": {"detector": "crossBelow", "metric": "hands_gap", "value": 0.25, "hysteresis": 0.1},
+    "step": {"detector": "footStrike", "metrics": ["foot_l", "foot_r"]},
+    "takeoff": {
+      "detector": "leaveGround",
+      "metrics": ["foot_l", "foot_r"],
+      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee_max", "range": [120, null]}]
+    },
+    "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"},
+    "release": {"detector": "peak", "metric": "release_h", "within": ["takeoff", "landing"]}
+  },
+  "trigger": {
+    "start": "takeoff",
+    "end": "landing",
+    "endPlusMs": 300,
+    "preRollMs": 2500,
+    "cooldownMs": 1500,
+    "maxMs": 1500
+  },
+  "features": {
+    "steps": {"fn": "count", "event": "step", "window": ["gather", "takeoff+50ms"]},
+    "same_side": {"fn": "sameSide", "event": "takeoff"},
+    "release_top": {"fn": "max", "metric": "release_h", "window": ["takeoff", "landing"]},
+    "x_takeoff": {"fn": "valueAt", "metric": "hip_x", "at": "takeoff"},
+    "x_release": {"fn": "valueAt", "metric": "hip_x", "at": "release"},
+    "carry": {"fn": "diff", "a": "x_release", "b": "x_takeoff", "abs": true},
+    "air_time": {"fn": "duration", "window": ["takeoff", "landing"]}
+  },
+  "display": [["release_h", "手腕高於鼻子", "個身高", -0.3, 0.5], ["hands_gap", "兩手距離", "m", 0, 1]],
+  "checks": [
+    {
+      "id": "too_many_steps",
+      "label": "步數過多",
+      "feature": "steps",
+      "range": [null, 2],
+      "slack": 0,
+      "cue": "收球後只能走兩步，第三步就起跳太晚了",
+      "praise": "兩步節奏對了，很好！",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"]
+    },
+    {
+      "id": "same_hand_foot",
+      "label": "同手同腳",
+      "feature": "same_side",
+      "range": [0, 0],
+      "slack": 0,
+      "cue": "用出手手的另一隻腳起跳",
+      "praise": "起跳腳和出手手分開了，很好！",
+      "severity": "form",
+      "parts": ["dom_wrist", "left_ankle", "right_ankle"]
+    },
+    {
+      "id": "low_release",
+      "label": "出手點太低",
+      "feature": "release_top",
+      "range": [0.25, null],
+      "slack": 0.05,
+      "cue": "手臂往上伸直，在最高點出手",
+      "praise": "出手點夠高，很好！",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_wrist"]
+    },
+    {
+      "id": "stopped",
+      "label": "出手時停下來",
+      "feature": "carry",
+      "range": [0.03, null],
+      "slack": 0.01,
+      "cue": "起跳時帶著往前的速度出手，不要先停住",
+      "praise": "帶著速度出手，很好！",
+      "severity": "polish",
+      "parts": ["mid_hip"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "steps", "label": "收球後步數", "unit": "步", "digits": 0},
+    {"feature": "release_top", "label": "出手點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true},
+    {"feature": "air_time", "label": "滯空", "unit": "秒", "digits": 2}
+  ]
+}

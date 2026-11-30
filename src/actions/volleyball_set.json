@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "id": "volleyball_set",
+  "name": "上手傳球",
+  "category": "排球",
+  "mode": "rep",
+  "summary": "雙手在額頭前上方接球，屈膝後伸臂推出",
+  "view": "front",
+  "viewHint": "正面對著鏡頭，雙手舉在額頭前上方，全身入鏡",
+  "guide": "tall",
+  "unit": "下",
+  "defaults": { "sets": 3, "reps": 10 },
+  "landmarksRequired": [
+    "nose",
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle"
+  ],
+  "metrics": {
+    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
+    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
+    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
+    "lw_h": { "fn": "height", "points": ["left_wrist", "nose"] },
+    "rw_h": { "fn": "height", "points": ["right_wrist", "nose"] },
+    "hands_h": { "fn": "min", "of": ["lw_h", "rw_h"] },
+    "hand_level": { "fn": "absDiff", "of": ["lw_h", "rw_h"] },
+    "elbow_l": { "fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"] },
+    "elbow_r": { "fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"] },
+    "elbow": { "fn": "min", "of": ["elbow_l", "elbow_r"] }
+  },
+  "features": {
+    "elbow_max": { "fn": "max", "metric": "elbow", "window": "rep" },
+    "knee_min": { "fn": "min", "metric": "knee", "window": "rep" }
+  },
+  "display": [["hands_h", "雙手高於鼻子", "m", -0.8, 0.6], ["elbow", "手肘角", "°"], ["knee", "膝角", "°"]],
+  "phases": [
+    {
+      "id": "ready",
+      "label": "準備",
+      "transitions": [{ "to": "setpoint", "metric": "hands_h", "op": ">", "value": 0 }]
+    },
+    {
+      "id": "setpoint",
+      "label": "接球點",
+      "transitions": [
+        { "to": "push", "metric": "hands_h", "op": ">", "value": 0.22 },
+        { "to": "ready", "metric": "hands_h", "op": "<", "value": -0.3 }
+      ]
+    },
+    {
+      "id": "push",
+      "label": "推出",
+      "transitions": [{ "to": "ready", "metric": "hands_h", "op": "<", "value": -0.3 }]
+    }
+  ],
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "hands_h",
+    "startAbove": 0,
+    "enterAbove": 0.25,
+    "exitBelow": -0.3
+  },
+  "checks": [
+    {
+      "id": "extend",
+      "label": "推球沒伸直",
+      "feature": "elbow_max",
+      "range": [150, null],
+      "cue": "傳出去時手臂向前上方伸直",
+      "severity": "form",
+      "parts": ["left_elbow", "right_elbow"],
+      "slack": 10
+    },
+    {
+      "id": "legs",
+      "label": "只用手推",
+      "feature": "knee_min",
+      "range": [null, 160],
+      "cue": "用膝蓋帶動，不是只用手推",
+      "severity": "form",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 6
+    },
+    {
+      "id": "shape",
+      "label": "直臂接球",
+      "metric": "elbow",
+      "range": [null, 140],
+      "phases": ["setpoint"],
+      "cue": "手在額頭前上方先彎肘接球，再伸直推出",
+      "severity": "form",
+      "parts": ["left_elbow", "right_elbow"],
+      "slack": 10
+    },
+    {
+      "id": "level",
+      "label": "兩手不同高",
+      "metric": "hand_level",
+      "range": [null, 0.08],
+      "phases": ["setpoint", "push"],
+      "cue": "兩手同高，球在額頭正上方",
+      "severity": "polish",
+      "parts": ["left_wrist", "right_wrist"],
+      "slack": 0.04
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+node_modules
+dist
+dev/videos/*.webm
+dev/videos/*.ogv
+# 模型與 wasm 由 npm run setup:models 產生，不進版本庫
+public/mediapipe/
+public/models/
+# 給審查用的打包檔
+review/
+.DS_Store
+dev/videos/*.mp4

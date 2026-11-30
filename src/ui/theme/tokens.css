@@ -1,0 +1,175 @@
+/*
+  負責：PE MOTION 全部的色票與三組主題。這是全專案唯一允許出現色碼的檔案
+  （src/ui/theme/tokens.test.ts 會檢查其他檔案不得出現 #hex / rgb() / hsl()）。
+  不負責：版面與元件樣式（styles.css）。Canvas 透過 theme.ts 讀這裡的變數。
+
+  語意色：
+    --pass   通過 / 進行中（主色）
+    --form   形式類提醒
+    --safety 安全類提醒
+    --polish 細節類提醒
+    --info   中性資訊、骨架關節
+  顏色一律搭配形狀或文字使用（✓ ! ✕ 圖示），不單靠紅綠傳達對錯。
+*/
+
+/* ── 深色球場 ── */
+:root[data-theme="court"] {
+  --bg: #0b0f14;
+  --surface: #141b22;
+  --surface-2: #1a232c;
+  --surface-3: #222d38;
+  --line: #24303b;
+  --line-2: #314050;
+  --text: #e8edf2;
+  --muted: #93a1b0;
+  --dim: #5f6e7d;
+
+  --pass: #00e5a0;
+  --pass-ink: #002a1d;
+  --form: #ffc53d;
+  --safety: #ff4d5e;
+  --polish: #a594ff;
+  --info: #7dd3fc;
+
+  --scrim: rgba(11, 15, 20, 0.82);
+  --scrim-soft: rgba(11, 15, 20, 0.5);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --hairline: rgba(255, 255, 255, 0.07);
+  --stage-bg: #000000;
+
+  /* Canvas：影像與骨架 */
+  --video-dim: rgba(5, 8, 12, 0.18);
+  --guide-scrim: rgba(5, 8, 12, 0.35);
+  --guide-line: rgba(255, 255, 255, 0.9);
+  --skeleton-bg-a: #121820;
+  --skeleton-bg-b: #05080c;
+  --bone-a: #ffffff;
+  --bone-b: #9fdcff;
+  --bone-outline: rgba(0, 0, 0, 0.45);
+  --joint: #ffffff;
+  --joint-ring: rgba(0, 0, 0, 0.55);
+
+  /* 報告時間軸 / PNG */
+  --chart-bg: #0b0f14;
+  --chart-track: #222d38;
+  --chart-text: #e8edf2;
+  --chart-muted: #93a1b0;
+  --chart-partial: #5f6e7d;
+
+  /* 運動分類 */
+  --c-fit: #00e5a0;
+  --c-bb: #ff7a2f;
+  --c-vb: #3da9ff;
+  --c-tt: #ff4fa3;
+  --c-bd: #2ee6c5;
+  --c-tr: #ffd23f;
+
+  color-scheme: dark;
+}
+
+/* ── 高對比（投影用）：純黑底、更亮的語意色、更粗的骨架 ── */
+:root[data-theme="contrast"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #1f1f1f;
+  --line: #3a3a3a;
+  --line-2: #5a5a5a;
+  --text: #ffffff;
+  --muted: #d0d0d0;
+  --dim: #9a9a9a;
+
+  --pass: #00ffa8;
+  --pass-ink: #001a10;
+  --form: #ffd400;
+  --safety: #ff3348;
+  --polish: #c2b5ff;
+  --info: #9fe3ff;
+
+  --scrim: rgba(0, 0, 0, 0.92);
+  --scrim-soft: rgba(0, 0, 0, 0.6);
+  --shadow: rgba(0, 0, 0, 0.7);
+  --hairline: rgba(255, 255, 255, 0.25);
+  --stage-bg: #000000;
+
+  --video-dim: rgba(0, 0, 0, 0.3);
+  --guide-scrim: rgba(0, 0, 0, 0.45);
+  --guide-line: #ffffff;
+  --skeleton-bg-a: #000000;
+  --skeleton-bg-b: #000000;
+  --bone-a: #ffffff;
+  --bone-b: #ffffff;
+  --bone-outline: rgba(0, 0, 0, 0.8);
+  --joint: #ffffff;
+  --joint-ring: #000000;
+
+  --chart-bg: #000000;
+  --chart-track: #2a2a2a;
+  --chart-text: #ffffff;
+  --chart-muted: #d0d0d0;
+  --chart-partial: #8a8a8a;
+
+  --c-fit: #00ffa8;
+  --c-bb: #ff8a3d;
+  --c-vb: #4db8ff;
+  --c-tt: #ff6bb5;
+  --c-bd: #3dffd8;
+  --c-tr: #ffe066;
+
+  color-scheme: dark;
+}
+
+/* ── 淺色（預設）：暖米白底、柔和不刺眼；文字用深炭灰而非純黑。
+   對比度（WCAG）：內文對底 ≥ 11:1，語意色與分類色對白卡 ≥ 4.8:1。 ── */
+:root,
+:root[data-theme="light"] {
+  --bg: #f4f1eb;
+  --surface: #fdfbf7;
+  --surface-2: #efebe3;
+  --surface-3: #e5dfd4;
+  --line: #e3ddd2;
+  --line-2: #d0c8ba;
+  --text: #2e3236;
+  --muted: #585f66;
+  --dim: #67635c;
+
+  --pass: #2d7a5f;
+  --pass-ink: #ffffff;
+  --form: #8a5d00;
+  --safety: #b42f3c;
+  --polish: #5f4bc0;
+  --info: #2a6890;
+
+  --scrim: rgba(250, 248, 243, 0.9);
+  --scrim-soft: rgba(244, 241, 235, 0.6);
+  --shadow: rgba(70, 58, 40, 0.14);
+  --hairline: rgba(46, 50, 54, 0.08);
+  --stage-bg: #e9e4da;
+
+  /* 鏡頭畫面不加暗；骨架改深色線 + 白色光暈，亮背景與真實影像上都看得清楚 */
+  --video-dim: rgba(255, 255, 255, 0);
+  --guide-scrim: rgba(244, 241, 235, 0.4);
+  --guide-line: #2f4f5f;
+  --skeleton-bg-a: #fbf9f4;
+  --skeleton-bg-b: #e6e0d5;
+  --bone-a: #2f4f5f;
+  --bone-b: #4f8199;
+  --bone-outline: rgba(255, 255, 255, 0.85);
+  --joint: #2f4f5f;
+  --joint-ring: rgba(255, 255, 255, 0.95);
+
+  --chart-bg: #fdfbf7;
+  --chart-track: #ebe6dd;
+  --chart-text: #2e3236;
+  --chart-muted: #585f66;
+  --chart-partial: #b3ab9e;
+
+  --c-fit: #2d7a5f;
+  --c-bb: #b4531a;
+  --c-vb: #2a6890;
+  --c-tt: #ad3670;
+  --c-bd: #1d7068;
+  --c-tr: #8a6608;
+
+  color-scheme: light;
+}

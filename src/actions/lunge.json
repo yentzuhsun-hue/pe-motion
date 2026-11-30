@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 2,
+  "id": "lunge",
+  "name": "弓箭步",
+  "category": "體能",
+  "mode": "rep",
+  "summary": "前後腳分站的單側下肢動作",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，前後腳都要入鏡",
+  "unit": "下",
+  "defaults": { "sets": 2, "reps": 10 },
+  "landmarksRequired": ["best_shoulder", "best_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"],
+  "metrics": {
+    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
+    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
+    "knee_front": { "fn": "min", "of": ["knee_l", "knee_r"] },
+    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] }
+  },
+  "features": { "knee_front_min": { "fn": "min", "metric": "knee_front", "window": "rep" } },
+  "display": [["knee_front", "前腳膝角", "°"], ["trunk", "軀幹前傾", "°"]],
+  "phases": [
+    {
+      "id": "standing",
+      "label": "站立",
+      "transitions": [{ "to": "lowering", "metric": "knee_front", "op": "<", "value": 150 }]
+    },
+    {
+      "id": "lowering",
+      "label": "下降中",
+      "transitions": [
+        { "to": "bottom", "metric": "knee_front", "op": "<", "value": 110 },
+        { "to": "standing", "metric": "knee_front", "op": ">", "value": 160 }
+      ]
+    },
+    {
+      "id": "bottom",
+      "label": "最低點",
+      "transitions": [{ "to": "rising", "metric": "knee_front", "op": ">", "value": 120 }]
+    },
+    {
+      "id": "rising",
+      "label": "站起中",
+      "transitions": [
+        { "to": "standing", "metric": "knee_front", "op": ">", "value": 160 },
+        { "to": "bottom", "metric": "knee_front", "op": "<", "value": 110 }
+      ]
+    }
+  ],
+  "repRule": { "type": "cycle", "metric": "knee_front", "startBelow": 150, "enterBelow": 110, "exitAbove": 160 },
+  "checks": [
+    {
+      "id": "trunk_lean",
+      "label": "上身前傾",
+      "metric": "trunk",
+      "range": [null, 25],
+      "phases": ["lowering", "bottom", "rising"],
+      "cue": "上身保持直立，眼睛看前方",
+      "severity": "form",
+      "parts": ["mid_shoulder", "mid_hip"],
+      "slack": 8
+    },
+    {
+      "id": "depth",
+      "label": "下降深度不足",
+      "feature": "knee_front_min",
+      "range": [null, 100],
+      "cue": "後腳膝蓋再往地板靠近一點",
+      "severity": "form",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 10
+    }
+  ]
+}

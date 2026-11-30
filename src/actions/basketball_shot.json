@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 2,
+  "id": "basketball_shot",
+  "name": "投籃",
+  "category": "籃球",
+  "mode": "rep",
+  "summary": "屈膝、舉球、伸臂壓腕的完整出手動作",
+  "view": "side",
+  "viewHint": "側身站，投籃手那一側靠近鏡頭，全身入鏡",
+  "guide": "tall",
+  "unit": "下",
+  "defaults": { "sets": 3, "reps": 10 },
+  "landmarksRequired": ["nose", "dom_shoulder", "dom_elbow", "dom_wrist", "best_hip", "best_knee", "best_ankle"],
+  "metrics": {
+    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
+    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
+    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
+    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] },
+    "hand_h": { "fn": "height", "points": ["dom_wrist", "nose"] },
+    "elbow": { "fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"] },
+    "elbow_h": { "fn": "height", "points": ["dom_elbow", "dom_shoulder"] }
+  },
+  "features": {
+    "knee_min": { "fn": "min", "metric": "knee", "window": "rep" },
+    "elbow_max": { "fn": "max", "metric": "elbow", "window": "rep" },
+    "elbow_h_max": { "fn": "max", "metric": "elbow_h", "window": "rep" }
+  },
+  "display": [["hand_h", "出手手高於鼻子", "m", -0.8, 0.6], ["elbow", "投籃手肘角", "°"], ["knee", "膝角", "°"]],
+  "phases": [
+    {
+      "id": "ready",
+      "label": "持球",
+      "transitions": [{ "to": "gather", "metric": "hand_h", "op": ">", "value": -0.3 }]
+    },
+    {
+      "id": "gather",
+      "label": "舉球",
+      "transitions": [
+        { "to": "release", "metric": "hand_h", "op": ">", "value": 0.15 },
+        { "to": "ready", "metric": "hand_h", "op": "<", "value": -0.45 }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "出手",
+      "transitions": [{ "to": "ready", "metric": "hand_h", "op": "<", "value": -0.45 }]
+    }
+  ],
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "hand_h",
+    "startAbove": -0.3,
+    "enterAbove": 0.2,
+    "exitBelow": -0.45
+  },
+  "checks": [
+    {
+      "id": "knee_dip",
+      "label": "沒有屈膝",
+      "feature": "knee_min",
+      "range": [null, 155],
+      "cue": "先屈膝，用腳的力量帶動出手",
+      "severity": "form",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 8
+    },
+    {
+      "id": "arm_extend",
+      "label": "手臂沒伸直",
+      "feature": "elbow_max",
+      "range": [155, null],
+      "cue": "出手手臂要伸直，手腕下壓跟隨",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_wrist"],
+      "slack": 10
+    },
+    {
+      "id": "elbow_high",
+      "label": "出手點太低",
+      "feature": "elbow_h_max",
+      "range": [0.05, null],
+      "cue": "手肘抬到眼睛高度再出手",
+      "severity": "polish",
+      "parts": ["dom_elbow", "dom_shoulder"],
+      "slack": 0.05
+    },
+    {
+      "id": "lean",
+      "label": "身體後仰",
+      "metric": "trunk",
+      "range": [null, 20],
+      "phases": ["gather", "release"],
+      "cue": "身體保持直立，不要後仰或前撲",
+      "severity": "form",
+      "parts": ["mid_shoulder", "mid_hip"],
+      "slack": 6
+    }
+  ]
+}

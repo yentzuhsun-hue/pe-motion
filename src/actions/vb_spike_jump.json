@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "id": "vb_spike_jump",
+  "name": "起跳扣球",
+  "category": "排球",
+  "mode": "trial",
+  "summary": "助跑起跳、在最高點擊球、落地緩衝",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，起跳和落地都要在畫面內",
+  "unit": "次",
+  "defaults": {"sets": 1, "reps": 5},
+  "needs": {"calibration": true},
+  "landmarksRequired": ["best_hip", "left_foot_index", "right_foot_index", "dom_wrist"],
+  "metrics": {
+    "foot_l": {"fn": "elev", "point": "left_foot_index"},
+    "foot_r": {"fn": "elev", "point": "right_foot_index"},
+    "hip": {"fn": "elev", "point": "best_hip"},
+    "arm_l": {"fn": "height", "points": ["left_wrist", "left_shoulder"]},
+    "arm_r": {"fn": "height", "points": ["right_wrist", "right_shoulder"]},
+    "arms_h": {"fn": "avg", "of": ["arm_l", "arm_r"]},
+    "hit_h": {"fn": "vertical", "points": ["dom_wrist", "nose"]},
+    "wrist_speed": {"fn": "speed", "point": "dom_wrist"},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "knee": {"fn": "angle", "points": ["best_hip", "best_knee", "best_ankle"]}
+  },
+  "events": {
+    "arm_up": {"detector": "crossAbove", "metric": "arms_h", "value": 0, "hysteresis": 0.05},
+    "takeoff": {
+      "detector": "leaveGround",
+      "metrics": ["foot_l", "foot_r"],
+      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee", "range": [120, null]}]
+    },
+    "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"},
+    "contact": {"detector": "peak", "metric": "wrist_speed", "within": ["takeoff", "landing"]}
+  },
+  "trigger": {
+    "start": "takeoff",
+    "end": "landing",
+    "endPlusMs": 600,
+    "preRollMs": 2500,
+    "cooldownMs": 1500,
+    "maxMs": 1500,
+    "requires": [{"metric": "trunk", "range": [null, 45]}]
+  },
+  "features": {
+    "jump": {"fn": "rise", "metric": "hip", "window": ["takeoff", "landing"]},
+    "air_time": {"fn": "duration", "window": ["takeoff", "landing"]},
+    "arm_lead": {"fn": "timeBetween", "from": "arm_up", "to": "takeoff"},
+    "contact_h": {"fn": "valueAt", "metric": "hit_h", "at": "contact"},
+    "lean_air": {"fn": "max", "metric": "trunk", "window": ["takeoff", "landing"]},
+    "land_knee": {"fn": "min", "metric": "knee", "window": ["landing", "landing+300ms"]}
+  },
+  "display": [["knee", "膝角", "°"], ["trunk", "軀幹傾斜", "°"], ["hit_h", "手腕高於鼻子", "個身高", -0.3, 0.5]],
+  "checks": [
+    {
+      "id": "stiff_landing",
+      "label": "落地直膝",
+      "feature": "land_knee",
+      "range": [null, 150],
+      "slack": 10,
+      "cue": "落地時膝蓋彎曲，順勢緩衝",
+      "praise": "落地有緩衝，很好！",
+      "severity": "safety",
+      "parts": ["left_knee", "right_knee"]
+    },
+    {
+      "id": "arm_late",
+      "label": "擺臂太晚",
+      "feature": "arm_lead",
+      "range": [-0.05, null],
+      "slack": 0.1,
+      "cue": "雙臂先往上擺，再起跳",
+      "praise": "擺臂帶起跳，很好！",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist"]
+    },
+    {
+      "id": "low_contact",
+      "label": "擊球點太低",
+      "feature": "contact_h",
+      "range": [0.2, null],
+      "slack": 0.05,
+      "cue": "手臂伸直，在最高點擊球",
+      "praise": "擊球點夠高，很好！",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_wrist"]
+    },
+    {
+      "id": "over_arch",
+      "label": "空中過度後仰",
+      "feature": "lean_air",
+      "range": [null, 40],
+      "slack": 10,
+      "cue": "腹部收緊，不要過度後仰",
+      "praise": "空中身體穩住了，很好！",
+      "severity": "polish",
+      "parts": ["mid_shoulder", "mid_hip"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "jump", "label": "起跳高度", "unit": "個身高", "digits": 2, "heightCm": true},
+    {"feature": "air_time", "label": "滯空", "unit": "秒", "digits": 2},
+    {"feature": "contact_h", "label": "擊球點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "id": "basketball_defense",
+  "name": "防守姿勢",
+  "category": "籃球",
+  "mode": "rep",
+  "summary": "降低重心、雙腳張開、雙手張開的防守站姿",
+  "view": "front",
+  "viewHint": "正面對著鏡頭，雙腳張開，全身入鏡",
+  "guide": "tall",
+  "unit": "秒",
+  "defaults": { "sets": 3, "reps": 20 },
+  "landmarksRequired": [
+    "left_shoulder",
+    "right_shoulder",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle"
+  ],
+  "metrics": {
+    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
+    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
+    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
+    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] },
+    "stance": { "fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"] },
+    "lw_h": { "fn": "height", "points": ["left_wrist", "left_hip"] },
+    "rw_h": { "fn": "height", "points": ["right_wrist", "right_hip"] },
+    "hands": { "fn": "min", "of": ["lw_h", "rw_h"] },
+    "knee_width": { "fn": "ratio", "points": ["left_knee", "right_knee", "left_ankle", "right_ankle"] }
+  },
+  "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["trunk", "上身前傾", "°"]],
+  "phases": [
+    {
+      "id": "setup",
+      "label": "準備",
+      "transitions": [{ "to": "holding", "metric": "knee", "op": "<", "value": 155 }]
+    },
+    {
+      "id": "holding",
+      "label": "維持中",
+      "transitions": [{ "to": "setup", "metric": "knee", "op": ">", "value": 168 }]
+    }
+  ],
+  "repRule": { "type": "hold", "phase": "holding" },
+  "checks": [
+    {
+      "id": "valgus",
+      "label": "膝蓋內夾",
+      "metric": "knee_width",
+      "range": [0.75, null],
+      "phases": ["holding"],
+      "cue": "膝蓋對準腳尖，不要內夾",
+      "severity": "safety",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 0.15
+    },
+    {
+      "id": "too_high",
+      "label": "重心太高",
+      "metric": "knee",
+      "range": [null, 145],
+      "phases": ["holding"],
+      "cue": "膝蓋再彎，重心放低",
+      "severity": "form",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 8
+    },
+    {
+      "id": "stance",
+      "label": "腳距太窄",
+      "metric": "stance",
+      "range": [1.3, null],
+      "phases": ["holding"],
+      "cue": "雙腳張開，比肩膀寬",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"],
+      "slack": 0.2
+    },
+    {
+      "id": "lean",
+      "label": "上身太低",
+      "metric": "trunk",
+      "range": [null, 45],
+      "phases": ["holding"],
+      "cue": "上身抬起來，眼睛看對手",
+      "severity": "form",
+      "parts": ["mid_shoulder", "mid_hip"],
+      "slack": 8
+    },
+    {
+      "id": "hands",
+      "label": "雙手沒張開",
+      "metric": "hands",
+      "range": [0, null],
+      "phases": ["holding"],
+      "cue": "雙手張開，舉到腰部以上",
+      "severity": "polish",
+      "parts": ["left_wrist", "right_wrist"],
+      "slack": 0.08
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "id": "bd_clear",
+  "name": "高遠球揮拍",
+  "category": "羽球",
+  "mode": "rep",
+  "summary": "抬肘引拍、最高點伸直擊球、非持拍手平衡",
+  "view": "oblique45",
+  "viewHint": "身體側對鏡頭（像側身對網），持拍手在後，全身入鏡",
+  "guide": "tall",
+  "unit": "下",
+  "defaults": { "sets": 3, "reps": 10 },
+  "landmarksRequired": [
+    "nose",
+    "dom_shoulder",
+    "dom_elbow",
+    "dom_wrist",
+    "off_shoulder",
+    "off_wrist",
+    "best_hip",
+    "best_knee",
+    "best_ankle"
+  ],
+  "metrics": {
+    "racket_h": { "fn": "height", "points": ["dom_wrist", "nose"] },
+    "elbow": { "fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"] },
+    "elbow_lift": { "fn": "height", "points": ["dom_elbow", "dom_shoulder"] },
+    "off_hand": { "fn": "height", "points": ["off_wrist", "off_shoulder"] }
+  },
+  "features": {
+    "elbow_max": { "fn": "max", "metric": "elbow", "window": "rep" },
+    "elbow_lift_max": { "fn": "max", "metric": "elbow_lift", "window": "rep" },
+    "off_hand_max": { "fn": "max", "metric": "off_hand", "window": "rep" }
+  },
+  "display": [["racket_h", "持拍手高於鼻子", "m", -0.8, 0.7], ["elbow", "持拍手肘角", "°"], ["elbow_lift", "手肘高於肩膀", "m", -0.4, 0.4]],
+  "phases": [
+    {
+      "id": "ready",
+      "label": "準備",
+      "transitions": [{ "to": "prep", "metric": "racket_h", "op": ">", "value": -0.1 }]
+    },
+    {
+      "id": "prep",
+      "label": "引拍",
+      "transitions": [
+        { "to": "hit", "metric": "racket_h", "op": ">", "value": 0.3 },
+        { "to": "ready", "metric": "racket_h", "op": "<", "value": -0.35 }
+      ]
+    },
+    {
+      "id": "hit",
+      "label": "擊球",
+      "transitions": [{ "to": "ready", "metric": "racket_h", "op": "<", "value": -0.35 }]
+    }
+  ],
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "racket_h",
+    "startAbove": -0.1,
+    "enterAbove": 0.3,
+    "exitBelow": -0.35
+  },
+  "checks": [
+    {
+      "id": "extend",
+      "label": "擊球點太低",
+      "feature": "elbow_max",
+      "range": [155, null],
+      "cue": "擊球點在最高點，手臂伸直",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_wrist"],
+      "slack": 10
+    },
+    {
+      "id": "elbow_up",
+      "label": "手肘沒抬高",
+      "feature": "elbow_lift_max",
+      "range": [0, null],
+      "cue": "引拍時手肘抬高到肩膀以上",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_shoulder"],
+      "slack": 0.06
+    },
+    {
+      "id": "balance",
+      "label": "非持拍手沒舉",
+      "feature": "off_hand_max",
+      "range": [0, null],
+      "cue": "非持拍手舉起來，指向來球幫助平衡",
+      "severity": "polish",
+      "parts": ["off_wrist", "off_elbow"],
+      "slack": 0.08
+    }
+  ]
+}

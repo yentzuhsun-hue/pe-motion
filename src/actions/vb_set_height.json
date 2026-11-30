@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "id": "vb_set_height",
+  "name": "舉球高度",
+  "category": "排球",
+  "mode": "trial",
+  "summary": "自己往上舉球：量出手點與球的最高點",
+  "view": "front",
+  "viewHint": "正面對著鏡頭，鏡頭放遠一點、頭上留空間，球的最高點也要在畫面內",
+  "unit": "次",
+  "defaults": {"sets": 1, "reps": 10},
+  "needs": {"calibration": true, "objects": ["ball"]},
+  "landmarksRequired": ["nose", "left_wrist", "right_wrist"],
+  "metrics": {
+    "ball_head": {"fn": "ballAbove", "point": "nose"},
+    "hand_l": {"fn": "vertical", "points": ["left_wrist", "nose"]},
+    "hand_r": {"fn": "vertical", "points": ["right_wrist", "nose"]},
+    "hands_h": {"fn": "avg", "of": ["hand_l", "hand_r"]}
+  },
+  "events": {
+    "up": {"detector": "crossAbove", "metric": "ball_head", "value": 0.05, "hysteresis": 0.05},
+    "done": {"detector": "timer", "after": "up", "ms": 1800},
+    "apex": {"detector": "peak", "metric": "ball_head", "within": ["up-200ms", "done"], "peakStrict": true}
+  },
+  "trigger": {"start": "up", "end": "done", "endPlusMs": 0, "preRollMs": 1500, "cooldownMs": 1000, "maxMs": 2500},
+  "features": {
+    "release_h": {"fn": "max", "metric": "hands_h", "window": ["up-300ms", "up+100ms"]},
+    "apex_h": {"fn": "valueAt", "metric": "ball_head", "at": "apex"},
+    "set_height": {"fn": "diff", "a": "apex_h", "b": "release_h"}
+  },
+  "announce": {"feature": "set_height", "label": "球比出手點高", "unit": "個身高", "digits": 1},
+  "display": [["ball_head", "球高於鼻子", "個身高", -0.5, 2], ["hands_h", "手高於鼻子", "個身高", -0.3, 0.5]],
+  "checks": [
+    {
+      "id": "low_set",
+      "label": "舉球太低",
+      "feature": "set_height",
+      "range": [0.5, null],
+      "slack": 0.1,
+      "cue": "舉球再高一點，手指往上推送",
+      "praise": "舉球高度夠了，很好！",
+      "severity": "form",
+      "parts": ["left_wrist", "right_wrist"]
+    },
+    {
+      "id": "low_release",
+      "label": "出手點太低",
+      "feature": "release_h",
+      "range": [0.05, null],
+      "slack": 0.03,
+      "cue": "在額頭前上方觸球，手肘往上推",
+      "praise": "出手點在額頭上方，很好！",
+      "severity": "polish",
+      "parts": ["left_wrist", "right_wrist", "left_elbow", "right_elbow"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "set_height", "label": "舉球高度（高於出手點）", "unit": "個身高", "digits": 2, "heightCm": true},
+    {"feature": "release_h", "label": "出手點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 2,
+  "id": "vb_approach_side",
+  "name": "攻擊步伐（側面）",
+  "category": "排球",
+  "mode": "trial",
+  "summary": "三步助跑：倒數第二步跨大、最後一步短而快、雙腳併攏起跳",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，整段助跑都要在畫面內（鏡頭放遠一點）",
+  "unit": "次",
+  "defaults": {"sets": 1, "reps": 5},
+  "needs": {"calibration": true},
+  "landmarksRequired": ["best_hip", "left_foot_index", "right_foot_index"],
+  "metrics": {
+    "foot_l": {"fn": "elev", "point": "left_foot_index"},
+    "foot_r": {"fn": "elev", "point": "right_foot_index"},
+    "x_l": {"fn": "xpos", "point": "left_ankle"},
+    "x_r": {"fn": "xpos", "point": "right_ankle"},
+    "feet_gap": {"fn": "absDiff", "of": ["x_l", "x_r"]},
+    "hip_x": {"fn": "xpos", "point": "best_hip"},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "knee": {"fn": "angle", "points": ["best_hip", "best_knee", "best_ankle"]}
+  },
+  "events": {
+    "step": {"detector": "footStrike", "metrics": ["foot_l", "foot_r"]},
+    "takeoff": {
+      "detector": "leaveGround",
+      "metrics": ["foot_l", "foot_r"],
+      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee", "range": [120, null]}]
+    },
+    "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"}
+  },
+  "trigger": {
+    "start": "takeoff",
+    "end": "landing",
+    "endPlusMs": 300,
+    "preRollMs": 3000,
+    "cooldownMs": 1500,
+    "maxMs": 1500,
+    "requires": [{"metric": "trunk", "range": [null, 45]}]
+  },
+  "features": {
+    "steps": {"fn": "count", "event": "step", "window": ["takeoff-3000ms", "takeoff+50ms"]},
+    "last_iv": {"fn": "interval", "event": "step", "index": -1, "before": "takeoff"},
+    "prev_iv": {"fn": "interval", "event": "step", "index": -2, "before": "takeoff"},
+    "tempo": {"fn": "ratio", "a": "last_iv", "b": "prev_iv"},
+    "penult_len": {"fn": "deltaAt", "metric": "hip_x", "event": "step", "index": -2, "before": "takeoff", "abs": true},
+    "last_len": {"fn": "deltaAt", "metric": "hip_x", "event": "step", "index": -1, "before": "takeoff", "abs": true},
+    "stagger": {"fn": "valueAt", "metric": "feet_gap", "at": "takeoff-100ms"}
+  },
+  "display": [["feet_gap", "兩腳前後距離", "個身高", 0, 0.6], ["trunk", "軀幹傾斜", "°"]],
+  "checks": [
+    {
+      "id": "too_few_steps",
+      "label": "助跑步數不足",
+      "feature": "steps",
+      "range": [3, null],
+      "slack": 1,
+      "cue": "助跑踏滿三步再起跳",
+      "praise": "助跑步數對了，很好！",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"]
+    },
+    {
+      "id": "last_step_slow",
+      "label": "最後一步太慢",
+      "feature": "tempo",
+      "range": [null, 0.9],
+      "slack": 0.15,
+      "cue": "最後一步要短而快，後腳快速併上",
+      "praise": "最後兩步節奏對了，很好！",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"]
+    },
+    {
+      "id": "short_penult",
+      "label": "倒數第二步太小",
+      "feature": "penult_len",
+      "range": [0.3, null],
+      "slack": 0.05,
+      "cue": "倒數第二步跨大一點，把速度帶起來",
+      "praise": "倒數第二步跨得夠大，很好！",
+      "severity": "polish",
+      "parts": ["left_ankle", "right_ankle", "best_hip"]
+    },
+    {
+      "id": "feet_apart",
+      "label": "起跳時雙腳沒併上",
+      "feature": "stagger",
+      "range": [null, 0.2],
+      "slack": 0.05,
+      "cue": "最後一步把後腳併上來，雙腳一起起跳",
+      "praise": "雙腳一起起跳，很好！",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "steps", "label": "助跑步數", "unit": "步", "digits": 0},
+    {"feature": "tempo", "label": "最後兩步時間比", "unit": "", "digits": 2},
+    {"feature": "penult_len", "label": "倒數第二步步幅", "unit": "個身高", "digits": 2, "heightCm": true}
+  ]
+}

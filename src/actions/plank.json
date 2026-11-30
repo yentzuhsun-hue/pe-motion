@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 2,
+  "id": "plank",
+  "name": "棒式",
+  "category": "體能",
+  "mode": "rep",
+  "summary": "核心穩定的維持型動作",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，頭到腳全部入鏡",
+  "guide": "wide",
+  "unit": "秒",
+  "defaults": { "sets": 3, "reps": 30 },
+  "landmarksRequired": ["best_shoulder", "best_elbow", "best_hip", "best_ankle"],
+  "metrics": {
+    "body_offset": { "fn": "lineOffset", "points": ["best_shoulder", "best_hip", "best_ankle"] },
+    "body_incline": { "fn": "incline", "points": ["best_ankle", "best_shoulder"] },
+    "neck": { "fn": "angle", "points": ["best_ear", "best_shoulder", "best_hip"] },
+    "upper_arm": { "fn": "incline", "points": ["best_elbow", "best_shoulder"] }
+  },
+  "display": [["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"], ["upper_arm", "上臂與垂直夾角", "°", 0, 90]],
+  "phases": [
+    {
+      "id": "setup",
+      "label": "準備",
+      "transitions": [{ "to": "holding", "metric": "body_incline", "op": ">", "value": 60 }]
+    },
+    {
+      "id": "holding",
+      "label": "維持中",
+      "transitions": [{ "to": "setup", "metric": "body_incline", "op": "<", "value": 45 }]
+    }
+  ],
+  "repRule": { "type": "hold", "phase": "holding" },
+  "checks": [
+    {
+      "id": "hip_sag",
+      "label": "塌腰",
+      "metric": "body_offset",
+      "phases": ["holding"],
+      "range": [null, 0.05],
+      "slack": 0.04,
+      "cue": "收緊腹部，屁股不要往下掉",
+      "praise": "身體成一直線了，很好！",
+      "severity": "safety",
+      "parts": ["best_hip", "best_shoulder", "best_ankle"]
+    },
+    {
+      "id": "hip_pike",
+      "label": "屁股翹高",
+      "metric": "body_offset",
+      "phases": ["holding"],
+      "range": [-0.1, null],
+      "slack": 0.04,
+      "cue": "屁股放低，身體成一直線",
+      "praise": "身體成一直線了，很好！",
+      "severity": "form",
+      "parts": ["best_hip"]
+    },
+    {
+      "id": "head_drop",
+      "label": "低頭",
+      "metric": "neck",
+      "phases": ["holding"],
+      "range": [125, null],
+      "slack": 10,
+      "cue": "頭跟身體成一直線，眼睛看前面的地板",
+      "praise": "頭的位置對了，很好！",
+      "severity": "polish",
+      "parts": ["nose", "best_shoulder"]
+    },
+    {
+      "id": "elbow_under",
+      "label": "手肘沒在肩膀下方",
+      "metric": "upper_arm",
+      "phases": ["holding"],
+      "range": [null, 30],
+      "slack": 10,
+      "cue": "手肘放在肩膀正下方",
+      "praise": "手撐的位置對了，很好！",
+      "severity": "polish",
+      "parts": ["best_shoulder", "best_elbow"]
+    }
+  ]
+}

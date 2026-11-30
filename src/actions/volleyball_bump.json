@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 2,
+  "id": "volleyball_bump",
+  "name": "低手傳球",
+  "category": "排球",
+  "mode": "rep",
+  "summary": "雙臂伸直併攏、用腳往上送球",
+  "view": "oblique45",
+  "viewHint": "斜 45 度面向鏡頭，雙手併攏做出平台，全身入鏡",
+  "guide": "tall",
+  "unit": "下",
+  "defaults": { "sets": 3, "reps": 10 },
+  "landmarksRequired": [
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle"
+  ],
+  "metrics": {
+    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
+    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
+    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
+    "arm_l": { "fn": "angle", "points": ["left_hip", "left_shoulder", "left_wrist"] },
+    "arm_r": { "fn": "angle", "points": ["right_hip", "right_shoulder", "right_wrist"] },
+    "arm": { "fn": "avg", "of": ["arm_l", "arm_r"] },
+    "elbow_l": { "fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"] },
+    "elbow_r": { "fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"] },
+    "elbow": { "fn": "min", "of": ["elbow_l", "elbow_r"] },
+    "hands_gap": { "fn": "ratio", "points": ["left_wrist", "right_wrist", "left_shoulder", "right_shoulder"] }
+  },
+  "features": {
+    "arm_max": { "fn": "max", "metric": "arm", "window": "rep" },
+    "knee_min": { "fn": "min", "metric": "knee", "window": "rep" }
+  },
+  "display": [["arm", "手臂抬起角", "°"], ["elbow", "手肘角", "°"], ["knee", "膝角", "°"]],
+  "phases": [
+    {
+      "id": "ready",
+      "label": "準備",
+      "transitions": [{ "to": "swing", "metric": "arm", "op": ">", "value": 52 }]
+    },
+    {
+      "id": "swing",
+      "label": "上送",
+      "transitions": [
+        { "to": "contact", "metric": "arm", "op": ">", "value": 65 },
+        { "to": "ready", "metric": "arm", "op": "<", "value": 45 }
+      ]
+    },
+    {
+      "id": "contact",
+      "label": "擊球",
+      "transitions": [{ "to": "ready", "metric": "arm", "op": "<", "value": 45 }]
+    }
+  ],
+  "repRule": { "type": "cycle", "direction": "up", "metric": "arm", "startAbove": 52, "enterAbove": 65, "exitBelow": 45 },
+  "checks": [
+    {
+      "id": "straight",
+      "label": "手臂彎曲",
+      "metric": "elbow",
+      "range": [150, null],
+      "phases": ["swing", "contact"],
+      "cue": "手臂打直，用前臂擊球",
+      "severity": "form",
+      "parts": ["left_elbow", "right_elbow"],
+      "slack": 10
+    },
+    {
+      "id": "overswing",
+      "label": "手揮太高",
+      "feature": "arm_max",
+      "range": [null, 100],
+      "cue": "手不要揮過肩膀，用腳往上送",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist"],
+      "slack": 10
+    },
+    {
+      "id": "legs",
+      "label": "沒用到腳",
+      "feature": "knee_min",
+      "range": [null, 150],
+      "cue": "膝蓋彎曲，重心放低再往上送",
+      "severity": "form",
+      "parts": ["left_knee", "right_knee"],
+      "slack": 8
+    },
+    {
+      "id": "platform",
+      "label": "雙手沒併攏",
+      "metric": "hands_gap",
+      "range": [null, 0.45],
+      "phases": ["swing", "contact"],
+      "cue": "雙手併攏，做出平台",
+      "severity": "polish",
+      "parts": ["left_wrist", "right_wrist"],
+      "slack": 0.15
+    }
+  ]
+}
