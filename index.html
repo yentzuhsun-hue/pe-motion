@@ -20,6 +20,8 @@
     </button>
 
     <div class="chip student">
+      <select id="klass" aria-label="班級"></select>
+      <select id="seat" class="hidden" aria-label="座號（N 下一位）"></select>
       <input id="student" aria-label="座號或暱稱" placeholder="座號" />
       <div id="hand" class="seg sm hidden" role="radiogroup" aria-label="慣用手（H）">
         <button data-hand="right" role="radio">右手</button><button data-hand="left" role="radio">左手</button>
@@ -43,6 +45,13 @@
 
       <!-- 一句提示 -->
       <div id="cue" class="cue hidden"><span class="cue-icon"></span><span class="cue-text"></span></div>
+
+      <!-- 延遲畫面／重看：右下角標示現在看的是幾秒前 -->
+      <div class="stage-ctrl">
+        <button id="btn-delay" class="sbtn toggle" title="延遲畫面（V）：看幾秒前的自己"><span data-icon="delay"></span>延遲</button>
+        <button id="btn-replay" class="sbtn" title="慢動作重看上一次（P）" disabled><span data-icon="replay"></span>重看</button>
+      </div>
+      <div id="replay-badge" class="replay-badge hidden"><span class="rec"></span><span id="replay-text"></span><i id="replay-progress"></i></div>
 
       <!-- 一個大數字 -->
       <div class="hud">

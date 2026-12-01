@@ -63,6 +63,7 @@
   --c-tt: #ff4fa3;
   --c-bd: #2ee6c5;
   --c-tr: #ffd23f;
+  --c-bs: #b18cff;
 
   color-scheme: dark;
 }
@@ -115,6 +116,7 @@
   --c-tt: #ff6bb5;
   --c-bd: #3dffd8;
   --c-tr: #ffe066;
+  --c-bs: #c4a6ff;
 
   color-scheme: dark;
 }
@@ -170,6 +172,7 @@
   --c-tt: #ad3670;
   --c-bd: #1d7068;
   --c-tr: #8a6608;
+  --c-bs: #6a46b0;
 
   color-scheme: light;
 }

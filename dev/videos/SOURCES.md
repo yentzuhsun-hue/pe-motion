@@ -55,6 +55,23 @@
 | vb_paris_ace.webm 等 3 段 | [Paris Volley - Chaumont … Ace](https://commons.wikimedia.org/wiki/File:Paris_Volley_-_Chaumont,_18_February_2014_-_43_-_Ace.webm) | CC0 | Shev123 | 比賽轉播遠景，發球員只有約 30 像素高。不能用 |
 | vb_school_pl.webm | [8th Brigade … volleyball match at a Polish high school](https://commons.wikimedia.org/wiki/File:8th_Brigade_Engineer_Battalion_Soldiers_participate_in_a_volleyball_match_at_a_Polish_high_school_(1009294).webm)（480p 轉檔） | 公眾領域（美國陸軍） | U.S. Army | 手機直式手持、剪接，沒有完整發球。不能用 |
 
+## 棒球投球
+
+找不到「固定鏡頭、正側面、學生投球」的自由授權影片，只能用下列幾段湊：鏡頭角度、速度、拍攝方式都和課堂不同，所以**只拿來驗證「抓不抓得到出手那一刻」與「哪些量在什麼角度量得出來」**，門檻另外用合成資料定。
+
+| 檔名 | 原始頁面 | 授權 | 作者 | 內容 / 鏡頭 |
+| --- | --- | --- | --- | --- |
+| bsb_ryu_480p.webm | [Hyun-jin Ryu Pitching motion.webm](https://commons.wikimedia.org/wiki/File:Hyun-jin_Ryu_Pitching_motion.webm)（480p 轉檔） | CC BY-SA 4.0 | Johnmaxmena2 | 左投，2 球；從投手斜後方拍，固定 |
+| bsb_throw_slowmo.webm | [Throwing-slowmotion-man2013-stabilized.webm](https://commons.wikimedia.org/wiki/File:Throwing-slowmotion-man2013-stabilized.webm) | CC BY 4.0 | Nesnad | 一般人右手丟球 1 次；斜前方、慢動作 |
+| bsb_wjohnson.webm | [Walter Johnson pitching.webm](https://commons.wikimedia.org/wiki/File:Walter_Johnson_pitching.webm) | 公眾領域 | 不詳 | 1920 年代黑白慢動作，多個鏡頭剪接，只做參考 |
+| bsb_olmos_480p.webm | [オルモス投手、試合前の投球練習.webm](https://commons.wikimedia.org/wiki/File:%E3%82%AA%E3%83%AB%E3%83%A2%E3%82%B9%E6%8A%95%E6%89%8B%E3%80%81%E8%A9%A6%E5%90%88%E5%89%8D%E3%81%AE%E6%8A%95%E7%90%83%E7%B7%B4%E7%BF%92.webm)（480p 轉檔） | CC BY 3.0 | Cタケちゃんねる | 外野傳接球；手機手持、會平移縮放 |
+| pxs_bs_5182923.mp4 | [pexels.com/video/5182923](https://www.pexels.com/video/baseball-player-pitching-a-baseball-5182923/) | Pexels License | — | 投球 1 球；斜前方近景，直式 |
+| pxs_bs_5182917.mp4 | [pexels.com/video/5182917](https://www.pexels.com/video/two-baseball-players-playing-baseball-5182917/) | Pexels License | — | 投球 1 球；遠處正側面，結尾鏡頭拉近，直式 |
+| pxs_bs_5182771.mp4 | [pexels.com/video/5182771](https://www.pexels.com/video/5182771/) | Pexels License | — | 打擊揮棒（反例：不該算成投球） |
+| pxs_bs_5182781.mp4 | [pexels.com/video/5182781](https://www.pexels.com/video/5182781/) | Pexels License | — | 打擊揮棒近景（反例） |
+
+看過但不能用（沒有留檔）：MFNU 兒童動作評估的「丟球」片段（近距離拋接，不是過肩投）、同系列 Pexels 其他 7 段（手套特寫、休息區、跑步、打擊練習）。
+
 ## 之後的里程碑會用（尚未下載）
 
 | 里程碑 | 檔案 | 授權 | 備註 |

@@ -2,11 +2,14 @@
 // 不負責：文字與數值（DOM，見 app.ts）、顏色定義（tokens.css；這裡透過 theme.ts 讀取，不寫色碼）。
 //
 // 骨架樣式：關節是小圓點，骨線從軀幹往四肢漸層，被檢查到的部位用該 severity 的顏色加柔和發光。
+// 角度扇形（angleArc.ts）：綠色扇形 = 目標範圍，一條線 = 目前幾度，旁邊一張小卡寫度數與目標。
 
 import { CONFIG } from '../config';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_INDEX, SKELETON, type LandmarkName } from '../pose/landmarks';
 import type { Tone } from '../coach/coach';
+import { inRange } from '../rules/engine';
+import { rayAt, targetText, type AngleArc } from './angleArc';
 import { palette, type Palette } from './theme/theme';
 
 export function toneColor(t: Tone, p: Palette = palette()): string {
@@ -49,7 +52,13 @@ export interface DrawOptions {
   others?: PosePoint[][];
   /** 偵測到的球（正規化座標） */
   ball?: { x: number; y: number; r: number } | null;
+  /** 重播時要畫的畫面：undefined = 即時鏡頭；null = 沒有畫面（只看骨架、或還在解碼），畫底色 */
+  source?: CanvasImageSource | null;
+  /** 骨架上的角度扇形 */
+  arcs?: AngleArc[];
 }
+
+interface Box2 { x: number; y: number; w: number; h: number }
 
 export class Overlay {
   private ctx: CanvasRenderingContext2D;
@@ -66,12 +75,12 @@ export class Overlay {
 
     ctx.save();
     if (o.mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    if (o.skeletonOnly) {
+    if (o.skeletonOnly || o.source === null) {
       const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
       g.addColorStop(0, p['skeleton-bg-a']); g.addColorStop(1, p['skeleton-bg-b']);
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     } else {
-      ctx.drawImage(video, 0, 0, w, h);
+      ctx.drawImage(o.source ?? video, 0, 0, w, h);
       ctx.fillStyle = p['video-dim']; ctx.fillRect(0, 0, w, h);
     }
     if (o.showGuide) this.drawGuide(w, h, scale, o.guide, o.guideReady, p);
@@ -82,6 +91,101 @@ export class Overlay {
       ctx.arc(o.ball.x * w, o.ball.y * h, Math.max(6 * scale, o.ball.r * w), 0, Math.PI * 2);
       ctx.lineWidth = 3 * scale; ctx.strokeStyle = p.info; ctx.stroke();
     }
+    for (const a of o.arcs ?? []) this.drawArc(a, scale, p);
+    ctx.restore();
+    // 文字不能跟著鏡像翻轉：在翻轉之外畫，位置自己換算；幾張小卡互相避開
+    const placed: Box2[] = [];
+    for (const a of o.arcs ?? []) this.drawArcLabel(a, scale, p, o.mirror ? w : null, placed);
+  }
+
+  /** 扇形半徑：跟著骨頭長度，但人在畫面上很小時也至少有畫面高的 7%，太大時最多 15% */
+  private arcRadius(a: AngleArc): number {
+    const h = this.canvas.height;
+    return Math.min(0.15 * h, Math.max(0.07 * h, a.r));
+  }
+
+  /** 扇形本身（在鏡像翻轉之內畫，和骨架同一個座標） */
+  private drawArc(a: AngleArc, scale: number, p: Palette): void {
+    const { ctx } = this;
+    const r = this.arcRadius(a);
+    const ok = !a.range || inRange(a.value, a.range);
+    const cur = ok ? p.pass : a.goal ? p.info : toneColor(a.tone, p);
+    ctx.save();
+    ctx.lineCap = 'round';
+    // 目標範圍：綠色扇形
+    if (a.range) {
+      const a0 = rayAt(a, a.range[0] ?? 0), a1 = rayAt(a, a.range[1] ?? 180);
+      ctx.beginPath(); ctx.moveTo(a.vx, a.vy); ctx.arc(a.vx, a.vy, r, a0, a1, a.sign < 0); ctx.closePath();
+      ctx.globalAlpha = 0.3; ctx.fillStyle = p.pass; ctx.fill();
+      ctx.globalAlpha = 0.85; ctx.lineWidth = 2 * scale; ctx.strokeStyle = p.pass; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // 和垂直線比的角度：畫一條虛線當起點
+    if (a.ref === -Math.PI / 2) {
+      ctx.setLineDash([6 * scale, 6 * scale]);
+      ctx.lineWidth = 2.5 * scale; ctx.strokeStyle = p['bone-outline'];
+      ctx.beginPath(); ctx.moveTo(a.vx, a.vy); ctx.lineTo(a.vx, a.vy - r * 1.3); ctx.stroke();
+      ctx.lineWidth = 1.5 * scale; ctx.strokeStyle = p.joint; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // 從起點轉到目前角度的小弧線
+    const end = rayAt(a, a.value);
+    ctx.lineWidth = 3 * scale; ctx.strokeStyle = cur;
+    ctx.beginPath(); ctx.arc(a.vx, a.vy, r * 0.5, a.ref, end, a.sign < 0); ctx.stroke();
+    // 目前角度的線：先描邊再上色，亮底暗底都看得到
+    const ex = a.vx + Math.cos(end) * r * 1.3, ey = a.vy + Math.sin(end) * r * 1.3;
+    ctx.lineWidth = 8 * scale; ctx.strokeStyle = p['bone-outline'];
+    ctx.beginPath(); ctx.moveTo(a.vx, a.vy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.lineWidth = 4.5 * scale; ctx.strokeStyle = cur; ctx.stroke();
+    ctx.restore();
+  }
+
+  /** 度數小卡：放在角度的另一側（不壓到兩根骨頭）。mirrorW = 鏡像時的畫面寬，null = 沒鏡像 */
+  private drawArcLabel(a: AngleArc, scale: number, p: Palette, mirrorW: number | null, placed: Box2[]): void {
+    const { ctx } = this;
+    const r = this.arcRadius(a);
+    const ok = !a.range || inRange(a.value, a.range);
+    // 往角度的另一側放（不壓到兩根骨頭）；鏡像時方向的 x 也要翻
+    const away = rayAt(a, a.value / 2) + Math.PI;
+    let dx = Math.cos(away), dy = Math.sin(away);
+    let vx = a.vx;
+    if (mirrorW !== null) { vx = mirrorW - vx; dx = -dx; }
+    const line1 = `${a.label} ${Math.round(a.value)}°`;
+    const line2 = a.range ? `目標 ${targetText(a.range)}` : '';
+    const f1 = 26 * scale, f2 = 19 * scale, pad = 10 * scale;
+    ctx.save();
+    ctx.font = `800 ${f1}px system-ui, sans-serif`;
+    const w1 = ctx.measureText(line1).width;
+    ctx.font = `600 ${f2}px system-ui, sans-serif`;
+    const w2 = line2 ? ctx.measureText(line2).width : 0;
+    const bw = Math.max(w1, w2) + pad * 2 + 5 * scale, bh = f1 + (line2 ? f2 + 6 * scale : 0) + pad * 1.6;
+    // 小卡最靠近關節的那一邊在扇形外面
+    const off = r * 1.1 + (Math.abs(dx) * bw + Math.abs(dy) * bh) / 2;
+    const x = vx + dx * off, y = a.vy + dy * off;
+    // 不要超出畫面，也不要壓到前面已經放好的小卡（往下挪）
+    const cw = this.canvas.width, ch = this.canvas.height;
+    const bx = Math.min(cw - bw - 4, Math.max(4, x - bw / 2));
+    let by = Math.min(ch - bh - 4, Math.max(4, y - bh / 2));
+    for (let i = 0; i < 6; i++) {
+      const hit = placed.find((q) => bx < q.x + q.w && bx + bw > q.x && by < q.y + q.h && by + bh > q.y);
+      if (!hit) break;
+      by = hit.y + hit.h + 6 * scale;
+      if (by + bh > ch - 4) by = Math.max(4, hit.y - bh - 6 * scale);
+    }
+    placed.push({ x: bx, y: by, w: bw, h: bh });
+    // 細線連回關節：小卡被擠開時也看得出是哪個關節
+    ctx.save();
+    ctx.lineWidth = 2 * scale; ctx.strokeStyle = p.surface; ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.moveTo(vx, a.vy); ctx.lineTo(bx + bw / 2, by + bh / 2); ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 0.94; ctx.fillStyle = p.surface;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10 * scale); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = ok ? p.pass : a.goal ? p.info : toneColor(a.tone, p);
+    ctx.fillRect(bx, by + 8 * scale, 5 * scale, bh - 16 * scale);
+    ctx.textBaseline = 'top'; ctx.fillStyle = p.text;
+    ctx.font = `800 ${f1}px system-ui, sans-serif`;
+    ctx.fillText(line1, bx + pad + 5 * scale, by + pad * 0.8);
+    if (line2) { ctx.font = `600 ${f2}px system-ui, sans-serif`; ctx.fillStyle = p.muted; ctx.fillText(line2, bx + pad + 5 * scale, by + pad * 0.8 + f1 + 6 * scale); }
     ctx.restore();
   }
 

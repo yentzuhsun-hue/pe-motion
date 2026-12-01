@@ -7,6 +7,7 @@
 // 「沒把握就不要講」：feature 的資料點可信度不夠或數量不足時是 undefined，對應的檢查跳過、不計分。
 
 import { CONFIG } from '../config';
+import { log } from '../log';
 import { effectiveRange, inRange, type EngineEvent, type EngineOptions, type FrameResult, type Range, type RepOutcome } from './engine';
 import { CrossDetector, FeetState } from './events';
 import { parseEventRef, SEVERITY_RANK, type ActionDef, type CheckDef, type EventDef, type FeatureDef, type TriggerDef } from './schema';
@@ -378,6 +379,20 @@ export class TrialEngine {
     this.setScore = summarizeSet(this.scores);
   }
 
+  /** 被 trigger.accept 丟掉的次數（開發驗證與測試用） */
+  rejected: { t: number; by: { feature: string; value: number }[] }[] = [];
+
+  /** trigger.accept 不符合的項目；算不出來的不擋 */
+  private rejectedBy(): { feature: string; value: number }[] {
+    this.featureCache.clear();
+    const out: { feature: string; value: number }[] = [];
+    for (const q of this.trig.accept ?? []) {
+      const v = this.feature(q.feature);
+      if (v !== undefined && !inRange(v, q.range)) out.push({ feature: q.feature, value: +v.toFixed(3) });
+    }
+    return out;
+  }
+
   private startOk(t: number): boolean {
     for (const q of this.trig.requires ?? []) {
       const v = this.valueAt(q.metric, t, this.opts.minConfidence);
@@ -420,10 +435,18 @@ export class TrialEngine {
       }
     }
     if (this.state === 'closing' && t >= this.endT + (this.trig.endPlusMs ?? 0)) {
-      this.finalize(t, events);
+      const notIt = this.rejectedBy();
       this.state = 'waiting';
       this.cooldownUntil = this.endT + this.trig.cooldownMs;
-      this.reviewUntil = t + CONFIG.trial.reviewMs;
+      if (notIt.length) {
+        // 不像這個動作（例：波比跳趴下時手往下放）：不算、不講話，只記在 console
+        this.featureCache.clear();
+        this.rejected.push({ t: this.startT, by: notIt });
+        log.info('切出的動作不符合 trigger.accept，這次不算', { action: this.action.id, start: Math.round(this.startT), by: notIt });
+      } else {
+        this.finalize(t, events);
+        this.reviewUntil = t + CONFIG.trial.reviewMs;
+      }
     }
 
     const phase = this.state === 'waiting' ? (t < this.reviewUntil ? 'review' : 'waiting') : 'inTrial';

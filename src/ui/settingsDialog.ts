@@ -1,5 +1,5 @@
 // 負責：老師設定頁。分成五個分頁：
-//   課堂（動作、組數次數、寬鬆度、慣用手、語音、提示時機、主題）
+//   課堂（動作、組數次數、寬鬆度、慣用手、語音、提示時機、主題、班級名單、延遲重播）
 //   動作（這個動作每項檢查的開關與門檻，並即時顯示套用寬鬆度後的實際範圍）
 //   鏡頭（鏡頭、鏡像、模型）
 //   進階（平滑參數、關鍵點門檻、檢查的可信度門檻、全班平均身高）
@@ -14,6 +14,7 @@ import { CONFIG } from '../config';
 import { CATEGORIES, checkMetric, SEVERITY_LABEL, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { ICON } from './icons';
 import { download } from './report';
+import { parseRoster, rosterText } from './roster';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -50,7 +51,10 @@ export function openSettings(
   cameras: CameraInfo[],
   onSave: (s: Settings, actionsChanged: boolean) => void,
   onDemo?: () => void,
+  /** 從上方列「新增班級…」打開時，直接跳到課堂分頁的班級名單 */
+  focus?: 'classes',
 ): void {
+  if (focus) lastTab = 'class';
   let s: Settings = structuredClone(current);
   let actionsChanged = false;
   const action = () => actions.find((a) => a.id === s.actionId) ?? actions[0];
@@ -107,6 +111,11 @@ export function openSettings(
         <label>語音</label>${sw('s-voice', s.voice, '開啟')}
         <label>形式類提示</label><div class="row">${seg('s-timing', s.formTiming, [['live', '即時'], ['setEnd', '一組做完再講']])}<span class="note">安全類一律即時</span></div>
         <label>主題</label>${seg('s-theme', s.theme, [['light', '淺色'], ['court', '深色球場'], ['contrast', '高對比']])}
+        <label>延遲重播</label><div class="row">${sw('s-replay', s.replay, '開啟')}<input id="s-delay" type="number" min="2" max="30" step="1" value="${s.replayDelaySec}"> 秒前<span class="note">按 V 切換延遲畫面、P 慢動作重看上一次。畫面只暫存在記憶體幾秒，不寫入、不上傳，換下一位就清掉。</span></div>
+        <label for="s-classes">班級</label><div>
+          <textarea id="s-classes" rows="4" placeholder="每行一班：班級 人數&#10;701 30&#10;702 29">${esc(rosterText(s.classes))}</textarea>
+          <p class="note" style="margin:4px 0 0">上方列就能選班級、座號；按 N 會跳到下一位還沒測的座號。只存班級名稱和人數，不存姓名。</p>
+        </div>
       </div></section>
 
       <section class="box" data-panel="checks">
@@ -187,7 +196,8 @@ export function openSettings(
       q('#s-th').innerHTML = checkRows(); render();
     });
     q('#s-reset-all').addEventListener('click', () => {
-      s = { ...structuredClone(DEFAULT_SETTINGS), actionId: s.actionId, cameraId: s.cameraId };
+      // 班級名單是老師自己打的資料，還原預設時保留
+      s = { ...structuredClone(DEFAULT_SETTINGS), actionId: s.actionId, cameraId: s.cameraId, classes: s.classes, currentClass: s.currentClass };
       lastTab = 'class';
       render();
     });
@@ -226,6 +236,10 @@ export function openSettings(
     s.smoothing = { ...s.smoothing, minCutoff: val('s-mc', s.smoothing.minCutoff), beta: val('s-beta', s.smoothing.beta) };
     s.minVisibility = clamp(val('s-vis', s.minVisibility), 0.1, 0.95);
     s.minConfidence = clamp(val('s-conf', s.minConfidence), 0.3, 0.95);
+    s.replay = $('s-replay').checked;
+    s.replayDelaySec = clamp(Math.round(val('s-delay', s.replayDelaySec)), 2, 30);
+    s.classes = parseRoster(dlg.querySelector<HTMLTextAreaElement>('#s-classes')!.value);
+    if (s.currentClass && !s.classes.some((c) => c.name === s.currentClass)) s.currentClass = '';
     s.classHeightCm = clamp(Math.round(val('s-height', s.classHeightCm)), 100, 200);
     const a = action();
     const ov: Record<string, Range> = {};
@@ -249,4 +263,5 @@ export function openSettings(
 
   render();
   dlg.showModal();
+  if (focus === 'classes') q<HTMLTextAreaElement>('#s-classes').focus();
 }

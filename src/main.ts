@@ -2,4 +2,7 @@
 // 不負責：任何邏輯。
 import { App } from './ui/app';
 
-void new App().init();
+const app = new App();
+// 只在開發伺服器：讓 console 能檢查畫面狀態（正式版不會有這行）
+if (import.meta.env.DEV) (globalThis as unknown as { __app: App }).__app = app;
+void app.init();

@@ -40,9 +40,13 @@ svg { display: block; }
 .chev { width: 16px; height: 16px; color: var(--muted); }
 .student input { width: 72px; background: none; border: 0; outline: none; font-size: 17px; font-weight: 700; padding-left: 4px; }
 .student input::placeholder { color: var(--dim); }
+/* 班級、座號：上方列的下拉選單，看起來跟座號輸入框一樣是粗字、無框，平板上點得到 */
+.student select { field-sizing: content; height: 34px; border: 0; border-radius: 9px; background: var(--surface-2); font-size: 16px; font-weight: 700; padding: 0 8px; cursor: pointer; }
+.student select:focus-visible { outline: 2px solid var(--pass); }
+.student #seat { min-width: 74px; }
 
 /* 隱私說明：空間不夠時換成兩行，不截掉（這句一定要看得到） */
-.privacy { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; text-align: right; }
+.privacy { flex: 1; min-width: 210px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; text-align: right; }
 .privacy [data-icon] { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 
 .tools { display: flex; gap: 4px; flex: none; }
@@ -51,6 +55,20 @@ svg { display: block; }
 .tool [data-icon] { width: 19px; height: 19px; }
 .tool.icon { padding: 0 11px; }
 .tool.toggle[aria-pressed="true"] { color: var(--pass); border-color: color-mix(in srgb, var(--pass) 40%, transparent); background: color-mix(in srgb, var(--pass) 12%, transparent); }
+.tool:disabled { opacity: .4; cursor: default; background: none; }
+
+/* 延遲／重看按鈕：在畫面右下角（跟畫面有關的操作放在畫面上，平板上也好點） */
+.stage-ctrl { position: absolute; right: 22px; bottom: 52px; display: flex; gap: 8px; }
+.sbtn { display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--scrim); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--text); font-weight: 700; font-size: 16px; box-shadow: 0 8px 24px var(--shadow); }
+.sbtn [data-icon] { width: 20px; height: 20px; }
+.sbtn.toggle[aria-pressed="true"] { color: var(--pass); border-color: color-mix(in srgb, var(--pass) 45%, transparent); }
+.sbtn:disabled { opacity: .45; cursor: default; }
+
+/* 延遲畫面／重看的標示：右下角，不擋提示與大數字 */
+.replay-badge { position: absolute; right: 22px; bottom: 112px; display: flex; align-items: center; gap: 10px; padding: 10px 18px 12px; border-radius: 16px; background: var(--scrim); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 12px 40px var(--shadow), inset 0 0 0 1px var(--hairline); font-size: clamp(20px, 2vw, 30px); font-weight: 800; overflow: hidden; }
+.replay-badge .rec { width: .55em; height: .55em; border-radius: 50%; background: var(--info); }
+.replay-badge.clip .rec { background: var(--polish); }
+.replay-badge i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--polish); }
 
 .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 11px; }
 .seg button, .seg label { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 14px; cursor: pointer; }
@@ -189,8 +207,9 @@ dialog::backdrop { background: var(--scrim-soft); backdrop-filter: blur(6px); -w
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .note { color: var(--muted); font-size: 13px; }
 .err { color: var(--safety); white-space: pre-wrap; font-size: 14px; }
-select, input[type=number], input[type=text] { background: var(--bg); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; outline: none; }
-select:focus, input:focus { border-color: var(--pass); }
+select, input[type=number], input[type=text], textarea { background: var(--bg); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; outline: none; }
+select:focus, input:focus, textarea:focus { border-color: var(--pass); }
+textarea { width: 100%; max-width: 360px; font: inherit; line-height: 1.5; resize: vertical; }
 .form-grid { display: grid; grid-template-columns: 150px 1fr; gap: 12px 16px; align-items: center; }
 .form-grid > label { color: var(--muted); font-size: 15px; }
 .form-grid > .seg, .form-grid > .switch { justify-self: start; }
@@ -258,6 +277,13 @@ tr:last-child td { border-bottom: 0; }
 .bar i.hi { background: var(--pass); } .bar i.mid { background: var(--form); } .bar i.lo { background: var(--safety); }
 #timeline { width: 100%; border-radius: 12px; }
 
+/* 平板橫放（1024–1366）：工具列只留圖示、再窄一點拿掉字標，隱私說明那句一定留得下 */
+@media (max-width: 1280px) {
+  .tool .lbl { display: none; }
+}
+@media (max-width: 1180px) {
+  .brand .word { display: none; }
+}
 @media (max-width: 1100px) {
   .tool .lbl { display: none; }
   .privacy { font-size: 12px; white-space: normal; line-height: 1.3; }

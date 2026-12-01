@@ -3,7 +3,7 @@
 // 不負責：任何判斷邏輯或計算（交給 rules/、kinematics/、coach/）。
 
 import { Camera, type CameraInfo } from '../capture/camera';
-import { Coach, Speaker, type CoachOutput } from '../coach/coach';
+import { Coach, Speaker, type CoachOutput, type Tone } from '../coach/coach';
 import { Starter, WebAudioBeeper } from '../coach/starter';
 import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
@@ -13,19 +13,23 @@ import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
 import { BallTrack } from '../objects/ballTrack';
 import { boxOf, CameraMotion, type Box } from '../capture/cameraMotion';
+import { clipWindow, focusClip, judgedFrame, ReplayBuffer, ReplayPlayer, ReplayRecorder, type ReplayFrame } from '../capture/replay';
 import { LANDMARK_LABEL, type LandmarkName } from '../pose/landmarks';
-import { effectiveRange, inRange, type FrameResult, type Range, type RepOutcome } from '../rules/engine';
+import { effectiveRange, inRange, type EngineEvent, type FrameResult, type Range, type RepOutcome } from '../rules/engine';
 import { createEngine } from '../rules/createEngine';
 import { TrialEngine, type AnyEngine } from '../rules/trial';
 import { MetricComputer, missingPoints, type PoseFrame } from '../rules/metrics';
 import type { SetScore } from '../rules/score';
 import { log } from '../log';
 import { listActions } from '../rules/registry';
-import { checkMetric, SEVERITY_LABEL, VIEW_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
+import { checkMetric, SEVERITY_LABEL, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
 import { categoryOf, openPicker } from './picker';
 import { SessionReport, type StudentRecord } from './report';
+import { nextSeat, seatLabel } from './roster';
+import { buildArc, resolveAngleMetric, type AngleArc } from './angleArc';
+import type { PosePoint } from '../pose/landmarker';
 import { openReport } from './reportDialog';
 import { openDemoResult } from './demoDialog';
 import { tuneFromDemo } from '../rules/demoTune';
@@ -91,6 +95,27 @@ export class App {
   private report = new SessionReport();
   private record: StudentRecord | null = null;
   private studentNo = 1;
+  /** 延遲重播：最近幾秒的畫面（只在記憶體）、播放狀態、上一次動作的片段 */
+  private replayBuf = new ReplayBuffer(this.replayKeepMs());
+  private replayPlayer = new ReplayPlayer(this.settings.replayDelaySec * 1000);
+  private replayRec = new ReplayRecorder();
+  private lastClip: {
+    frames: ReplayFrame[]; n: number; highlight: string[]; tone: Tone;
+    arc: { metric: string; range: Range; label: string; goal: boolean } | null;
+    /** 停在哪一刻：用哪個量、目標範圍、是不是「要達到一次」的目標 */
+    judge: { metric: string; range: Range; goal: boolean } | null;
+    /** 重看時字幕上的那一句（沒把握時沒有） */
+    cue: { text: string; tone: Tone } | null;
+  } | null = null;
+  /** 最近一幀的數值（畫角度扇形、存進重播） */
+  private lastValues: Record<string, number | undefined> = {};
+  /** 這份報告已經寫過角度扇形的附註 */
+  private arcNotedFor: SessionReport | null = null;
+  /** 目前顯示中的重播畫面（已解碼）與它屬於哪一幀 */
+  private replayShown: { frame: ReplayFrame; bm: ImageBitmap } | null = null;
+  private replayDecoding: ReplayFrame | null = null;
+  /** 有選班級時的座號 */
+  private seat = 1;
 
   private state: State = 'loading';
   private setNo = 1;
@@ -268,7 +293,7 @@ export class App {
     if (this.state === 'align') {
       if (!this.canStart(performance.now())) { this.flashAlign(); return; }
       this.report.classHeightCm = this.settings.classHeightCm;
-      if (!this.record && !this.demo) this.record = this.report.begin(this.studentLabel(), this.action);
+      if (!this.record && !this.demo) this.record = this.report.begin(this.studentLabel(), this.action, this.who());
       this.engine.reset();
       this.state = 'running';
       if (this.action.needs?.startSignal) this.beginStart();
@@ -311,10 +336,17 @@ export class App {
   }
 
   private nextStudent(): void {
-    const cur = $<HTMLInputElement>('student').value.trim();
-    const m = /^(\d+)/.exec(cur);
-    this.studentNo = m ? parseInt(m[1], 10) + 1 : this.studentNo + 1;
-    $<HTMLInputElement>('student').value = `${this.studentNo}號`;
+    const k = this.roster();
+    if (k) {
+      this.seat = nextSeat(k.size, this.seat, this.report.doneSeats(k.name));
+    } else {
+      const cur = $<HTMLInputElement>('student').value.trim();
+      const m = /^(\d+)/.exec(cur);
+      this.studentNo = m ? parseInt(m[1], 10) + 1 : this.studentNo + 1;
+      $<HTMLInputElement>('student').value = `${this.studentNo}號`;
+    }
+    this.renderWho();
+    this.clearReplay();
     this.record = null;
     this.setNo = 1;
     this.demo = null;
@@ -323,7 +355,41 @@ export class App {
     this.toAlign();
   }
 
+  /** 目前選的班級（名單裡找得到才算）；null = 不分班 */
+  private roster() {
+    return this.settings.classes.find((c) => c.name === this.settings.currentClass) ?? null;
+  }
+
+  private who(): { klass: string; seat: number } | undefined {
+    const k = this.roster();
+    return k ? { klass: k.name, seat: this.seat } : undefined;
+  }
+
+  /**
+   * 上方列的班級、座號：有選班級時顯示座號下拉（這堂課測過的打勾），
+   * 不分班時顯示原本的座號／暱稱輸入框。
+   */
+  private renderWho(): void {
+    const kSel = $<HTMLSelectElement>('klass'), seatSel = $<HTMLSelectElement>('seat'), input = $<HTMLInputElement>('student');
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const k = this.roster();
+    kSel.innerHTML = this.settings.classes.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')
+      + '<option value="">不分班</option><option value="__add">＋ 新增班級…</option>';
+    kSel.value = k ? k.name : '';
+    seatSel.classList.toggle('hidden', !k);
+    input.classList.toggle('hidden', !!k);
+    if (k) {
+      this.seat = Math.min(Math.max(1, this.seat), k.size);
+      const done = this.report.doneSeats(k.name);
+      seatSel.innerHTML = Array.from({ length: k.size }, (_, i) => i + 1)
+        .map((n) => `<option value="${n}">${n}號${done.has(n) ? ' ✓' : ''}</option>`).join('');
+      seatSel.value = String(this.seat);
+    }
+  }
+
   private studentLabel(): string {
+    const k = this.roster();
+    if (k) return seatLabel(k.name, this.seat);
     const el = $<HTMLInputElement>('student');
     if (!el.value.trim()) el.value = `${this.studentNo}號`;
     return el.value.trim();
@@ -362,8 +428,15 @@ export class App {
     }
     if (fresh) this.process(now);
 
+    const liveT = this.frameClock.timeOf(video) ?? now;
+    if (fresh && this.settings.replay) this.captureReplay(video, liveT);
+    if (this.drawReplay(liveT, now)) return;
+
     const others = (this.action.numPoses ?? 1) > 1 && this.pose ? (this.pose.people ?? []).slice(1).map((pp) => pp.image) : [];
+    const arcs = this.pose && !this.lost && this.state !== 'align' ? this.detailArcs(this.pose.image, this.lastValues) : [];
+    if (arcs.length) this.noteArcs();
     this.overlay.draw(this.pose?.image ?? null, {
+      arcs,
       others,
       ball: this.ballDet ? this.ballTrack.at(this.frameClock.timeOf(video) ?? now) : null,
       mirror: this.settings.mirror,
@@ -376,6 +449,170 @@ export class App {
       guide: this.action.guide ?? 'tall',
       guideReady: this.alignReady,
     });
+  }
+
+  // ───────────── 延遲重播 ─────────────
+
+  /** 保留多久：延遲秒數與重看片段（最長 8 秒）取大的，再多 1 秒餘裕 */
+  private replayKeepMs(): number { return Math.max(this.settings.replayDelaySec * 1000, 8000) + 1000; }
+
+  /** 這一幀放進重播緩衝區；「只看骨架」時不留畫面，只留骨架座標 */
+  private captureReplay(video: HTMLVideoElement, t: number): void {
+    // 重播用未平滑的座標：慢動作時平滑造成的延遲看得出來，骨架會落後身體
+    const f: ReplayFrame = { t, img: null, pose: this.lost ? null : this.pose?.raw?.image ?? this.pose?.image ?? null, highlight: this.lastCoach.highlight, tone: this.lastCoach.tone, values: this.lastValues };
+    this.replayBuf.push(f);
+    if (!this.settings.skeletonOnly && this.replayBuf.frames[this.replayBuf.frames.length - 1] === f) this.replayRec.capture(video, f);
+  }
+
+  /** 延遲畫面或重看中：畫重播並回傳 true；即時畫面回傳 false */
+  private drawReplay(liveT: number, now: number): boolean {
+    const badge = $('replay-badge');
+    const v = this.settings.replay ? this.replayPlayer.view(this.replayBuf, liveT, now) : { mode: 'live' as const, frame: null };
+    if (v.mode === 'live' || !v.frame) {
+      // 延遲畫面剛打開、還不到 N 秒：先看即時畫面，右下角倒數
+      if (v.mode === 'delay') {
+        const left = Math.ceil((this.replayPlayer.delayMs - this.replayBuf.span(liveT)) / 1000);
+        this.setBadge(`${Math.max(1, left)} 秒後開始延遲`, 'delay');
+      } else badge.classList.add('hidden');
+      return false;
+    }
+    const f = v.frame;
+    // 解碼要等一下：先畫上一張已解碼的畫面，好了再換
+    if (f.img && this.replayShown?.frame !== f && this.replayDecoding !== f && !this.replayDecoding) {
+      this.replayDecoding = f;
+      createImageBitmap(f.img).then((bm) => {
+        this.replayShown?.bm.close();
+        this.replayShown = { frame: f, bm };
+      }, () => undefined).finally(() => { this.replayDecoding = null; });
+    }
+    const clip = v.mode === 'clip' ? this.lastClip : null;
+    // 骨架跟著「畫面上那一張」走，解碼慢一拍時兩者也不會錯開
+    const shown = this.settings.skeletonOnly ? f : this.replayShown?.frame ?? f;
+    const vw = this.camera.video.videoWidth || 1280, vh = this.camera.video.videoHeight || 720;
+    let arcs: AngleArc[] = [];
+    if (clip?.arc && shown.pose && shown.values) {
+      const one = buildArc(this.action, clip.arc.metric, shown.pose, shown.values, { w: vw, h: vh, hand: this.settings.hand, minVis: this.settings.minVisibility, range: clip.arc.range, label: clip.arc.label, tone: clip.tone, goal: clip.arc.goal });
+      if (one) arcs = [one];
+    } else if (!clip && shown.pose && shown.values) arcs = this.detailArcs(shown.pose, shown.values);
+    if (arcs.length) this.noteArcs();
+    this.overlay.draw(shown.pose, {
+      arcs,
+      mirror: this.settings.mirror,
+      skeletonOnly: this.settings.skeletonOnly,
+      minVisibility: this.settings.minVisibility,
+      highlight: clip ? clip.highlight : shown.highlight,
+      highlightTone: clip ? clip.tone : shown.tone,
+      hand: this.settings.hand,
+      showGuide: false, guide: this.action.guide ?? 'tall', guideReady: false,
+      source: this.settings.skeletonOnly ? null : this.replayShown?.bm ?? null,
+    });
+    if (clip) this.setBadge(`重看第 ${clip.n} 次・${v.frozen ? '就是這一刻' : '慢動作'}`, 'clip', v.progress);
+    else this.setBadge(`${this.settings.replayDelaySec} 秒前`, 'delay');
+    return true;
+  }
+
+  /** 儀表上這個量的名稱（例：膝角） */
+  private displayLabel(metric: string): string | undefined {
+    return this.action.display.find(([m]) => m === metric)?.[1];
+  }
+
+  /**
+   * 老師細節打開時：儀表上每個角度類的量都在骨架上畫扇形（目標範圍 = 儀表上的綠色區間）。
+   * 老師細節關著時不畫，免得學生運動時畫面太雜。
+   */
+  private detailArcs(pose: PosePoint[], values: Record<string, number | undefined>): AngleArc[] {
+    if ($('detail').classList.contains('hidden')) return [];
+    const vw = this.camera.video.videoWidth || 1280, vh = this.camera.video.videoHeight || 720;
+    const out: AngleArc[] = [];
+    for (const [m, label] of this.action.display) {
+      if (!resolveAngleMetric(this.action, m, values)) continue;
+      const band = this.bandFor(m);
+      const cs = this.action.checks.filter((c) => checkMetric(this.action, c) === m);
+      const tone = cs[0]?.severity ?? 'form';
+      // 和儀表一樣：這個量只有「每次動作結算」的檢查時，平常不在範圍內不算錯
+      const goal = cs.length > 0 && cs.every((c) => !!c.feature);
+      const arc = buildArc(this.action, m, pose, values, { w: vw, h: vh, hand: this.settings.hand, minVis: this.settings.minVisibility, range: band, label, tone, goal });
+      if (arc) out.push(arc);
+    }
+    return out;
+  }
+
+  /** 第一次畫角度扇形時，在老師報告附註寫一次推估方法與誤差 */
+  private noteArcs(): void {
+    if (this.arcNotedFor === this.report) return;
+    this.arcNotedFor = this.report;
+    this.report.noteAngleArcs();
+  }
+
+  private setBadge(text: string, kind: 'delay' | 'clip', progress?: number): void {
+    const badge = $('replay-badge');
+    badge.classList.remove('hidden');
+    badge.classList.toggle('clip', kind === 'clip');
+    $('replay-text').textContent = text;
+    $('replay-progress').style.width = progress === undefined ? '0' : `${Math.round(progress * 100)}%`;
+  }
+
+  /** 一次動作做完：把那一段存成「重看上一次」的片段。沒把握（不給分）時不標示部位 */
+  private keepClip(e: Extract<EngineEvent, { type: 'rep' }>): void {
+    if (!this.settings.replay) return;
+    const win = clipWindow(e.t, e.durationMs);
+    const sure = e.score.score !== null;
+    const failed = sure ? e.failed.map((id) => this.checksById.get(id)).filter((c): c is CheckDef => !!c) : [];
+    const worst = failed.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])[0];
+    // 沒做到的那一項如果量的是角度：重看時在那個關節畫扇形
+    const m = worst ? checkMetric(this.action, worst) : undefined;
+    const range = worst ? effectiveRange(worst, this.settings.tolerance, this.settings.overrides[this.action.id]?.[worst.id], this.action.tolerance) : null;
+    const arc = worst && m && range && resolveAngleMetric(this.action, m)
+      ? { metric: m, range, label: this.displayLabel(m) ?? worst.label, goal: !!worst.feature }
+      : null;
+    // 停在被判斷的那一刻：整次動作的最低／最高／平均，或每一幀都在看的量才停；「某個時間點的值」不停（那一刻不在片段的數值裡）
+    const ffn = worst?.feature ? this.action.features?.[worst.feature]?.fn : undefined;
+    const judge = worst && m && range && (!worst.feature || ffn === 'min' || ffn === 'max' || ffn === 'mean')
+      ? { metric: m, range, goal: !!worst.feature } : null;
+    const cue = !sure ? null : worst ? { text: worst.cue, tone: worst.severity as Tone } : { text: '這一次都做到了，很好！', tone: 'good' as Tone };
+    const clip = {
+      frames: this.replayBuf.slice(...win), n: e.count,
+      highlight: worst ? worst.parts ?? [] : [],
+      tone: (worst ? worst.severity : 'good') as Tone,
+      arc, judge, cue,
+    };
+    this.lastClip = clip;
+    // 結束後那 0.3 秒還沒拍到：等一下再補（片段自己留著那些幀，之後被緩衝區丟掉也不影響）
+    setTimeout(() => { if (this.lastClip === clip) clip.frames = this.replayBuf.slice(...win); }, 400);
+    this.syncReplayButtons();
+  }
+
+  private playLastClip(): void {
+    if (!this.settings.replay || !this.lastClip) return;
+    if (this.replayPlayer.playingClip) { this.replayPlayer.stopClip(); return; }
+    const j = this.lastClip.judge;
+    const at = j ? judgedFrame(this.lastClip.frames, j.metric, j.range, j.goal) : null;
+    this.replayPlayer.playClip(at ? focusClip(this.lastClip.frames, at.t) : this.lastClip.frames, performance.now(), at?.t ?? null);
+  }
+
+  private toggleDelay(): void {
+    if (!this.settings.replay) return;
+    this.replayPlayer.delayOn = !this.replayPlayer.delayOn;
+    this.syncReplayButtons();
+  }
+
+  private syncReplayButtons(): void {
+    const on = this.settings.replay;
+    $('btn-delay').classList.toggle('hidden', !on);
+    $('btn-replay').classList.toggle('hidden', !on);
+    $('btn-delay').setAttribute('aria-pressed', String(on && this.replayPlayer.delayOn));
+    $<HTMLButtonElement>('btn-replay').disabled = !this.lastClip;
+  }
+
+  /** 換下一位、切到別的分頁、關掉重播：畫面全部丟掉 */
+  private clearReplay(): void {
+    this.replayBuf.clear();
+    this.replayRec.reset();
+    this.replayPlayer.stopClip();
+    this.lastClip = null;
+    this.replayShown?.bm.close();
+    this.replayShown = null;
+    this.syncReplayButtons();
   }
 
   private process(now: number): void {
@@ -407,6 +644,7 @@ export class App {
       this.camMovingSince = frame.cameraMoving ? (this.camMovingSince ?? now) : null;
     }
     const sample = this.metricComp.compute(frame, vis, frameT);
+    this.lastValues = sample.values;
     this.missingSince = missing.length ? (this.missingSince ?? now) : null;
 
     if (this.state === 'align') {
@@ -437,6 +675,7 @@ export class App {
       for (const e of r.events) {
         if (e.type !== 'rep' && e.type !== 'partial') continue;
         if (this.demo) { if (e.type === 'rep') this.demo.push(e); log.rep({ 老師示範: this.demo.length, 未通過: e.failed, 量到: e.measured }); continue; }
+        if (e.type === 'rep') this.keepClip(e);
         if (this.record) {
           this.record.reps.push({
             t: Date.now(), set: this.setNo, n: e.type === 'rep' ? e.count : 0, partial: e.partial,
@@ -610,7 +849,7 @@ export class App {
     const r = this.lastResult;
     const st = this.state;
     if (st !== 'align' && st !== 'loading' && st !== 'error') $('align').classList.add('hidden');
-    $('lost').classList.toggle('hidden', !(this.lost && (st === 'running' || st === 'paused')));
+    $('lost').classList.toggle('hidden', !(this.lost && !this.replayPlayer.playingClip && (st === 'running' || st === 'paused')));
 
     // 一個大數字
     const reps = r?.repCount ?? 0;
@@ -642,9 +881,11 @@ export class App {
     stepper.innerHTML = a.phases.map((p) => `<span class="${live && r!.phase === p.id ? 'on' : ''}">${p.label}</span>`).join('');
 
     // 提示（轉播字幕）
-    const cue = this.lastCoach;
+    // 重看上一次時：字幕換成那一次要改的那一句（沒把握時不講）
+    const replaying = this.replayPlayer.playingClip;
+    const cue = replaying ? { text: this.lastClip?.cue?.text ?? '', tone: this.lastClip?.cue?.tone ?? 'info' } : this.lastCoach;
     const cueEl = $('cue');
-    const showCue = st === 'running' && !this.lost && !!cue.text;
+    const showCue = replaying ? !!cue.text : st === 'running' && !this.lost && !!cue.text;
     cueEl.classList.toggle('hidden', !showCue);
     if (showCue) {
       cueEl.className = `cue ${cue.tone}`;
@@ -658,7 +899,8 @@ export class App {
     } else cueEl.dataset.text = '';
 
     // 暫停 / 組間休息 / 完成
-    if (st === 'paused') this.showInterstitial('暫停', '暫停中', '', '按 <kbd>空白</kbd> 繼續');
+    if (this.replayPlayer.playingClip) $('interstitial').classList.add('hidden');
+    else if (st === 'paused') this.showInterstitial('暫停', '暫停中', '', '按 <kbd>空白</kbd> 繼續');
     else if (st === 'rest') this.showInterstitial(`第 ${this.setNo} 組完成`, '休息一下', this.restMessage, `準備好按 <kbd>空白</kbd> 開始第 ${this.setNo + 1} 組`, r?.set);
     else if (st === 'done') this.showInterstitial('全部完成', '辛苦了！', this.restMessage, '按 <kbd>N</kbd> 換下一位', r?.set);
     else $('interstitial').classList.add('hidden');
@@ -705,6 +947,35 @@ export class App {
     }));
     $<HTMLInputElement>('student').value = `${this.studentNo}號`;
     $<HTMLInputElement>('student').addEventListener('change', () => { this.record = null; });
+    const kSel = $<HTMLSelectElement>('klass'), seatSel = $<HTMLSelectElement>('seat');
+    kSel.addEventListener('change', () => {
+      kSel.blur();
+      if (kSel.value === '__add') { this.renderWho(); void this.openSettings('classes'); return; }
+      this.settings.currentClass = kSel.value;
+      saveSettings(this.settings);
+      const k = this.roster();
+      // 換班：從這個班第一位還沒測的座號開始
+      if (k) this.seat = nextSeat(k.size, 0, this.report.doneSeats(k.name));
+      this.record = null;
+      this.renderWho();
+    });
+    seatSel.addEventListener('change', () => { this.seat = parseInt(seatSel.value, 10) || 1; this.record = null; seatSel.blur(); });
+    // 打開下拉前更新打勾（剛測完的同學）；只改文字，不重建選項，免得下拉被打斷
+    const markDone = () => {
+      const k = this.roster();
+      if (!k) return;
+      const done = this.report.doneSeats(k.name);
+      for (const o of seatSel.options) o.textContent = `${o.value}號${done.has(Number(o.value)) ? ' ✓' : ''}`;
+    };
+    seatSel.addEventListener('pointerdown', markDone);
+    seatSel.addEventListener('focus', markDone);
+    this.renderWho();
+
+    $('btn-delay').addEventListener('click', () => { this.toggleDelay(); $('btn-delay').blur(); });
+    $('btn-replay').addEventListener('click', () => { this.playLastClip(); $('btn-replay').blur(); });
+    // 切到別的分頁或縮小視窗：重播畫面全部丟掉
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.clearReplay(); });
+    this.syncReplayButtons();
 
     const skBtn = $('btn-skeleton');
     const syncSk = () => skBtn.setAttribute('aria-pressed', String(this.settings.skeletonOnly));
@@ -715,13 +986,10 @@ export class App {
 
     $('btn-report').addEventListener('click', () => {
       this.report.audioExtraMs = this.settings.audioExtraMs;
-      openReport($<HTMLDialogElement>('report-dialog'), this.report, () => { this.report = new SessionReport(); this.record = null; });
+      openReport($<HTMLDialogElement>('report-dialog'), this.report, this.settings.classes, () => { this.report = new SessionReport(); this.record = null; this.renderWho(); });
     });
 
-    $('btn-settings').addEventListener('click', async () => {
-      this.cameras = await this.camera.list().catch(() => this.cameras);
-      openSettings($<HTMLDialogElement>('settings-dialog'), this.settings, this.actions, this.cameras, (s, actionsChanged) => void this.applySettings(s, actionsChanged), () => this.startDemo());
-    });
+    $('btn-settings').addEventListener('click', () => void this.openSettings());
 
     window.addEventListener('keydown', (e) => {
       const tgt = e.target instanceof HTMLElement ? e.target : null;
@@ -731,6 +999,8 @@ export class App {
       }
       if (e.code === 'Space') { e.preventDefault(); this.start(); }
       else if (e.key === 'r' || e.key === 'R') this.resetSet();
+      else if (e.key === 'v' || e.key === 'V') this.toggleDelay();
+      else if (e.key === 'p' || e.key === 'P') this.playLastClip();
       else if (e.key === 'n' || e.key === 'N') this.nextStudent();
       else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); this.openPicker(); }
       else if (e.key === 'd' || e.key === 'D') this.toggleDetail();
@@ -775,6 +1045,11 @@ export class App {
     return !!this.action.needs?.calibration || Object.values(this.action.metrics).some((m) => m.fn === 'elev' || m.fn === 'xpos');
   }
 
+  private async openSettings(focus?: 'classes'): Promise<void> {
+    this.cameras = await this.camera.list().catch(() => this.cameras);
+    openSettings($<HTMLDialogElement>('settings-dialog'), this.settings, this.actions, this.cameras, (s, actionsChanged) => void this.applySettings(s, actionsChanged), () => this.startDemo(), focus);
+  }
+
   private toggleDetail(): void {
     $('detail').classList.toggle('hidden');
   }
@@ -796,8 +1071,17 @@ export class App {
 
   private async applySettings(s: Settings, actionsChanged: boolean): Promise<void> {
     const prev = this.settings;
+    // 第一次建好班級名單（從上方列「新增班級…」來）：直接選第一班的 1 號
+    if (!prev.classes.length && s.classes.length && !s.currentClass) { s.currentClass = s.classes[0].name; this.seat = 1; }
     this.settings = s;
     saveSettings(s);
+    this.replayPlayer.delayMs = s.replayDelaySec * 1000;
+    this.replayBuf.keepMs = this.replayKeepMs();
+    if (!s.replay) { this.replayPlayer.delayOn = false; this.clearReplay(); }
+    // 改成只看骨架：已經留著的畫面也丟掉
+    if (s.skeletonOnly && !prev.skeletonOnly) this.clearReplay();
+    this.syncReplayButtons();
+    if (s.currentClass !== prev.currentClass || JSON.stringify(s.classes) !== JSON.stringify(prev.classes)) { this.record = null; this.renderWho(); }
     this.beeper.extraMs = s.audioExtraMs ?? 0;
     if (actionsChanged) this.actions = listActions();
     this.tracker.setSmoothing(s.smoothing);

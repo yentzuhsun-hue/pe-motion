@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 2,
+  "id": "bs_pitch",
+  "name": "過肩投球",
+  "category": "棒壘球",
+  "mode": "trial",
+  "summary": "抬腿、投球手往後拉開、另一邊的腳往前跨、手肘抬到肩膀高度出手、投完手往下揮到另一側",
+  "view": "side",
+  "viewHint": "側面對著鏡頭，往畫面左邊或右邊投，全身都要入鏡",
+  "guide": "tall",
+  "unit": "球",
+  "defaults": {"sets": 1, "reps": 10},
+  "landmarksRequired": ["dom_shoulder", "dom_elbow", "dom_wrist"],
+  "metrics": {
+    "front_raw": {"fn": "forward", "points": ["dom_wrist", "dom_shoulder"]},
+    "dom_up_raw": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]},
+    "elbow_up_raw": {"fn": "height", "points": ["dom_elbow", "dom_shoulder"]},
+    "knee_up_raw": {"fn": "height", "points": ["off_knee", "off_hip"]},
+    "front_foot_raw": {"fn": "forward", "points": ["off_ankle", "mid_hip"]},
+    "back_foot_raw": {"fn": "forward", "points": ["dom_ankle", "mid_hip"]},
+    "stride_raw": {"fn": "absDiff", "of": ["front_foot_raw", "back_foot_raw"]},
+    "leg_raw": {"fn": "distance", "points": ["dom_hip", "dom_ankle"]},
+    "wrist_hip_raw": {"fn": "height", "points": ["dom_wrist", "off_hip"]},
+    "elbow_raw": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
+    "trunk_raw": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "front": {"fn": "median", "of": "front_raw", "frames": 3},
+    "dom_up": {"fn": "median", "of": "dom_up_raw", "frames": 3},
+    "elbow_up": {"fn": "median", "of": "elbow_up_raw", "frames": 3},
+    "arm_h": {"fn": "max", "of": ["dom_up", "elbow_up"]},
+    "knee_up": {"fn": "median", "of": "knee_up_raw"},
+    "stride": {"fn": "median", "of": "stride_raw", "frames": 3},
+    "leg": {"fn": "median", "of": "leg_raw"},
+    "wrist_hip": {"fn": "median", "of": "wrist_hip_raw", "frames": 3},
+    "elbow": {"fn": "median", "of": "elbow_raw", "frames": 3},
+    "trunk": {"fn": "median", "of": "trunk_raw", "frames": 3}
+  },
+  "events": {
+    "release": {"detector": "crossBelow", "metric": "arm_h", "value": -0.2, "hysteresis": 0.2, "armedWithinMs": 300},
+    "done": {"detector": "timer", "after": "release", "ms": 900}
+  },
+  "trigger": {
+    "start": "release",
+    "end": "done",
+    "endPlusMs": 0,
+    "preRollMs": 2500,
+    "cooldownMs": 1200,
+    "maxMs": 1500,
+    "accept": [
+      {"feature": "pre_trunk", "range": [null, 20]},
+      {"feature": "lean", "range": [25, 90]},
+      {"feature": "fwd_after", "range": [0.05, null]}
+    ]
+  },
+  "features": {
+    "arm_back": {"fn": "min", "metric": "front", "window": ["release-1300ms", "release-150ms"]},
+    "knee_lift": {"fn": "max", "metric": "knee_up", "window": ["release-2500ms", "release-300ms"]},
+    "stride_d": {"fn": "max", "metric": "stride", "window": ["release-300ms", "release+200ms"]},
+    "leg_len": {"fn": "max", "metric": "leg", "window": ["release-2500ms", "release"]},
+    "stride_r": {"fn": "ratio", "a": "stride_d", "b": "leg_len"},
+    "elbow_h": {"fn": "max", "metric": "elbow_up", "window": ["release-500ms", "release-50ms"]},
+    "follow": {"fn": "min", "metric": "wrist_hip", "window": ["release", "release+900ms"]},
+    "lean": {"fn": "max", "metric": "trunk", "window": ["release", "release+900ms"]},
+    "pre_trunk": {"fn": "min", "metric": "trunk", "window": ["release-1200ms", "release-300ms"]},
+    "fwd_after": {"fn": "max", "metric": "front", "window": ["release-100ms", "release+200ms"]}
+  },
+  "display": [["elbow", "投球手手肘角", "°"], ["trunk", "軀幹前傾", "°"]],
+  "checks": [
+    {
+      "id": "low_elbow",
+      "label": "手肘沒抬到肩膀高度",
+      "feature": "elbow_h",
+      "range": [-0.05, null],
+      "slack": 0.05,
+      "cue": "出手前手肘抬到和肩膀一樣高",
+      "praise": "手肘抬高出手，很好！",
+      "severity": "form",
+      "parts": ["dom_elbow", "dom_shoulder"]
+    },
+    {
+      "id": "short_stride",
+      "label": "前腳沒有往前跨",
+      "feature": "stride_r",
+      "range": [0.35, null],
+      "slack": 0.1,
+      "cue": "投球手另一邊的腳往目標跨一大步",
+      "praise": "跨步跨得很好！",
+      "severity": "form",
+      "parts": ["left_ankle", "right_ankle"]
+    },
+    {
+      "id": "no_arm_back",
+      "label": "投球手沒往後拉",
+      "feature": "arm_back",
+      "range": [null, -0.1],
+      "slack": 0.05,
+      "cue": "出手前先把球往後拉開",
+      "praise": "手往後拉開，很好！",
+      "severity": "form",
+      "parts": ["dom_wrist", "dom_elbow"]
+    },
+    {
+      "id": "no_follow",
+      "label": "投完手停在前面",
+      "feature": "follow",
+      "range": [null, 0.15],
+      "slack": 0.05,
+      "cue": "球投出去後，手順勢往下揮到另一邊的腰旁",
+      "praise": "投完手有揮下來，很好！",
+      "severity": "polish",
+      "parts": ["dom_wrist", "dom_elbow"]
+    },
+    {
+      "id": "no_leg_lift",
+      "label": "沒有抬腿",
+      "feature": "knee_lift",
+      "range": [-0.15, null],
+      "slack": 0.05,
+      "cue": "投之前前腳膝蓋先抬高到腰的高度",
+      "praise": "抬腿抬得很好！",
+      "severity": "polish",
+      "parts": ["left_knee", "right_knee"]
+    }
+  ],
+  "reportFields": [
+    {"feature": "elbow_h", "label": "出手前手肘比肩膀高", "unit": "公尺", "digits": 2},
+    {"feature": "stride_r", "label": "跨步 ÷ 腿長", "unit": "", "digits": 2},
+    {"feature": "lean", "label": "投完軀幹前傾", "unit": "°", "digits": 0}
+  ]
+}

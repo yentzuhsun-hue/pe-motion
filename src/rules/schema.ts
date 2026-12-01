@@ -155,6 +155,11 @@ export interface TriggerDef {
   maxMs?: number;
   /** 開始那一刻要滿足的條件，不滿足就不算一次（例：起跳時身體是直立的，不是做波比跳趴下時腳離地） */
   requires?: { metric: string; range: [number | null, number | null] }[];
+  /**
+   * 結束後用 feature 再確認一次「這真的是這個動作」，任一項不符合就整次丟掉：不算次數、不講話，只記在 console。
+   * 例：投球前身體是直立的、投完身體前傾不超過 90 度（不是波比跳趴下）。算不出來的項目不擋。
+   */
+  accept?: { feature: string; range: [number | null, number | null] }[];
 }
 
 export interface CheckDef {
@@ -185,7 +190,7 @@ export interface CheckDef {
   onlyFor?: string[];
 }
 
-export const CATEGORIES = ['體能', '籃球', '排球', '桌球', '羽球', '田徑'] as const;
+export const CATEGORIES = ['體能', '籃球', '排球', '桌球', '羽球', '田徑', '棒壘球'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** 老師細節的儀表：[metric, 標籤, 單位, 刻度下限?, 刻度上限?]。角度預設 0–180。 */
@@ -389,6 +394,10 @@ export function validateAction(raw: unknown): string[] {
       for (const q of tr.requires ?? []) {
         if (!has(q.metric)) errs.push(`trigger.requires 用了不存在的 metric ${q.metric}`);
         if (!isRange(q.range)) errs.push('trigger.requires 的 range 格式錯誤');
+      }
+      for (const q of tr.accept ?? []) {
+        if (!(q.feature in (a.features ?? {}))) errs.push(`trigger.accept 用了不存在的 feature ${q.feature}`);
+        if (!isRange(q.range)) errs.push('trigger.accept 的 range 格式錯誤');
       }
     }
     for (const [name, e] of Object.entries(a.events ?? {})) {

@@ -1,0 +1,78 @@
+// 角度扇形：找出檢查量的關節角、扇形方向、看不清楚時不畫
+import { describe, expect, it } from 'vitest';
+import squat from '../actions/squat.json';
+import lunge from '../actions/lunge.json';
+import pushup from '../actions/pushup.json';
+import { LANDMARK_INDEX, type LandmarkName } from '../pose/landmarks';
+import type { PosePoint } from '../pose/landmarker';
+import type { ActionDef } from '../rules/schema';
+import { angleGeom, buildArc, inclineGeom, rayAt, resolveAngleMetric } from './angleArc';
+
+const A = (x: unknown) => x as ActionDef;
+
+function pose(pts: Partial<Record<LandmarkName, [number, number, number?]>>): PosePoint[] {
+  const out: PosePoint[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }));
+  for (const [n, [x, y, v]] of Object.entries(pts)) out[LANDMARK_INDEX[n as LandmarkName]] = { x, y, z: 0, visibility: v ?? 0.9 };
+  return out;
+}
+
+describe('找出關節角', () => {
+  it('深蹲膝角、軀幹前傾', () => {
+    expect(resolveAngleMetric(A(squat), 'knee')).toMatchObject({ kind: 'angle', points: ['best_hip', 'best_knee', 'best_ankle'] });
+    expect(resolveAngleMetric(A(squat), 'trunk')).toMatchObject({ kind: 'incline', points: ['mid_hip', 'mid_shoulder'] });
+  });
+
+  it('距離、比例不是角度：不畫', () => {
+    expect(resolveAngleMetric(A(squat), 'knee_width')).toBeNull();
+    expect(resolveAngleMetric(A(pushup), 'body_offset')).toBeNull();
+    expect(resolveAngleMetric(A(squat), 'knee_diff')).toBeNull();
+  });
+
+  it('弓箭步前腳（左右取小的）：看這一幀是哪一腳', () => {
+    expect(resolveAngleMetric(A(lunge), 'knee_front', { knee_front: 95, knee_l: 95, knee_r: 160 })?.metric).toBe('knee_l');
+    expect(resolveAngleMetric(A(lunge), 'knee_front', { knee_front: 92, knee_l: 150, knee_r: 92 })?.metric).toBe('knee_r');
+  });
+});
+
+describe('扇形方向', () => {
+  it('關節角：從第一根骨頭轉到第二根骨頭', () => {
+    // 髖在膝上方、踝在膝右邊：90 度那條線要指向踝
+    const g = angleGeom({ x: 0, y: -100 }, { x: 0, y: 0 }, { x: 100, y: 0 });
+    expect(rayAt(g, 90)).toBeCloseTo(0);
+    const g2 = angleGeom({ x: 0, y: -100 }, { x: 0, y: 0 }, { x: -100, y: 0 });
+    expect(Math.abs(rayAt(g2, 90))).toBeCloseTo(Math.PI);
+  });
+
+  it('一根骨頭在畫面上縮得很短（朝向鏡頭）：從另一根骨頭起算', () => {
+    // 大腿只剩 5 像素、小腿 100 像素朝下：起點是小腿，90 度那條線轉向大腿那一側
+    const g = angleGeom({ x: 5, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 100 });
+    expect(g.ref).toBeCloseTo(Math.PI / 2);
+    expect(rayAt(g, 90)).toBeCloseTo(0);
+    expect(g.r).toBeCloseTo(40);
+  });
+
+  it('和垂直線的夾角：從正上方轉向肩膀那一側', () => {
+    const g = inclineGeom({ x: 0, y: 0 }, { x: 100, y: -100 });
+    expect(rayAt(g, 0)).toBeCloseTo(-Math.PI / 2);
+    expect(rayAt(g, 45)).toBeCloseTo(-Math.PI / 4);
+    expect(inclineGeom({ x: 0, y: 0 }, { x: -50, y: -100 }).sign).toBe(-1);
+  });
+});
+
+describe('從骨架算出扇形', () => {
+  const o = { w: 1000, h: 1000, hand: 'right' as const, minVis: 0.5, range: [null, 100] as [null, number], label: '膝角', tone: 'form' as const };
+  const side = pose({ left_hip: [0.5, 0.4], left_knee: [0.5, 0.6], left_ankle: [0.7, 0.6], right_hip: [0.5, 0.4, 0.2], right_knee: [0.5, 0.6, 0.2], right_ankle: [0.6, 0.8, 0.2] });
+
+  it('頂點在看得清楚那一側的膝蓋，度數用引擎的值', () => {
+    const arc = buildArc(A(squat), 'knee', side, { knee: 112 }, o)!;
+    expect(arc).toMatchObject({ vx: 500, vy: 600, value: 112, label: '膝角' });
+    expect(arc.r).toBeCloseTo(80);
+  });
+
+  it('看不清楚或沒有數值：不畫', () => {
+    const dim = pose({ left_hip: [0.5, 0.4, 0.2], left_knee: [0.5, 0.6, 0.2], left_ankle: [0.7, 0.6, 0.2] });
+    expect(buildArc(A(squat), 'knee', dim, { knee: 112 }, o)).toBeNull();
+    expect(buildArc(A(squat), 'knee', side, {}, o)).toBeNull();
+    expect(buildArc(A(squat), 'knee_width', side, { knee_width: 0.7 }, o)).toBeNull();
+  });
+});

@@ -108,6 +108,17 @@ function torsoImg(frame: PoseFrame, minVis: number): number | undefined {
   return Math.hypot((s.p.x - h.p.x) * a, s.p.y - h.p.y);
 }
 
+/**
+ * 一個 metric 的幾個點在「畫面座標」的位置（best_ 點取同一側，規則和引擎計算時一樣）；
+ * 任何一點看不清楚就回傳 undefined。給骨架上畫角度扇形用。
+ */
+export function resolveImagePoints(frame: PoseFrame, names: string[], minVis: number): Vec3[] | undefined {
+  const side = bestSide(frame, names);
+  const out: Vec3[] = [];
+  for (const n of names) { const r = resolve(frame, n, minVis, side, 'image'); if (!r) return undefined; out.push(r.p); }
+  return out;
+}
+
 export function resolvePoint(frame: PoseFrame, name: string, minVis: number): Vec3 | undefined {
   return resolve(frame, name, minVis)?.p;
 }

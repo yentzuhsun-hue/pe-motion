@@ -2,6 +2,7 @@
 // 不負責：影像——報告只有數字與事件，不含任何畫面。學生只以座號或暱稱標示。
 
 import type { ActionDef } from '../rules/schema';
+import { missingSeats, seatRanges, type ClassRoster } from './roster';
 import { palette, type Palette } from './theme/theme';
 
 export interface RepRecord {
@@ -19,6 +20,9 @@ export interface RepRecord {
 
 export interface StudentRecord {
   label: string;
+  /** 有選班級時：班級名稱與座號（標籤就是「701 5號」）；不分班時兩者都沒有 */
+  klass?: string;
+  seat?: number;
   actionId: string;
   actionName: string;
   unit: string;
@@ -38,14 +42,40 @@ export class SessionReport {
   classHeightCm = 160;
   private checkLabels = new Map<string, string>();
 
-  begin(label: string, action: ActionDef): StudentRecord {
+  begin(label: string, action: ActionDef, who?: { klass: string; seat: number }): StudentRecord {
     action.checks.forEach((c) => this.checkLabels.set(`${action.id}:${c.id}`, c.label));
     const s: StudentRecord = {
-      label, actionId: action.id, actionName: action.name, unit: action.unit, startedAt: Date.now(), reps: [],
+      label, ...who, actionId: action.id, actionName: action.name, unit: action.unit, startedAt: Date.now(), reps: [],
       fields: action.reportFields ?? [], classLabels: action.classify?.labels ?? {},
     };
     this.students.push(s);
     return s;
+  }
+
+  /** 這個班這堂課已經有紀錄（至少做完或做了一次）的座號 */
+  doneSeats(klass: string): Set<number> {
+    return new Set(this.students.filter((s) => s.klass === klass && s.seat && s.reps.length).map((s) => s.seat!));
+  }
+
+  /** 這堂課出現過的班級，各自還沒測到的座號（名單裡找不到的班級略過） */
+  missing(rosters: ClassRoster[]): { klass: string; seats: number[]; text: string }[] {
+    const used = [...new Set(this.students.filter((s) => s.klass && s.reps.length).map((s) => s.klass!))]
+      .sort((a, b) => a.localeCompare(b, 'zh-TW', { numeric: true }));
+    return used.flatMap((k) => {
+      const r = rosters.find((c) => c.name === k);
+      if (!r) return [];
+      const seats = missingSeats(r.size, this.doneSeats(k));
+      return [{ klass: k, seats, text: seatRanges(seats) }];
+    });
+  }
+
+  /** 依班級、座號排序（不分班的照開始時間排在後面）；給「每位學生」表格用 */
+  sortedStudents(): StudentRecord[] {
+    return [...this.students].sort((a, b) =>
+      (a.klass === undefined ? 1 : 0) - (b.klass === undefined ? 1 : 0)
+      || (a.klass ?? '').localeCompare(b.klass ?? '', 'zh-TW', { numeric: true })
+      || (a.seat ?? 0) - (b.seat ?? 0)
+      || a.startedAt - b.startedAt);
   }
 
   checkLabel(actionId: string, id: string): string { return this.checkLabels.get(`${actionId}:${id}`) ?? id; }
@@ -106,6 +136,11 @@ export class SessionReport {
   /** 喇叭延遲自我檢查的補償（毫秒）；null = 沒檢查過 */
   audioExtraMs: number | null = null;
   addNote(n: string): void { this.extraNotes.push(n); }
+  /** 畫過骨架上的角度扇形：附註寫一次度數怎麼來、誤差多大 */
+  noteAngleArcs(): void {
+    const n = '骨架上的角度扇形：度數是系統由 3D 關鍵點推估的角度，扇形和那條線依這個度數畫；斜角拍攝時可能和影像上看到的骨頭差幾度，請以老師觀察為準。';
+    if (!this.extraNotes.includes(n)) this.extraNotes.push(n);
+  }
 
   notes(): string[] {
     const out: string[] = [...this.extraNotes];
@@ -143,12 +178,12 @@ export class SessionReport {
     // 所有動作出現過的量，各自一欄
     const fieldCols: { aid: string; f: StudentRecord['fields'][number] }[] = [];
     for (const s of this.students) for (const f of s.fields) if (!fieldCols.some((c) => c.aid === s.actionId && c.f.feature === f.feature)) fieldCols.push({ aid: s.actionId, f });
-    const head = ['座號/暱稱', '動作', '組', '第幾次', '時間', '結果', '分數', '未通過項目', '類別', '類別信心度（附註）', '沒評到的項目（附註）'];
+    const head = ['班級', '座號/暱稱', '動作', '組', '第幾次', '時間', '結果', '分數', '未通過項目', '類別', '類別信心度（附註）', '沒評到的項目（附註）'];
     for (const c of fieldCols) { head.push(`${c.f.label}${c.f.unit ? `（${c.f.unit}）` : ''}`); if (c.f.heightCm) head.push(`${c.f.label}（公分，推估）`); }
     const rows = [head];
-    for (const s of this.students) for (const r of s.reps) {
+    for (const s of this.sortedStudents()) for (const r of s.reps) {
       const row = [
-        s.label, s.actionName, String(r.set), r.partial ? '' : String(r.n),
+        s.klass ?? '', s.seat !== undefined ? String(s.seat) : s.label, s.actionName, String(r.set), r.partial ? '' : String(r.n),
         new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
         r.partial ? '未完成' : r.failed.length ? '待改進' : '通過',
         typeof r.score === 'number' ? String(r.score) : '',
@@ -168,13 +203,14 @@ export class SessionReport {
   }
 
   /** 把報告畫成一張 PNG（不含任何影像）。顏色取自目前主題。 */
-  toPNG(): HTMLCanvasElement {
+  toPNG(rosters: ClassRoster[] = []): HTMLCanvasElement {
     const p = palette();
     const stats = this.checkStats();
     const top = this.topProblems();
     const tot = this.totals();
+    const miss = this.missing(rosters);
     const W = 1200, rowH = 44;
-    const H = 260 + stats.length * rowH + 80 + Math.max(1, top.length) * 40 + 120 + this.students.length * 36 + 80;
+    const H = 260 + stats.length * rowH + 80 + Math.max(1, top.length) * 40 + (miss.length ? 70 + miss.length * 36 : 0) + 120 + this.students.length * 36 + 80;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d')!;
@@ -202,6 +238,17 @@ export class SessionReport {
     g.font = '22px system-ui, sans-serif';
     if (!top.length) { y += 40; g.fillStyle = p['chart-muted']; g.fillText('沒有', 48, y); }
     top.forEach((s, i) => { y += 40; g.fillStyle = p.form; g.fillText(`${i + 1}. ${s.label}（${s.fails} 次）`, 48, y); });
+
+    if (miss.length) {
+      y += 70;
+      g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('還沒測到的座號', 48, y);
+      g.font = '22px system-ui, sans-serif';
+      for (const m of miss) {
+        y += 36;
+        g.fillStyle = p['chart-text']; g.fillText(m.klass, 48, y);
+        g.fillStyle = p['chart-muted']; g.fillText(m.seats.length ? `${m.text}（${m.seats.length} 人）` : '全班都測過了', 160, y);
+      }
+    }
 
     y += 70;
     g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('時間軸', 48, y);

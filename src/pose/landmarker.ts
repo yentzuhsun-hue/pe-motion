@@ -54,6 +54,16 @@ class PoseSmoother {
   }
 }
 
+/**
+ * 一個點的可見度：落在畫面外（超出 CONFIG.pose.offFrameMargin）一律當看不到。
+ * 模型對畫面外的點也會給位置和不低的可見度，但那只是猜的。
+ */
+export function frameVisibility(p: { x: number; y: number; visibility?: number }): number {
+  const m = CONFIG.pose.offFrameMargin;
+  if (m !== null && (p.x < -m || p.x > 1 + m || p.y < -m || p.y > 1 + m)) return 0;
+  return p.visibility ?? 0;
+}
+
 export class PoseTracker {
   private landmarker: PoseLandmarker | null = null;
   private lastVideoTime = -1;
@@ -112,13 +122,13 @@ export class PoseTracker {
     const img = res.landmarks[0];
     const world = res.worldLandmarks[0];
     if (!img || !world) { this.smoother.reset(); return null; }
-    const vis = img.map((p) => p.visibility ?? 0);
+    const vis = img.map(frameVisibility);
     const rawImage = img.map((p, i) => ({ x: p.x, y: p.y, z: p.z, visibility: vis[i] }));
     const rawWorld = world.map((p) => ({ x: p.x, y: p.y, z: p.z }));
     const image = this.smoother.apply(rawImage, nowMs, 0);
     const w = this.smoother.apply(rawWorld, nowMs, 33 * 3);
     const toPerson = (lm: typeof img, wl: typeof world | undefined): PersonPose => {
-      const v = lm.map((p) => p.visibility ?? 0);
+      const v = lm.map(frameVisibility);
       return {
         image: lm.map((p, i) => ({ x: p.x, y: p.y, z: p.z, visibility: v[i] })),
         world: (wl ?? []).map((p) => ({ x: p.x, y: p.y, z: p.z })),

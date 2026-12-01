@@ -3,6 +3,7 @@
 
 import { CONFIG, type ToleranceLevel } from '../config';
 import type { Range } from '../rules/engine';
+import type { ClassRoster } from './roster';
 import type { ThemeName } from './theme/theme';
 
 export interface Settings {
@@ -32,6 +33,14 @@ export interface Settings {
   classHeightCm: number;
   /** 喇叭延遲自我檢查量到的額外延遲（毫秒），起跑反應時間會扣掉；null = 還沒檢查 */
   audioExtraMs: number | null;
+  /** 班級名單：只有班級名稱與人數，不存姓名 */
+  classes: ClassRoster[];
+  /** 目前選的班級；'' = 不分班，直接輸入座號或暱稱 */
+  currentClass: string;
+  /** 延遲重播與重看上一次：畫面只暫存在記憶體幾秒，不寫入、不上傳 */
+  replay: boolean;
+  /** 延遲畫面落後幾秒（2–30） */
+  replayDelaySec: number;
   /** 配色版本：2 起預設改為淺色；舊版存的「深色球場」只在第一次載入時轉成淺色一次 */
   themeVersion?: number;
 }
@@ -59,6 +68,10 @@ export const DEFAULT_SETTINGS: Settings = {
   minConfidence: CONFIG.rules.defaultMinConfidence,
   classHeightCm: 160,
   audioExtraMs: null,
+  classes: [],
+  currentClass: '',
+  replay: true,
+  replayDelaySec: 6,
   themeVersion: THEME_VERSION,
 };
 

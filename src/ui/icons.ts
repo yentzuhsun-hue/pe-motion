@@ -27,6 +27,8 @@ export const ICON = {
   bang: svg('<path d="M12 5v9M12 18.5h.01"/>'),
   cross: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   dash: svg('<path d="M7 12h10"/>'),
+  delay: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'),
+  replay: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M10 9.5v5l4-2.5z"/>'),
   trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
 };
 
@@ -38,6 +40,7 @@ export const SPORT_ICON: Record<Category, string> = {
   桌球: svg('<circle cx="10" cy="10" r="6.5"/><path d="M14.6 14.6L20 20"/><circle cx="19" cy="5" r="1.6"/>'),
   羽球: svg('<circle cx="7" cy="17" r="3"/><path d="M9.2 14.8L18 4M9.2 14.8L20 9M9.2 14.8l3.3-11M11 9.5l5 1M13.5 6.5l4.5 1.5"/>'),
   田徑: svg('<circle cx="15" cy="4" r="2"/><path d="M14 7l-3 5 4 2-2 6M11 12l-4 1M14 8l4 3M15 14l3 4"/>'),
+  棒壘球: svg('<circle cx="12" cy="12" r="9"/><path d="M7.5 4.2c2.2 2.1 2.2 13.5 0 15.6M16.5 4.2c-2.2 2.1-2.2 13.5 0 15.6"/>'),
 };
 
 /** 對位畫面的站位示意（正面 / 側面 / 斜 45 度） */
@@ -49,5 +52,5 @@ export const VIEW_ICON: Record<'front' | 'side' | 'oblique45' | 'rearOblique', s
 };
 
 export const CATEGORY_COLOR: Record<Category, string> = {
-  體能: 'var(--c-fit)', 籃球: 'var(--c-bb)', 排球: 'var(--c-vb)', 桌球: 'var(--c-tt)', 羽球: 'var(--c-bd)', 田徑: 'var(--c-tr)',
+  體能: 'var(--c-fit)', 籃球: 'var(--c-bb)', 排球: 'var(--c-vb)', 桌球: 'var(--c-tt)', 羽球: 'var(--c-bd)', 田徑: 'var(--c-tr)', 棒壘球: 'var(--c-bs)',
 };
