@@ -6,8 +6,8 @@
   <!-- 隱私：只允許連回本機伺服器。MediaPipe 內建會把使用統計送到 Google，這裡直接擋掉，確保任何資料都不離開裝置。 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:" />
   <title>PE MOTION</title>
-  <script type="module" crossorigin src="./assets/index-C5mrUHg5.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-y1r9zNWY.css">
+  <script type="module" crossorigin src="./assets/index-bHKJ10Xw.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-naFOF3PM.css">
 </head>
 <body>
   <header class="topbar">
@@ -47,7 +47,10 @@
       <div id="cue" class="cue hidden"><span class="cue-icon"></span><span class="cue-text"></span></div>
 
       <!-- 延遲畫面／重看：右下角標示現在看的是幾秒前 -->
+      <input id="video-file" type="file" accept="video/*" class="hidden" aria-label="選一支影片" />
       <div class="stage-ctrl">
+        <button id="btn-source" class="sbtn" title="用錄好的影片分析，影片只在這台裝置讀取"><span data-icon="film"></span>影片</button>
+        <button id="btn-camera" class="sbtn hidden" title="回到現場鏡頭">改回鏡頭</button>
         <button id="btn-delay" class="sbtn toggle" title="延遲畫面（V）：看幾秒前的自己"><span data-icon="delay"></span>延遲</button>
         <button id="btn-replay" class="sbtn" title="慢動作重看上一次（P）" disabled><span data-icon="replay"></span>重看</button>
       </div>
@@ -67,7 +70,10 @@
             <div id="align-title" class="align-title">準備中</div>
             <div id="align-status" class="align-status"></div>
             <div class="hold"><i id="align-progress"></i></div>
-            <button id="btn-retry" class="btn primary align-retry hidden">再試一次</button>
+            <div id="align-actions" class="align-actions hidden">
+              <button id="btn-retry" class="btn primary">再試一次</button>
+              <button id="btn-use-file" class="btn">用影片</button>
+            </div>
           </div>
         </div>
       </div>
