@@ -126,6 +126,7 @@ svg { display: block; }
 .align-title { font-size: clamp(26px, 2.6vw, 40px); font-weight: 800; }
 .align-status { font-size: clamp(18px, 1.8vw, 26px); margin-top: 6px; font-weight: 700; color: var(--muted); }
 .align-status.ready { color: var(--pass); }
+.align-retry { margin-top: 14px; pointer-events: auto; }
 .hold { height: 6px; margin-top: 12px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .hold i { display: block; height: 100%; width: 0; background: var(--pass); transition: width .12s linear; }
 

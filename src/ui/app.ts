@@ -3,6 +3,7 @@
 // 不負責：任何判斷邏輯或計算（交給 rules/、kinematics/、coach/）。
 
 import { Camera, type CameraInfo } from '../capture/camera';
+import { startHelp } from '../capture/cameraError';
 import { Coach, Speaker, type CoachOutput, type Tone } from '../coach/coach';
 import { Starter, WebAudioBeeper } from '../coach/starter';
 import { FrameClock } from '../capture/frameClock';
@@ -157,8 +158,16 @@ export class App {
     this.selectAction(this.settings.actionId, false);
     this.bindUI();
     this.updatePanel();
+    $('btn-retry').addEventListener('click', () => void this.openCamera());
+    await this.openCamera();
+  }
+
+  /** 開鏡頭、載入模型；打不開時告訴使用者怎麼做，按「再試一次」會再跑一遍 */
+  private async openCamera(): Promise<void> {
+    $('btn-retry').classList.add('hidden');
+    this.state = 'loading';
     try {
-      this.setAlign('開啟鏡頭中…', '第一次使用時，瀏覽器會詢問是否允許使用鏡頭', '');
+      this.setAlign('開啟鏡頭中…', '', '瀏覽器詢問時，請按「允許」');
       await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
       this.frameClock.attach(this.camera.video);
       this.cameras = await this.camera.list();
@@ -167,9 +176,9 @@ export class App {
       this.state = 'align';
     } catch (e) {
       this.state = 'error';
-      const msg = e instanceof Error ? e.message : String(e);
-      const hint = /Permission|NotAllowed/i.test(msg) ? '請在網址列左邊允許使用鏡頭，然後重新整理。' : msg;
-      this.setAlign('無法啟動', hint, '');
+      const help = startHelp(e);
+      this.setAlign(help.title, '', help.hint);
+      $('btn-retry').classList.remove('hidden');
       console.error(e);
       return;
     }

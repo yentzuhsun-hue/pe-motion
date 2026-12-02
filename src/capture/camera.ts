@@ -23,15 +23,24 @@ export class Camera {
   async start(width: number, height: number, deviceId?: string, fps: number = CONFIG.perf.captureFps): Promise<void> {
     this.stop();
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('這個瀏覽器無法使用鏡頭。請用 Chrome / Edge，並從 localhost 或 https 開啟。');
+      throw Object.assign(new Error('這個瀏覽器無法使用鏡頭。請用 Chrome / Edge，並從 localhost 或 https 開啟。'), { name: 'CameraUnsupportedError' });
     }
-    this.stream = await navigator.mediaDevices.getUserMedia({
+    const open = (id?: string) => navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
         width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps },
-        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }),
+        ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }),
       },
     });
+    try {
+      this.stream = await open(deviceId);
+    } catch (e) {
+      // 設定裡存的鏡頭已經拔掉或換了一台：改用預設鏡頭
+      const name = (e as { name?: string }).name;
+      if (!deviceId || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) throw e;
+      console.info('[capture] 找不到設定裡的鏡頭，改用預設鏡頭');
+      this.stream = await open();
+    }
     this.captureFps = Math.round(this.stream.getVideoTracks()[0]?.getSettings().frameRate ?? 0);
     console.info(`[capture] 要求 ${width}×${height}@${fps}，實際 ${this.stream.getVideoTracks()[0]?.getSettings().width}×${this.stream.getVideoTracks()[0]?.getSettings().height}@${this.captureFps}`);
     this.video.srcObject = this.stream;
