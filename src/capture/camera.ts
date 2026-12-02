@@ -1,4 +1,5 @@
 // 負責：攝影機——列出裝置、開啟指定解析度與幀率（優先 60 FPS）、切換鏡頭、停止，並回報實際拿到的幀率。
+// 也負責把使用者選的影片檔當成畫面來源（不能用鏡頭的環境、或要看錄好的影片時）；檔案只在本機讀，不上傳、不留存。
 // 不負責：鏡像（只是顯示效果，由 ui/overlay.ts 處理）與任何推論。影像只餵給本機的 <video>，不上傳。
 
 import { CONFIG } from '../config';
@@ -8,6 +9,7 @@ export interface CameraInfo { deviceId: string; label: string }
 export class Camera {
   readonly video: HTMLVideoElement;
   private stream: MediaStream | null = null;
+  private fileUrl: string | null = null;
 
   constructor(video: HTMLVideoElement) { this.video = video; }
 
@@ -49,9 +51,44 @@ export class Camera {
     await this.video.play();
   }
 
+  /** 現在的畫面來源是影片檔，不是鏡頭 */
+  get isFile(): boolean { return this.fileUrl !== null; }
+
+  async startFile(file: Blob): Promise<void> {
+    this.stop();
+    const v = this.video;
+    this.fileUrl = URL.createObjectURL(file);
+    this.captureFps = 0;
+    v.srcObject = null;
+    v.muted = true;
+    v.playsInline = true;
+    v.loop = true;
+    v.src = this.fileUrl;
+    try { await v.play(); }
+    catch (e) {
+      this.stop();
+      console.error('[capture] 影片打不開', e);
+      throw Object.assign(new Error('影片打不開'), { name: 'VideoFileError' });
+    }
+  }
+
+  /** 影片檔：回到開頭並播放（開始計數時不循環，同一次動作才不會重複算） */
+  restartFile(loop: boolean): void {
+    if (!this.isFile) return;
+    this.video.loop = loop;
+    this.video.currentTime = 0;
+    void this.video.play().catch(() => {});
+  }
+
   stop(): void {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    if (this.fileUrl) {
+      this.video.removeAttribute('src');
+      this.video.load();
+      URL.revokeObjectURL(this.fileUrl);
+      this.fileUrl = null;
+    }
   }
 
   get resolution(): string { return `${this.video.videoWidth}×${this.video.videoHeight}`; }

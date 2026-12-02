@@ -87,20 +87,40 @@ export class PoseTracker {
   private second: PoseLandmarker | null = null;
   private maskCanvas: HTMLCanvasElement | null = null;
 
+  /**
+   * 瀏覽器把顯示卡資源收走了（睡眠喚醒、分頁隱藏、顯示卡重設）。
+   * 之後 MediaPipe 不會報錯，只會一直回傳「沒有人」，所以要自己發現並重新載入模型。
+   */
+  contextLost = false;
+  private glCanvases: HTMLCanvasElement[] = [];
+
   async load(variant: ModelVariant, numPoses = this.numPoses): Promise<void> {
+    const canvases: HTMLCanvasElement[] = [];
+    const glCanvas = () => {
+      const c = document.createElement('canvas');
+      // 只理會現在用的模型；舊模型關掉時的事件不算
+      c.addEventListener('webglcontextlost', () => { if (this.glCanvases.includes(c)) this.contextLost = true; });
+      canvases.push(c);
+      return c;
+    };
     const fileset = await FilesetResolver.forVisionTasks(`${BASE}mediapipe/wasm`);
     const make = (delegate: 'GPU' | 'CPU', mode: 'VIDEO' | 'IMAGE' = 'VIDEO', n = numPoses) => PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: `${BASE}models/pose_landmarker_${variant}.task`, delegate },
       runningMode: mode,
       numPoses: n,
+      canvas: glCanvas(),
     });
     let lm: PoseLandmarker;
     try { lm = await make('GPU'); this.delegate = 'GPU'; }
     catch (e) { console.warn('GPU 初始化失敗，改用 CPU', e); lm = await make('CPU'); this.delegate = 'CPU'; }
-    this.landmarker?.close();
-    this.second?.close();
+    this.glCanvases = [];
+    for (const old of [this.landmarker, this.second]) { try { old?.close(); } catch (e) { console.warn('舊模型關閉時出錯，略過', e); } }
+    this.landmarker = null;
+    this.second = null;
     this.second = numPoses > 1 ? await make(this.delegate, 'IMAGE', 1) : null;
     this.landmarker = lm;
+    this.glCanvases = canvases;
+    this.contextLost = false;
     this.variant = variant;
     this.numPoses = numPoses;
     this.lastVideoTime = -1;

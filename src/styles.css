@@ -58,7 +58,7 @@ svg { display: block; }
 .tool:disabled { opacity: .4; cursor: default; background: none; }
 
 /* 延遲／重看按鈕：在畫面右下角（跟畫面有關的操作放在畫面上，平板上也好點） */
-.stage-ctrl { position: absolute; right: 22px; bottom: 52px; display: flex; gap: 8px; }
+.stage-ctrl { position: absolute; z-index: 2; right: 22px; bottom: 52px; display: flex; gap: 8px; }
 .sbtn { display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--scrim); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--text); font-weight: 700; font-size: 16px; box-shadow: 0 8px 24px var(--shadow); }
 .sbtn [data-icon] { width: 20px; height: 20px; }
 .sbtn.toggle[aria-pressed="true"] { color: var(--pass); border-color: color-mix(in srgb, var(--pass) 45%, transparent); }
@@ -126,7 +126,7 @@ svg { display: block; }
 .align-title { font-size: clamp(26px, 2.6vw, 40px); font-weight: 800; }
 .align-status { font-size: clamp(18px, 1.8vw, 26px); margin-top: 6px; font-weight: 700; color: var(--muted); }
 .align-status.ready { color: var(--pass); }
-.align-retry { margin-top: 14px; pointer-events: auto; }
+.align-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; pointer-events: auto; }
 .hold { height: 6px; margin-top: 12px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .hold i { display: block; height: 100%; width: 0; background: var(--pass); transition: width .12s linear; }
 
@@ -292,6 +292,22 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 860px) {
   .layout { flex-direction: column; height: auto; }
   .stage { height: 60vh; }
+  /* 窄畫面（手機直立、內建瀏覽器窗格）：按鈕在上方，計數在左下角，不互相蓋住 */
+  .stage { flex: none; min-height: 420px; }
+  .stage-ctrl { left: 10px; right: 10px; top: 10px; bottom: auto; justify-content: flex-end; }
+  .sbtn { height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+  .hud { left: 10px; bottom: 40px; padding: 10px 14px 12px; min-width: 130px; border-radius: 16px; }
+  .big span { font-size: 56px; }
+  .big small { font-size: 20px; }
+  .hud-sub { font-size: 14px; }
+  .center.top { padding-top: 60px; }
+  .align-card { padding: 14px; gap: 12px; }
+  .align-view { display: none; }
+  .int-card { padding: 18px 20px; max-width: 92%; }
+  .int-title { font-size: 34px; }
+  .align-title { font-size: 20px; }
+  .align-status { font-size: 15px; }
+  .replay-badge { right: 10px; bottom: 44px; }
   .detail { width: auto; margin: 0 12px 12px; }
   .topbar { flex-wrap: wrap; height: auto; padding: 10px; }
   :root { --top: 0px; }

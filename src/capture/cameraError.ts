@@ -8,12 +8,14 @@ export function startHelp(e: unknown): StartHelp {
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return { title: '請允許使用鏡頭', hint: '按網址列旁的鏡頭圖示，選「允許」，再按「再試一次」。沒有圖示時，改用 Chrome 或 Safari 打開這個網址。' };
+      return { title: '請允許使用鏡頭', hint: '按網址列旁的鏡頭圖示，選「允許」，再按「再試一次」。沒有圖示時，改用 Chrome 或 Safari 打開，或按「用影片」選一支錄好的影片。' };
     case 'NotFoundError':
       return { title: '請接上鏡頭', hint: '接好鏡頭後，按「再試一次」。' };
     case 'NotReadableError':
     case 'AbortError':
       return { title: '請關掉其他正在用鏡頭的程式', hint: '例如視訊會議或相機程式，關掉後按「再試一次」。' };
+    case 'VideoFileError':
+      return { title: '請換一支影片', hint: '用 MP4 或 WebM 格式的影片，按「用影片」重選。' };
     case 'CameraUnsupportedError':
       return { title: '請換瀏覽器打開', hint: '用 Chrome、Edge 或 Safari 打開，網址要是 https 或 localhost。' };
     default:

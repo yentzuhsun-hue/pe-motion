@@ -148,6 +148,9 @@ export class App {
   private width: number = CONFIG.perf.defaultWidth;
   private height: number = CONFIG.perf.defaultHeight;
   private busy = false;
+  /** 正在打開畫面來源；主迴圈只啟動一次 */
+  private opening = false;
+  private looping = false;
 
   async init(): Promise<void> {
     applyTheme(this.settings.theme);
@@ -158,31 +161,60 @@ export class App {
     this.selectAction(this.settings.actionId, false);
     this.bindUI();
     this.updatePanel();
-    $('btn-retry').addEventListener('click', () => void this.openCamera());
-    await this.openCamera();
+    const input = $<HTMLInputElement>('video-file');
+    $('btn-retry').addEventListener('click', () => void this.openSource());
+    $('btn-use-file').addEventListener('click', () => input.click());
+    $('btn-source').addEventListener('click', () => { $('btn-source').blur(); input.click(); });
+    $('btn-camera').addEventListener('click', () => { $('btn-camera').blur(); void this.openSource(); });
+    input.addEventListener('change', () => {
+      const f = input.files?.[0];
+      input.value = ''; // 選同一支也會再觸發
+      if (f) void this.openSource(f);
+    });
+    await this.openSource();
   }
 
-  /** 開鏡頭、載入模型；打不開時告訴使用者怎麼做，按「再試一次」會再跑一遍 */
-  private async openCamera(): Promise<void> {
-    $('btn-retry').classList.add('hidden');
+  /** 打開畫面來源（鏡頭，或使用者選的影片檔）、載入模型；打不開時告訴使用者怎麼做 */
+  private async openSource(file?: File): Promise<void> {
+    if (this.opening) return;
+    this.opening = true;
+    this.busy = true;
+    $('align-actions').classList.add('hidden');
+    $('interstitial').classList.add('hidden');
     this.state = 'loading';
+    this.clearReplay();
+    this.pose = null;
+    this.lastSeen = 0;
     try {
-      this.setAlign('開啟鏡頭中…', '', '瀏覽器詢問時，請按「允許」');
-      await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
+      if (file) {
+        this.setAlign('打開影片中…', '', '');
+        await this.camera.startFile(file);
+      } else {
+        this.setAlign('開啟鏡頭中…', '', '瀏覽器詢問時，請按「允許」');
+        await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
+        this.cameras = await this.camera.list();
+      }
       this.frameClock.attach(this.camera.video);
-      this.cameras = await this.camera.list();
       this.setAlign('載入姿態模型中…', '模型存在這台電腦上，不需要網路', '');
-      await this.tracker.load(this.pickModel(), this.action.numPoses ?? 1);
-      this.state = 'align';
+      if (!this.looping) await this.tracker.load(this.pickModel(), this.action.numPoses ?? 1);
+      this.tracker.resetSmoothing();
+      this.metricComp.reset();
+      this.toAlign();
     } catch (e) {
       this.state = 'error';
       const help = startHelp(e);
       this.setAlign(help.title, '', help.hint);
-      $('btn-retry').classList.remove('hidden');
+      $('align-actions').classList.remove('hidden');
       console.error(e);
       return;
+    } finally {
+      this.opening = false;
+      this.busy = false;
+      $('btn-camera').classList.toggle('hidden', !this.camera.isFile);
+      if (this.camera.isFile) this.replayPlayer.delayOn = false; // 延遲畫面是給現場的學生看自己，影片用不到
+      this.syncReplayButtons();
     }
-    requestAnimationFrame((t) => this.loop(t));
+    if (!this.looping) { this.looping = true; requestAnimationFrame((t) => this.loop(t)); }
   }
 
   private pickModel(): ModelVariant {
@@ -296,14 +328,17 @@ export class App {
     this.calibStatus = null;
     this.engine.reset();
     this.coach.reset();
+    this.camera.restartFile(true);
   }
 
   private start(): void {
+    if (this.fileEnded()) { this.resetSet(); return; }
     if (this.state === 'align') {
       if (!this.canStart(performance.now())) { this.flashAlign(); return; }
       this.report.classHeightCm = this.settings.classHeightCm;
       if (!this.record && !this.demo) this.record = this.report.begin(this.studentLabel(), this.action, this.who());
       this.engine.reset();
+      if (this.camera.isFile) { this.camera.restartFile(false); this.report.noteVideoFile(); }
       this.state = 'running';
       if (this.action.needs?.startSignal) this.beginStart();
       else this.speaker.say('開始', true);
@@ -330,6 +365,7 @@ export class App {
   private canStart(now: number): boolean {
     if (this.alignReady) return true;
     if (this.action.needs?.calibration) return false;
+    if (this.camera.isFile) return true; // 影片裡的人不會聽指示站好：用不到身高校正的動作直接開始
     return this.alignOkSince !== null && now - this.alignOkSince >= CONFIG.pose.alignHoldMs;
   }
 
@@ -338,9 +374,23 @@ export class App {
     this.starter.begin(this.frameClock.timeOf(this.camera.video) ?? performance.now());
   }
 
+  /** 影片檔已經播到底（循環播放時不會發生） */
+  private fileEnded(): boolean { return this.camera.isFile && this.camera.video.ended && this.state === 'paused'; }
+
+  /** 影片檔的播放跟著流程走：暫停、休息、完成時停住；計數中播到底就停下來 */
+  private syncFile(): void {
+    if (!this.camera.isFile) return;
+    const v = this.camera.video;
+    if (this.state === 'running' && v.ended) { this.state = 'paused'; this.updatePanel(); }
+    const play = this.state === 'align' || this.state === 'running';
+    if (play && v.paused && !v.ended) void v.play().catch(() => {});
+    else if (!play && !v.paused) v.pause();
+  }
+
   private resetSet(): void {
     this.engine.reset();
     this.coach.reset();
+    if (this.state === 'running' || this.state === 'paused') this.camera.restartFile(false);
     if (this.state === 'running' || this.state === 'paused') this.state = 'running';
   }
 
@@ -408,7 +458,9 @@ export class App {
 
   private loop(now: number): void {
     requestAnimationFrame((t) => this.loop(t));
-    if (this.busy) return;
+    if (this.busy || this.state === 'error' || this.state === 'loading') return;
+    if (this.tracker.contextLost) { void this.recoverModel(now); return; }
+    this.syncFile();
     const video = this.camera.video;
     let fresh = false;
 
@@ -448,7 +500,7 @@ export class App {
       arcs,
       others,
       ball: this.ballDet ? this.ballTrack.at(this.frameClock.timeOf(video) ?? now) : null,
-      mirror: this.settings.mirror,
+      mirror: this.settings.mirror && !this.camera.isFile,
       skeletonOnly: this.settings.skeletonOnly,
       minVisibility: this.settings.minVisibility,
       highlight: this.lastCoach.highlight,
@@ -506,7 +558,7 @@ export class App {
     if (arcs.length) this.noteArcs();
     this.overlay.draw(shown.pose, {
       arcs,
-      mirror: this.settings.mirror,
+      mirror: this.settings.mirror && !this.camera.isFile,
       skeletonOnly: this.settings.skeletonOnly,
       minVisibility: this.settings.minVisibility,
       highlight: clip ? clip.highlight : shown.highlight,
@@ -600,6 +652,7 @@ export class App {
   }
 
   private toggleDelay(): void {
+    if (this.camera.isFile) return;
     if (!this.settings.replay) return;
     this.replayPlayer.delayOn = !this.replayPlayer.delayOn;
     this.syncReplayButtons();
@@ -607,7 +660,7 @@ export class App {
 
   private syncReplayButtons(): void {
     const on = this.settings.replay;
-    $('btn-delay').classList.toggle('hidden', !on);
+    $('btn-delay').classList.toggle('hidden', !on || this.camera.isFile);
     $('btn-replay').classList.toggle('hidden', !on);
     $('btn-delay').setAttribute('aria-pressed', String(on && this.replayPlayer.delayOn));
     $<HTMLButtonElement>('btn-replay').disabled = !this.lastClip;
@@ -749,6 +802,22 @@ export class App {
     el.classList.toggle('warn', fps < P.degradeBelowFps || this.degradeLevel > 0);
   }
 
+  private lastRecoverAt = -Infinity;
+  /** 顯示卡資源被瀏覽器收走：重新載入模型；失敗就每 2 秒再試一次 */
+  private async recoverModel(now: number): Promise<void> {
+    if (now - this.lastRecoverAt < 2000) return;
+    this.lastRecoverAt = now;
+    this.busy = true;
+    if (this.camera.isFile) this.camera.video.pause(); // 影片等模型回來再繼續，不漏掉中間的動作
+    try {
+      await this.tracker.load(this.tracker.variant);
+      if (this.ballDet) { try { this.ballDet.close(); } catch { /* 已經失效 */ } this.ballDet = null; await this.ensureBall(); }
+      this.metricComp.reset();
+      log.info('顯示卡資源被收走，已重新載入模型', { 花費毫秒: Math.round(performance.now() - now) });
+    } catch (e) { console.error('重新載入模型失敗，稍後再試', e); }
+    finally { this.busy = false; this.frameTimes = []; this.warmup = 15; this.inferMs = 0; this.lastSeen = performance.now(); }
+  }
+
   private async degrade(now: number): Promise<void> {
     this.lastDegradeAt = now;
     this.lowFpsSince = null;
@@ -759,8 +828,8 @@ export class App {
       else if (this.degradeLevel <= 2) {
         this.degradeLevel = 2;
         this.width = CONFIG.perf.lowResWidth; this.height = CONFIG.perf.lowResHeight;
-        await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
-      this.frameClock.attach(this.camera.video);
+        if (!this.camera.isFile) await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
+        this.frameClock.attach(this.camera.video);
       }
       console.info('效能降級至第', this.degradeLevel, '級');
     } finally {
@@ -819,6 +888,7 @@ export class App {
   private renderAlign(missing: string[]): void {
     const a = this.action;
     const title = `${VIEW_LABEL[a.view]}站，全身入鏡`;
+    if (this.camera.isFile && !a.needs?.calibration) return this.setAlign('影片準備好了', '', '按空白鍵，從開頭開始數', 'ready', 1);
     if (this.lost) return this.setAlign(title, a.viewHint, '請走進框裡', '');
     if (missing.length) {
       const parts = [...new Set(missing.map(pointLabel))].join('、');
@@ -909,6 +979,7 @@ export class App {
 
     // 暫停 / 組間休息 / 完成
     if (this.replayPlayer.playingClip) $('interstitial').classList.add('hidden');
+    else if (this.fileEnded()) this.showInterstitial('影片播完了', `${reps} ${a.unit}`, '', '按 <kbd>空白</kbd> 從頭再看一次');
     else if (st === 'paused') this.showInterstitial('暫停', '暫停中', '', '按 <kbd>空白</kbd> 繼續');
     else if (st === 'rest') this.showInterstitial(`第 ${this.setNo} 組完成`, '休息一下', this.restMessage, `準備好按 <kbd>空白</kbd> 開始第 ${this.setNo + 1} 組`, r?.set);
     else if (st === 'done') this.showInterstitial('全部完成', '辛苦了！', this.restMessage, '按 <kbd>N</kbd> 換下一位', r?.set);

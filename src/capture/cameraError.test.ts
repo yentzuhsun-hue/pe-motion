@@ -11,6 +11,7 @@ describe('鏡頭打不開的說明', () => {
     expect(startHelp(err('NotFoundError')).title).toBe('請接上鏡頭');
     expect(startHelp(err('NotReadableError')).title).toContain('其他正在用鏡頭的程式');
     expect(startHelp(err('CameraUnsupportedError')).title).toBe('請換瀏覽器打開');
+    expect(startHelp(err('VideoFileError')).title).toBe('請換一支影片');
   });
 
   it('不認得的錯誤也有做法，而且不出現錯誤原文', () => {

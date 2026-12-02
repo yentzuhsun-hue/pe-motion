@@ -136,6 +136,11 @@ export class SessionReport {
   /** 喇叭延遲自我檢查的補償（毫秒）；null = 沒檢查過 */
   audioExtraMs: number | null = null;
   addNote(n: string): void { this.extraNotes.push(n); }
+  /** 用錄好的影片分析過：附註寫一次 */
+  noteVideoFile(): void {
+    const n = '有使用錄好的影片分析，不是現場鏡頭；影片的拍攝角度和幀率會影響結果，請以老師觀察為準。';
+    if (!this.extraNotes.includes(n)) this.extraNotes.push(n);
+  }
   /** 畫過骨架上的角度扇形：附註寫一次度數怎麼來、誤差多大 */
   noteAngleArcs(): void {
     const n = '骨架上的角度扇形：度數是系統由 3D 關鍵點推估的角度，扇形和那條線依這個度數畫；斜角拍攝時可能和影像上看到的骨頭差幾度，請以老師觀察為準。';
