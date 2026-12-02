@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant-TW" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 隱私：只允許連回本機伺服器。MediaPipe 內建會把使用統計送到 Google，這裡直接擋掉，確保任何資料都不離開裝置。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:" />
+  <title>PE MOTION</title>
+  <script type="module" crossorigin src="./assets/index-xdCBsAXY.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CdhIx-M5.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="mark" data-icon="logo"></span><span class="word">PE MOTION</span></div>
+
+    <button id="btn-action" class="chip action-chip" title="選動作（A）">
+      <span class="sport" id="action-icon"></span>
+      <b id="action-name">深蹲</b>
+      <span class="chev" data-icon="chevron"></span>
+    </button>
+
+    <div class="chip student">
+      <select id="klass" aria-label="班級"></select>
+      <select id="seat" class="hidden" aria-label="座號（N 下一位）"></select>
+      <input id="student" aria-label="座號或暱稱" placeholder="座號" />
+      <div id="hand" class="seg sm hidden" role="radiogroup" aria-label="慣用手（H）">
+        <button data-hand="right" role="radio">右手</button><button data-hand="left" role="radio">左手</button>
+      </div>
+    </div>
+
+    <p class="privacy"><span data-icon="lock"></span>畫面只在這台裝置處理，不上傳、不存影片、不辨識身分。結果僅供學習參考。</p>
+
+    <nav class="tools">
+      <button id="btn-skeleton" class="tool toggle" title="遮住影像，只畫骨架"><span data-icon="skeleton"></span><span class="lbl">只看骨架</span></button>
+      <button id="btn-report" class="tool" title="課後報告"><span data-icon="report"></span><span class="lbl">看報告</span></button>
+      <button id="btn-settings" class="tool icon" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
+      <button id="btn-help" class="tool icon" title="說明" aria-label="說明"><span data-icon="help"></span></button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="canvas"></canvas>
+
+      <!-- 一句提示 -->
+      <div id="cue" class="cue hidden"><span class="cue-icon"></span><span class="cue-text"></span></div>
+
+      <!-- 延遲畫面／重看：右下角標示現在看的是幾秒前 -->
+      <div class="stage-ctrl">
+        <button id="btn-delay" class="sbtn toggle" title="延遲畫面（V）：看幾秒前的自己"><span data-icon="delay"></span>延遲</button>
+        <button id="btn-replay" class="sbtn" title="慢動作重看上一次（P）" disabled><span data-icon="replay"></span>重看</button>
+      </div>
+      <div id="replay-badge" class="replay-badge hidden"><span class="rec"></span><span id="replay-text"></span><i id="replay-progress"></i></div>
+
+      <!-- 一個大數字 -->
+      <div class="hud">
+        <div class="big"><span id="reps">0</span><small id="reps-target">/10</small></div>
+        <div class="hud-sub"><span id="sets-label">第 1 組</span><span id="set-dots" class="dots"></span></div>
+        <div class="hud-bar"><i id="reps-bar"></i></div>
+      </div>
+
+      <div id="align" class="center top">
+        <div class="card align-card">
+          <div id="align-view" class="align-view"></div>
+          <div>
+            <div id="align-title" class="align-title">準備中</div>
+            <div id="align-status" class="align-status"></div>
+            <div class="hold"><i id="align-progress"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="interstitial" class="center scrim hidden">
+        <div class="card int-card">
+          <div id="int-eyebrow" class="eyebrow"></div>
+          <div id="int-title" class="int-title"></div>
+          <div id="int-score" class="int-score hidden">
+            <button id="int-score-btn" class="score-num" aria-expanded="false" title="看扣分（S）"><b id="int-score-val"></b><span>分</span><span class="more">看扣分</span></button>
+            <div id="int-score-items" class="hidden"></div>
+          </div>
+          <div id="int-msg" class="int-msg"></div>
+          <div id="int-key" class="int-key"></div>
+        </div>
+      </div>
+
+      <div id="lost" class="center hidden"><div class="card lost"><span data-icon="user"></span>請回到畫面中</div></div>
+      <div id="fps" class="fps"></div>
+    </section>
+
+    <!-- 老師用細節（預設收起，按 D 或在說明裡打開） -->
+    <aside id="detail" class="detail hidden" aria-label="細節">
+      <section><h4>階段</h4><div id="phases" class="stepper"></div></section>
+      <section><h4>數值</h4><div id="gauges" class="gauges"></div></section>
+      <section><h4>檢查</h4><ul id="checks" class="checks"></ul></section>
+      <section><h4>分數</h4><div id="score" class="score"></div></section>
+    </aside>
+  </main>
+
+  <dialog id="picker-dialog" class="picker"></dialog>
+  <dialog id="settings-dialog"></dialog>
+  <dialog id="report-dialog"></dialog>
+  <dialog id="help-dialog" class="help"></dialog>
+  <dialog id="demo-dialog"></dialog>
+
+</body>
+</html>
