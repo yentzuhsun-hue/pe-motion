@@ -1,6 +1,6 @@
 # PE MOTION 第二階段修正紀錄（v0.2.0）
 
-- 修正前：`a1a8017`（v0.1）。修正後：v0.2.0，建置日期與提交編號在網頁右上角「?」最下面，課後報告附註也會寫。
+- 修正前：`a1a8017`（v0.1）。修正後：**v0.2.0，2026-12-03 13:21 建置，提交 `a67a0a4`**。網頁右上角「?」最下面和課後報告附註也會寫。
 - 範圍：P0 的 4 項、P1 的 6 項。沒有新增運動項目。P2 沒有做。
 - 測試電腦只有一台：MacBook Air（Intel i5-1030NG7、內建顯示），macOS 15，Chrome。
 
@@ -143,12 +143,35 @@
 9. **Safari 的下拉選單只有 23 px 高**（不理會 CSS 高度）。改成自己畫外觀，和 Chrome 一樣 44 px。
 10. **設定裡 8 個數字欄位沒有無障礙名稱**，已補上。
 11. **同一個動作換一台電腦，判定會不同**：系統原本依 CPU 核心數自動選 lite 或 full 姿態模型，兩個模型量到的角度差很多（第 5 節）。現在自動模式一律用 lite；模型也算進規則指紋；深蹲的「左右不對稱」因為兩個模型就差 15 度，門檻由 25 放寬到 35 度、降為「細節」，不影響是否達成（深蹲規則版本 2.0.1）。
+12. **逐張看截圖才發現的**：橫式畫面的站位提示蓋住學生的頭；手機上動作選單的標籤被擠成一個字一行；慣用手兩顆按鈕一高一低；報告往右捲時看不到是誰。都已修。
 
 ---
 
 ## 3. 修正前後截圖
 
-@@SHOTS@@
+畫面裡的人來自公開影片（[CDC 半蹲示範](dev/videos/SOURCES.md)、[壺鈴深蹲](dev/videos/SOURCES.md)），不是學生。「修正前」是 v0.1 在同一台電腦、同樣尺寸拍的。
+
+**手機直式**：舊版沒有任何開始按鈕，計次面板蓋在影像上。
+
+![手機直式，修正前後](docs/audit/compare-phone.jpg)
+
+**手機橫式**：舊版計次面板掉出畫面外，看不到次數。
+
+![手機橫式，修正前後](docs/audit/compare-landscape.jpg)
+
+**平板**：舊版直式下半部空白，提示卡蓋住學生的頭。
+
+![平板，修正前後](docs/audit/compare-tablet.jpg)
+
+**電腦**
+
+![電腦，修正前後](docs/audit/compare-desktop.jpg)
+
+新增的畫面：
+
+| 動作比較 | 教師分析 | 戶外高對比 |
+| --- | --- | --- |
+| ![比較](docs/audit/after/compare-1180x820.jpg) | ![教師](docs/audit/after/teacher-clip-1180x820.jpg) | ![戶外](docs/audit/after/outdoor-390x844.jpg) |
 
 全部截圖（12 種尺寸 × 10 個畫面）：[docs/audit/after/](docs/audit/after/)。修正前：[docs/audit/before/](docs/audit/before/)。
 
@@ -161,11 +184,11 @@
 | 項目 | 指令 | 結果 |
 | --- | --- | --- |
 | 型別檢查 | `npm run typecheck` | 通過 |
-| 單元測試 | `npm test` | @@UNIT@@ |
+| 單元測試 | `npm test` | 417 個全部通過 |
 | 正式版建置 | `npm run build` | 通過，13 個檔案、48.1 MB |
-| 瀏覽器測試（Chrome） | `npx playwright test --project=chrome` | @@CHROME@@ |
-| 瀏覽器測試（WebKit） | `npx playwright test --project=webkit` | @@WEBKIT@@ |
-| 正式網站 | `E2E_URL=… npx playwright test` | @@LIVE@@ |
+| 瀏覽器測試（Chrome） | `npx playwright test --project=chrome` | 28 項全部通過，其中 1 項重試一次才過（顯示卡被收走，見 4.4） |
+| 瀏覽器測試（WebKit） | `npx playwright test --project=webkit` | 24 項通過，4 項略過（手機轉向、顯示卡封鎖、鏡頭凍住在 Playwright 的 WebKit 無法模擬；離線改在正式網站測） |
+| 正式網站（部署後） | `E2E_URL=https://yentzuhsun-hue.github.io/pe-motion/ npx playwright test …` | 14 個檔案與測過的建置逐一比對相同。Chrome 16 項（流程、分析、離線）與 WebKit 離線 1 項全部通過 |
 
 單元測試裡，真人影片的部分是把公開影片的關鍵點重跑整條規則管線（`src/rules/realVideo.test.ts`），不是模擬數據。合成骨架只用來測邏輯，沒有拿來證明準確度。
 
@@ -204,11 +227,12 @@
 把同一段關鍵點抽成約 30、15、10 FPS 重跑：
 
 - 深蹲、伏地挺身：次數相同。例外：側面的壺鈴深蹲在 10 FPS 多算 1 次（6 次，人工 5 次）。
+- **電腦很忙、分析速度掉到每秒 1–5 張時，連深蹲也可能漏**：WebKit 測試有 2 次在同時跑其他重工作時，2 下只數到 1 下；單獨跑 11 次都數到 2 下。
 - **快的動作在 15 FPS 以下會漏**：投球 2 → 1、低手發球 1 → 0。所以投球、發球、羽球頭頂擊球要求 20 FPS，起跳類和起跑要求 15 FPS，其他 10 FPS。達不到時學生畫面顯示「這台裝置太慢，快的動作可能會漏掉」，並寫進報告。
 
 ### 4.4 效能實測
 
-MacBook Air（Intel i5-1030NG7，內建顯示）、Chrome、1280×720@30 的真人影片經由假攝影機走真的 `getUserMedia`。原始紀錄在 [docs/audit/perf/](docs/audit/perf/)，腳本是 `e2e/perf.mjs`。
+MacBook Air（Intel i5-1030NG7，內建顯示）、Chrome、1280×720@30 的真人影片經由假攝影機走真的 `getUserMedia`。原始紀錄在 [docs/audit/perf/](docs/audit/perf/)，腳本是 `e2e/perf.mjs`。量測用的是 12 月 2 日的建置；之後到部署之間只改了版面、無障礙名稱與自動選模型的規則（這台電腦本來就用 lite），沒有重量一次。
 
 **球體模型搬到背景執行緒前後**（選「運球」，各量 20 秒，同一台、同一時段）：
 
@@ -236,6 +260,8 @@ MacBook Air（Intel i5-1030NG7，內建顯示）、Chrome、1280×720@30 的真�
 - **量測前有 3 次一啟動顯示卡就被 Chrome 收走，重開瀏覽器才開始量**。同樣的啟動另外試了 35 次，發生 3 次，舊版也會；其中有視窗的 Chrome 只試 5 次，沒有發生。看起來是這台 Intel Mac 的顯示驅動問題，但沒有證實。發生時系統會等約 2 分鐘自己恢復，或按瀏覽器的重新整理。
 
 **有球的動作**：姿態 18 FPS、球體每秒 2–3 次（一次約 0.3 秒）、延遲約 58 毫秒，降到第 3 級。只量了對位階段。
+
+**WebKit（和 Safari 同一類引擎）**：同一台電腦、同一段影片，姿態只有約 14 FPS，Chrome 約 24–29 FPS。所以在類似的電腦上用 Safari，投球、發球這類動作會出現「這台裝置太慢」。真的 Safari 會不會比較快還沒測。
 
 **模擬慢的電腦（CPU 放慢 6 倍）**：
 
