@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.1",
   "id": "squat",
   "name": "深蹲",
   "category": "體能",
@@ -16,49 +17,54 @@
     "knee": {"fn": "angle", "points": ["best_hip", "best_knee", "best_ankle"]},
     "knee_diff": {"fn": "absDiff", "of": ["knee_l", "knee_r"]},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
-    "knee_width": {"fn": "ratio", "points": ["left_knee", "right_knee", "left_ankle", "right_ankle"]}
+    "knee_width": {"fn": "ratio", "points": ["left_knee", "right_knee", "left_ankle", "right_ankle"]},
+    "knee_both": {"fn": "max", "of": ["knee_l", "knee_r"]},
+    "stance_h": {"fn": "stanceHeight"},
+    "hip_x_img": {"fn": "imgX", "point": "mid_hip"},
+    "torso_img": {"fn": "torsoLen"},
+    "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]}
   },
-  "features": {
-    "depth": {"fn": "min", "metric": "knee", "window": "rep"},
-    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"}
-  },
-  "display": [["knee", "膝角", "°"], ["trunk", "軀幹前傾", "°"], ["knee_width", "膝距/踝距", "", 0, 1.5]],
   "phases": [
-    {
-      "id": "standing",
-      "label": "站立",
-      "transitions": [{"to": "descending", "metric": "knee", "op": "<", "value": 140}]
-    },
+    {"id": "standing", "label": "站立", "transitions": [{"to": "descending", "metric": "knee", "op": "<", "value": 140}]},
     {
       "id": "descending",
       "label": "下蹲中",
-      "transitions": [
-        {"to": "bottom", "metric": "knee", "op": "<", "value": 115},
-        {"to": "standing", "metric": "knee", "op": ">", "value": 150}
-      ]
+      "transitions": [{"to": "bottom", "metric": "knee", "op": "<", "value": 115}, {"to": "standing", "metric": "knee", "op": ">", "value": 150}]
     },
-    {
-      "id": "bottom",
-      "label": "最低點",
-      "transitions": [{"to": "ascending", "metric": "knee", "op": ">", "value": 125}]
-    },
+    {"id": "bottom", "label": "最低點", "transitions": [{"to": "ascending", "metric": "knee", "op": ">", "value": 125}]},
     {
       "id": "ascending",
       "label": "站起中",
-      "transitions": [
-        {"to": "standing", "metric": "knee", "op": ">", "value": 140},
-        {"to": "bottom", "metric": "knee", "op": "<", "value": 115}
-      ]
+      "transitions": [{"to": "standing", "metric": "knee", "op": ">", "value": 140}, {"to": "bottom", "metric": "knee", "op": "<", "value": 115}]
     }
   ],
   "repRule": {
     "type": "cycle",
     "metric": "knee",
     "startBelow": 140,
-    "enterBelow": 115,
-    "exitAbove": 155,
-    "requires": [{"feature": "trunk_max", "range": [null, 60]}]
+    "enterBelow": 130,
+    "exitAbove": 148,
+    "requires": [
+      {"feature": "stance_min", "range": [null, 0.9]},
+      {"feature": "both_min", "range": [null, 145]},
+      {"feature": "trunk_max", "range": [null, 75]},
+      {"feature": "travel", "range": [null, 0.6]},
+      {"feature": "feet_move", "range": [null, 0.26]},
+      {"feature": "rep_time", "range": [0.5, null]}
+    ]
   },
+  "features": {
+    "depth": {"fn": "min", "metric": "knee", "window": "rep"},
+    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
+    "both_min": {"fn": "min", "metric": "knee_both", "window": "rep"},
+    "stance_min": {"fn": "min", "metric": "stance_h", "window": "rep"},
+    "hip_move": {"fn": "range", "metric": "hip_x_img", "window": "rep"},
+    "torso_mean": {"fn": "mean", "metric": "torso_img", "window": "rep"},
+    "travel": {"fn": "ratio", "a": "hip_move", "b": "torso_mean"},
+    "feet_move": {"fn": "range", "metric": "feet_gap", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["knee", "膝角", "°"], ["trunk", "軀幹前傾", "°"], ["knee_width", "膝距/踝距", "", 0, 1.5]],
   "checks": [
     {
       "id": "knee_valgus",
@@ -101,14 +107,47 @@
       "label": "左右不對稱",
       "metric": "knee_diff",
       "phases": ["bottom", "ascending"],
-      "range": [null, 25],
+      "range": [null, 35],
       "slack": 5,
       "minConfidence": 0.8,
       "cue": "兩腳平均出力，身體不要歪一邊",
       "praise": "兩腳平均出力了，很好！",
-      "severity": "form",
+      "severity": "polish",
       "parts": ["left_knee", "right_knee"]
     }
   ],
-  "reportFields": [{"feature": "depth", "label": "最低膝角", "unit": "°", "digits": 0}]
+  "reportFields": [{"feature": "depth", "label": "最低膝角", "unit": "°", "digits": 0}],
+  "science": {
+    "teaching": ["雙腳與肩同寬，膝蓋朝腳尖方向", "臀部往後往下坐，軀幹保持挺直", "蹲到大腿接近水平再站起（依個人活動度，不勉強）"],
+    "measures": ["膝角（髖—膝—踝，3D 推估）：下蹲深度", "軀幹與垂直線的夾角", "兩膝水平距離 ÷ 兩踝水平距離：膝蓋對齊的外觀", "左右膝角差", "是不是深蹲：髖部高度 ÷ 腿長變小、兩膝都彎、腳沒有移動"],
+    "thresholds": [
+      {"check": "depth", "basis": "teaching", "note": "「大腿接近水平」大約是膝角 90–100 度，用 100 度。文獻把深度列為深蹲評估項目，但沒有給適用國中小學生的單一角度。"},
+      {"check": "trunk_lean", "basis": "teaching", "note": "評估工具看的是軀幹和小腿是否大致平行，不是固定角度；50 度是方便教學的初值。身材比例會影響，不適合拿來比較學生。"},
+      {"check": "knee_valgus", "basis": "teaching", "note": "0.8 是提醒用的初值。這是膝蓋對齊的「外觀」，不是膝關節受力，也不能用來預測受傷。"},
+      {"check": "asymmetry", "basis": "teaching", "note": "同一段左右對稱的深蹲，兩個姿態模型量到的左右差是 12–19 度和 27 度，所以 35 度以內都不提醒；列為「細節」，不影響是否達成。"}
+    ],
+    "sources": [
+      {
+        "title": "Myer 等（2014）The back squat: A proposed assessment of functional deficits，Strength Cond J 36(6)",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933"
+      },
+      {"title": "Straub & Powers（2022）：平面影像的膝蓋投影角與 3D 外翻一致性差，只能解釋膝關節力矩變異的約 12–25%", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9159712"},
+      {"title": "落地動作的膝踝距離比（KASR）與 3D 測量比較", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4890697"},
+      {
+        "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
+        "url": "https://preprints.jmir.org/preprint/102399"
+      }
+    ],
+    "limits": [
+      "關節角度由單一鏡頭推估，研究中平均誤差約 7 度、彎曲角度容易低估；同一段影片換另一個姿態模型，膝角就差 3–17 度；角度在門檻附近 ±10 度內的結果請以老師觀察為準。半蹲示範影片裡，大腿看起來離水平還有一段，系統量到的膝角是 86–95 度而判為達到深度，所以「深度已達成」可能偏寬。",
+      "膝距比不代表膝關節受力或受傷風險：平面影像和 3D 測量的一致性差，研究中只能解釋一到兩成多的力矩變異。",
+      "側面拍只看得清楚一條腿，膝蓋對齊和左右差都看不到，結果會是「無法判定」。要斜 45 度。",
+      "跨步、甩壺鈴等雙膝微彎的動作偶爾會被當成淺蹲（核對影片 23 次有效裡有 1 次）。"
+    ],
+    "novice": "可以。活動度不足的學生先看膝蓋方向和軀幹，深度門檻可在「教學目標」調高。有膝、髖、腰不適的學生不要照系統提示勉強蹲低。",
+    "validation": {
+      "level": "videos",
+      "note": "6 支公開的成人影片（各取前 45 秒），人工數 22 次，系統有效辨識 23 次：22 次都有數到，另外多算 1 次（甩壺鈴）。這些影片也用來調辨識條件，不是獨立的測試。沒有國中小學生影片；動作品質的判定沒有和專家或動作捕捉比對。"
+    }
+  }
 }

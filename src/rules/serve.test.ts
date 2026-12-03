@@ -168,8 +168,8 @@ describe('低手發球', () => {
     // 手腕、手肘的位置可信度很低，只剩前後腳看得清楚（而且沒做到）
     const low = { front_w: 0.1, dom_up: 0.1, elbow: 0.1, elbow_up: 0.1 };
     underSeries({ ...UNDER_GOOD, stance: 0 }).forEach((v, i) => ev.push(...eng.update(1000 + i * DT, v, [], { ...low, stance: 0.9 }).events));
-    const rep = ev.find((e) => e.type === 'rep');
-    expect(rep && rep.type === 'rep' && rep.score.score).toBeNull();
+    const e = ev.find((x) => x.type === 'rep' || x.type === 'partial');
+    expect(e).toMatchObject({ kind: 'unconfirmed', verdict: 'undetermined', reason: 'evidence' });
     expect(ev.filter((e) => e.type === 'violation')).toHaveLength(0);
   });
 

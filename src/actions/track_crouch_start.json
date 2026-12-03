@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "track_crouch_start",
   "name": "蹲踞式起跑",
   "category": "田徑",
@@ -9,7 +10,7 @@
   "viewHint": "側面對著鏡頭，起跑線在畫面一側，出發後前三步都要在畫面內",
   "unit": "次",
   "defaults": {"sets": 1, "reps": 3},
-  "needs": {"calibration": true, "startSignal": true},
+  "needs": {"calibration": true, "startSignal": true, "minFps": 15},
   "landmarksRequired": ["best_hip", "best_shoulder", "left_foot_index", "right_foot_index"],
   "metrics": {
     "foot_l": {"fn": "elev", "point": "left_foot_index"},
@@ -38,6 +39,7 @@
     "hand_l_off": {"detector": "rise", "metric": "hand_l", "after": "signal", "delta": 0.03, "within": 1500},
     "hand_r_off": {"detector": "rise", "metric": "hand_r", "after": "signal", "delta": 0.03, "within": 1500}
   },
+  "eventLabels": {"set": "預備", "signal": "嗶聲", "move": "身體開始動", "foot_off": "腳離地"},
   "trigger": {"start": "signal", "end": "done", "endPlusMs": 0, "preRollMs": 6000, "cooldownMs": 500, "maxMs": 3000},
   "features": {
     "reaction": {"fn": "timeBetween", "from": "signal", "to": "foot_off"},
@@ -57,7 +59,6 @@
     "x1": {"fn": "valueAt", "metric": "hip_x", "at": "foot_off+400ms"},
     "first_step": {"fn": "diff", "a": "x1", "b": "x0", "abs": true}
   },
-  "announce": {"feature": "reaction", "label": "反應", "unit": "秒", "digits": 2},
   "display": [["front_knee", "前腳膝角", "°"], ["rear_knee", "後腳膝角", "°"], ["trunk", "軀幹傾斜", "°"]],
   "checks": [
     {
@@ -160,6 +161,7 @@
       "parts": ["left_ankle", "right_ankle"]
     }
   ],
+  "announce": {"feature": "reaction", "label": "反應", "unit": "秒", "digits": 2},
   "reportFields": [
     {"feature": "reaction", "label": "反應時間", "unit": "秒", "digits": 3},
     {"feature": "first_move", "label": "第一個動作", "unit": "秒", "digits": 3},

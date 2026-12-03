@@ -124,9 +124,20 @@ describe('過肩投球', () => {
     expect(r).toHaveLength(0);
   });
 
-  it('身體完全沒前壓（揮臂後上身仍直立）：不算一球', () => {
+  it('身體完全沒前壓（揮臂後上身仍直立）：其他投球特徵都在，仍然是一次投球', () => {
     const r = run(series(with_({ trunk: [[0, 4], [2600, 12]] })));
-    expect(r).toHaveLength(0);
+    expect(r).toHaveLength(1);
+    expect(r[0].evidence).toMatchObject({ known: 5, met: 4 });
+  });
+
+  it('只是把手舉起來很快放下（沒後拉、沒跨步、沒抬腿、沒前壓、手肘沒抬）：無法確認是投球，列為無法判定', () => {
+    const eng = createEngine(PITCH, { tolerance: 'normal', hand: 'right' });
+    const ev: EngineEvent[] = [];
+    const frames = series(with_({ front: [[0, 0.1], [1500, 0.3], [2600, 0.1]], stride: [[0, 0.05]], knee_up: [[0, -0.42]], trunk: [[0, 4]], elbow_up: [[0, -0.3], [1380, -0.1], [1700, -0.3]] }));
+    let last;
+    frames.forEach((v, i) => { last = eng.update(1000 + i * DT, v); ev.push(...last.events); });
+    expect(last!.counts).toEqual({ attempts: 1, recognized: 0, achieved: 0, improve: 0, undetermined: 1 });
+    expect(ev.some((e) => e.type === 'violation')).toBe(false);
   });
 
   it('手舉高再放下（2.5 秒放下，不是投球）：不算', () => {

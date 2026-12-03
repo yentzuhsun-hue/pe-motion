@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "volleyball_set",
   "name": "上手傳球",
   "category": "排球",
@@ -9,7 +10,7 @@
   "viewHint": "正面對著鏡頭，雙手舉在額頭前上方，全身入鏡",
   "guide": "tall",
   "unit": "下",
-  "defaults": { "sets": 3, "reps": 10 },
+  "defaults": {"sets": 3, "reps": 10},
   "landmarksRequired": [
     "nose",
     "left_shoulder",
@@ -26,50 +27,45 @@
     "right_ankle"
   ],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
-    "lw_h": { "fn": "height", "points": ["left_wrist", "nose"] },
-    "rw_h": { "fn": "height", "points": ["right_wrist", "nose"] },
-    "hands_h": { "fn": "min", "of": ["lw_h", "rw_h"] },
-    "hand_level": { "fn": "absDiff", "of": ["lw_h", "rw_h"] },
-    "elbow_l": { "fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"] },
-    "elbow_r": { "fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"] },
-    "elbow": { "fn": "min", "of": ["elbow_l", "elbow_r"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "lw_h": {"fn": "height", "points": ["left_wrist", "nose"]},
+    "rw_h": {"fn": "height", "points": ["right_wrist", "nose"]},
+    "hands_h": {"fn": "min", "of": ["lw_h", "rw_h"]},
+    "hand_level": {"fn": "absDiff", "of": ["lw_h", "rw_h"]},
+    "elbow_l": {"fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"]},
+    "elbow_r": {"fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"]},
+    "elbow": {"fn": "min", "of": ["elbow_l", "elbow_r"]},
+    "hands_d": {"fn": "distance", "points": ["left_wrist", "right_wrist"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]}
   },
-  "features": {
-    "elbow_max": { "fn": "max", "metric": "elbow", "window": "rep" },
-    "knee_min": { "fn": "min", "metric": "knee", "window": "rep" }
-  },
-  "display": [["hands_h", "雙手高於鼻子", "m", -0.8, 0.6], ["elbow", "手肘角", "°"], ["knee", "膝角", "°"]],
   "phases": [
-    {
-      "id": "ready",
-      "label": "準備",
-      "transitions": [{ "to": "setpoint", "metric": "hands_h", "op": ">", "value": 0 }]
-    },
+    {"id": "ready", "label": "準備", "transitions": [{"to": "setpoint", "metric": "hands_h", "op": ">", "value": 0}]},
     {
       "id": "setpoint",
-      "label": "接球點",
-      "transitions": [
-        { "to": "push", "metric": "hands_h", "op": ">", "value": 0.22 },
-        { "to": "ready", "metric": "hands_h", "op": "<", "value": -0.3 }
-      ]
+      "label": "額前彎肘",
+      "transitions": [{"to": "push", "metric": "hands_h", "op": ">", "value": 0.22}, {"to": "ready", "metric": "hands_h", "op": "<", "value": -0.3}]
     },
-    {
-      "id": "push",
-      "label": "推出",
-      "transitions": [{ "to": "ready", "metric": "hands_h", "op": "<", "value": -0.3 }]
-    }
+    {"id": "push", "label": "推出", "transitions": [{"to": "ready", "metric": "hands_h", "op": "<", "value": -0.3}]}
   ],
   "repRule": {
     "type": "cycle",
     "direction": "up",
     "metric": "hands_h",
     "startAbove": 0,
-    "enterAbove": 0.25,
-    "exitBelow": -0.3
+    "enterAbove": 0.1,
+    "exitBelow": -0.3,
+    "requires": [{"feature": "trunk_max", "range": [null, 40]}, {"feature": "hands_d_mean", "range": [null, 0.6]}, {"feature": "rep_time", "range": [0.25, null]}]
   },
+  "features": {
+    "elbow_max": {"fn": "max", "metric": "elbow", "window": "rep"},
+    "knee_min": {"fn": "min", "metric": "knee", "window": "rep"},
+    "hands_d_mean": {"fn": "mean", "metric": "hands_d", "window": "rep"},
+    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["hands_h", "雙手高於鼻子", "m", -0.8, 0.6], ["elbow", "手肘角", "°"], ["knee", "膝角", "°"]],
   "checks": [
     {
       "id": "extend",
@@ -113,5 +109,26 @@
       "parts": ["left_wrist", "right_wrist"],
       "slack": 0.04
     }
-  ]
+  ],
+  "science": {
+    "teaching": ["移動到球下方，雙手在額頭前上方", "手肘先彎、再和膝蓋一起伸展把球推出", "兩手同高"],
+    "measures": ["兩手腕都高過鼻子的高度", "手肘角（準備時與推出後）", "最低膝角", "兩手腕高度差"],
+    "thresholds": [
+      {"check": "shape", "basis": "literature", "note": "研究中準備時手肘約 121 度、觸球時約 140 度，用「準備時 ≤ 140 度」。樣本是大學球員。"},
+      {"check": "extend", "basis": "teaching", "note": "推出後手臂伸展的教學要點。"},
+      {"check": "legs", "basis": "literature", "note": "方向有文獻：膝、肘伸展都是技術的一部分，膝常較早或同時開始。160 度是教學初值。"},
+      {"check": "level", "basis": "teaching", "note": "兩手同高的教學要點，8 公分容許誤差。"}
+    ],
+    "sources": [
+      {"title": "Ridgway & Wilkerson：前舉與背舉的運動學分析（多數人膝、肘幾乎同時開始伸展）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1463/1335"},
+      {"title": "高舉與快舉的運動學（膝先於肘伸展；手肘由約 121 度張開到觸球時約 140 度）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1517/1422"},
+      {
+        "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
+        "url": "https://preprints.jmir.org/preprint/102399"
+      }
+    ],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "手指動作、觸球時間、持球犯規都看不到。", "雙手舉高的其他動作（例：跳起舉手）可能被當成上手傳球。"],
+    "novice": "適合。先練徒手動作，再加球。",
+    "validation": {"level": "none", "note": "沒有固定鏡頭的上手傳球影片；只做過合成數據測試與誤判檢查。"}
+  }
 }

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "pushup",
   "name": "伏地挺身",
   "category": "體能",
@@ -15,26 +16,15 @@
     "elbow": {"fn": "angle", "points": ["best_shoulder", "best_elbow", "best_wrist"]},
     "body_offset": {"fn": "lineOffset", "points": ["best_shoulder", "best_hip", "best_ankle"]},
     "body_incline": {"fn": "incline", "points": ["best_ankle", "best_shoulder"]},
-    "neck": {"fn": "angle", "points": ["best_ear", "best_shoulder", "best_hip"]}
+    "neck": {"fn": "angle", "points": ["best_ear", "best_shoulder", "best_hip"]},
+    "trunk": {"fn": "incline", "points": ["best_hip", "best_shoulder"]}
   },
-  "features": {
-    "depth": {"fn": "min", "metric": "elbow", "window": "rep"},
-    "incline_min": {"fn": "min", "metric": "body_incline", "window": "rep"}
-  },
-  "display": [["elbow", "肘角", "°"], ["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"]],
   "phases": [
-    {
-      "id": "setup",
-      "label": "準備",
-      "transitions": [{"to": "top", "metric": "body_incline", "op": ">", "value": 60}]
-    },
+    {"id": "setup", "label": "準備", "transitions": [{"to": "top", "metric": "body_incline", "op": ">", "value": 60}]},
     {
       "id": "top",
       "label": "撐起",
-      "transitions": [
-        {"to": "setup", "metric": "body_incline", "op": "<", "value": 45},
-        {"to": "lowering", "metric": "elbow", "op": "<", "value": 130}
-      ]
+      "transitions": [{"to": "setup", "metric": "body_incline", "op": "<", "value": 45}, {"to": "lowering", "metric": "elbow", "op": "<", "value": 130}]
     },
     {
       "id": "lowering",
@@ -48,10 +38,7 @@
     {
       "id": "bottom",
       "label": "最低點",
-      "transitions": [
-        {"to": "setup", "metric": "body_incline", "op": "<", "value": 45},
-        {"to": "pushing", "metric": "elbow", "op": ">", "value": 120}
-      ]
+      "transitions": [{"to": "setup", "metric": "body_incline", "op": "<", "value": 45}, {"to": "pushing", "metric": "elbow", "op": ">", "value": 120}]
     },
     {
       "id": "pushing",
@@ -66,11 +53,17 @@
   "repRule": {
     "type": "cycle",
     "metric": "elbow",
-    "startBelow": 130,
-    "enterBelow": 110,
+    "startBelow": 134,
+    "enterBelow": 125,
     "exitAbove": 140,
-    "requires": [{"feature": "incline_min", "range": [55, null], "ifUnknown": "reject"}]
+    "requires": [{"feature": "incline_min", "range": [55, null], "ifUnknown": "reject"}, {"feature": "trunk_min", "range": [45, null]}]
   },
+  "features": {
+    "depth": {"fn": "min", "metric": "elbow", "window": "rep"},
+    "incline_min": {"fn": "min", "metric": "body_incline", "window": "rep"},
+    "trunk_min": {"fn": "min", "metric": "trunk", "window": "rep"}
+  },
+  "display": [["elbow", "肘角", "°"], ["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"]],
   "checks": [
     {
       "id": "hip_sag",
@@ -120,5 +113,24 @@
       "parts": ["nose", "best_shoulder"]
     }
   ],
-  "reportFields": [{"feature": "depth", "label": "最低肘角", "unit": "°", "digits": 0}]
+  "reportFields": [{"feature": "depth", "label": "最低肘角", "unit": "°", "digits": 0}],
+  "science": {
+    "teaching": ["身體成一直線", "胸口往下、手肘彎到約 90 度", "推起時手臂伸直"],
+    "measures": ["手肘角", "髖部偏離肩—踝連線的比例", "頭頸角", "是不是伏地挺身：身體接近水平"],
+    "thresholds": [
+      {"check": "depth", "basis": "teaching", "note": "手肘約 90 度的教學要點，用 95 度。"},
+      {"check": "hip_sag", "basis": "teaching", "note": "身體成一直線的提醒，0.06 是初值；只看外觀，不是腰椎受力。"},
+      {"check": "hip_pike", "basis": "teaching", "note": "同上。"},
+      {"check": "head_drop", "basis": "teaching", "note": "頭頸自然延伸的提醒。"}
+    ],
+    "sources": [
+      {
+        "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
+        "url": "https://preprints.jmir.org/preprint/102399"
+      }
+    ],
+    "limits": ["關節角度由單一鏡頭推估，研究中平均誤差約 7 度、彎曲角度容易低估；角度在門檻附近 ±10 度內的結果請以老師觀察為準。", "看不到腳時不能確認身體是不是水平，列為無法判定。"],
+    "novice": "跪姿伏地挺身的膝蓋著地，身體直線的算法不適用，請老師自己看。",
+    "validation": {"level": "videos", "note": "1 支公開影片，人工數 5 次、系統 5 次。動作品質沒有和專家比對。"}
+  }
 }

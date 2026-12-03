@@ -64,6 +64,7 @@ export function jumpSeries(p: JumpPlan): { t: number; values: Record<string, num
     out.push({ t, values: {
       foot_l: foot[0] + z(), foot_r: foot[1] + z(), hip: hip + z(), arms_h: armsH, arm_l: armsH, arm_r: armsH,
       hit_h: t >= contactT - 100 && t <= contactT + 100 ? (p.hitH ?? 0.3) : 0.1,
+      dom_up: inAir ? 0.3 : armsH,
       wrist_speed: wrist, trunk: inAir && t - (T0 ?? 0) > air * 0.3 ? (p.airLean ?? 15) : (p.trunk ?? 10), knee, knee_l: knee, knee_r: knee,
       x_l: hipX, x_r: hipX + gap, feet_gap: gap, hip_x: hipX,
     } });
@@ -109,7 +110,7 @@ export function layupSeries(p: LayupPlan): { t: number; values: Record<string, n
     const hipX = t < p.takeoff ? t / 1000 * 1.2 : p.takeoff / 1000 * 1.2 + Math.min(1, (t - p.takeoff) / (release - p.takeoff)) * (p.carry ?? 0.12);
     out.push({ t, values: {
       foot_l: foot[0], foot_r: foot[1], hip_x: hipX, hands_gap: t >= p.gather && t < release ? 0.15 : 0.6,
-      release_h: relH, trunk: 10, knee_l: 165, knee_r: 165, knee_max: 165,
+      release_h: relH, dom_up: relH + 0.3, trunk: 10, knee_l: 165, knee_r: 165, knee_max: 165,
     } });
   }
   return out;
@@ -142,7 +143,7 @@ export function swingSeries(p: SwingPlan): { t: number; values: Record<string, n
       front: Math.abs(t - p.contact) < 100 ? (p.front ?? 0.15) : 0,
       shoulder_yaw: yaw, forearm_w: 100 + p.faPeak * Math.exp(-u * u),
       off_up: prep ? (p.offRaise ?? 0.15) : -0.4, dom_up: t > p.contact + 300 ? (p.recover ?? -0.2) : 0.2,
-      elbow_up: prep ? 0.05 : -0.1,
+      elbow_up: prep ? 0.05 : -0.1, hit_m: Math.abs(t - p.contact) < 150 ? 0.25 : 0, trunk: 8,
     } });
   }
   return out;

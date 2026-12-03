@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "lunge",
   "name": "弓箭步",
   "category": "體能",
@@ -8,45 +9,51 @@
   "view": "side",
   "viewHint": "側面對著鏡頭，前後腳都要入鏡",
   "unit": "下",
-  "defaults": { "sets": 2, "reps": 10 },
+  "defaults": {"sets": 2, "reps": 10},
   "landmarksRequired": ["best_shoulder", "best_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee_front": { "fn": "min", "of": ["knee_l", "knee_r"] },
-    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee_front": {"fn": "min", "of": ["knee_l", "knee_r"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "stance_h": {"fn": "stanceHeight"},
+    "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]}
   },
-  "features": { "knee_front_min": { "fn": "min", "metric": "knee_front", "window": "rep" } },
-  "display": [["knee_front", "前腳膝角", "°"], ["trunk", "軀幹前傾", "°"]],
   "phases": [
-    {
-      "id": "standing",
-      "label": "站立",
-      "transitions": [{ "to": "lowering", "metric": "knee_front", "op": "<", "value": 150 }]
-    },
+    {"id": "standing", "label": "站立", "transitions": [{"to": "lowering", "metric": "knee_front", "op": "<", "value": 150}]},
     {
       "id": "lowering",
       "label": "下降中",
-      "transitions": [
-        { "to": "bottom", "metric": "knee_front", "op": "<", "value": 110 },
-        { "to": "standing", "metric": "knee_front", "op": ">", "value": 160 }
-      ]
+      "transitions": [{"to": "bottom", "metric": "knee_front", "op": "<", "value": 110}, {"to": "standing", "metric": "knee_front", "op": ">", "value": 160}]
     },
-    {
-      "id": "bottom",
-      "label": "最低點",
-      "transitions": [{ "to": "rising", "metric": "knee_front", "op": ">", "value": 120 }]
-    },
+    {"id": "bottom", "label": "最低點", "transitions": [{"to": "rising", "metric": "knee_front", "op": ">", "value": 120}]},
     {
       "id": "rising",
       "label": "站起中",
-      "transitions": [
-        { "to": "standing", "metric": "knee_front", "op": ">", "value": 160 },
-        { "to": "bottom", "metric": "knee_front", "op": "<", "value": 110 }
-      ]
+      "transitions": [{"to": "standing", "metric": "knee_front", "op": ">", "value": 160}, {"to": "bottom", "metric": "knee_front", "op": "<", "value": 110}]
     }
   ],
-  "repRule": { "type": "cycle", "metric": "knee_front", "startBelow": 150, "enterBelow": 110, "exitAbove": 160 },
+  "repRule": {
+    "type": "cycle",
+    "metric": "knee_front",
+    "startBelow": 150,
+    "enterBelow": 135,
+    "exitAbove": 160,
+    "requires": [
+      {"feature": "stance_min", "range": [null, 0.9]},
+      {"feature": "feet_max", "range": [0.42, null], "ifUnknown": "reject"},
+      {"feature": "trunk_max", "range": [null, 75]},
+      {"feature": "rep_time", "range": [0.5, null]}
+    ]
+  },
+  "features": {
+    "knee_front_min": {"fn": "min", "metric": "knee_front", "window": "rep"},
+    "stance_min": {"fn": "min", "metric": "stance_h", "window": "rep"},
+    "feet_max": {"fn": "max", "metric": "feet_gap", "window": "rep"},
+    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["knee_front", "前腳膝角", "°"], ["trunk", "軀幹前傾", "°"]],
   "checks": [
     {
       "id": "trunk_lean",

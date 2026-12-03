@@ -10,6 +10,7 @@ import { RuleEngine, type EngineEvent, type FrameResult } from './engine';
 import { squatCurve, squatFrame, rng, type SquatPose } from './fixtures/squatPose';
 import { MetricComputer, missingPoints } from './metrics';
 import type { ActionDef } from './schema';
+import { scoreRep } from './score';
 
 const SQUAT = squat as unknown as ActionDef;
 const DT = 1000 / 30;
@@ -89,13 +90,24 @@ describe('深蹲：計數', () => {
     }
   }, 120_000); // 約 18 萬幀，整條管線跑完要十幾秒
 
-  it('半蹲（底部 122–135 度）一次都不算', () => {
+  it('半蹲（底部 110–125 度）：8 次都有效辨識、都是待改善（深度），不會消失', () => {
     const r = rng(5);
     const poses: SquatPose[] = [{ knee: 172 }];
-    for (let k = 0; k < 8; k++) squatCurve(122 + (r() + 0.5) * 13, 50).forEach((knee) => poses.push({ knee }));
+    for (let k = 0; k < 8; k++) squatCurve(110 + (r() + 0.5) * 15, 50).forEach((knee) => poses.push({ knee }));
+    const { last } = run(poses);
+    expect(last.counts).toEqual({ attempts: 8, recognized: 8, achieved: 0, improve: 8, undetermined: 0 });
+  });
+
+  it('原地踏步、走路（一次只彎一邊膝蓋、髖部沒往下）：不算嘗試，也不糾正', () => {
+    const poses: SquatPose[] = [{ knee: 172 }];
+    // 平均膝角 135、左右差 70：擺動腿 100 度、支撐腿 170 度
+    for (let k = 0; k < 8; k++) for (let i = 0; i < 24; i++) {
+      const p = Math.sin((Math.PI * i) / 24);
+      poses.push({ knee: 172 - 37 * p, kneeDiff: (k % 2 ? -1 : 1) * 70 * p });
+    }
     const { last, events } = run(poses);
-    expect(last.repCount).toBe(0);
-    expect(events.filter((e) => e.type === 'partial')).toHaveLength(8);
+    expect(last.counts.attempts).toBe(0);
+    expect(events.some((e) => e.type === 'violation')).toBe(false);
   });
 
   it('在下門檻（115 度）邊緣慢慢上下 3 秒，只算 1 次', () => {
@@ -106,10 +118,10 @@ describe('深蹲：計數', () => {
     expect(run(poses).last.repCount).toBe(1);
   });
 
-  it('在上門檻（155 度）邊緣慢慢上下 3 秒，只算 1 次', () => {
+  it('在上門檻（148 度）邊緣慢慢上下 3 秒，只算 1 次', () => {
     const r = rng(9);
     const poses: SquatPose[] = [...squatCurve(85, 60).slice(0, 45).map((knee) => ({ knee }))];
-    for (let i = 0; i < 90; i++) poses.push({ knee: 154 + 5 * Math.sin(i / 3) + r() * 3, noise: 0.008, rand: r });
+    for (let i = 0; i < 90; i++) poses.push({ knee: 148 + 5 * Math.sin(i / 3) + r() * 3, noise: 0.008, rand: r });
     poses.push({ knee: 172 }, { knee: 172 });
     expect(run(poses).last.repCount).toBe(1);
   });
@@ -131,8 +143,10 @@ describe('深蹲：不是深蹲的動作不算', () => {
     poses.push({ knee: 172 }, { knee: 172 });
     const { last, events } = run(poses);
     expect(last.repCount).toBe(0);
-    const p = events.find((e) => e.type === 'partial')!;
-    expect(p.type === 'partial' && p.rejectedBy).toEqual(['trunk_max']);
+    expect(last.counts.attempts).toBe(0); // 明確不是深蹲：不算嘗試，也不給任何回饋
+    const p = events.find((e) => e.type === 'rejected')!;
+    expect(p.type === 'rejected' && p.by).toContain('trunk_max');
+    expect(events.some((e) => e.type === 'violation')).toBe(false);
   });
   it('正常深蹲的軀幹前傾（≤ 40 度）照常計數', () => {
     expect(run(reps(5)).last.repCount).toBe(5);
@@ -169,12 +183,12 @@ describe('深蹲：膝蓋內夾', () => {
   it('膝蓋內夾的那幾次扣安全分，其他次 100 分', () => {
     const { events, last } = run(reps(4, { extra: (k, i) => ({ valgus: k === 1 && i >= 0 ? 0.06 : 0 }) }));
     const scores = events.filter((e) => e.type === 'rep').map((e) => e.type === 'rep' && e.score.score);
-    // 權重：安全 30、形式 20 × 3，總共 90；內夾那次 = 100 × 60 / 90
-    expect(scores).toEqual([100, 67, 100, 100]);
-    expect(last.set.score).toBe(92);
+    // 權重：安全 30、形式 20 × 2、細節 10，總共 80；內夾那次 = 100 × 50 / 80
+    expect(scores).toEqual([100, 63, 100, 100]);
+    expect(last.set.score).toBe(91);
     const v = last.set.items.find((x) => x.id === 'knee_valgus')!;
     expect(v.failed).toBe(1);
-    expect(v.deduction).toBeCloseTo(100 * 30 / 90 / 4);
+    expect(v.deduction).toBeCloseTo(100 * 30 / 80 / 4);
   });
 });
 
@@ -188,16 +202,18 @@ describe('深蹲：看不清楚時安靜跳過', () => {
     expect(last.repCount).toBe(10);
     expect(steps.every((s) => s.missing.length === 0)).toBe(true);           // 不會跳出「請讓鏡頭看到」
     expect(steps.every((s) => s.r.violations.length === 0)).toBe(true);
-    expect(steps.every((s) => !s.cue.text || s.cue.tone === 'good')).toBe(true); // 只有「好！第 N 下」這類正向回饋
+    expect(steps.every((s) => !s.cue.text || s.cue.tone === 'good' || s.cue.tone === 'info')).toBe(true); // 不糾正；只說「無法判定」
+    expect(last.counts).toMatchObject({ recognized: 10, achieved: 0, undetermined: 10 });
     expect(steps.some((s) => s.r.checks.some((c) => c.id === 'knee_valgus' && c.status === 'fail'))).toBe(false);
     const rep = events.find((e) => e.type === 'rep')!;
     expect(rep.type === 'rep' && rep.skipped).toEqual(expect.arrayContaining(['knee_valgus', 'asymmetry']));
   });
 
-  it('評到的項目不到一半時不給分（遮一隻腳只剩前傾與深度：40 / 90）', () => {
+  it('遮一隻腳只剩前傾與深度（覆蓋 40 / 80）：學生看到「無法判定」，不說達成；再少就連教師分數都不給', () => {
     const { last } = run(reps(3, { extra: () => hideLeftFoot(0.05) }));
-    expect(last.lastRep!.score.score).toBeNull();
-    expect(last.set.score).toBeNull();
+    expect(last.lastRep!.verdict).toBe('undetermined');
+    expect(last.lastRep!.score.coverage).toBeCloseTo(0.5);
+    expect(scoreRep(SQUAT.checks, new Set(['depth']), new Set()).score).toBeNull();
   });
 
   it('可信度介於兩道門檻之間：算得出來、照常計數，但不拿來下判斷', () => {

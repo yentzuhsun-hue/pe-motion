@@ -39,7 +39,7 @@ export class CameraMotion {
   private canvas: HTMLCanvasElement | null = null;
   private refs: { t: number; img: Uint8Array; mask: Uint8Array }[] = [];
   private movingUntil = -Infinity;
-  private hits: number[] = [];
+  private hits: { t: number; v: number }[] = [];
   /** 最近一次估到的位移（像素，96 寬）與吻合程度，給 console 除錯 */
   last = { dx: 0, dy: 0, sad0: 0, sadBest: 0 };
   moving = false;
@@ -74,10 +74,10 @@ export class CameraMotion {
     const s = estimateShift(ref.img, img, both, w, h, C.searchPx);
     this.last = s;
     const shifted = (s.dx !== 0 || s.dy !== 0) && s.sadBest < C.matchRatio * s.sad0 && s.sad0 - s.sadBest > C.minGain;
-    this.hits.push(shifted ? 1 : 0);
-    if (this.hits.length > C.voteFrames) this.hits.shift();
-    // 最近 voteFrames 幀裡有一半以上看到平移才算在動；停下後再維持 holdMs，避免一停一動之間誤判
-    if (this.hits.reduce((a, b) => a + b, 0) * 2 > this.hits.length) this.movingUntil = t + C.holdMs;
+    this.hits.push({ t, v: shifted ? 1 : 0 });
+    while (this.hits.length && t - this.hits[0].t > C.voteMs) this.hits.shift();
+    // 最近 voteMs 內有一半以上看到平移才算在動；停下後再維持 holdMs，避免一停一動之間誤判
+    if (this.hits.length >= 2 && this.hits.reduce((a, b) => a + b.v, 0) * 2 > this.hits.length) this.movingUntil = t + C.holdMs;
     this.moving = t < this.movingUntil;
     return this.moving;
   }

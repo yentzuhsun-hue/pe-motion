@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "tt_forehand",
   "name": "正手攻球",
   "category": "桌球",
@@ -9,7 +10,7 @@
   "viewHint": "正面對著鏡頭，像面對球桌一樣揮拍，全身入鏡",
   "guide": "tall",
   "unit": "下",
-  "defaults": { "sets": 3, "reps": 15 },
+  "defaults": {"sets": 3, "reps": 15},
   "landmarksRequired": [
     "nose",
     "left_shoulder",
@@ -24,36 +25,25 @@
     "right_ankle"
   ],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
-    "swing": { "fn": "lateral", "points": ["dom_wrist", "mid_shoulder", "dom_shoulder", "off_shoulder"] },
-    "elbow": { "fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"] },
-    "finish_h": { "fn": "height", "points": ["dom_wrist", "nose"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "swing": {"fn": "lateral", "points": ["dom_wrist", "mid_shoulder", "dom_shoulder", "off_shoulder"]},
+    "elbow": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
+    "finish_h": {"fn": "height", "points": ["dom_wrist", "nose"]}
   },
-  "features": { "finish_h_max": { "fn": "max", "metric": "finish_h", "window": "rep" } },
-  "display": [["swing", "揮拍位置（往慣用側）", "", -0.5, 1.6], ["elbow", "持拍手肘角", "°"], ["knee", "膝角", "°"]],
   "phases": [
-    {
-      "id": "ready",
-      "label": "引拍",
-      "transitions": [{ "to": "swing", "metric": "swing", "op": "<", "value": 0.35 }]
-    },
+    {"id": "ready", "label": "引拍", "transitions": [{"to": "swing", "metric": "swing", "op": "<", "value": 0.35}]},
     {
       "id": "swing",
       "label": "揮拍",
-      "transitions": [
-        { "to": "finish", "metric": "swing", "op": "<", "value": 0.1 },
-        { "to": "ready", "metric": "swing", "op": ">", "value": 0.5 }
-      ]
+      "transitions": [{"to": "finish", "metric": "swing", "op": "<", "value": 0.1}, {"to": "ready", "metric": "swing", "op": ">", "value": 0.5}]
     },
-    {
-      "id": "finish",
-      "label": "收拍",
-      "transitions": [{ "to": "ready", "metric": "swing", "op": ">", "value": 0.5 }]
-    }
+    {"id": "finish", "label": "收拍", "transitions": [{"to": "ready", "metric": "swing", "op": ">", "value": 0.5}]}
   ],
-  "repRule": { "type": "cycle", "metric": "swing", "startBelow": 0.35, "enterBelow": 0.1, "exitAbove": 0.5 },
+  "repRule": {"type": "cycle", "metric": "swing", "startBelow": 0.35, "enterBelow": 0.1, "exitAbove": 0.5},
+  "features": {"finish_h_max": {"fn": "max", "metric": "finish_h", "window": "rep"}},
+  "display": [["swing", "揮拍位置（往慣用側）", "", -0.5, 1.6], ["elbow", "持拍手肘角", "°"], ["knee", "膝角", "°"]],
   "checks": [
     {
       "id": "elbow",

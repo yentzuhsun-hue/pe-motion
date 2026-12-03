@@ -1,16 +1,17 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "relay_upsweep",
   "name": "接力（上挑式）",
   "category": "田徑",
   "mode": "trial",
+  "numPoses": 2,
+  "roles": {"names": ["passer", "receiver"], "assign": "nearFirst"},
   "summary": "上挑式交接棒：接棒者不回頭、手伸直穩住、不減速",
   "view": "rearOblique",
   "viewHint": "鏡頭放在兩人斜後方，傳棒和接棒的人都要在畫面內",
   "unit": "次",
   "defaults": {"sets": 1, "reps": 5},
-  "numPoses": 2,
-  "roles": {"names": ["passer", "receiver"], "assign": "nearFirst"},
   "landmarksRequired": ["receiver:mid_hip", "passer:mid_hip"],
   "metrics": {
     "gap_a": {"fn": "imgDist", "points": ["receiver:dom_wrist", "passer:left_wrist"]},
@@ -28,14 +29,8 @@
     "recv_speed": {"fn": "sizeRate", "role": "receiver"}
   },
   "events": {"handoff": {"detector": "crossBelow", "metric": "hand_gap", "value": 0.4, "hysteresis": 0.3}},
-  "trigger": {
-    "start": "handoff",
-    "end": "handoff",
-    "endPlusMs": 800,
-    "preRollMs": 2000,
-    "cooldownMs": 2000,
-    "maxMs": 1500
-  },
+  "eventLabels": {"handoff": "兩手靠近"},
+  "trigger": {"start": "handoff", "end": "handoff", "endPlusMs": 800, "preRollMs": 2000, "cooldownMs": 2000, "maxMs": 1500},
   "features": {
     "look_back": {"fn": "max", "metric": "look", "window": ["handoff-1500ms", "handoff+200ms"]},
     "reach": {"fn": "valueAt", "metric": "recv_arm", "at": "handoff-100ms"},
@@ -128,8 +123,5 @@
       "parts": ["receiver:mid_hip", "passer:mid_hip"]
     }
   ],
-  "reportFields": [
-    {"feature": "look_back", "label": "回頭（鼻子可見度最大值）", "unit": "", "digits": 2},
-    {"feature": "keep_speed", "label": "交接前後速度比", "unit": "", "digits": 2}
-  ]
+  "reportFields": [{"feature": "look_back", "label": "回頭（鼻子可見度最大值）", "unit": "", "digits": 2}, {"feature": "keep_speed", "label": "交接前後速度比", "unit": "", "digits": 2}]
 }

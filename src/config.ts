@@ -51,17 +51,28 @@ export const CONFIG = {
     /** 向鏡頭要求的擷取幀率。高速動作（殺球、起跑）在 30 FPS 下會漏掉關鍵幀；鏡頭不支援時瀏覽器會給最接近的值 */
     captureFps: 60,
     targetFps: 30,
-    /** 推論速度撐不到此 FPS（平均推論耗時 > 1000/此值 毫秒）持續 degradeAfterMs，就自動降一級 */
+    /** 處理一張畫面（推論＋規則＋畫圖）平均超過 1000/此值 毫秒、持續 degradeAfterMs，就自動降一級 */
     degradeBelowFps: 20,
+    /** 動作沒有自己寫 needs.minFps 時，姿態推論每秒至少幾次才可靠（深蹲、伏地挺身重播到 10 FPS 次數還正確） */
+    minFps: 10,
     degradeAfterMs: 3000,
     /** 降級後至少等多久才考慮再降 */
     degradeCooldownMs: 4000,
-    lowResWidth: 640,
-    lowResHeight: 480,
+    /** 顯示卡被瀏覽器收走後，等多久還拿不回來才放棄（Chrome 的封鎖約 2 分鐘） */
+    recoverGiveUpMs: 150_000,
+    /** 鏡頭多久沒有新畫面就當作凍住，重新開啟；連續幾次都沒有畫面就請使用者處理 */
+    cameraStallMs: 3000,
+    cameraRestartMax: 3,
+    /** 開鏡頭後等第一張畫面的上限（虛擬鏡頭、外接擷取盒可能要幾秒） */
+    cameraFirstFrameMs: 10_000,
+    /** 降級時鏡頭的長邊（px），長寬比不變 */
+    lowResLongSide: 640,
+    /** 推論平均耗時降到門檻的這個比例以下、持續 recoverAfterMs，就升回一級（短暫變慢不會整堂課都停在低畫質）；最多升回 maxUpgrades 次，避免來回跳 */
+    recoverRatio: 0.6,
+    recoverAfterMs: 45_000,
+    maxUpgrades: 2,
     defaultWidth: 1280,
     defaultHeight: 720,
-    /** 自動選 full 模型所需的最少 CPU 核心數 */
-    fullModelMinCores: 8,
   },
   /**
    * 老師示範校正：老師在鏡頭前做幾次標準動作，系統把「老師的標準動作會被判錯」的檢查放寬到剛好通過。
@@ -89,14 +100,20 @@ export const CONFIG = {
     minGain: 1.5,
     /** 人方框外再遮多少（正規化） */
     maskPad: 0.03,
-    /** 投票：最近幾幀 */
-    voteFrames: 6,
+    /** 投票：最近多久（毫秒）。用時間不用幀數，快慢裝置的反應才一樣 */
+    voteMs: 200,
     /** 判定在動之後，至少維持多久（毫秒） */
     holdMs: 600,
   },
   rules: {
-    /** 違規要連續幾幀才算數，避免單幀雜訊觸發提示 */
-    violationMinFrames: 4,
+    /**
+     * 違規要持續多久（毫秒，從第一個違規樣本算起）才算數，避免單幀雜訊觸發提示。
+     * 原本是「連續 4 幀」：30 FPS 等於 100 毫秒，但 60 FPS 只剩 50 毫秒、10 FPS 變成 300 毫秒，
+     * 同一個動作在不同裝置上會有不同結果，所以改用時間。另外至少要 2 個樣本（見 minSamples）。
+     */
+    violationMinMs: 90,
+    /** 任何「持續一段時間」的判斷至少要有幾個樣本（避免極低 FPS 時一個樣本就成立） */
+    minSamples: 2,
     /** 寬鬆度倍率：effective = bound ± (倍率 - 1) × check.slack */
     toleranceFactor: { beginner: 1.5, normal: 1.0, advanced: 0.6 },
     /** check 沒寫 slack 時用的預設值（與 metric 同單位） */
@@ -106,12 +123,18 @@ export const CONFIG = {
      * 低於門檻的幀這項檢查跳過（不顯示、不提示、不計分）。比 pose.minVisibility 嚴，因為「算得出來」不等於「有把握講」。
      */
     defaultMinConfidence: 0.65,
-    /** 一次動作中，一項檢查至少要有幾幀有把握的資料才算「有評到」 */
-    minEvalFrames: 4,
+    /** 一次動作中，一項檢查有把握的資料至少要涵蓋多久（毫秒）、幾個樣本才算「有評到」 */
+    minEvalMs: 90,
+    minEvalSamples: 3,
     /** 一次動作中，有把握的幀數至少要佔該項檢查應檢查幀數的比例，才算「有評到」 */
     minEvalCoverage: 0.5,
     /** 算變化率（角速度、速度）時，前後兩幀最多可以隔多久；超過就當作斷線，不算 */
     maxRateGapMs: 200,
+    /**
+     * 算速度、角速度時，和多久以前的樣本比（毫秒）。60 FPS 時跟前一幀（17 毫秒）比，座標抖動會被放大兩倍，
+     * 固定用約 30 毫秒，各種幀率算出來的速度才能比較。
+     */
+    rateWindowMs: 30,
   },
   /**
    * trial 模式的事件偵測（單位：身高；需要對位時的身高校正；用未平滑的原始座標）。
@@ -124,8 +147,9 @@ export const CONFIG = {
     groundPercentile: 0.1,
     /** 兩腳都比地面高出此值，才算離地 */
     liftThreshold: 0.07,
-    /** 連續幾幀都離地才算起跳（濾掉單幀雜訊） */
-    minAirFrames: 2,
+    /** 兩腳都離地要持續多久（毫秒）、至少幾個樣本才算起跳（濾掉單幀雜訊） */
+    minAirMs: 25,
+    minAirSamples: 2,
     /** 確認起跳後，往回找最後一幀還離地面不到此值的時間，起跳時間 = 下一幀（減少門檻造成的延遲） */
     onsetThreshold: 0.03,
     /** 任一腳回到離地面此值以內，算著地 */
@@ -145,8 +169,6 @@ export const CONFIG = {
     valueAtToleranceMs: 70,
     /** interval / deltaAt 的 before 事件之後還算進來的寬限（最後一步常和起跳同一幀） */
     beforeSlackMs: 50,
-    /** 觸發後提高取樣密度（不跳幀）的時間 */
-    denseMs: 1000,
     /** 一次評量結束後，「評量」階段停留多久（只給畫面顯示） */
     reviewMs: 1500,
   },
@@ -184,20 +206,27 @@ export const CONFIG = {
   /** 球體偵測（舉球高度、運球高度） */
   objects: {
     /**
-     * 每幾幀跑一次球體偵測（省效能；中間的幀補點）。實測（Intel MacBook Air）：姿態 32 毫秒、球 124 毫秒（CPU），
-     * 每幀都跑只剩約 6 FPS，每 4 幀跑一次約 17 FPS。
+     * 球體偵測最短間隔（毫秒）；中間的幀補點。球體模型在背景執行緒跑（objects/ballWorker.ts），
+     * 上一張還沒算完就不送下一張，所以慢的裝置會自動變成算得完才送。
      */
-    everyNFrames: 4,
+    minIntervalMs: 100,
     /** 偵測分數門檻：實測真實影片裡的籃球分數只有 0.18–0.36，所以放低；只收 sports ball 類別 */
     minScore: 0.15,
-    /** 超過這麼久沒偵測到球，就當作沒有球（相關檢查安靜跳過） */
-    maxGapMs: 250,
+    /** 兩次偵測隔超過這麼久，中間就當作沒有球（相關檢查安靜跳過） */
+    maxGapMs: 300,
+    /**
+     * 需要球的動作，姿態先等球的結果再一起判斷，最多等這麼久（毫秒）。
+     * 球在背景執行緒算，會比姿態晚約 0.1–0.2 秒；不等的話只能往前猜球的位置，最高點會不準。
+     */
+    maxWaitMs: 350,
   },
   score: {
     /** check 沒寫 weight 時，依 severity 的預設計分權重 */
     weights: { safety: 30, form: 20, polish: 10 },
-    /** 有評到的權重不到總權重的這個比例，這次不給分（學生畫面上也不說） */
+    /** 有評到的權重不到總權重的這個比例：這次「無法判定」，不給分、不糾正動作 */
     minCoverage: 0.5,
+    /** 沒有任何問題時，有評到的「安全＋動作」權重要到這個比例才敢說「已達成」；不到就是「無法判定」 */
+    achievedCoverage: 0.7,
   },
   kinematics: {
     /** 水平距離比的分母（公尺）小於此值就不算，例如雙腳併攏時的膝距 / 踝距會被放大成雜訊 */
@@ -210,8 +239,10 @@ export const CONFIG = {
     minCueGapMs: 1200,
     /** 好的回饋（稱讚、報數）在畫面上停留多久 */
     goodCueMs: 1500,
-    /** 一組的分數比上一組高出至少這麼多分，才說「進步了」 */
-    progressMinPoints: 3,
+    /** 上一組和這一組都至少評到幾次，才能說某一項「進步了」（不同次數、不同項目的總分不拿來比） */
+    progressMinEvaluated: 3,
+    /** 某一項的達成率至少提高多少才說進步 */
+    progressMinGain: 0.3,
     /** 同一個問題在一組裡至少出現幾次，組間才提醒「下一組注意」 */
     setTipMinCount: 2,
     /** 正向提示（報數）的語音速率 */

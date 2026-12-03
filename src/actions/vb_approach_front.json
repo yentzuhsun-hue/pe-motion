@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "vb_approach_front",
   "name": "攻擊步伐（正面）",
   "category": "排球",
@@ -9,7 +10,7 @@
   "viewHint": "正面對著鏡頭，從遠處往鏡頭方向助跑",
   "unit": "次",
   "defaults": {"sets": 1, "reps": 5},
-  "needs": {"calibration": true},
+  "needs": {"calibration": true, "minFps": 15},
   "landmarksRequired": ["best_hip", "left_foot_index", "right_foot_index"],
   "metrics": {
     "foot_l": {"fn": "elev", "point": "left_foot_index"},
@@ -30,6 +31,7 @@
     },
     "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"}
   },
+  "eventLabels": {"takeoff": "起跳", "landing": "著地"},
   "trigger": {
     "start": "takeoff",
     "end": "landing",
@@ -39,6 +41,7 @@
     "maxMs": 1500,
     "requires": [{"metric": "trunk", "range": [null, 45]}]
   },
+  "identify": {"need": 1, "evidence": [{"feature": "steps", "range": [2, null], "label": "起跳前至少踏兩步"}]},
   "features": {
     "steps": {"fn": "count", "event": "step", "window": ["takeoff-3000ms", "takeoff+50ms"]},
     "last_iv": {"fn": "interval", "event": "step", "index": -1, "before": "takeoff"},
@@ -82,8 +85,31 @@
       "parts": ["left_ankle", "right_ankle"]
     }
   ],
-  "reportFields": [
-    {"feature": "steps", "label": "助跑步數", "unit": "步", "digits": 0},
-    {"feature": "tempo", "label": "最後兩步時間比", "unit": "", "digits": 2}
-  ]
+  "reportFields": [{"feature": "steps", "label": "助跑步數", "unit": "步", "digits": 0}, {"feature": "tempo", "label": "最後兩步時間比", "unit": "", "digits": 2}],
+  "science": {
+    "teaching": ["三步助跑，步幅逐步加大", "最後一步短而快，後腳快速併上", "雙臂後擺再往上帶動起跳"],
+    "measures": ["起跳前 3 秒內的踏步次數", "最後兩步的時間比", "起跳前兩腳寬度", "是不是攻擊步伐：起跳前至少踏兩步"],
+    "thresholds": [
+      {"check": "too_few_steps", "basis": "teaching", "note": "三步助跑是常見教法；兩步、四步助跑也有人用，教學目標不同時請調整。"},
+      {"check": "last_step_slow", "basis": "teaching", "note": "最後一步要快的教學要點。"},
+      {"check": "stance_width", "basis": "teaching", "note": "起跳時與肩同寬的教學要點。"}
+    ],
+    "sources": [
+      {
+        "title": "Fuchs 等（2019）Spike jump biomechanics in male versus female elite volleyball players，J Sports Sci",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/31280702/"
+      },
+      {"title": "助跑步幅逐步加大與跳躍高度（廣島大學）", "url": "https://ir.lib.hiroshima-u.ac.jp/15314/files/21262"},
+      {"title": "擺臂對反向跳高度的影響（菁英排球員）", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5260575"}
+    ],
+    "limits": [
+      "沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。",
+      "需要鏡頭固定、先站直做身高校正。",
+      "踏步偵測沒有用真實助跑影片量過誤差。",
+      "沒有跳起來就不會切出一次：只練步伐不起跳時不會計次。",
+      "正面拍時，學生往鏡頭跑過來，腳在畫面上的高度會變，踏步較容易算錯；建議優先用側面。"
+    ],
+    "novice": "先分解練步伐（用教師模式看慢動作），再加起跳。",
+    "validation": {"level": "none", "note": "公開的扣球影片都是跟拍，鏡頭在動，不能用來驗證步數與步幅。起跳與著地時間用波比跳影片標記 3 次，誤差在 2 幀內。"}
+  }
 }

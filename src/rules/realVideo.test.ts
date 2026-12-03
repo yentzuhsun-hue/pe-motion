@@ -1,0 +1,83 @@
+// 真人影片回歸測試：用公開影片的關鍵點（dev/poses，沒有影像）重跑整條規則管線。
+// 能證明的：次數和人工數的一致、非目標動作不會被算成達成、遮擋與低幀率時的行為。
+// 不能證明的：動作品質判定的科學效度（沒有專家評分或動作捕捉可比），也不代表國中小學生的課堂表現。
+// 注意：這些影片也用來調整辨識條件，不是獨立的測試資料。
+import { describe, expect, it } from 'vitest';
+import { hasDump, loadDump, replay, type ReplayOptions } from './fixtures/replayPose';
+import { normalizeAction, type ActionDef } from './schema';
+
+const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
+const act = (id: string) => normalizeAction(ALL[`../actions/${id}.json`]);
+const run = (file: string, id: string, o: ReplayOptions = {}) => { const d = loadDump(file), a = act(id); return replay(d, a, { ...(a.needs?.calibration ? { pxPerHeight: d.h * 0.7 } : {}), ...o }); };
+const real = (file: string) => it.skipIf(!hasDump(file));
+
+describe('次數：和人工逐格數的比', () => {
+  // [檔案, 動作, 人工數的次數, 系統有效辨識, 說明]
+  it.skipIf(!hasDump('kb_goblet_squat.webm')).each([
+    ['kb_goblet_squat.webm', 'squat', 2, 2, ''], ['kb_racked_squat.webm', 'squat', 5, 5, ''], ['kb_racked_squats_side.webm', 'squat', 5, 5, '側面'],
+    ['squat_demo_side.webm', 'squat', 2, 2, ''], ['cdc_half_squat.webm', 'squat', 2, 2, '第 3 次被影片剪接切斷，不算在內'], ['squat_frontal_raise.webm', 'squat', 6, 7, '已知問題：10.8 秒甩壺鈴被多算一次'], ['pushups_interval.webm', 'pushup', 5, 5, ''],
+  ])('%s（%s）人工 %d 次 → 系統 %d 次 %s', (file, id, _truth, want) => {
+    if (!hasDump(file)) return;
+    expect(run(file, id).last!.counts.recognized).toBe(want);
+  });
+
+  it.skipIf(!hasDump('kb_goblet_squat.webm')).each([1, 2, 3])('深蹲、伏地挺身：每 %d 幀取一幀（約 30／15／10 FPS），次數相同', (every) => {
+    expect(run('kb_goblet_squat.webm', 'squat', { every }).last!.counts).toMatchObject({ recognized: 2, achieved: 2 });
+    expect(run('kb_racked_squat.webm', 'squat', { every }).last!.counts.recognized).toBe(5);
+    if (hasDump('pushups_interval.webm')) expect(run('pushups_interval.webm', 'pushup', { every }).last!.counts).toMatchObject({ recognized: 5, achieved: 5 });
+  });
+});
+
+describe('看不清楚就是「無法判定」，不猜', () => {
+  real('kb_racked_squats_side.webm')('側面拍的深蹲：看不到兩邊膝蓋，次數照算、品質一律無法判定、不糾正', () => {
+    const r = run('kb_racked_squats_side.webm', 'squat');
+    expect(r.last!.counts).toMatchObject({ recognized: 5, achieved: 0, improve: 0, undetermined: 5 });
+    expect(r.events.filter((e) => e.type === 'violation')).toEqual([]);
+  });
+
+  real('kb_goblet_squat.webm')('遮擋：第二下時兩條小腿被擋住 → 那一下不會被說成達成或待改善', () => {
+    const r = run('kb_goblet_squat.webm', 'squat', { hide: { from: 15, to: 23, points: ['left_knee', 'right_knee', 'left_ankle', 'right_ankle'] } });
+    expect(r.last!.counts).toMatchObject({ achieved: 1, improve: 0 });
+    expect(r.events.filter((e) => e.type === 'violation')).toEqual([]);
+  });
+
+  real('kb_goblet_squat.webm')('遮擋：只擋住一條腿 → 次數照算，左右對稱與膝蓋對齊不評', () => {
+    const r = run('kb_goblet_squat.webm', 'squat', { hide: { from: 0, to: 99, points: ['left_knee', 'left_ankle'] } });
+    expect(r.last!.counts).toMatchObject({ recognized: 2, improve: 0 });
+    for (const e of r.events) if (e.type === 'rep') expect(e.skipped).toEqual(expect.arrayContaining(['knee_valgus', 'asymmetry']));
+  });
+});
+
+describe('非目標動作：不會被算成「已達成」', () => {
+  const NEG: [string, string, string][] = [
+    ['bb_dribbling.webm', 'squat', '運球教學、多人入鏡、走動'], ['relay_evd_001.webm', 'squat', '接力跑、多人'], ['burpee.webm', 'squat', '波比跳'], ['bsb_ryu_480p.webm', 'squat', '投球'],
+    ['pushups_interval.webm', 'squat', '伏地挺身'], ['kb_racked_squat.webm', 'lunge', '深蹲'], ['burpee.webm', 'lunge', '波比跳'], ['kb_racked_squat.webm', 'pushup', '深蹲'],
+    ['relay_evd_001.webm', 'pushup', '接力跑'], ['kb_racked_squat.webm', 'volleyball_bump', '深蹲'], ['relay_evd_001.webm', 'volleyball_bump', '接力跑'], ['pushups_interval.webm', 'volleyball_set', '伏地挺身'],
+    ['kb_goblet_squat.webm', 'basketball_shot', '深蹲'], ['kb_racked_squat.webm', 'bs_pitch', '深蹲'], ['relay_evd_001.webm', 'bs_pitch', '接力跑'], ['kb_racked_squat.webm', 'bd_overhead', '深蹲'], ['kb_goblet_squat.webm', 'vb_spike_jump', '深蹲'],
+  ];
+  it.skipIf(!hasDump('burpee.webm')).each(NEG)('%s 用「%s」判斷（實際是%s）', (file, id) => {
+    if (!hasDump(file)) return;
+    expect(run(file, id).last!.counts.achieved).toBe(0);
+  });
+
+  real('relay_evd_001.webm')('接力跑、走動的人：深蹲不算任何嘗試', () => expect(run('relay_evd_001.webm', 'squat').last!.counts.attempts).toBe(0));
+  real('burpee.webm')('波比跳：深蹲不算任何嘗試，也不給任何糾正', () => {
+    const r = run('burpee.webm', 'squat');
+    expect(r.last!.counts.attempts).toBe(0);
+    expect(r.events.some((e) => e.type === 'violation')).toBe(false);
+  });
+  real('bb_dribbling.webm')('多人入鏡：追蹤對象換人時有偵測到', () => expect(run('bb_dribbling.webm', 'squat').switches).toBeGreaterThan(0));
+  real('kb_racked_squat.webm')('只有一個人時不會誤判換人', () => {
+    for (const f of ['kb_goblet_squat.webm', 'kb_racked_squat.webm', 'squat_demo_side.webm', 'pushups_interval.webm', 'burpee.webm']) if (hasDump(f)) expect(run(f, 'squat').switches, f).toBe(0);
+  });
+});
+
+describe('投球：品質不標準不會讓一次投球消失', () => {
+  real('bsb_ryu_480p.webm')('真實投球 2 次都有辨識；看得到的項目不夠時品質是無法判定', () => {
+    expect(run('bsb_ryu_480p.webm', 'bs_pitch', { hand: 'left' }).last!.counts).toMatchObject({ attempts: 2, recognized: 2 });
+  });
+  real('bsb_ryu_480p.webm')('已知限制：每秒只分析約 14 張時會漏掉投球（needs.minFps 會提醒老師）', () => {
+    expect(act('bs_pitch').needs?.minFps).toBe(20);
+    expect(run('bsb_ryu_480p.webm', 'bs_pitch', { hand: 'left', every: 2 }).last!.counts.recognized).toBeLessThan(2);
+  });
+});

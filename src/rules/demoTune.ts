@@ -1,13 +1,14 @@
 // 負責：老師示範校正的計算——拿老師做的幾次標準動作，找出「標準動作也會被判錯」的檢查，
 //       算出剛好讓示範通過的新門檻；放寬幅度太大的建議關掉（代表這一項在這個場地量不準）。
 //       只會放寬、不會收緊：示範只能證明「這樣做是對的」，不能證明「更嚴才對」。
+//       安全類檢查（膝蓋內夾、塌腰、落地直膝）一律不放寬也不建議關掉：示範沒過時只提醒老師檢查動作和鏡頭角度。
 // 不負責：錄示範（ui/app.ts）、結果畫面（ui/demoDialog.ts）、儲存（ui/settings.ts）。
 
 import { CONFIG, type ToleranceLevel } from '../config';
 import { effectiveRange, type Range, type RepOutcome } from './engine';
 import type { ActionDef } from './schema';
 
-export type TuneStatus = 'ok' | 'widened' | 'off' | 'unseen';
+export type TuneStatus = 'ok' | 'widened' | 'off' | 'unseen' | 'safety';
 
 export interface TuneItem {
   id: string;
@@ -70,6 +71,7 @@ export function tuneFromDemo(
     if (before[0] !== null && lo < before[0]) shift[0] = before[0] - lo + margin;
     if (before[1] !== null && hi > before[1]) shift[1] = hi - before[1] + margin;
     if (!shift[0] && !shift[1]) continue;
+    if (c.severity === 'safety') { item.status = 'safety'; continue; }
 
     const limit = (b: number | null) => Math.max(D.maxShiftSlack * slack, D.maxShiftRel * Math.abs(b ?? 0));
     if (shift[0] > limit(base[0]) || shift[1] > limit(base[1])) { item.status = 'off'; disable.push(c.id); continue; }

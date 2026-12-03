@@ -1,5 +1,5 @@
 /*
-  負責：PE MOTION 全部的色票與三組主題。這是全專案唯一允許出現色碼的檔案
+  負責：PE MOTION 全部的色票與四組主題。這是全專案唯一允許出現色碼的檔案
   （src/ui/theme/tokens.test.ts 會檢查其他檔案不得出現 #hex / rgb() / hsl()）。
   不負責：版面與元件樣式（styles.css）。Canvas 透過 theme.ts 讀這裡的變數。
 
@@ -173,6 +173,59 @@
   --c-bd: #1d7068;
   --c-tr: #8a6608;
   --c-bs: #6a46b0;
+
+  color-scheme: light;
+}
+
+/* ── 戶外高對比（太陽下的平板、手機）：純白底黑字、深而飽和的語意色、粗骨架；不用半透明，反光時也讀得到 ── */
+:root[data-theme="outdoor"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f0f0f0;
+  --surface-3: #d9d9d9;
+  --line: #8a8a8a;
+  --line-2: #000000;
+  --text: #000000;
+  --muted: #1f1f1f;
+  --dim: #3a3a3a;
+
+  --pass: #005c38;
+  --pass-ink: #ffffff;
+  --form: #7a3d00;
+  --safety: #a30015;
+  --polish: #3d1fa3;
+  --info: #003e73;
+
+  --scrim: #ffffff;
+  --scrim-soft: rgba(255, 255, 255, 0.82);
+  --shadow: rgba(0, 0, 0, 0.35);
+  --hairline: #000000;
+  --stage-bg: #d9d9d9;
+
+  --video-dim: rgba(255, 255, 255, 0);
+  --guide-scrim: rgba(255, 255, 255, 0.35);
+  --guide-line: #000000;
+  --skeleton-bg-a: #ffffff;
+  --skeleton-bg-b: #ffffff;
+  --bone-a: #000000;
+  --bone-b: #000000;
+  --bone-outline: #ffffff;
+  --joint: #000000;
+  --joint-ring: #ffffff;
+
+  --chart-bg: #ffffff;
+  --chart-track: #d9d9d9;
+  --chart-text: #000000;
+  --chart-muted: #1f1f1f;
+  --chart-partial: #5a5a5a;
+
+  --c-fit: #005c38;
+  --c-bb: #8a3300;
+  --c-vb: #003e73;
+  --c-tt: #8a0046;
+  --c-bd: #00544c;
+  --c-tr: #5c4300;
+  --c-bs: #3d1fa3;
 
   color-scheme: light;
 }

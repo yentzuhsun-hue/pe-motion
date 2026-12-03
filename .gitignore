@@ -9,3 +9,20 @@ public/models/
 review/
 .DS_Store
 dev/videos/*.mp4
+# 真人影片的關鍵點（沒有影像）：只把測試用到、CC 授權影片的放進版本庫
+dev/poses/*
+!dev/poses/README.md
+!dev/poses/cdc_half_squat.webm.json.gz
+!dev/poses/kb_goblet_squat.webm.json.gz
+!dev/poses/kb_racked_squat.webm.json.gz
+!dev/poses/kb_racked_squats_side.webm.json.gz
+!dev/poses/squat_demo_side.webm.json.gz
+!dev/poses/squat_frontal_raise.webm.json.gz
+!dev/poses/pushups_interval.webm.json.gz
+!dev/poses/bsb_ryu_480p.webm.json.gz
+!dev/poses/burpee.webm.json.gz
+!dev/poses/relay_evd_001.webm.json.gz
+!dev/poses/bb_dribbling.webm.json.gz
+# 瀏覽器測試產物
+node_modules/.e2e-results/
+test-results/

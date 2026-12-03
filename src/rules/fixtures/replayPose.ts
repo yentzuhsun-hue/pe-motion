@@ -1,0 +1,96 @@
+/// <reference types="node" />
+// 負責（只用於測試）：讀真人影片的關鍵點檔（dev/poses/*.json.gz，沒有影像），照正式流程重跑一次：
+//   平滑 → metrics → 引擎，含「離開畫面」與「換人」的處理。可以模擬遮擋、降低幀率。
+// 不負責：姿態偵測本身（關鍵點是 scripts/dump-poses.mjs 事先用同一個模型跑出來的）。
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { CONFIG } from '../../config';
+import { Calibrator, type Calibration } from '../../pose/calibration';
+import { LANDMARK_INDEX, type LandmarkName } from '../../pose/landmarks';
+import { PoseSmoother } from '../../pose/smoother';
+import { SubjectGuard } from '../../pose/subjectGuard';
+import type { PosePoint } from '../../pose/landmarker';
+import type { Vec3 } from '../../kinematics';
+import { createEngine } from '../createEngine';
+import type { EngineEvent, EngineOptions, FrameResult } from '../engine';
+import { MetricComputer, missingPoints, type PoseFrame } from '../metrics';
+import type { ActionDef } from '../schema';
+
+const DIR = join(__dirname, '../../..', process.env.POSES ?? 'dev/poses');
+export interface PoseDump { src: string; model: string; w: number; h: number; frames: number[][] }
+export const hasDump = (f: string): boolean => existsSync(join(DIR, `${f}.json.gz`));
+export function loadDump(f: string): PoseDump { return JSON.parse(gunzipSync(readFileSync(join(DIR, `${f}.json.gz`))).toString()) as PoseDump; }
+
+export interface ReplayOptions extends Partial<EngineOptions> {
+  from?: number; to?: number;
+  /** 每幾幀取一幀（模擬低幀率裝置） */
+  every?: number;
+  /** 某段時間內看不到的點（模擬遮擋） */
+  hide?: { from: number; to: number; points: LandmarkName[] };
+  /** 需要身高校正的動作：影片裡沒有站直 3 秒時，用這個值（像素／身高）；省略 = 跑真的校正 */
+  pxPerHeight?: number;
+}
+export interface ReplayResult {
+  events: EngineEvent[]; last: FrameResult | null; frames: number; seconds: number; switches: number; calibrated: boolean;
+  series: { t: number; v: Record<string, number | undefined> }[];
+}
+
+export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): ReplayResult {
+  const eng = createEngine(action, { tolerance: 'normal', hand: 'right', ...o });
+  const mc = new MetricComputer(action.metrics);
+  const sm = new PoseSmoother(CONFIG.smoothing);
+  const guard = new SubjectGuard();
+  const cal = new Calibrator();
+  let scale: Calibration | null = null;
+  const out: ReplayResult = { events: [], last: null, frames: 0, seconds: 0, switches: 0, calibrated: false, series: [] };
+  const aspect = d.w / d.h;
+  let lastSeen = -Infinity, lost = true, i = 0;
+  const hidden = new Set((o.hide?.points ?? []).map((n) => LANDMARK_INDEX[n]));
+  for (const f of d.frames) {
+    const sec = f[0] / 1000;
+    if (sec < (o.from ?? 0) || sec > (o.to ?? Infinity)) continue;
+    if (i++ % (o.every ?? 1)) continue;
+    const t = 1000 + f[0];
+    out.frames++;
+    out.seconds = sec;
+    const seen = f.length > 1;
+    if (seen) lastSeen = t;
+    const wasLost = lost;
+    lost = t - lastSeen > CONFIG.pose.lostAfterMs;
+    if (lost && !wasLost) { eng.interrupt(); mc.reset(); sm.reset(); }
+    if (!seen) { if (!lost) continue; out.last = eng.update(t, {}, action.landmarksRequired); continue; }
+    const vis = Array.from({ length: 33 }, (_, k) => {
+      if (o.hide && hidden.has(k) && sec >= o.hide.from && sec <= o.hide.to) return 0.05;
+      return f[1 + 33 * 5 + k] / 100;
+    });
+    const rawW: Vec3[] = Array.from({ length: 33 }, (_, k) => ({ x: f[1 + k * 3] / 1000, y: f[2 + k * 3] / 1000, z: f[3 + k * 3] / 1000 }));
+    const rawI: PosePoint[] = Array.from({ length: 33 }, (_, k) => ({ x: f[100 + k * 2] / 1e4, y: f[101 + k * 2] / 1e4, z: 0, visibility: vis[k] }));
+    if (guard.update(t, rawI, aspect)) { eng.interrupt(); mc.reset(); sm.reset(); }
+    const image = sm.apply(rawI, t, 0), world = sm.apply(rawW, t, 99);
+    const trial = action.mode === 'trial';
+    if (action.needs?.calibration && !scale) {
+      if (o.pxPerHeight) scale = { pxPerHeight: o.pxPerHeight, torsoPx: 0, cv: 0, samples: 0, videoW: d.w, videoH: d.h };
+      else { const s = cal.push(t, { image, world, visibility: vis }, d.w, d.h); if (s.phase === 'done') scale = s.result; }
+      out.calibrated = !!scale;
+      if (!scale) continue;
+    }
+    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null };
+    const s = mc.compute(frame, CONFIG.pose.minVisibility, t);
+    const missing = missingPoints(action.landmarksRequired, frame, CONFIG.pose.minVisibility);
+    const r = eng.update(t, s.values, missing, s.conf);
+    out.last = r;
+    out.events.push(...r.events.filter((e) => e.type !== 'phase'));
+    out.series.push({ t: sec, v: s.values });
+  }
+  out.switches = guard.switches;
+  return out;
+}
+
+/** 一行摘要：有效／未確認／非目標，與每次的時間和結果 */
+export function brief(r: ReplayResult): string {
+  const c = r.last?.counts;
+  const list = r.events.flatMap((e) => e.type === 'rep' ? [`${((e.t - 1000) / 1000).toFixed(1)}${{ achieved: '✓', improve: '△', undetermined: '?' }[e.verdict]}${e.failed.length ? `(${e.failed.join(',')})` : ''}`]
+    : e.type === 'partial' ? [`${((e.t - 1000) / 1000).toFixed(1)}~${e.reason}`] : e.type === 'rejected' ? [`${((e.t - 1000) / 1000).toFixed(1)}x(${e.by.join(',')})`] : []);
+  return `嘗試 ${c?.attempts ?? 0} 有效 ${c?.recognized ?? 0} 達成 ${c?.achieved ?? 0} 改善 ${c?.improve ?? 0} 無法 ${c?.undetermined ?? 0} 非目標 ${r.events.filter((e) => e.type === 'rejected').length}｜${list.join(' ')}`;
+}

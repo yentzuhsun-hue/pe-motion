@@ -6,7 +6,11 @@ import type { Range } from '../rules/engine';
 import type { ClassRoster } from './roster';
 import type { ThemeName } from './theme/theme';
 
+/** student = 學生練習；teacher = 教師分析；compare = 動作比較 */
+export type Mode = 'student' | 'teacher' | 'compare';
+
 export interface Settings {
+  mode: Mode;
   actionId: string;
   sets: number;
   reps: number;
@@ -49,6 +53,7 @@ const KEY = 'pe-motion.settings';
 const THEME_VERSION = 2;
 
 export const DEFAULT_SETTINGS: Settings = {
+  mode: 'student',
   actionId: 'squat',
   sets: 3,
   reps: 10,

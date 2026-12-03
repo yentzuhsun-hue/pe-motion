@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import squat from '../actions/squat.json';
 import { tuneFromDemo } from './demoTune';
-import { RuleEngine, type RepOutcome } from './engine';
+import { effectiveRange, RuleEngine, type RepOutcome } from './engine';
 import type { ActionDef } from './schema';
 
 const SQUAT = squat as unknown as ActionDef;
@@ -50,11 +50,25 @@ describe('老師示範校正', () => {
   it('差太多（標準動作量起來遠超出門檻）表示這一項在這個場地量不準 → 建議關掉', () => {
     const r = tuneFromDemo(SQUAT, demoReps(3, { trunk: 59 }), 'normal'); // 要放寬 14 > 2 × slack 10？否：14 ≤ 20 → 放寬
     expect(r.items.find((x) => x.id === 'trunk_lean')!.status).toBe('widened');
-    // 膝距/踝距 0.4，門檻 ≥ 0.8：要放寬 0.4 + 0.075，超過 2 × slack 0.15
-    const far = tuneFromDemo(SQUAT, demoReps(3, { width: 0.4 }), 'normal');
-    expect(far.items.find((x) => x.id === 'knee_valgus')!.status).toBe('off');
-    expect(far.disable).toContain('knee_valgus');
-    expect(far.overrides.knee_valgus).toBeUndefined();
+    const far = tuneFromDemo(SQUAT, demoReps(3, { trunk: 74 }), 'normal');
+    expect(far.items.find((x) => x.id === 'trunk_lean')!.status).toBe('off');
+    expect(far.disable).toContain('trunk_lean');
+    expect(far.overrides.trunk_lean).toBeUndefined();
+  });
+
+  it('安全項目（膝蓋內夾）：示範沒過也不放寬、不建議關掉', () => {
+    for (const width of [0.75, 0.4]) {
+      const r = tuneFromDemo(SQUAT, demoReps(3, { width }), 'normal');
+      expect(r.items.find((x) => x.id === 'knee_valgus')!.status).toBe('safety');
+      expect(r.overrides.knee_valgus).toBeUndefined();
+      expect(r.disable).not.toContain('knee_valgus');
+    }
+  });
+
+  it('寬鬆度「初學」不放寬安全項目，「進階」可以收緊', () => {
+    const c = SQUAT.checks.find((x) => x.id === 'knee_valgus')!;
+    expect(effectiveRange(c, 'beginner')).toEqual(effectiveRange(c, 'normal'));
+    expect(effectiveRange(c, 'advanced')[0]!).toBeGreaterThan(effectiveRange(c, 'normal')[0]!);
   });
 
   it('示範時看不清楚的項目不動它（上課時它本來就會安靜跳過）', () => {

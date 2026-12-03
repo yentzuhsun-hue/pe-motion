@@ -1,0 +1,258 @@
+// 驗收：只用觸控（點按鈕）走完整堂課的流程；換同學的資料隔離；慣用手；停相機；錯誤處理；隱私。
+// 動作來自真人影片檔（公開影片），不是真的鏡頭，也不是學生。
+import type { Page } from '@playwright/test';
+import { expect, fakeCamera, hasVideo, openFile, state, test, text, V, waitState } from './helpers';
+
+const SQUAT = 'kb_goblet_squat.webm', CAM = 'cdc_half_squat.webm';
+test.skip(() => !hasVideo(SQUAT) || !hasVideo(CAM), '沒有測試影片');
+test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true });
+
+const label = (page: Page) => text(page, 'btn-primary');
+const chips = (page: Page) => page.evaluate(() => [...document.querySelectorAll('#count-chips b')].map((b) => Number(b.textContent)));
+const reps = async (page: Page) => Number(await text(page, 'reps'));
+/** 等到有效辨識幾次 */
+const untilReps = (page: Page, n: number) => page.waitForFunction((k) => Number(document.getElementById('reps')!.textContent) >= k, n, { timeout: 90_000 });
+const canvasInk = (page: Page, sel: string) => page.evaluate((s) => { const c = document.querySelector<HTMLCanvasElement>(s)!; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4000) if (d[i]) n++; return n; }, sel);
+
+test('整堂課只用觸控：開影片 → 開始 → 暫停 → 繼續 → 重設 → 結束這組 → 下一組 → 下一位', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  expect(await label(page)).toBe('開啟相機');
+  await openFile(page, SQUAT);
+  expect(await label(page)).toBe('開始');
+  await page.tap('#btn-primary');
+  expect(await label(page)).toBe('暫停');
+  await page.waitForTimeout(1500);
+  await page.tap('#btn-primary');
+  expect(await state(page)).toBe('paused');
+  const t = await page.evaluate(() => document.querySelector('video')!.currentTime);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => document.querySelector('video')!.currentTime)).toBe(t); // 影片真的停了
+  await page.tap('#btn-primary');
+  expect(await state(page)).toBe('running');
+  await untilReps(page, 1);
+  expect(await chips(page)).toEqual([1, 0, 0]);
+
+  // 重設要按兩次：第一次只變成「再按一次」
+  await page.tap('#btn-reset');
+  expect(await text(page, 'btn-reset')).toContain('再按一次');
+  expect(await reps(page)).toBe(1);
+  await page.tap('#btn-reset');
+  expect(await reps(page)).toBe(0);
+  await untilReps(page, 1);
+  await page.tap('#btn-end');
+  await waitState(page, 'rest');
+  expect(await text(page, 'int-counts')).toContain('已達成1');
+  expect(await label(page)).toBe('開始第 2 組');
+  await page.tap('#btn-primary');
+  expect(await state(page)).toBe('running');
+  await page.tap('#btn-next'); // 第 2 組還沒有任何嘗試：直接換人，不用問
+  await waitState(page, 'align');
+  expect(await page.inputValue('#student')).toBe('2號');
+  expect(await chips(page)).toEqual([0, 0, 0]);
+
+  // 報告：只有 1 號、一組、一次（重設前那一次沒有留下）
+  await page.tap('#btn-report');
+  const row = await page.locator('table.students tbody tr').allTextContents();
+  expect(row).toHaveLength(1);
+  expect(row[0]).toContain('1號');
+  expect(await page.locator('table.students tbody tr td').nth(2).textContent()).toBe('1');
+});
+
+test('做到一半換座號：先問；回去繼續會還原選單；保留後前一位的次數、片段、結果都不會帶到下一位', async ({ page, baseURL }) => {
+  await page.addInitScript(() => localStorage.setItem('pe-motion.settings', JSON.stringify({ classes: [{ name: '701', size: 5 }, { name: '702', size: 5 }], currentClass: '701', themeVersion: 2 })));
+  await page.goto(baseURL!);
+  await openFile(page, SQUAT);
+  await page.tap('#btn-primary');
+  await untilReps(page, 1);
+  await page.waitForFunction(() => !(document.getElementById('btn-replay') as HTMLButtonElement).disabled);
+
+  await page.selectOption('#seat', '3');
+  await expect(page.locator('#ask-dialog')).toBeVisible();
+  expect(await text(page, 'ask-dialog')).toContain('701 1號 第 1 組已經做了 1 次');
+  await page.getByRole('button', { name: '回去繼續' }).tap();
+  expect(await page.inputValue('#seat')).toBe('1'); // 選單還原
+  expect(await reps(page)).toBe(1);
+
+  await page.selectOption('#seat', '3');
+  await page.getByRole('button', { name: '保留這一組' }).tap();
+  await waitState(page, 'align');
+  expect(await page.inputValue('#seat')).toBe('3');
+  expect(await chips(page)).toEqual([0, 0, 0]);
+  expect(await reps(page)).toBe(0);
+  expect(await page.isDisabled('#btn-replay')).toBe(true);
+  await page.tap('#mode [data-mode=compare]');
+  expect(await page.locator('#clip-pick option').allTextContents()).toEqual(['即時畫面']); // 沒有前一位的片段
+  await page.tap('#mode [data-mode=student]');
+
+  // 1 號標成「只做到一半」；換項目後重新算
+  expect(await page.locator('#seat option').allTextContents()).toEqual(['1號 ½', '2號', '3號', '4號', '5號']);
+  await page.tap('#btn-action'); await page.locator('.a-card[data-id=lunge]').tap();
+  expect(await page.locator('#seat option').allTextContents()).toEqual(['1號', '2號', '3號', '4號', '5號']);
+
+  // 換班級也走同一個流程
+  await page.selectOption('#klass', '702');
+  expect(await page.inputValue('#seat')).toBe('1');
+  await page.tap('#btn-report');
+  const row = await page.locator('table.students tbody tr').allTextContents();
+  expect(row).toHaveLength(1);
+  expect(row[0]).toContain('701 1號');
+  expect(row[0]).toContain('沒做完（保留）');
+});
+
+test('「不要這一組」：紀錄整組刪掉', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  await openFile(page, SQUAT);
+  await page.tap('#btn-primary');
+  await untilReps(page, 1);
+  await page.tap('#btn-next');
+  await page.getByRole('button', { name: '不要這一組' }).tap();
+  await waitState(page, 'align');
+  await page.tap('#btn-report');
+  expect(await page.locator('table.students').count()).toBe(0);
+});
+
+test('用到慣用手的動作：每位同學都要先確認，沒確認不能開始；做的時候不能換', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  await page.tap('#btn-action'); await page.locator('.a-card[data-id=bs_pitch]').tap();
+  await openFile(page, SQUAT);
+  expect(await label(page)).toBe('先選慣用手');
+  await page.tap('#btn-primary', { force: true }); // 按了也不會開始
+  expect(await state(page)).toBe('align');
+  await page.locator('#align-hand [data-hand=left]').tap();
+  expect(await label(page)).toBe('開始');
+  await page.tap('#btn-primary');
+  expect(await page.isDisabled('#hand [data-hand=right]')).toBe(true);
+  await page.tap('#btn-next');
+  await waitState(page, 'align');
+  expect(await label(page)).toBe('先選慣用手'); // 下一位要重新確認
+  await page.fill('#student', '1號'); await page.locator('#student').blur();
+  await page.waitForFunction(() => document.getElementById('btn-primary')!.textContent!.includes('開始')); // 1 號這堂課確認過
+  expect(await page.getAttribute('#hand [data-hand=left]', 'aria-checked')).toBe('true');
+});
+
+test('鍵盤和觸控行為相同；焦點在按鈕上按空白鍵不會同時觸發開始', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  await openFile(page, SQUAT);
+  await page.keyboard.press('Space');
+  expect(await state(page)).toBe('running');
+  await page.keyboard.press('Space');
+  expect(await state(page)).toBe('paused');
+  await page.focus('#mode [data-mode=teacher]');
+  await page.keyboard.press('Space');
+  expect(await state(page)).toBe('paused');
+  expect(await page.evaluate(() => document.body.dataset.mode)).toBe('teacher');
+});
+
+test('停止相機：鏡頭關掉、畫面清空、片段清掉；離開頁面也會關', async ({ page, baseURL }) => {
+  await fakeCamera(page, V(CAM), baseURL!);
+  await page.goto(baseURL!);
+  await page.tap('#btn-primary');
+  await waitState(page, 'align');
+  await page.waitForTimeout(2500);
+  expect(await canvasInk(page, '#canvas')).toBeGreaterThan(0);
+  await page.tap('#btn-camera');
+  await waitState(page, 'off');
+  const s = await page.evaluate(() => ({ track: (window as unknown as { __stream: MediaStream }).__stream.getVideoTracks()[0].readyState, src: document.querySelector('video')!.srcObject }));
+  expect(s).toEqual({ track: 'ended', src: null });
+  expect(await canvasInk(page, '#canvas')).toBe(0);
+  expect(await label(page)).toBe('開啟相機');
+  await page.tap('#btn-primary');
+  await waitState(page, 'align');
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  expect(await page.evaluate(() => (window as unknown as { __stream: MediaStream }).__stream.getVideoTracks()[0].readyState)).toBe('ended');
+});
+
+test('不允許相機：說明怎麼做，可以再試一次', async ({ page, baseURL }) => {
+  await fakeCamera(page, V(CAM), baseURL!, { deny: 1 });
+  await page.goto(baseURL!);
+  await page.tap('#btn-primary');
+  await waitState(page, 'error');
+  expect(await text(page, 'align-title')).toBe('請允許使用鏡頭');
+  expect(await label(page)).toBe('再試一次');
+  await page.tap('#btn-primary');
+  await waitState(page, 'align');
+});
+
+test('學生畫面沒有分數；三種結果都有圖形和文字', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  await openFile(page, SQUAT);
+  await page.tap('#btn-primary');
+  await untilReps(page, 2);
+  await page.tap('#btn-end');
+  const visible = await page.evaluate(() => document.body.innerText);
+  expect(visible).not.toMatch(/\d+\s*分(?!鐘)|看扣分|信心/);
+  expect(await page.locator('#count-chips .vchip svg').count()).toBe(3);
+  expect(await text(page, 'count-chips')).toMatch(/已達成.*待改善.*無法判定/);
+  await page.tap('#mode [data-mode=teacher]');
+  await page.waitForTimeout(300);
+  expect(await text(page, 't-score')).toMatch(/判定覆蓋率\s*100%/);
+  expect(await text(page, 't-score')).toMatch(/規則 2\.0\.\d・設定指紋 [0-9A-Z]{6}/);
+  expect(await text(page, 'detail')).not.toContain('膝關節受力是');
+});
+
+test('每個按鈕、選單都有無障礙名稱', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  for (const open of [null, '#btn-settings', '#btn-report', '#btn-help', '#btn-action']) {
+    if (open) { await page.tap(open); await page.locator('dialog[open] button').first().waitFor(); }
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, select, input, canvas[role=img]')].filter((e) => {
+      const lab = e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent?.trim() || (e as HTMLInputElement).placeholder || (e as HTMLInputElement).labels?.[0]?.textContent?.trim();
+      return !lab && (e as HTMLInputElement).type !== 'file';
+    }).map((e) => e.outerHTML.slice(0, 120)));
+    expect(unnamed, open ?? '主畫面').toEqual([]);
+    if (open) await page.keyboard.press('Escape');
+  }
+});
+
+test('顯示卡被瀏覽器收走又暫時拿不到：說明要等，恢復後接著數，前面的次數還在', async ({ page, baseURL, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit 的顯示卡資源由系統管理，這裡模擬的是 Chrome 的封鎖');
+  // 模擬 Chrome 的「Web page caused context loss and was blocked」：現有的 WebGL 全部失效，之後一段時間拿不到新的
+  await page.addInitScript(() => {
+    const made: WebGL2RenderingContext[] = []; let blocked = false;
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, k: string, ...a: unknown[]) {
+      if (/webgl/.test(k) && blocked) return null;
+      const g = (orig as (...x: unknown[]) => unknown).call(this, k, ...a);
+      if (/webgl/.test(k) && g) made.push(g as WebGL2RenderingContext);
+      return g;
+    } as typeof orig;
+    (window as unknown as { __gpu: (b: boolean) => void }).__gpu = (b) => { blocked = b; if (b) for (const g of made) g.getExtension('WEBGL_lose_context')?.loseContext(); };
+  });
+  await page.goto(baseURL!);
+  await openFile(page, SQUAT);
+  await page.tap('#btn-primary');
+  await untilReps(page, 1);
+  await page.evaluate(() => (window as unknown as { __gpu: (b: boolean) => void }).__gpu(true));
+  await expect(page.locator('#slow')).toContainText('會自己恢復', { timeout: 15_000 });
+  await expect(page.locator('#cue')).toContainText('系統正在恢復');
+  expect(await page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+  await page.waitForTimeout(8000);
+  expect(await reps(page)).toBeGreaterThanOrEqual(1);
+  await page.evaluate(() => (window as unknown as { __gpu: (b: boolean) => void }).__gpu(false));
+  await expect(page.locator('#slow')).toBeHidden({ timeout: 40_000 });
+  await page.waitForFunction(() => !document.querySelector('video')!.paused || /播完/.test(document.body.textContent!), null, { timeout: 30_000 });
+  expect(await reps(page)).toBeGreaterThanOrEqual(1);
+});
+
+test('鏡頭畫面凍住（串流仍顯示正常）：自動重新開啟，次數保留；一直沒有畫面才請使用者處理', async ({ page, baseURL, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright 的 WebKit 不會停送 canvas 串流，模擬不了');
+  await fakeCamera(page, V(SQUAT), baseURL!, { canvas: true });
+  await page.goto(baseURL!);
+  await page.tap('#btn-primary'); await waitState(page, 'align');
+  await page.waitForFunction(() => document.getElementById('btn-primary')!.textContent === '開始' && document.getElementById('btn-primary')!.getAttribute('aria-disabled') !== 'true', null, { timeout: 60_000 });
+  await page.tap('#btn-primary');
+  await untilReps(page, 1);
+  const n = await reps(page);
+  const gum = () => page.evaluate(() => (window as unknown as { __gum: number }).__gum);
+  expect(await gum()).toBe(1);
+  const freeze = (b: boolean) => page.evaluate((x) => { (window as unknown as { __freeze: boolean }).__freeze = x; }, b);
+  await freeze(true);
+  await expect.poll(gum, { timeout: 10_000 }).toBe(2);
+  await freeze(false);
+  await untilReps(page, n + 1); // 重開之後接著數
+  expect(await state(page)).toBe('running');
+  // 重開也沒有畫面：最多試 3 次
+  await freeze(true);
+  await expect(page.locator('#align-title')).toHaveText('鏡頭沒有畫面', { timeout: 40_000 });
+  expect(await label(page)).toBe('再試一次');
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pe-motion.session')!).students[0].reps.length)).toBeGreaterThanOrEqual(n + 1);
+});

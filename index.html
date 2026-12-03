@@ -2,78 +2,97 @@
 <html lang="zh-Hant-TW" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- 隱私：只允許連回本機伺服器。MediaPipe 內建會把使用統計送到 Google，這裡直接擋掉，確保任何資料都不離開裝置。 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!--
+    隱私：只允許連回自己的網站。MediaPipe 內建會把使用統計送到 Google，這裡直接擋掉，確保任何資料都不離開裝置。
+    背景執行緒（Worker）不受這個設定管，另外由 src/objects/netGuard.ts 擋。
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="stylesheet" href="/src/ui/theme/tokens.css" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
-<body>
+<body data-mode="student" data-state="off">
   <header class="topbar">
     <div class="brand"><span class="mark" data-icon="logo"></span><span class="word">PE MOTION</span></div>
 
-    <button id="btn-action" class="chip action-chip" title="選動作（A）">
+    <button id="btn-action" class="chip action-chip" aria-haspopup="dialog" title="選動作（A）">
       <span class="sport" id="action-icon"></span>
       <b id="action-name">深蹲</b>
       <span class="chev" data-icon="chevron"></span>
     </button>
 
-    <div class="chip student">
+    <div class="chip student" role="group" aria-label="同學">
       <select id="klass" aria-label="班級"></select>
-      <select id="seat" class="hidden" aria-label="座號（N 下一位）"></select>
-      <input id="student" aria-label="座號或暱稱" placeholder="座號" />
-      <div id="hand" class="seg sm hidden" role="radiogroup" aria-label="慣用手（H）">
-        <button data-hand="right" role="radio">右手</button><button data-hand="left" role="radio">左手</button>
+      <select id="seat" class="hidden" aria-label="座號"></select>
+      <input id="student" aria-label="座號或暱稱" placeholder="座號" autocomplete="off" maxlength="12" enterkeyhint="done" />
+      <div id="hand" class="seg hidden" role="radiogroup" aria-label="慣用手">
+        <button data-hand="right" role="radio" aria-checked="false">右手</button><button data-hand="left" role="radio" aria-checked="false">左手</button>
       </div>
     </div>
 
-    <p class="privacy"><span data-icon="lock"></span>畫面只在這台裝置處理，不上傳、不存影片、不辨識身分。結果僅供學習參考。</p>
+    <div id="mode" class="seg mode" role="radiogroup" aria-label="模式">
+      <button data-mode="student" role="radio" aria-checked="true">學生</button><button data-mode="teacher" role="radio" aria-checked="false">教師</button><button data-mode="compare" role="radio" aria-checked="false">比較</button>
+    </div>
 
-    <nav class="tools">
-      <button id="btn-skeleton" class="tool toggle" title="遮住影像，只畫骨架"><span data-icon="skeleton"></span><span class="lbl">只看骨架</span></button>
-      <button id="btn-report" class="tool" title="課後報告"><span data-icon="report"></span><span class="lbl">看報告</span></button>
-      <button id="btn-settings" class="tool icon" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
-      <button id="btn-help" class="tool icon" title="說明" aria-label="說明"><span data-icon="help"></span></button>
+    <nav class="tools" aria-label="工具">
+      <button id="btn-skeleton" class="tool toggle" title="只看骨架：遮住影像" aria-label="只看骨架" aria-pressed="false"><span data-icon="skeleton"></span></button>
+      <button id="btn-report" class="tool" title="課後報告" aria-label="課後報告"><span data-icon="report"></span></button>
+      <button id="btn-settings" class="tool" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
+      <button id="btn-help" class="tool" title="說明" aria-label="說明"><span data-icon="help"></span></button>
     </nav>
   </header>
 
   <main class="layout">
-    <section class="stage">
+    <!-- 比較模式：左邊的參考畫面（老師示範，或這位同學的另一次） -->
+    <section id="ref" class="pane ref empty" aria-label="參考畫面">
+      <div class="pane-head">
+        <select id="ref-pick" aria-label="參考片段"></select>
+        <button id="ref-mirror" class="pbtn" aria-label="參考畫面左右翻轉" title="左右翻轉" aria-pressed="false"><span data-icon="mirror"></span></button>
+      </div>
+      <canvas id="ref-canvas" role="img" aria-label="參考畫面"></canvas>
+      <div class="pane-empty">
+        <p>選一段當參考，或先錄一次老師示範。</p>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="即時畫面">
       <video id="video" playsinline muted></video>
-      <canvas id="canvas"></canvas>
+      <canvas id="canvas" role="img" aria-label="鏡頭畫面與骨架"></canvas>
+
+      <!-- 看片段時蓋在即時畫面上 -->
+      <div id="clip-layer" class="clip-layer hidden"><canvas id="clip-canvas" role="img" aria-label="片段畫面"></canvas></div>
+      <div id="clip-tools" class="clip-tools hidden">
+        <select id="clip-pick" aria-label="要看的片段"></select>
+        <button id="clip-mirror" class="pbtn" aria-label="片段左右翻轉" title="左右翻轉" aria-pressed="false"><span data-icon="mirror"></span></button>
+      </div>
 
       <!-- 一句提示 -->
       <div id="cue" class="cue hidden"><span class="cue-icon"></span><span class="cue-text"></span></div>
-
-      <!-- 延遲畫面／重看：右下角標示現在看的是幾秒前 -->
-      <input id="video-file" type="file" accept="video/*" class="hidden" aria-label="選一支影片" />
-      <div class="stage-ctrl">
-        <button id="btn-source" class="sbtn" title="用錄好的影片分析，影片只在這台裝置讀取"><span data-icon="film"></span>影片</button>
-        <button id="btn-camera" class="sbtn hidden" title="回到現場鏡頭">改回鏡頭</button>
-        <button id="btn-delay" class="sbtn toggle" title="延遲畫面（V）：看幾秒前的自己"><span data-icon="delay"></span>延遲</button>
-        <button id="btn-replay" class="sbtn" title="慢動作重看上一次（P）" disabled><span data-icon="replay"></span>重看</button>
-      </div>
+      <div id="slow" class="slow hidden" role="status"></div>
       <div id="replay-badge" class="replay-badge hidden"><span class="rec"></span><span id="replay-text"></span><i id="replay-progress"></i></div>
-
-      <!-- 一個大數字 -->
-      <div class="hud">
-        <div class="big"><span id="reps">0</span><small id="reps-target">/10</small></div>
-        <div class="hud-sub"><span id="sets-label">第 1 組</span><span id="set-dots" class="dots"></span></div>
-        <div class="hud-bar"><i id="reps-bar"></i></div>
-      </div>
 
       <div id="align" class="center top">
         <div class="card align-card">
           <div id="align-view" class="align-view"></div>
-          <div>
+          <div class="align-body">
             <div id="align-title" class="align-title">準備中</div>
-            <div id="align-status" class="align-status"></div>
+            <div id="align-hint" class="align-hint"></div>
+            <div id="align-status" class="align-status" role="status"></div>
             <div class="hold"><i id="align-progress"></i></div>
-            <div id="align-actions" class="align-actions hidden">
-              <button id="btn-retry" class="btn primary">再試一次</button>
-              <button id="btn-use-file" class="btn">用影片</button>
+            <div id="align-hand" class="align-hand hidden" role="radiogroup" aria-label="這位同學用哪隻手">
+              <span>這位同學用哪隻手？</span>
+              <button class="btn big" data-hand="right" role="radio" aria-checked="false">右手</button>
+              <button class="btn big" data-hand="left" role="radio" aria-checked="false">左手</button>
             </div>
+            <div id="align-actions" class="align-actions hidden">
+              <button id="btn-retry" class="btn big primary">再試一次</button>
+              <button id="btn-use-file" class="btn big">用影片</button>
+            </div>
+            <p id="off-note" class="privacy"><span data-icon="lock"></span>畫面只在這台裝置處理：不上傳、不辨識身分，影像只暫存在記憶體。結果僅供學習參考，不是評分依據。</p>
           </div>
         </div>
       </div>
@@ -82,33 +101,77 @@
         <div class="card int-card">
           <div id="int-eyebrow" class="eyebrow"></div>
           <div id="int-title" class="int-title"></div>
-          <div id="int-score" class="int-score hidden">
-            <button id="int-score-btn" class="score-num" aria-expanded="false" title="看扣分（S）"><b id="int-score-val"></b><span>分</span><span class="more">看扣分</span></button>
-            <div id="int-score-items" class="hidden"></div>
-          </div>
+          <div id="int-counts" class="vchips big hidden"></div>
           <div id="int-msg" class="int-msg"></div>
-          <div id="int-key" class="int-key"></div>
         </div>
       </div>
 
       <div id="lost" class="center hidden"><div class="card lost"><span data-icon="user"></span>請回到畫面中</div></div>
-      <div id="fps" class="fps"></div>
     </section>
 
-    <!-- 老師用細節（預設收起，按 D 或在說明裡打開） -->
-    <aside id="detail" class="detail hidden" aria-label="細節">
-      <section><h4>階段</h4><div id="phases" class="stepper"></div></section>
-      <section><h4>數值</h4><div id="gauges" class="gauges"></div></section>
-      <section><h4>檢查</h4><ul id="checks" class="checks"></ul></section>
-      <section><h4>分數</h4><div id="score" class="score"></div></section>
+    <!-- 看片段時的時間軸與曲線 -->
+    <section id="transport" class="transport hidden" aria-label="片段播放">
+      <div class="tr-row">
+        <button id="an-prev" class="pbtn" aria-label="前一格" title="前一格（←）"><span data-icon="stepBack"></span></button>
+        <button id="an-play" class="pbtn wide">播放</button>
+        <button id="an-next" class="pbtn" aria-label="後一格" title="後一格（→）"><span data-icon="stepFwd"></span></button>
+        <output id="an-time" class="an-time"></output>
+        <label class="sel">速度<select id="an-speed"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select></label>
+        <label class="sel only-compare">對齊<select id="an-align"><option value="key">關鍵時刻</option><option value="start">開頭</option></select></label>
+        <label class="sel">曲線<select id="an-metric"></select></label>
+        <button id="an-save" class="pbtn" aria-label="存到這台裝置" title="存到這台裝置"><span data-icon="download"></span></button>
+        <button id="an-close" class="pbtn wide">回即時</button>
+      </div>
+      <input id="an-seek" type="range" step="1" aria-label="時間軸" />
+      <div class="an-values" id="an-values"></div>
+      <canvas id="an-chart" class="an-chart" role="img" aria-label="變化曲線"></canvas>
+    </section>
+
+    <!-- 教師模式面板 -->
+    <aside id="detail" class="detail" aria-label="教師分析">
+      <section><h4>這一組</h4><div id="t-counts" class="t-counts"></div></section>
+      <section><h4>動作階段與數值</h4><div id="phases" class="stepper"></div><canvas id="t-live" class="t-live" role="img" aria-label="最近 8 秒的變化"></canvas><div id="gauges" class="gauges"></div></section>
+      <section><h4>最近一次</h4><div id="t-last"></div><ul id="checks" class="checks"></ul></section>
+      <section><h4>教師評分</h4><div id="t-score" class="score"></div></section>
+      <details open><summary>追蹤品質</summary><div id="t-quality"></div></details>
+      <details><summary>效能</summary><div id="t-perf" class="t-perf"></div></details>
+      <details><summary>規則依據與限制</summary><div id="t-rules" class="t-rules"></div></details>
     </aside>
+
+    <!-- 固定的操作列：所有操作都有按鈕，不需要鍵盤 -->
+    <section class="bar" aria-label="操作">
+      <div class="count">
+        <div class="big"><span id="reps">0</span><small id="reps-target">/10</small></div>
+        <div class="count-side">
+          <div class="hud-sub"><span id="sets-label">第 1 組</span><span id="set-dots" class="dots"></span></div>
+          <div id="count-chips" class="vchips"></div>
+        </div>
+        <div class="hud-bar"><i id="reps-bar"></i></div>
+      </div>
+      <button id="btn-primary" class="primary-btn">開啟相機</button>
+      <div class="acts">
+        <button id="btn-end" class="act"><span data-icon="flag"></span><span class="lbl">結束這組</span></button>
+        <button id="btn-reset" class="act"><span data-icon="reset"></span><span class="lbl">重設</span></button>
+        <button id="btn-next" class="act"><span data-icon="next"></span><span class="lbl">下一位</span></button>
+        <button id="btn-replay" class="act" disabled><span data-icon="replay"></span><span class="lbl">重看</span></button>
+        <button id="btn-delay" class="act" aria-pressed="false"><span data-icon="delay"></span><span class="lbl">延遲</span></button>
+        <button id="btn-demo-clip" class="act only-compare"><span data-icon="user"></span><span class="lbl">錄示範</span></button>
+        <button id="btn-source" class="act"><span data-icon="film"></span><span class="lbl">用影片</span></button>
+        <button id="btn-camera" class="act"><span data-icon="camera"></span><span class="lbl">開啟相機</span></button>
+      </div>
+    </section>
   </main>
 
-  <dialog id="picker-dialog" class="picker"></dialog>
-  <dialog id="settings-dialog"></dialog>
-  <dialog id="report-dialog"></dialog>
-  <dialog id="help-dialog" class="help"></dialog>
-  <dialog id="demo-dialog"></dialog>
+  <div id="live-text" class="sr-only" aria-live="polite"></div>
+  <input id="video-file" type="file" accept="video/*" class="hidden" aria-label="選一支影片" tabindex="-1" />
+  <footer class="foot"><span id="version"></span></footer>
+
+  <dialog id="picker-dialog" class="picker" aria-label="選動作"></dialog>
+  <dialog id="settings-dialog" aria-label="設定"></dialog>
+  <dialog id="report-dialog" aria-label="課後報告"></dialog>
+  <dialog id="help-dialog" class="help" aria-label="說明"></dialog>
+  <dialog id="demo-dialog" aria-label="老師示範校正結果"></dialog>
+  <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title"></dialog>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

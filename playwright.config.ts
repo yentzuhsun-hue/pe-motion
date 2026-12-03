@@ -1,0 +1,23 @@
+// 負責：瀏覽器測試設定。測的是正式版 dist/（先 npm run build）。
+// Chrome 用電腦上安裝的 Chrome；WebKit 是 Playwright 的 WebKit，和 iPhone／iPad 的 Safari 同一個引擎，但不是真機。
+// 用真的顯示卡。這台電腦（Intel 內顯）偶爾會在無頭模式逾時、整個顯示卡程序重啟，那一次測試就會失敗，所以允許重試一次。量效能另外用 e2e/perf.mjs 開真的顯示卡。
+// 影片：dev/videos 的公開影片（不進版本庫）當作假鏡頭。沒有這些影片時，需要真人畫面的測試會自動略過。
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 4173;
+export default defineConfig({
+  testDir: 'e2e',
+  testMatch: /.*\.spec\.ts/,
+  timeout: 240_000,
+  retries: 1,
+  workers: 1,
+  reporter: [['list']],
+  outputDir: 'node_modules/.e2e-results',
+  // 離線快取會搶在 page.route 前面處理請求，假鏡頭的影片就送不進來；離線測試自己打開
+  use: { baseURL: process.env.E2E_URL ?? `http://localhost:${PORT}/`, trace: 'off', serviceWorkers: 'block' },
+  webServer: process.env.E2E_URL ? undefined : { command: `python3 -m http.server ${PORT} --bind 127.0.0.1 --directory dist`, port: PORT, reuseExistingServer: true },
+  projects: [
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
+});

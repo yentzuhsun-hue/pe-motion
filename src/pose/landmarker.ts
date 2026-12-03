@@ -1,10 +1,11 @@
 // 負責：包裝 MediaPipe Pose Landmarker——本地載入 wasm 與模型、逐幀推論、去重、平滑、輸出關鍵點。
 // 不負責：攝影機（capture/）、角度計算（kinematics/）、畫面（ui/）。
 
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, PoseLandmarker, type PoseLandmarkerResult } from '@mediapipe/tasks-vision';
 import { CONFIG } from '../config';
 import type { Vec3 } from '../kinematics';
-import { OneEuroFilter, type OneEuroParams } from './oneEuro';
+import { PoseSmoother } from './smoother';
+import type { OneEuroParams } from './oneEuro';
 
 export type ModelVariant = 'lite' | 'full';
 
@@ -29,30 +30,11 @@ export interface PersonPose { image: PosePoint[]; world: Vec3[]; visibility: num
 
 const BASE = import.meta.env.BASE_URL;
 
-export function autoModel(): ModelVariant {
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  return !mobile && (navigator.hardwareConcurrency ?? 4) >= CONFIG.perf.fullModelMinCores ? 'full' : 'lite';
-}
-
-/** 對每個關鍵點的每個座標各套一個 One Euro filter */
-class PoseSmoother {
-  private filters: OneEuroFilter[] = [];
-  constructor(private params: OneEuroParams) {}
-  setParams(p: OneEuroParams): void { this.params = p; this.filters.forEach((f) => (f.params = p)); }
-  reset(): void { this.filters.forEach((f) => f.reset()); }
-  apply<T extends Vec3>(pts: T[], t: number, offset: number): T[] {
-    return pts.map((p, i) => {
-      const base = offset + i * 3;
-      for (let k = 0; k < 3; k++) this.filters[base + k] ??= new OneEuroFilter(this.params);
-      return {
-        ...p,
-        x: this.filters[base].filter(p.x, t),
-        y: this.filters[base + 1].filter(p.y, t),
-        z: this.filters[base + 2].filter(p.z, t),
-      };
-    });
-  }
-}
+/**
+ * 自動 = 每一台裝置都用 lite。以前依 CPU 核心數選 full，結果同一個動作換一台電腦判定就不同：
+ * 同一批影片，兩個模型量到的膝角差 3–17 度、手肘角差約 22 度、左右膝角差 15 度，次數也不同；而規則與次數都是用 lite 調過、核對過的。
+ */
+export const autoModel = (): ModelVariant => 'lite';
 
 /**
  * 一個點的可見度：落在畫面外（超出 CONFIG.pose.offFrameMargin）一律當看不到。
@@ -92,7 +74,19 @@ export class PoseTracker {
    * 之後 MediaPipe 不會報錯，只會一直回傳「沒有人」，所以要自己發現並重新載入模型。
    */
   contextLost = false;
+  private errors = 0;
   private glCanvases: HTMLCanvasElement[] = [];
+
+  get loaded(): boolean { return this.landmarker !== null; }
+
+  /** 現在拿不拿得到顯示卡資源（剛重設時瀏覽器會暫時不給） */
+  static gpuAvailable(): boolean {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2');
+    const ok = !!gl && !gl.isContextLost();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // 只是試一下，馬上還回去
+    return ok;
+  }
 
   async load(variant: ModelVariant, numPoses = this.numPoses): Promise<void> {
     const canvases: HTMLCanvasElement[] = [];
@@ -138,7 +132,14 @@ export class PoseTracker {
     this.lastVideoTime = video.currentTime;
     const ts = Math.max(Math.round(nowMs), this.lastTs + 1);
     this.lastTs = ts;
-    const res = this.landmarker.detectForVideo(video, ts);
+    let res: PoseLandmarkerResult;
+    try { res = this.landmarker.detectForVideo(video, ts); this.errors = 0; }
+    catch (e) {
+      // 顯示卡重設後 wasm 的記憶體可能已經壞掉，之後每一幀都會出錯：標記起來重新載入，不要讓例外一直冒出來
+      if (this.errors++ === 0) console.warn('姿態推論出錯，準備重新載入模型', e);
+      this.contextLost = true;
+      return 'same';
+    }
     const img = res.landmarks[0];
     const world = res.worldLandmarks[0];
     if (!img || !world) { this.smoother.reset(); return null; }

@@ -1,0 +1,4 @@
+{"mode":"block","base":"http://localhost:5175/","action":"squat","sec":20,"renderFps":24,"rafMs":{"p50":33.4,"p95":50.1,"max":66.7},"blockMs":{"p50":41.2,"p95":49.2,"max":76.4},"over50":20,"over100":0,"blockedPct":100.2,"errs":[]}
+{"mode":"block","base":"http://localhost:5175/","action":"bb_dribble","sec":20,"renderFps":11,"rafMs":{"p50":50,"p95":233.3,"max":450},"blockMs":{"p50":43.4,"p95":231.2,"max":450.2},"over50":67,"over100":56,"blockedPct":100.3,"errs":[]}
+{"mode":"block","base":"http://localhost:4173/","action":"squat","sec":20,"state":"align","renderFps":25.4,"rafMs":{"p50":33.4,"p95":50.1,"max":66.7},"blockMs":{"p50":38.5,"p95":45.9,"max":62.4},"over50":7,"over100":0,"blockedPct":100,"errs":[]}
+{"mode":"block","base":"http://localhost:4173/","action":"bb_dribble","sec":20,"state":"align","renderFps":18.9,"rafMs":{"p50":50,"p95":66.7,"max":83.4},"blockMs":{"p50":52.7,"p95":64.6,"max":91.1},"over50":247,"over100":0,"blockedPct":100.1,"errs":[]}

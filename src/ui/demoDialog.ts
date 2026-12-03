@@ -16,19 +16,20 @@ export function openDemoResult(dlg: HTMLDialogElement, action: ActionDef, res: T
     const m = it.measured ? (it.measured[0] === it.measured[1] ? `${num(it.measured[0])}${u}` : `${num(it.measured[0])} – ${num(it.measured[1])}${u}`) : '—';
     const what = it.status === 'widened' ? `放寬為 ${rangeText(it.after!, u)}`
       : it.status === 'off' ? '差太多，這個場地量不準，建議關掉'
+      : it.status === 'safety' ? '安全項目不自動放寬。請確認示範動作，或把鏡頭改到建議的角度再示範一次'
       : it.status === 'unseen' ? `${it.seen} / ${it.applicable} 次看得清楚，不動（上課時看不清楚會自動跳過）`
       : '示範通過，不用改';
     return `<tr><td><b>${esc(it.label)}</b></td><td>${m}</td><td>${rangeText(it.before, u)}</td><td class="tune-${it.status}">${esc(what)}</td></tr>`;
   }).join('');
   dlg.innerHTML = `
-  <div class="dlg-head"><h2>老師示範校正：${esc(action.name)}</h2><div class="row">
+  <div class="dlg-head"><h2>拍攝校正：${esc(action.name)}</h2><div class="row">
     <button id="d-retry" class="btn ghost">重新示範</button>
     <button id="d-cancel" class="btn">不要改</button>
     <button id="d-apply" class="btn primary" ${changes ? '' : 'disabled'}>套用</button>
   </div></div>
   <div class="dlg-body">
     <p class="note">共示範 ${res.attempts} 次。${changes ? `有 ${changes} 項需要調整，按「套用」後寫進設定的「動作」分頁，可以隨時還原預設。` : '每一項示範都通過，門檻不用改。'}</p>
-    <section class="box"><table class="checks-table"><thead><tr><th>項目</th><th>示範量到</th><th>原本門檻</th><th>建議</th></tr></thead><tbody>${rows}</tbody></table></section>
+    <section class="box"><div class="table-wrap"><table class="checks-table"><thead><tr><th>項目</th><th>示範量到</th><th>原本門檻</th><th>建議</th></tr></thead><tbody>${rows}</tbody></table></div></section>
   </div>`;
   const $ = (id: string) => dlg.querySelector<HTMLElement>(`#${id}`)!;
   $('d-cancel').addEventListener('click', () => dlg.close());

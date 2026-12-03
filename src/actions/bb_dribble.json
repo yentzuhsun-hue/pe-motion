@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "bb_dribble",
   "name": "運球",
   "category": "籃球",
@@ -9,6 +10,7 @@
   "viewHint": "正面對著鏡頭，全身入鏡，原地運球",
   "unit": "下",
   "defaults": {"sets": 2, "reps": 20},
+  "needs": {"calibration": true, "objects": ["ball"]},
   "landmarksRequired": ["mid_hip", "dom_wrist", "best_knee"],
   "metrics": {
     "hand_h": {"fn": "height", "points": ["dom_wrist", "mid_hip"]},
@@ -20,38 +22,18 @@
     "hand_v": {"fn": "vertical", "points": ["dom_wrist", "mid_hip"]},
     "ball_hip": {"fn": "ballAbove", "point": "mid_hip"}
   },
+  "phases": [
+    {"id": "up", "label": "手在上", "transitions": [{"to": "push", "metric": "hand_h", "op": "<", "value": -0.12}]},
+    {"id": "push", "label": "下壓", "transitions": [{"to": "up", "metric": "hand_h", "op": ">", "value": -0.06}]}
+  ],
+  "repRule": {"type": "cycle", "direction": "up", "metric": "hand_h", "startAbove": -0.15, "enterAbove": -0.08, "exitBelow": -0.2},
   "features": {
     "ball_top": {"fn": "max", "metric": "ball_hip", "window": "rep"},
     "hand_top": {"fn": "max", "metric": "hand_v", "window": "rep"},
     "dribble_top": {"fn": "coalesce", "of": ["ball_top", "hand_top"]},
     "beat": {"fn": "duration", "window": "rep"}
   },
-  "display": [
-    ["hand_h", "運球手高於髖部", "m", -0.6, 0.3],
-    ["knee", "膝角", "°"],
-    ["head", "鼻子高於耳朵", "m", -0.15, 0.1],
-    ["ball_hip", "球高於髖部", "個身高", -0.6, 0.4]
-  ],
-  "phases": [
-    {
-      "id": "up",
-      "label": "手在上",
-      "transitions": [{"to": "push", "metric": "hand_h", "op": "<", "value": -0.12}]
-    },
-    {
-      "id": "push",
-      "label": "下壓",
-      "transitions": [{"to": "up", "metric": "hand_h", "op": ">", "value": -0.06}]
-    }
-  ],
-  "repRule": {
-    "type": "cycle",
-    "direction": "up",
-    "metric": "hand_h",
-    "startAbove": -0.15,
-    "enterAbove": -0.08,
-    "exitBelow": -0.2
-  },
+  "display": [["hand_h", "運球手高於髖部", "m", -0.6, 0.3], ["knee", "膝角", "°"], ["head", "鼻子高於耳朵", "m", -0.15, 0.1], ["ball_hip", "球高於髖部", "個身高", -0.6, 0.4]],
   "checks": [
     {
       "id": "high_dribble",
@@ -98,6 +80,5 @@
       "parts": ["off_wrist", "off_elbow"]
     }
   ],
-  "needs": {"calibration": true, "objects": ["ball"]},
   "reportFields": [{"feature": "beat", "label": "每下運球", "unit": "秒", "digits": 2}]
 }

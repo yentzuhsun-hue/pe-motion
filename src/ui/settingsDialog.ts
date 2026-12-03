@@ -12,6 +12,7 @@ import { importAction, isCustomAction, removeCustomAction } from '../rules/regis
 import { probeSpeakerLatency } from '../coach/latencyProbe';
 import { CONFIG } from '../config';
 import { CATEGORIES, checkMetric, SEVERITY_LABEL, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
+import { ask } from './ask';
 import { ICON } from './icons';
 import { download } from './report';
 import { parseRoster, rosterText } from './roster';
@@ -42,6 +43,18 @@ export function rangeText(r: Range, unit: string): string {
   if (r[0] !== null) return `≥ ${num(r[0])}${unit}`;
   if (r[1] !== null) return `≤ ${num(r[1])}${unit}`;
   return '不限';
+}
+
+/** 比預設寬鬆、或被關掉的安全項目 */
+export function loosenedSafety(a: ActionDef, s: Pick<Settings, 'overrides' | 'disabledChecks'>): string[] {
+  return a.checks.filter((c) => {
+    if (c.severity !== 'safety') return false;
+    if (s.disabledChecks[a.id]?.includes(c.id)) return true;
+    const o = s.overrides[a.id]?.[c.id];
+    if (!o) return false;
+    const looser = (b: number | null, n: number | null, sign: 1 | -1) => b !== null && (n === null || sign * (n - b) < 0);
+    return looser(c.range[0], o[0], 1) || looser(c.range[1], o[1], -1);
+  }).map((c) => c.label);
 }
 
 export function openSettings(
@@ -90,13 +103,18 @@ export function openSettings(
       el.textContent = rangeText(r, unitOf(a, c));
       dlg.querySelector(`[data-row="${c.id}"]`)?.classList.toggle('off', (s.disabledChecks[a.id] ?? []).includes(c.id));
     }
+    const loose = loosenedSafety(a, s);
+    const w = dlg.querySelector<HTMLElement>('#s-safety-warn');
+    if (w) { w.classList.toggle('hidden', !loose.length); w.textContent = loose.length ? `⚠ 安全項目比預設寬鬆或已關掉：${loose.join('、')}。系統就不會提醒這些情況，請老師自己看。` : ''; }
   };
 
   const render = () => {
     const a = action();
+    // 一組按鈕、一個開關唸出來要聽得懂是在設定什麼
+    const NAMES: Record<string, string> = { 's-hand': '慣用手', 's-timing': '形式類提示', 's-theme': '主題', 's-tol': '學生程度', 's-model': '模型', 's-voice': '語音', 's-replay': '延遲重播', 's-mirror': '鏡像' };
     const seg = (name: string, cur: string, opts: [string, string][]) =>
-      `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${cur === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
-    const sw = (id: string, on: boolean, label: string) => `<label class="switch"><input id="${id}" type="checkbox" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+      `<div class="seg" role="radiogroup" aria-label="${NAMES[name] ?? name}">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${cur === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+    const sw = (id: string, on: boolean, label: string) => `<label class="switch"><input id="${id}" type="checkbox" aria-label="${NAMES[id] ?? label}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
     const groups = CATEGORIES.map((c) => [c, actions.filter((x) => (x.category ?? '體能') === c)] as const).filter(([, l]) => l.length);
     const D = DEFAULT_SETTINGS;
     dlg.innerHTML = `
@@ -105,40 +123,45 @@ export function openSettings(
     <div class="dlg-body">
       <section class="box" data-panel="class"><div class="form-grid">
         <label>動作</label><select id="s-action">${groups.map(([c, list]) => `<optgroup label="${c}">${list.map((x) => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}（${VIEW_LABEL[x.view]}）</option>`).join('')}</optgroup>`).join('')}</select>
-        <label>組數 × ${a.unit === '秒' ? '秒數' : '次數'}</label><div class="row"><input id="s-sets" type="number" min="1" max="20" value="${s.sets}"> 組 × <input id="s-reps" type="number" min="1" max="300" value="${s.reps}"> ${esc(a.unit)}</div>
-        <label>寬鬆度</label><div class="row">${seg('s-tol', s.tolerance, [['beginner', '初學'], ['normal', '一般'], ['advanced', '進階']])}<span class="note">實際門檻見「動作」分頁</span></div>
-        <label>慣用手</label><div class="row">${seg('s-hand', s.hand, [['right', '右手'], ['left', '左手']])}<span class="note">上課時可按 H 切換</span></div>
+        <label>組數 × ${a.unit === '秒' ? '秒數' : '次數'}</label><div class="row"><input id="s-sets" aria-label="組數" type="number" min="1" max="20" value="${s.sets}"> 組 × <input id="s-reps" aria-label="每組次數" type="number" min="1" max="300" value="${s.reps}"> ${esc(a.unit)}</div>
+        <label>慣用手</label><div class="row">${seg('s-hand', s.hand, [['right', '右手'], ['left', '左手']])}<span class="note">上課時每位同學開始前都會確認一次</span></div>
         <label>語音</label>${sw('s-voice', s.voice, '開啟')}
         <label>形式類提示</label><div class="row">${seg('s-timing', s.formTiming, [['live', '即時'], ['setEnd', '一組做完再講']])}<span class="note">安全類一律即時</span></div>
-        <label>主題</label>${seg('s-theme', s.theme, [['light', '淺色'], ['court', '深色球場'], ['contrast', '高對比']])}
-        <label>延遲重播</label><div class="row">${sw('s-replay', s.replay, '開啟')}<input id="s-delay" type="number" min="2" max="30" step="1" value="${s.replayDelaySec}"> 秒前<span class="note">按 V 切換延遲畫面、P 慢動作重看上一次。畫面只暫存在記憶體幾秒，不寫入、不上傳，換下一位就清掉。</span></div>
+        <label>主題</label>${seg('s-theme', s.theme, [['light', '淺色'], ['court', '深色球場'], ['contrast', '投影高對比'], ['outdoor', '戶外高對比']])}
+        <label>延遲重播</label><div class="row">${sw('s-replay', s.replay, '開啟')}<input id="s-delay" aria-label="延遲幾秒" type="number" min="2" max="30" step="1" value="${s.replayDelaySec}"> 秒前<span class="note">關掉就沒有延遲、重看與片段分析。畫面只暫存在記憶體，不寫入、不上傳，換下一位就清掉。</span></div>
         <label for="s-classes">班級</label><div>
           <textarea id="s-classes" rows="4" placeholder="每行一班：班級 人數&#10;701 30&#10;702 29">${esc(rosterText(s.classes))}</textarea>
-          <p class="note" style="margin:4px 0 0">上方列就能選班級、座號；按 N 會跳到下一位還沒測的座號。只存班級名稱和人數，不存姓名。</p>
+          <p class="note" style="margin:4px 0 0">上方列就能選班級、座號；按「下一位」會跳到這個項目還沒測的座號。只存班級名稱和人數，不存姓名。</p>
         </div>
       </div></section>
 
       <section class="box" data-panel="checks">
-        <h3>${esc(a.name)}的檢查項目</h3>
-        <table class="checks-table"><thead><tr><th>啟用</th><th>項目</th><th>下限</th><th>上限</th><th>實際門檻</th><th>預設</th></tr></thead><tbody id="s-th">${checkRows()}</tbody></table>
+        <p class="note">規則版本 ${esc(a.ruleVersion ?? '自訂')}。下面三種調整的用途不同，改了任何一種，設定指紋就會變，前後的分數不能直接比較。</p>
+        <h3>1. 拍攝校正（鏡頭角度、場地造成的誤差）</h3>
+        <p class="note">老師在鏡頭前做 3 次標準動作。標準動作也會被判成待改善的「動作」「細節」項目，自動放寬到剛好通過；差太多的建議關掉。安全項目不會被放寬。換教室或換鏡頭位置時再做一次。</p>
+        <div class="row"><button id="s-demo" class="btn big">開始拍攝校正</button></div>
+        <h3>2. 個人差異（這一輪學生的程度）</h3>
+        <div class="row">${seg('s-tol', s.tolerance, [['beginner', '初學'], ['normal', '一般'], ['advanced', '進階']])}<span class="note">初學放寬動作與細節項目，安全項目不放寬</span></div>
+        <h3>3. 教學目標（${esc(a.name)}這堂課要看什麼）</h3>
+        <div class="table-wrap"><table class="checks-table"><thead><tr><th>啟用</th><th>項目</th><th>下限</th><th>上限</th><th>實際門檻</th><th>預設</th></tr></thead><tbody id="s-th">${checkRows()}</tbody></table></div>
         <p class="note">「實際門檻」= 你填的門檻再套用寬鬆度。關掉的項目不提示、不計分。</p>
-        <div class="row"><button id="s-demo" class="btn">老師示範校正</button><button id="s-th-reset" class="btn">還原這個動作的預設</button></div>
-        <p class="note">老師示範校正：老師在鏡頭前做 3 次標準動作，標準動作也會被判錯的項目自動放寬；差太多的建議關掉。只會放寬、不會變嚴。換教室或換鏡頭位置時再做一次。</p>
+        <p id="s-safety-warn" class="warn-box hidden"></p>
+        <div class="row"><button id="s-th-reset" class="btn">還原這個動作的預設</button></div>
       </section>
 
       <section class="box" data-panel="camera"><div class="form-grid">
         <label>鏡頭</label><select id="s-cam"><option value="">預設鏡頭</option>${cameras.map((c) => `<option value="${esc(c.deviceId)}" ${c.deviceId === s.cameraId ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
         <label>鏡像</label>${sw('s-mirror', s.mirror, '像照鏡子一樣左右翻轉')}
-        <label>模型</label><div class="row">${seg('s-model', s.model, [['auto', '自動'], ['lite', 'lite 較快'], ['full', 'full 較準']])}<span class="note">太慢時系統會自動降回 lite</span></div>
+        <label>模型</label><div class="row">${seg('s-model', s.model, [['auto', '自動（lite）'], ['lite', 'lite'], ['full', 'full（實驗）']])}<span class="note">規則和次數都是用 lite 核對的。full 量到的角度可以差 20 度，次數也可能不同，兩者的結果不能互相比較。太慢時會自動換回 lite</span></div>
         <label>喇叭延遲</label><div class="row"><button id="s-probe" class="btn">檢查</button><span id="s-probe-msg" class="note">${s.audioExtraMs === null ? '起跑反應時間用。接上上課要用的喇叭後按一次，會播 5 聲嗶並用麥克風錄回來（聲音不存）。' : `已檢查：額外補償 ${s.audioExtraMs} 毫秒。換喇叭再檢查一次。`}</span></div>
       </div></section>
 
       <section class="box" data-panel="advanced"><div class="form-grid">
-        <label>平滑 minCutoff</label><div class="row"><input id="s-mc" type="number" step="0.1" min="0.01" value="${s.smoothing.minCutoff}"><span class="note">越小越穩、延遲越大（預設 ${D.smoothing.minCutoff}）</span></div>
-        <label>平滑 beta</label><div class="row"><input id="s-beta" type="number" step="0.005" min="0" value="${s.smoothing.beta}"><span class="note">越大快速動作越跟手（預設 ${D.smoothing.beta}）</span></div>
-        <label>關鍵點門檻</label><div class="row"><input id="s-vis" type="number" step="0.05" min="0.1" max="0.95" value="${s.minVisibility}"><span class="note">低於此值的點不參與計算與計數（預設 ${D.minVisibility}）</span></div>
-        <label>檢查的把握門檻</label><div class="row"><input id="s-conf" type="number" step="0.05" min="0.3" max="0.95" value="${s.minConfidence}"><span class="note">低於此值，該項這一幀不判斷也不提示（預設 ${D.minConfidence}）</span></div>
-        <label>全班平均身高</label><div class="row"><input id="s-height" type="number" step="1" min="100" max="200" value="${s.classHeightCm}"> 公分<span class="note">只用於老師報告把「身高」換算成公分，報告會標為推估</span></div>
+        <label>平滑 minCutoff</label><div class="row"><input id="s-mc" aria-label="平滑 minCutoff" type="number" step="0.1" min="0.01" value="${s.smoothing.minCutoff}"><span class="note">越小越穩、延遲越大（預設 ${D.smoothing.minCutoff}）</span></div>
+        <label>平滑 beta</label><div class="row"><input id="s-beta" aria-label="平滑 beta" type="number" step="0.005" min="0" value="${s.smoothing.beta}"><span class="note">越大快速動作越跟手（預設 ${D.smoothing.beta}）</span></div>
+        <label>關鍵點門檻</label><div class="row"><input id="s-vis" aria-label="關鍵點門檻" type="number" step="0.05" min="0.1" max="0.95" value="${s.minVisibility}"><span class="note">低於此值的點不參與計算與計數（預設 ${D.minVisibility}）</span></div>
+        <label>檢查的把握門檻</label><div class="row"><input id="s-conf" aria-label="檢查的把握門檻" type="number" step="0.05" min="0.3" max="0.95" value="${s.minConfidence}"><span class="note">低於此值，該項這一幀不判斷也不提示（預設 ${D.minConfidence}）</span></div>
+        <label>全班平均身高</label><div class="row"><input id="s-height" aria-label="全班平均身高（公分）" type="number" step="1" min="100" max="200" value="${s.classHeightCm}"> 公分<span class="note">只用於老師報告把「身高」換算成公分，報告會標為推估</span></div>
       </div></section>
 
       <section class="box" data-panel="share">
@@ -173,7 +196,15 @@ export function openSettings(
     dlg.querySelectorAll('input[name="s-tol"], #s-th input').forEach((el) => el.addEventListener('input', refreshEffective));
     dlg.querySelectorAll('input[name="s-tol"], #s-th input[type="checkbox"]').forEach((el) => el.addEventListener('change', refreshEffective));
     q('#s-cancel').addEventListener('click', () => dlg.close());
-    q('#s-save').addEventListener('click', () => { collect(); onSave(s, actionsChanged); dlg.close(); });
+    q('#s-save').addEventListener('click', async () => {
+      collect();
+      const now = loosenedSafety(action(), s), before = loosenedSafety(action(), current);
+      if (now.some((x) => !before.includes(x))) {
+        const ok = await ask('安全項目會變寬鬆', `${now.join('、')} 會比預設寬鬆或不再檢查。確定要這樣上課嗎？`, [{ id: 'ok', label: '我會自己看這一項', tone: 'danger' }]);
+        if (!ok) return;
+      }
+      dlg.close(); onSave(s, actionsChanged);
+    });
     q('#s-probe').addEventListener('click', async () => {
       const btn = q<HTMLButtonElement>('#s-probe'), msg = q('#s-probe-msg');
       btn.disabled = true; msg.textContent = '播放中，請保持安靜…';
@@ -190,7 +221,7 @@ export function openSettings(
         msg.textContent = e instanceof Error && e.name === 'NotAllowedError' ? '需要允許使用麥克風才能檢查。' : `檢查失敗：${e instanceof Error ? e.message : e}`;
       } finally { btn.disabled = false; }
     });
-    q('#s-demo').addEventListener('click', () => { collect(); onSave(s, actionsChanged); dlg.close(); onDemo?.(); });
+    q('#s-demo').addEventListener('click', () => { collect(); dlg.close(); onSave(s, actionsChanged); onDemo?.(); });
     q('#s-th-reset').addEventListener('click', () => {
       delete s.overrides[action().id]; delete s.disabledChecks[action().id];
       q('#s-th').innerHTML = checkRows(); render();

@@ -1,0 +1,36 @@
+// 開發用：對 dev/videos 的影片跑 dev/poseDump.js，存成 dev/poses/<檔名>.json.gz（只有關鍵點，沒有影像）。
+// 用法：開著 npm run dev，再執行 node scripts/dump-poses.mjs [檔名片段…]（省略 = 還沒存過的全部）。
+// MODEL=full 會存到 node_modules/.poses-full，用來比較兩個模型量出來的差多少（src/rules 的重播用 POSES 環境變數指定資料夾）。需要 playwright 與 Chrome。
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { chromium } from 'playwright';
+const root = path.join(import.meta.dirname, '..');
+const inDir = path.join(root, 'dev/videos'), model = process.env.MODEL ?? 'lite', outDir = path.join(root, model === 'lite' ? 'dev/poses' : `node_modules/.poses-${model}`);
+fs.mkdirSync(outDir, { recursive: true });
+const want = process.argv.slice(2);
+const files = fs.readdirSync(inDir).filter((f) => /\.(webm|ogv|mp4)$/.test(f) && (want.length ? want.some((w) => f.includes(w)) : !fs.existsSync(path.join(outDir, f + '.json.gz'))));
+const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+for (const f of files) {
+  const page = await browser.newPage();
+  // 開發時改檔不要把正在跑的頁面重新整理掉
+  await page.route('**/@vite/client*', (r) => r.fulfill({ contentType: 'application/javascript', body: 'export function createHotContext(){return{data:{},accept(){},acceptExports(){},dispose(){},prune(){},invalidate(){},decline(){},on(){},off(){},send(){}}} export function updateStyle(){} export function removeStyle(){} export function injectQuery(u){return u} export class ErrorOverlay{}' }));
+  let last = '';
+  const timer = setInterval(async () => { last = await page.evaluate(() => window.__countProgress ?? '').catch(() => ''); }, 5000);
+  try {
+    await page.goto((process.env.DUMP_URL ?? 'http://localhost:5174') + '/package.json');
+    const t0 = Date.now();
+    const r = await Promise.race([
+      page.evaluate(async ([src, model]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model }), [`/dev/videos/${f}`, model]),
+      new Promise((_, j) => setTimeout(() => j(new Error('逾時，停在 ' + last)), 240000)),
+    ]);
+    const buf = zlib.gzipSync(JSON.stringify(r), { level: 9 });
+    fs.writeFileSync(path.join(outDir, f + '.json.gz'), buf);
+    const seen = r.frames.filter((x) => x.length > 1).length;
+    console.log(f, `${r.frames.length} 幀`, `看得到人 ${Math.round((100 * seen) / Math.max(1, r.frames.length))}%`, `${(buf.length / 1024).toFixed(0)} KB`, `${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
+  } catch (e) { console.log(f, '失敗', String(e).slice(0, 160)); }
+  clearInterval(timer);
+  await page.close();
+}
+await browser.close();
+process.exit();

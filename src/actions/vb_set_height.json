@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "vb_set_height",
   "name": "舉球高度",
   "category": "排球",
@@ -22,13 +23,13 @@
     "done": {"detector": "timer", "after": "up", "ms": 1800},
     "apex": {"detector": "peak", "metric": "ball_head", "within": ["up-200ms", "done"], "peakStrict": true}
   },
+  "eventLabels": {"up": "球過額頭", "apex": "球最高點"},
   "trigger": {"start": "up", "end": "done", "endPlusMs": 0, "preRollMs": 1500, "cooldownMs": 1000, "maxMs": 2500},
   "features": {
     "release_h": {"fn": "max", "metric": "hands_h", "window": ["up-300ms", "up+100ms"]},
     "apex_h": {"fn": "valueAt", "metric": "ball_head", "at": "apex"},
     "set_height": {"fn": "diff", "a": "apex_h", "b": "release_h"}
   },
-  "announce": {"feature": "set_height", "label": "球比出手點高", "unit": "個身高", "digits": 1},
   "display": [["ball_head", "球高於鼻子", "個身高", -0.5, 2], ["hands_h", "手高於鼻子", "個身高", -0.3, 0.5]],
   "checks": [
     {
@@ -54,6 +55,7 @@
       "parts": ["left_wrist", "right_wrist", "left_elbow", "right_elbow"]
     }
   ],
+  "announce": {"feature": "set_height", "label": "球比出手點高", "unit": "個身高", "digits": 1},
   "reportFields": [
     {"feature": "set_height", "label": "舉球高度（高於出手點）", "unit": "個身高", "digits": 2, "heightCm": true},
     {"feature": "release_h", "label": "出手點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}

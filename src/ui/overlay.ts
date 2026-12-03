@@ -56,31 +56,34 @@ export interface DrawOptions {
   source?: CanvasImageSource | null;
   /** 骨架上的角度扇形 */
   arcs?: AngleArc[];
+  /** 畫布大小；省略 = 影片大小（片段用自己的大小） */
+  size?: { w: number; h: number };
 }
 
 interface Box2 { x: number; y: number; w: number; h: number }
 
 export class Overlay {
   private ctx: CanvasRenderingContext2D;
-  constructor(private canvas: HTMLCanvasElement, private video: HTMLVideoElement) {
+  constructor(private canvas: HTMLCanvasElement, private video: HTMLVideoElement | null = null) {
     this.ctx = canvas.getContext('2d')!;
   }
 
   draw(pose: PosePoint[] | null, o: DrawOptions): void {
     const { canvas, ctx, video } = this;
     const p = palette();
-    const w = video.videoWidth || 1280, h = video.videoHeight || 720;
+    const w = o.size?.w || video?.videoWidth || 1280, h = o.size?.h || video?.videoHeight || 720;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const scale = h / 720;
 
     ctx.save();
     if (o.mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    if (o.skeletonOnly || o.source === null) {
+    const img = o.source === undefined ? video : o.source;
+    if (o.skeletonOnly || !img) {
       const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
       g.addColorStop(0, p['skeleton-bg-a']); g.addColorStop(1, p['skeleton-bg-b']);
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     } else {
-      ctx.drawImage(o.source ?? video, 0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
       ctx.fillStyle = p['video-dim']; ctx.fillRect(0, 0, w, h);
     }
     if (o.showGuide) this.drawGuide(w, h, scale, o.guide, o.guideReady, p);
@@ -97,6 +100,9 @@ export class Overlay {
     const placed: Box2[] = [];
     for (const a of o.arcs ?? []) this.drawArcLabel(a, scale, p, o.mirror ? w : null, placed);
   }
+
+  /** 停相機、清掉片段時：畫面上不留任何影像 */
+  clear(): void { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
 
   /** 扇形半徑：跟著骨頭長度，但人在畫面上很小時也至少有畫面高的 7%，太大時最多 15% */
   private arcRadius(a: AngleArc): number {

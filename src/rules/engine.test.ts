@@ -91,12 +91,17 @@ describe('深蹲計數', () => {
     expect(runSquat([170, ...Array.from({ length: 5 }, () => rep(85, 30)).flat()]).last.repCount).toBe(5);
   });
 
-  it('半蹲不計次，但回報深度不足', () => {
-    const { last, events } = runSquat([170, ...rep(130), ...rep(130)]);
-    expect(last.repCount).toBe(0);
-    const partials = events.filter((e) => e.type === 'partial');
-    expect(partials).toHaveLength(2);
-    expect(events.some((e) => e.type === 'violation' && e.check.id === 'depth')).toBe(true);
+  it('蹲得不夠低仍然是一次下蹲：有效辨識、判為待改善（深度）', () => {
+    const { last, events } = runSquat([170, ...rep(122), ...rep(122)]);
+    expect(last.counts).toEqual({ attempts: 2, recognized: 2, achieved: 0, improve: 2, undetermined: 0 });
+    expect(events.filter((e) => e.type === 'violation' && e.check.id === 'depth')).toHaveLength(2);
+  });
+
+  it('只微微彎膝：算一次嘗試、列為無法判定，不糾正', () => {
+    const { last, events } = runSquat([170, ...rep(134, 70)]);
+    expect(last.counts).toEqual({ attempts: 1, recognized: 0, achieved: 0, improve: 0, undetermined: 1 });
+    expect(events.find((e) => e.type === 'partial')).toMatchObject({ reason: 'small', verdict: 'undetermined' });
+    expect(events.some((e) => e.type === 'violation')).toBe(false);
   });
 
   it('有計次但不夠深（105 度）：算一次並回報深度不足', () => {
@@ -178,13 +183,14 @@ describe('寬鬆度', () => {
 });
 
 describe('棒式（維持型）', () => {
-  it('姿勢正確時累計秒數，塌腰時暫停', () => {
+  it('塌腰仍然在做棒式：秒數照算，但那幾秒是待改善', () => {
     const eng = new RuleEngine(PLANK, { tolerance: 'normal' });
     let r;
     for (let i = 0; i <= 150; i++) r = eng.update(i * 20, { body_incline: 80, body_offset: 0 }); // 3 秒
     expect(r!.repCount).toBe(3);
     for (let i = 151; i <= 300; i++) r = eng.update(i * 20, { body_incline: 80, body_offset: 0.3 }); // 塌腰 3 秒
-    expect(r!.repCount).toBeLessThanOrEqual(3);
+    expect(r!.repCount).toBe(6);
+    expect(r!.counts).toMatchObject({ recognized: 6, achieved: 3, improve: 3 });
     expect(r!.violations[0].check.id).toBe('hip_sag');
   });
 });
@@ -204,13 +210,19 @@ describe('往上型動作（籃球投籃）', () => {
     for (let k = 0; k < 5; k++) for (const m of shot(0.35, 140, 170)) last = eng.update((t += DT), m);
     expect(last!.repCount).toBe(5);
   });
-  it('手沒舉過頭不計次；手臂沒伸直、沒屈膝會被記下', () => {
+  it('出手點低（手只比鼻子高一點）仍然算一次，手臂沒伸直、沒屈膝會被記下', () => {
     const eng = new RuleEngine(SHOT, { tolerance: 'normal' });
     const events: EngineEvent[] = []; let t = 0;
-    for (const m of shot(0.0, 165, 120)) events.push(...eng.update((t += DT), m).events);
-    expect(events.some((e) => e.type === 'rep')).toBe(false);
-    const partial = events.find((e) => e.type === 'partial');
-    expect(partial && partial.type === 'partial' && partial.failed).toEqual(expect.arrayContaining(['knee_dip', 'arm_extend']));
+    for (const m of shot(0.05, 165, 120)) events.push(...eng.update((t += DT), m).events);
+    const r = events.find((e) => e.type === 'rep');
+    expect(r).toMatchObject({ verdict: 'improve', failed: expect.arrayContaining(['knee_dip', 'arm_extend']) });
+  });
+  it('手沒舉到頭的高度：無法判定，不糾正', () => {
+    const eng = new RuleEngine(SHOT, { tolerance: 'normal' });
+    const events: EngineEvent[] = []; let t = 0;
+    for (const m of shot(-0.15, 165, 120)) events.push(...eng.update((t += DT), m).events);
+    expect(events.filter((e) => e.type === 'rep' || e.type === 'violation')).toEqual([]);
+    expect(events.find((e) => e.type === 'partial')).toMatchObject({ reason: 'small' });
   });
 });
 
@@ -234,8 +246,8 @@ describe('v2 schema', () => {
     const up = upgradeAction(v1Squat()) as ActionDef;
     expect(validateAction(up)).toEqual([]);
     expect(up.features).toEqual({ knee_min: { fn: 'min', metric: 'knee', window: 'rep' } });
-    const a = runSquat([170, ...rep(85), ...rep(108), ...rep(130)], undefined, new RuleEngine(up, { tolerance: 'normal' }));
-    const b = runSquat([170, ...rep(85), ...rep(108), ...rep(130)]);
+    const a = runSquat([170, ...rep(85), ...rep(108), ...rep(134, 70)], undefined, new RuleEngine(up, { tolerance: 'normal' }));
+    const b = runSquat([170, ...rep(85), ...rep(108), ...rep(134, 70)]);
     const brief = (es: EngineEvent[]) => es.filter((e) => e.type === 'rep' || e.type === 'partial').map((e) => `${e.type}:${'failed' in e ? e.failed.join() : ''}`);
     expect(brief(a.events)).toEqual(brief(b.events));
     expect(brief(b.events)).toEqual(['rep:', 'rep:depth', 'partial:depth']);
@@ -289,7 +301,8 @@ describe('信心度不足時跳過', () => {
     eng.update(0, { knee: 170 });
     const confs = [1, 1, 0.3, 1, 0.3, 1]; // 4 幀有把握的違規，中間夾 2 幀看不清楚
     let r: FrameResult | undefined;
-    confs.forEach((c, i) => { r = eng.update((i + 1) * DT, { knee: 130, knee_width: 0.5, trunk: 20 }, [], { knee_width: c }); });
+    eng.update(DT, { knee: 135 });
+    confs.forEach((c, i) => { r = eng.update((i + 2) * DT, { knee: 120, knee_width: 0.5, trunk: 20 }, [], { knee_width: c }); });
     expect(r!.violations.map((v) => v.check.id)).toEqual(['knee_valgus']);
   });
 
@@ -315,11 +328,11 @@ describe('弓箭步：只靠一份 JSON', () => {
     const events: EngineEvent[] = [];
     let last;
     let t = 0;
-    for (let k = 0; k < 6; k++) for (const kf of [...rep(k === 5 ? 118 : 88, 50)]) {
-      last = eng.update((t += DT), { knee_front: kf, knee_l: kf, knee_r: 175, trunk: 10 });
+    for (let k = 0; k < 6; k++) for (const kf of [...rep(k === 5 ? 140 : k === 4 ? 118 : 88, 50)]) {
+      last = eng.update((t += DT), { knee_front: kf, knee_l: kf, knee_r: 175, trunk: 10, feet_gap: 0.6 });
       events.push(...last.events);
     }
-    expect(last!.repCount).toBe(5);
+    expect(last!.counts).toMatchObject({ attempts: 6, recognized: 5, improve: 1, undetermined: 1 }); // 118 度：有效但不夠低；140 度：幅度太小
     expect(events.filter((e) => e.type === 'partial')).toHaveLength(1);
   });
 });
@@ -332,8 +345,8 @@ describe('棒式分數（每秒一個評分區間）', () => {
     for (let i = 151; i <= 175; i++) r = eng.update(i * 20, { body_incline: 80, body_offset: 0.3 });      // 塌腰 0.5 秒
     for (let i = 176; i <= 300; i++) r = eng.update(i * 20, { body_incline: 80, body_offset: 0 });        // 再撐 2.5 秒
     const scores = r!.set;
-    expect(r!.repCount).toBe(5);
-    expect(scores.scored).toBe(5);
+    expect(r!.repCount).toBe(6);
+    expect(scores.scored).toBe(6);
     expect(scores.score).toBeLessThan(100);
     expect(scores.items.find((x) => x.id === 'hip_sag')!.failed).toBe(1);
   });
@@ -355,7 +368,7 @@ describe('老師設定', () => {
     for (let i = 0; i < 10; i++) r = strict.update(i * DT, { knee: i ? 130 : 170, trunk: 70 }, [], { trunk: 0.9 });
     expect(r!.violations).toHaveLength(0);             // 軀幹前傾沒寫 minConfidence → 用 0.95，0.9 不夠
     const loose = new RuleEngine(SQUAT, { tolerance: 'normal', minConfidence: 0.5 });
-    for (let i = 0; i < 10; i++) r = loose.update(i * DT, { knee: i ? 130 : 170, trunk: 70 }, [], { trunk: 0.9 });
+    for (let i = 0; i < 10; i++) r = loose.update(i * DT, { knee: i === 0 ? 170 : i === 1 ? 135 : 120, trunk: 70 }, [], { trunk: 0.9 });
     expect(r!.violations.map((v) => v.check.id)).toEqual(['trunk_lean']);
   });
 });
@@ -377,10 +390,12 @@ describe('伏地挺身', () => {
     expect(last.repCount).toBe(5);
     expect(events.filter((e) => e.type === 'rep').every((e) => e.type === 'rep' && e.score.score === 100)).toBe(true);
   });
-  it('站著推牆（身體幾乎直立）不算', () => {
-    expect(runPush(Array.from({ length: 3 }, () => push(80, { body_incline: 10 })).flat()).last.repCount).toBe(0);
+  it('站著推牆（身體幾乎直立）：明確不是伏地挺身，不算嘗試', () => {
+    const { last, events } = runPush(Array.from({ length: 3 }, () => push(80, { body_incline: 10 })).flat());
+    expect(last.counts.attempts).toBe(0);
+    expect(events.filter((e) => e.type === 'rejected')).toHaveLength(3);
   });
-  it('看不到腳、無法確認身體是橫的：不算（ifUnknown: reject）', () => {
+  it('看不到腳、無法確認身體是橫的：算嘗試、列為無法判定（ifUnknown: reject）', () => {
     const { last, events } = runPush(Array.from({ length: 3 }, () => push(80, { body_incline: undefined })).flat());
     expect(last.repCount).toBe(0);
     const p = events.find((e) => e.type === 'partial');

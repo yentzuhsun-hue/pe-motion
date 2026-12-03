@@ -1,0 +1,31 @@
+// 驗收用的 CSS viewport（手機、平板直橫、電腦）
+export const VIEWPORTS = [
+  ['phone', 360, 800], ['phone', 390, 844], ['phone', 844, 390],
+  ['tablet', 768, 1024], ['tablet', 820, 1180], ['tablet', 834, 1194], ['tablet', 1024, 768], ['tablet', 1180, 820], ['tablet', 1366, 1024],
+  ['desktop', 1366, 768], ['desktop', 1440, 900], ['desktop', 1920, 1080],
+];
+/** 在 App 載入前把鏡頭換成測試影片；影片由 page.route 從本機檔案提供。這不是真的鏡頭。 */
+export async function fakeCamera(page, file, baseURL, { deny = 0, canvas = false } = {}) {
+  const url = new URL('__cam__.webm', baseURL).href;
+  await page.route('**/__cam__.webm', (r) => r.fulfill({ path: file, contentType: 'video/webm', headers: { 'accept-ranges': 'none' } }));
+  await page.addInitScript(([src, n, viaCanvas]) => {
+    let left = n;
+    if (!navigator.mediaDevices) return;
+    const md = MediaDevices.prototype; // 改在 prototype：WebKit 會回收 navigator.mediaDevices 的包裝物件，直接掛在上面的會不見
+    md.getUserMedia = async (c) => {
+      window.__gum = (window.__gum ?? 0) + 1;
+      if (left-- > 0) throw new DOMException('Permission denied', 'NotAllowedError');
+      const v = document.createElement('video');
+      // 先抓成 blob：WebKit 的影片載入不經過 page.route
+      v.src = URL.createObjectURL(await (await fetch(src)).blob()); v.muted = true; v.loop = true; v.playsInline = true;
+      v.style.cssText = 'position:fixed;left:0;top:0;width:64px;height:36px;opacity:0.01;pointer-events:none';
+      document.body.appendChild(v); await v.play(); window.__cam = v;
+      if (v.captureStream && !viaCanvas) { const s = v.captureStream(); window.__stream = s; return s; }
+      // WebKit 沒有 video.captureStream：畫到 canvas 再轉。__freeze = true 時停止更新，模擬鏡頭凍住（串流還是 live）
+      const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
+      const g = cv.getContext('2d'); const tick = () => { if (!window.__freeze) g.drawImage(v, 0, 0); requestAnimationFrame(tick); }; tick();
+      const s = cv.captureStream(30); window.__stream = s; return s;
+    };
+    md.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'fake', label: '測試影片', groupId: '' }];
+  }, [url, deny, canvas]);
+}

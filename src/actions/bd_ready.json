@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "bd_ready",
   "name": "準備姿勢",
   "category": "羽球",
@@ -9,40 +10,22 @@
   "viewHint": "正面對著鏡頭，像在場中央等球一樣站好，全身入鏡",
   "guide": "tall",
   "unit": "秒",
-  "defaults": { "sets": 3, "reps": 20 },
-  "landmarksRequired": [
-    "left_shoulder",
-    "right_shoulder",
-    "dom_wrist",
-    "left_hip",
-    "right_hip",
-    "left_knee",
-    "right_knee",
-    "left_ankle",
-    "right_ankle"
-  ],
+  "defaults": {"sets": 3, "reps": 20},
+  "landmarksRequired": ["left_shoulder", "right_shoulder", "dom_wrist", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
-    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] },
-    "stance": { "fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"] },
-    "racket_up": { "fn": "height", "points": ["dom_wrist", "dom_shoulder"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "stance": {"fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"]},
+    "racket_up": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]}
   },
-  "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["racket_up", "球拍手高於肩", "m", -0.6, 0.4]],
   "phases": [
-    {
-      "id": "setup",
-      "label": "準備",
-      "transitions": [{ "to": "holding", "metric": "knee", "op": "<", "value": 165 }]
-    },
-    {
-      "id": "holding",
-      "label": "維持中",
-      "transitions": [{ "to": "setup", "metric": "knee", "op": ">", "value": 172 }]
-    }
+    {"id": "setup", "label": "準備", "transitions": [{"to": "holding", "metric": "knee", "op": "<", "value": 165}]},
+    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee", "op": ">", "value": 172}]}
   ],
-  "repRule": { "type": "hold", "phase": "holding" },
+  "repRule": {"type": "hold", "phase": "holding"},
+  "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["racket_up", "球拍手高於肩", "m", -0.6, 0.4]],
   "checks": [
     {
       "id": "knees",

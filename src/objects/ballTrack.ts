@@ -18,6 +18,16 @@ export class BallTrack {
     const h = this.hist;
     if (!h.length) return null;
     const last = h[h.length - 1];
+    if (t <= last.t) {
+      // 前後都有偵測：照時間內插（比往前猜準）。兩次偵測隔太久，中間就當作沒看到
+      let i = h.length - 1;
+      while (i > 0 && h[i - 1].t >= t) i--;
+      const b = h[i], a = h[i - 1];
+      if (b.t === t) return { x: b.x, y: b.y, r: b.w / 2 };
+      if (!a || b.t - a.t > CONFIG.objects.maxGapMs) return null;
+      const k = (t - a.t) / (b.t - a.t);
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, r: (a.w + (b.w - a.w) * k) / 2 };
+    }
     if (t - last.t > CONFIG.objects.maxGapMs) return null;
     if (h.length >= 2 && t > last.t) {
       // 用最後兩點外插一小段（球在兩次偵測之間繼續移動）

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "basketball_shot",
   "name": "投籃",
   "category": "籃球",
@@ -9,51 +10,43 @@
   "viewHint": "側身站，投籃手那一側靠近鏡頭，全身入鏡",
   "guide": "tall",
   "unit": "下",
-  "defaults": { "sets": 3, "reps": 10 },
+  "defaults": {"sets": 3, "reps": 10},
   "landmarksRequired": ["nose", "dom_shoulder", "dom_elbow", "dom_wrist", "best_hip", "best_knee", "best_ankle"],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
-    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] },
-    "hand_h": { "fn": "height", "points": ["dom_wrist", "nose"] },
-    "elbow": { "fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"] },
-    "elbow_h": { "fn": "height", "points": ["dom_elbow", "dom_shoulder"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "hand_h": {"fn": "height", "points": ["dom_wrist", "nose"]},
+    "elbow": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
+    "elbow_h": {"fn": "height", "points": ["dom_elbow", "dom_shoulder"]}
   },
-  "features": {
-    "knee_min": { "fn": "min", "metric": "knee", "window": "rep" },
-    "elbow_max": { "fn": "max", "metric": "elbow", "window": "rep" },
-    "elbow_h_max": { "fn": "max", "metric": "elbow_h", "window": "rep" }
-  },
-  "display": [["hand_h", "出手手高於鼻子", "m", -0.8, 0.6], ["elbow", "投籃手肘角", "°"], ["knee", "膝角", "°"]],
   "phases": [
-    {
-      "id": "ready",
-      "label": "持球",
-      "transitions": [{ "to": "gather", "metric": "hand_h", "op": ">", "value": -0.3 }]
-    },
+    {"id": "ready", "label": "準備", "transitions": [{"to": "gather", "metric": "hand_h", "op": ">", "value": -0.3}]},
     {
       "id": "gather",
-      "label": "舉球",
-      "transitions": [
-        { "to": "release", "metric": "hand_h", "op": ">", "value": 0.15 },
-        { "to": "ready", "metric": "hand_h", "op": "<", "value": -0.45 }
-      ]
+      "label": "舉手",
+      "transitions": [{"to": "release", "metric": "hand_h", "op": ">", "value": 0.15}, {"to": "ready", "metric": "hand_h", "op": "<", "value": -0.45}]
     },
-    {
-      "id": "release",
-      "label": "出手",
-      "transitions": [{ "to": "ready", "metric": "hand_h", "op": "<", "value": -0.45 }]
-    }
+    {"id": "release", "label": "伸臂", "transitions": [{"to": "ready", "metric": "hand_h", "op": "<", "value": -0.45}]}
   ],
   "repRule": {
     "type": "cycle",
     "direction": "up",
     "metric": "hand_h",
     "startAbove": -0.3,
-    "enterAbove": 0.2,
-    "exitBelow": -0.45
+    "enterAbove": 0.0,
+    "exitBelow": -0.45,
+    "requires": [{"feature": "trunk_max", "range": [null, 60]}, {"feature": "rep_time", "range": [0.25, null]}]
   },
+  "features": {
+    "knee_min": {"fn": "min", "metric": "knee", "window": "rep"},
+    "elbow_max": {"fn": "max", "metric": "elbow", "window": "rep"},
+    "elbow_h_max": {"fn": "max", "metric": "elbow_h", "window": "rep"},
+    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["hand_h", "投籃手高於鼻子", "m", -0.8, 0.6], ["elbow", "投籃手肘角", "°"], ["knee", "膝角", "°"]],
   "checks": [
     {
       "id": "knee_dip",
@@ -77,7 +70,7 @@
     },
     {
       "id": "elbow_high",
-      "label": "出手點太低",
+      "label": "最高點時手太低",
       "feature": "elbow_h_max",
       "range": [0.05, null],
       "cue": "手肘抬到眼睛高度再出手",
@@ -96,5 +89,33 @@
       "parts": ["mid_shoulder", "mid_hip"],
       "slack": 6
     }
-  ]
+  ],
+  "science": {
+    "teaching": ["屈膝儲力，由腿帶動", "手肘在球下方，往上伸展", "伸臂後手腕下壓跟隨"],
+    "measures": ["最低膝角", "手肘最大伸展角", "手肘高於肩膀多少", "軀幹傾斜"],
+    "thresholds": [
+      {"check": "knee_dip", "basis": "literature", "note": "方向有文獻：命中率較高者準備階段下肢彎曲較多。155 度是很寬的教學初值。"},
+      {"check": "arm_extend", "basis": "teaching", "note": "伸臂跟隨的教學要點；研究中出手瞬間的角度在命中率高低者之間沒有一致差異。"},
+      {"check": "elbow_high", "basis": "teaching", "note": "手肘抬高的教學要點，個人風格差異大。"},
+      {"check": "lean", "basis": "teaching", "note": "避免後仰的提醒。"}
+    ],
+    "sources": [
+      {"title": "Cabarkapa 等（2022）：投籃命中率高低者的動作差異（準備階段手肘彎曲較多、出手高度較高）", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8822900"},
+      {
+        "title": "Frontiers（2026）：三分投籃，命中率高者準備階段髖膝踝彎曲較多，出手瞬間的運動學沒有顯著差異",
+        "url": "https://public-pages-files-2025.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2026.1732293/pdf"
+      },
+      {
+        "title": "Frontiers（2023）：職業球員中，命中率優與良者的投籃動作沒有顯著差異",
+        "url": "https://frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2023.1208915/pdf"
+      },
+      {
+        "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
+        "url": "https://preprints.jmir.org/preprint/102399"
+      }
+    ],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "職業球員裡，動作與命中率沒有明顯關係；系統的「已達成」不代表會進球。", "側面看不到手肘外開。"],
+    "novice": "適合看「有沒有用腿、有沒有伸臂」。不要拿來統一每個人的投籃風格。",
+    "validation": {"level": "none", "note": "沒有固定鏡頭的投籃影片；只做過合成數據測試與誤判檢查。"}
+  }
 }

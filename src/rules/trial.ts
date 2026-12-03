@@ -8,12 +8,11 @@
 
 import { CONFIG } from '../config';
 import { log } from '../log';
-import { effectiveRange, inRange, type EngineEvent, type EngineOptions, type FrameResult, type Range, type RepOutcome } from './engine';
+import { effectiveRange, inRange, type EngineEvent, type EngineOptions, type FrameResult, type Range, type RepOutcome, type Sample } from './engine';
+import { countAttempts, judge, type AttemptKind, type Verdict } from './verdict';
 import { CrossDetector, FeetState } from './events';
 import { parseEventRef, SEVERITY_RANK, type ActionDef, type CheckDef, type EventDef, type FeatureDef, type TriggerDef } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
-
-interface Sample { t: number; values: Record<string, number | undefined>; conf: Record<string, number> }
 
 /** 一次評量的事件時間（給 console 與老師報告看，學生畫面不顯示） */
 export interface TrialTrace { start: number; end: number; events: Record<string, number | undefined> }
@@ -34,6 +33,7 @@ export class TrialEngine {
   /** 已經處理過的最後一個開始事件時間 */
   private lastStartSeen = -Infinity;
   private trials = 0;
+  private attempts: { kind: AttemptKind; verdict: Verdict }[] = [];
   private scores: RepScore[] = [];
   private setScore: SetScore = summarizeSet([]);
   private lastRep: RepOutcome | null = null;
@@ -53,7 +53,7 @@ export class TrialEngine {
     this.action = action;
     this.trig = action.trigger;
     this.opts = {
-      violationMinFrames: CONFIG.rules.violationMinFrames, minConfidence: CONFIG.rules.defaultMinConfidence, hand: 'right', ...opts,
+      violationMinMs: CONFIG.rules.violationMinMs, minConfidence: CONFIG.rules.defaultMinConfidence, hand: 'right', ...opts,
       overrides: opts.overrides ?? {}, disabled: opts.disabled ?? [],
     };
     this.syncChecks();
@@ -81,12 +81,9 @@ export class TrialEngine {
     this.checks = this.action.checks.filter((c) => !off.has(c.id));
   }
 
-  /** 正在一次評量中（或剛觸發）：app 據此暫時不跳幀，提高取樣密度 */
-  get dense(): boolean { return this.state !== 'waiting'; }
-
   reset(): void {
     this.interrupt();
-    this.trials = 0; this.scores = []; this.setScore = summarizeSet([]); this.lastRep = null; this.lastTrace = null;
+    this.trials = 0; this.scores = []; this.setScore = summarizeSet([]); this.lastRep = null; this.lastTrace = null; this.attempts = [];
   }
 
   /** 換下一位學生：連「之前的殺球」這類比較基準也清掉 */
@@ -211,6 +208,8 @@ export class TrialEngine {
   // ───────────── 彙總量 ─────────────
 
   private featureCache = new Map<string, number | undefined>();
+  /** coalesce 實際用了哪個來源 */
+  private usedSource = new Map<FeatureDef, string>();
 
   /** 算一個 feature；資料不夠或沒把握時回傳 undefined */
   feature(name: string, minConf = this.opts.minConfidence, depth = 0): number | undefined {
@@ -232,7 +231,7 @@ export class TrialEngine {
         if (a === undefined || b === undefined) return undefined;
         const all = this.buf.filter((s) => s.t >= a && s.t <= b).length;
         const vs = this.samples(a, b, f.metric, minConf).map((s) => s.values[f.metric]!);
-        if (vs.length < Math.min(C.minEvalFrames, all) || vs.length < C.minEvalCoverage * all || !vs.length) return undefined;
+        if (vs.length < Math.min(C.minEvalSamples, all) || vs.length < C.minEvalCoverage * all || !vs.length) return undefined;
         return f.fn === 'min' ? Math.min(...vs) : f.fn === 'max' ? Math.max(...vs) : vs.reduce((x, y) => x + y, 0) / vs.length;
       }
       case 'duration': {
@@ -273,7 +272,7 @@ export class TrialEngine {
         return a === undefined || b === undefined || b === 0 ? undefined : a / b;
       }
       case 'coalesce': {
-        for (const n of f.of) { const v = this.feature(n, minConf, depth + 1); if (v !== undefined) return v; }
+        for (const n of f.of) { const v = this.feature(n, minConf, depth + 1); if (v !== undefined) { this.usedSource.set(f, n); return v; } }
         return undefined;
       }
       case 'diff': {
@@ -282,10 +281,11 @@ export class TrialEngine {
         return f.abs ? Math.abs(a - b) : a - b;
       }
       case 'range': {
+        if (f.window === 'rep') return undefined;
         const a = this.ref(f.window[0]), b = this.ref(f.window[1]);
         if (a === undefined || b === undefined) return undefined;
         const vs = this.samples(a, b, f.metric, minConf).map((x) => x.values[f.metric]!);
-        return vs.length >= CONFIG.rules.minEvalFrames ? Math.max(...vs) - Math.min(...vs) : undefined;
+        return vs.length >= CONFIG.rules.minEvalSamples ? Math.max(...vs) - Math.min(...vs) : undefined;
       }
       case 'sameSide': {
         const e = this.action.events?.[f.event];
@@ -357,9 +357,14 @@ export class TrialEngine {
     this.lastTrace = trace;
 
     const score = scoreRep(active, evaluated, failed);
-    this.trials++;
+    const ev = this.evidence();
+    const kind: AttemptKind = ev && ev.met < ev.need ? 'unconfirmed' : 'recognized';
+    const verdict = judge(kind, score, active);
+    const sources = Object.fromEntries(Object.entries(this.action.features ?? {}).filter(([, f]) => f.fn === 'coalesce' && this.usedSource.has(f)).map(([n, f]) => [n, this.usedSource.get(f)!]));
+    if (kind === 'recognized') this.trials++;
     const o: RepOutcome = {
-      partial: false, failed: [...failed], skipped: active.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
+      partial: kind === 'unconfirmed', kind, verdict, ...(kind === 'unconfirmed' ? { reason: 'evidence' as const } : {}), ...(ev ? { evidence: ev } : {}),
+      ...(Object.keys(sources).length ? { sources } : {}), failed: [...failed], skipped: active.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
       score, durationMs: this.endT - this.startT, features, rejectedBy: [],
       measured: Object.fromEntries(active.filter((c) => evaluated.has(c.id)).map((c) => [c.id, [features[c.feature!]!, features[c.feature!]!]])),
       ...(cls ? { class: cls.cls, classConf: +cls.conf.toFixed(2) } : {}),
@@ -371,12 +376,27 @@ export class TrialEngine {
     }
     // 違規事件依嚴重度排序：coach 只講第一個
     viol.sort((x, y) => SEVERITY_RANK[x.check.severity] - SEVERITY_RANK[y.check.severity]);
-    // 有評到的項目太少（score = null）＝沒把握：這次不講話，只記在 failed 給老師報告
-    if (score.score !== null) for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
-    events.push({ type: 'rep', count: this.trials, t, ...o });
+    // 無法判定時不糾正動作，只記在 failed 給老師看
+    if (verdict !== 'undetermined') for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
     this.lastRep = o;
+    this.attempts.push({ kind, verdict });
+    if (kind === 'unconfirmed') { events.push({ type: 'partial', t, ...o }); return; }
+    events.push({ type: 'rep', count: this.trials, t, ...o });
     this.scores.push(score);
     this.setScore = summarizeSet(this.scores);
+  }
+
+  private evidence(): RepOutcome['evidence'] {
+    const d = this.action.identify;
+    if (!d) return undefined;
+    let known = 0, met = 0;
+    for (const q of d.evidence) {
+      const v = this.feature(q.feature);
+      if (v === undefined) continue;
+      known++;
+      if (inRange(v, q.range)) met++;
+    }
+    return { known, met, need: d.need };
   }
 
   /** 被 trigger.accept 丟掉的次數（開發驗證與測試用） */
@@ -442,6 +462,8 @@ export class TrialEngine {
         // 不像這個動作（例：波比跳趴下時手往下放）：不算、不講話，只記在 console
         this.featureCache.clear();
         this.rejected.push({ t: this.startT, by: notIt });
+        if (this.rejected.length > 50) this.rejected.shift();
+        events.push({ type: 'rejected', t, by: notIt.map((x) => x.feature), features: Object.fromEntries(notIt.map((x) => [x.feature, x.value])) });
         log.info('切出的動作不符合 trigger.accept，這次不算', { action: this.action.id, start: Math.round(this.startT), by: notIt });
       } else {
         this.finalize(t, events);
@@ -457,12 +479,12 @@ export class TrialEngine {
     });
     return {
       phase, phaseLabel: label, repCount: this.trials, holdSeconds: 0, metrics: values, violations: [], checks, missing, events,
-      lastRep: this.lastRep, set: this.setScore,
+      lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts),
     };
   }
 }
 
 /** 給 app：依動作模式建立對應的引擎 */
-export type AnyEngine = { readonly action: ActionDef; update: TrialEngine['update']; reset(): void; interrupt(): void; setOptions(o: Partial<EngineOptions>): void; readonly dense?: boolean };
+export type AnyEngine = { readonly action: ActionDef; update: TrialEngine['update']; reset(): void; interrupt(): void; setOptions(o: Partial<EngineOptions>): void };
 
 export type { EventDef };

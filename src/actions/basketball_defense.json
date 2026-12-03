@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "basketball_defense",
   "name": "防守姿勢",
   "category": "籃球",
@@ -9,44 +10,25 @@
   "viewHint": "正面對著鏡頭，雙腳張開，全身入鏡",
   "guide": "tall",
   "unit": "秒",
-  "defaults": { "sets": 3, "reps": 20 },
-  "landmarksRequired": [
-    "left_shoulder",
-    "right_shoulder",
-    "left_wrist",
-    "right_wrist",
-    "left_hip",
-    "right_hip",
-    "left_knee",
-    "right_knee",
-    "left_ankle",
-    "right_ankle"
-  ],
+  "defaults": {"sets": 3, "reps": 20},
+  "landmarksRequired": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
-    "trunk": { "fn": "incline", "points": ["mid_hip", "mid_shoulder"] },
-    "stance": { "fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"] },
-    "lw_h": { "fn": "height", "points": ["left_wrist", "left_hip"] },
-    "rw_h": { "fn": "height", "points": ["right_wrist", "right_hip"] },
-    "hands": { "fn": "min", "of": ["lw_h", "rw_h"] },
-    "knee_width": { "fn": "ratio", "points": ["left_knee", "right_knee", "left_ankle", "right_ankle"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
+    "stance": {"fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"]},
+    "lw_h": {"fn": "height", "points": ["left_wrist", "left_hip"]},
+    "rw_h": {"fn": "height", "points": ["right_wrist", "right_hip"]},
+    "hands": {"fn": "min", "of": ["lw_h", "rw_h"]},
+    "knee_width": {"fn": "ratio", "points": ["left_knee", "right_knee", "left_ankle", "right_ankle"]}
   },
-  "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["trunk", "上身前傾", "°"]],
   "phases": [
-    {
-      "id": "setup",
-      "label": "準備",
-      "transitions": [{ "to": "holding", "metric": "knee", "op": "<", "value": 155 }]
-    },
-    {
-      "id": "holding",
-      "label": "維持中",
-      "transitions": [{ "to": "setup", "metric": "knee", "op": ">", "value": 168 }]
-    }
+    {"id": "setup", "label": "準備", "transitions": [{"to": "holding", "metric": "knee", "op": "<", "value": 155}]},
+    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee", "op": ">", "value": 168}]}
   ],
-  "repRule": { "type": "hold", "phase": "holding" },
+  "repRule": {"type": "hold", "phase": "holding"},
+  "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["trunk", "上身前傾", "°"]],
   "checks": [
     {
       "id": "valgus",

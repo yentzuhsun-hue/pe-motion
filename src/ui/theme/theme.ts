@@ -1,9 +1,9 @@
-// 負責：切換主題（淺色〔預設〕/ 深色球場 / 高對比），並把 tokens.css 的色票提供給 Canvas 使用。
+// 負責：切換主題（淺色〔預設〕/ 深色球場 / 投影高對比 / 戶外高對比），並把 tokens.css 的色票提供給 Canvas 使用。
 // 不負責：定義顏色——顏色只寫在 tokens.css。這裡只讀 CSS 變數，不得出現任何色碼。
 
-export type ThemeName = 'court' | 'contrast' | 'light';
+export type ThemeName = 'court' | 'contrast' | 'light' | 'outdoor';
 
-export const THEME_LABEL: Record<ThemeName, string> = { light: '淺色', court: '深色球場', contrast: '高對比' };
+export const THEME_LABEL: Record<ThemeName, string> = { light: '淺色', court: '深色球場', contrast: '投影高對比', outdoor: '戶外高對比' };
 
 const KEYS = [
   'bg', 'surface', 'text', 'muted', 'dim', 'pass', 'form', 'safety', 'polish', 'info',

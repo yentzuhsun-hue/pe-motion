@@ -2,11 +2,23 @@
 // 不負責：影像——報告只有數字與事件，不含任何畫面。學生只以座號或暱稱標示。
 
 import type { ActionDef } from '../rules/schema';
+import { REASON_LABEL, VERDICT_LABEL, type AttemptKind, type UnconfirmedReason, type Verdict } from '../rules/verdict';
+import { VERSION } from '../version';
 import { missingSeats, seatRanges, type ClassRoster } from './roster';
 import { palette, type Palette } from './theme/theme';
 
 export interface RepRecord {
-  t: number; set: number; n: number; partial: boolean; failed: string[];
+  t: number; set: number; n: number;
+  /** 無法確認是不是這個動作（kind = unconfirmed） */
+  partial: boolean;
+  failed: string[];
+  kind?: AttemptKind;
+  verdict?: Verdict;
+  reason?: UnconfirmedReason;
+  /** 有評到的權重 ÷ 總權重（判定覆蓋率） */
+  coverage?: number;
+  /** 量測來源（例：運球高度用「球」還是「手」） */
+  sources?: Record<string, string>;
   /** 看不清楚、沒評到的檢查。只用於老師報告附註，學生畫面不顯示 */
   skipped?: string[];
   /** 0–100，評到的項目太少或未完成時為 null */
@@ -18,8 +30,19 @@ export interface RepRecord {
   measures?: Record<string, number>;
 }
 
+/** 一組的狀態：complete = 做滿；ended = 按「結束這組」；saved = 換人或換動作時選擇保留（沒做完） */
+export type SetStatus = 'running' | 'complete' | 'ended' | 'saved';
+export const SET_STATUS_LABEL: Record<SetStatus, string> = { running: '進行中', complete: '做滿', ended: '提早結束', saved: '沒做完（保留）' };
+export interface SetRecord { no: number; status: SetStatus; target: number }
+
+/** 這份紀錄用的規則：版本與指紋。指紋不同的結果不能直接比較 */
+export interface RuleInfo { version: string; key: string; tolerance: string }
+
 export interface StudentRecord {
   label: string;
+  hand?: 'right' | 'left';
+  rule?: RuleInfo;
+  sets: SetRecord[];
   /** 有選班級時：班級名稱與座號（標籤就是「701 5號」）；不分班時兩者都沒有 */
   klass?: string;
   seat?: number;
@@ -33,40 +56,104 @@ export interface StudentRecord {
   classLabels: Record<string, string>;
 }
 
+const TOL: Record<string, string> = { beginner: '初學', normal: '一般', advanced: '進階' };
+/** coalesce 的來源（feature 名稱）→ 給老師看的名稱 */
+export const SOURCE_LABEL: Record<string, string> = { ball_top: '看到球，用球的位置', hand_top: '沒看到球，改用手的位置' };
+/** 舊紀錄沒有 verdict 時，依失敗項目推得 */
+export function verdictOf(r: RepRecord): Verdict { return r.verdict ?? (r.partial ? 'undetermined' : r.failed.length ? 'improve' : 'achieved'); }
+
 export interface CheckStat { id: string; label: string; attempts: number; fails: number; passRate: number }
 
+const STORE = 'pe-motion.session';
+/** 同一個分頁重新整理後可以接續的時間上限 */
+const KEEP_MS = 8 * 3600_000;
+
 export class SessionReport {
-  readonly startedAt = Date.now();
+  startedAt = Date.now();
+
+  /**
+   * 存一份在這個分頁的 sessionStorage：只有數字與座號，沒有任何影像；關掉分頁就沒了。
+   * 用途：不小心重新整理、或顯示卡當掉必須重新整理時，上課紀錄還在。
+   */
+  persist(): void {
+    try {
+      sessionStorage.setItem(STORE, JSON.stringify({ at: Date.now(), startedAt: this.startedAt, students: this.students, classHeightCm: this.classHeightCm, labels: [...this.checkLabels], notes: this.extraNotes }));
+    } catch { /* 無痕視窗或空間不足：不影響上課 */ }
+  }
+  static restore(): SessionReport {
+    const r = new SessionReport();
+    try {
+      const d = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as null | { at: number; startedAt: number; students: StudentRecord[]; classHeightCm: number; labels: [string, string][]; notes: string[] };
+      if (!d || Date.now() - d.at > KEEP_MS || !Array.isArray(d.students)) return r;
+      // 重新整理當下還在做的那一組：標成「沒做完」
+      for (const s of d.students) for (const x of s.sets) if (x.status === 'running') x.status = 'saved';
+      r.startedAt = d.startedAt; r.students = d.students.filter((s) => s.reps.length); r.classHeightCm = d.classHeightCm; r.checkLabels = new Map(d.labels); r.extraNotes = d.notes;
+    } catch { /* 內容壞掉就當作沒有 */ }
+    return r;
+  }
+  static forget(): void { try { sessionStorage.removeItem(STORE); } catch { /* 同上 */ } }
+
   students: StudentRecord[] = [];
   /** 全班平均身高（公分）：把「幾個身高」換算成公分，報告標為推估 */
   classHeightCm = 160;
   private checkLabels = new Map<string, string>();
 
-  begin(label: string, action: ActionDef, who?: { klass: string; seat: number }): StudentRecord {
+  begin(label: string, action: ActionDef, who?: { klass: string; seat: number }, extra: { hand?: 'right' | 'left'; rule?: RuleInfo } = {}): StudentRecord {
     action.checks.forEach((c) => this.checkLabels.set(`${action.id}:${c.id}`, c.label));
     const s: StudentRecord = {
       label, ...who, actionId: action.id, actionName: action.name, unit: action.unit, startedAt: Date.now(), reps: [],
-      fields: action.reportFields ?? [], classLabels: action.classify?.labels ?? {},
+      fields: action.reportFields ?? [], classLabels: action.classify?.labels ?? {}, sets: [], ...extra,
     };
     this.students.push(s);
     return s;
   }
 
-  /** 這個班這堂課已經有紀錄（至少做完或做了一次）的座號 */
-  doneSeats(klass: string): Set<number> {
-    return new Set(this.students.filter((s) => s.klass === klass && s.seat && s.reps.length).map((s) => s.seat!));
+  // ───────────── 組的紀錄 ─────────────
+
+  startSet(r: StudentRecord, no: number, target: number): void {
+    this.discardSet(r, no, true);
+    r.sets.push({ no, status: 'running', target });
+  }
+  closeSet(r: StudentRecord, no: number, status: Exclude<SetStatus, 'running'>): void {
+    const s = r.sets.find((x) => x.no === no);
+    if (s) s.status = status;
+  }
+  /** 取消這一組：那一組的每次紀錄都刪掉；這位學生因此完全沒有紀錄時，整筆拿掉 */
+  discardSet(r: StudentRecord, no: number, keepRecord = false): void {
+    r.reps = r.reps.filter((x) => x.set !== no);
+    r.sets = r.sets.filter((x) => x.no !== no);
+    if (!keepRecord && !r.reps.length && !r.sets.length) this.students = this.students.filter((x) => x !== r);
   }
 
-  /** 這堂課出現過的班級，各自還沒測到的座號（名單裡找不到的班級略過） */
-  missing(rosters: ClassRoster[]): { klass: string; seats: number[]; text: string }[] {
-    const used = [...new Set(this.students.filter((s) => s.klass && s.reps.length).map((s) => s.klass!))]
-      .sort((a, b) => a.localeCompare(b, 'zh-TW', { numeric: true }));
-    return used.flatMap((k) => {
-      const r = rosters.find((c) => c.name === k);
-      if (!r) return [];
-      const seats = missingSeats(r.size, this.doneSeats(k));
-      return [{ klass: k, seats, text: seatRanges(seats) }];
-    });
+  /**
+   * 這個班這個項目已經測過的座號。完成名單依「班級＋動作」分開：
+   * 測過深蹲不代表測過投籃。省略 actionId = 任何項目。
+   */
+  doneSeats(klass: string, actionId?: string): Set<number> {
+    return new Set(this.students.filter((s) => s.klass === klass && s.seat && s.reps.length && (!actionId || s.actionId === actionId)).map((s) => s.seat!));
+  }
+  /** 只做到一半（沒有任何一組做滿或主動結束）的座號 */
+  partialSeats(klass: string, actionId: string): Set<number> {
+    const done = new Set<number>(), some = new Set<number>();
+    for (const s of this.students) {
+      if (s.klass !== klass || s.actionId !== actionId || !s.seat || !s.reps.length) continue;
+      (s.sets.length && !s.sets.some((x) => x.status === 'complete' || x.status === 'ended') ? some : done).add(s.seat);
+    }
+    return new Set([...some].filter((x) => !done.has(x)));
+  }
+
+  /** 這堂課出現過的「班級＋動作」，各自還沒測到的座號（名單裡找不到的班級略過） */
+  missing(rosters: ClassRoster[]): { klass: string; actionId: string; actionName: string; seats: number[]; text: string; partial: string }[] {
+    const used = new Map<string, StudentRecord>();
+    for (const s of this.students) if (s.klass && s.reps.length) used.set(`${s.klass}\u0000${s.actionId}`, s);
+    return [...used.values()]
+      .sort((a, b) => a.klass!.localeCompare(b.klass!, 'zh-TW', { numeric: true }) || a.startedAt - b.startedAt)
+      .flatMap((s) => {
+        const r = rosters.find((c) => c.name === s.klass);
+        if (!r) return [];
+        const seats = missingSeats(r.size, this.doneSeats(s.klass!, s.actionId));
+        return [{ klass: s.klass!, actionId: s.actionId, actionName: s.actionName, seats, text: seatRanges(seats), partial: seatRanges([...this.partialSeats(s.klass!, s.actionId)].sort((x, y) => x - y)) }];
+      });
   }
 
   /** 依班級、座號排序（不分班的照開始時間排在後面）；給「每位學生」表格用 */
@@ -87,8 +174,10 @@ export class SessionReport {
       if (!key.startsWith(`${s.actionId}:`)) continue;
       const id = key.split(':')[1];
       const st = map.get(key) ?? { id: key, label: `${s.actionName}・${label}`, attempts: 0, fails: 0, passRate: 1 };
-      st.attempts += s.reps.filter((r) => !r.skipped?.includes(id)).length;
-      st.fails += s.reps.filter((r) => r.failed.includes(id)).length;
+      // 無法確認是不是這個動作的不列入（那次的數值不代表這個動作做得好不好）
+      const ok = s.reps.filter((r) => !r.partial);
+      st.attempts += ok.filter((r) => !r.skipped?.includes(id)).length;
+      st.fails += ok.filter((r) => r.failed.includes(id)).length;
       map.set(key, st);
     }
     for (const st of map.values()) st.passRate = st.attempts ? 1 - st.fails / st.attempts : 1;
@@ -99,14 +188,41 @@ export class SessionReport {
     return this.checkStats().filter((s) => s.fails > 0).sort((a, b) => b.fails - a.fails).slice(0, n);
   }
 
-  totals(): { students: number; reps: number; partials: number; minutes: number } {
-    const reps = this.students.flatMap((s) => s.reps);
+  /** 嘗試、有效辨識、已達成、待改善、無法判定 */
+  counts(reps: RepRecord[]): { attempts: number; recognized: number; achieved: number; improve: number; undetermined: number } {
+    const v = reps.map(verdictOf);
     return {
-      students: this.students.filter((s) => s.reps.length).length,
-      reps: reps.filter((r) => !r.partial).length,
-      partials: reps.filter((r) => r.partial).length,
+      attempts: reps.length, recognized: reps.filter((r) => !r.partial).length,
+      achieved: v.filter((x) => x === 'achieved').length, improve: v.filter((x) => x === 'improve').length, undetermined: v.filter((x) => x === 'undetermined').length,
+    };
+  }
+
+  totals(): ReturnType<SessionReport['counts']> & { students: number; minutes: number } {
+    return {
+      ...this.counts(this.students.flatMap((s) => s.reps)),
+      students: new Set(this.students.filter((s) => s.reps.length).map((s) => s.label)).size,
       minutes: Math.round((Date.now() - this.startedAt) / 60000),
     };
+  }
+
+  /** 平均判定覆蓋率（只算有效辨識的次數） */
+  avgCoverage(s: StudentRecord): number | null {
+    const v = s.reps.filter((r) => !r.partial && r.coverage !== undefined).map((r) => r.coverage!);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  }
+
+  /**
+   * 這個動作出現過幾種規則設定（指紋）。超過一種時，分數與達成率不能互相比較。
+   */
+  ruleGroups(): { actionName: string; rules: RuleInfo[] }[] {
+    const m = new Map<string, { actionName: string; rules: Map<string, RuleInfo> }>();
+    for (const s of this.students) {
+      if (!s.reps.length || !s.rule) continue;
+      const e = m.get(s.actionId) ?? { actionName: s.actionName, rules: new Map() };
+      e.rules.set(s.rule.key, s.rule);
+      m.set(s.actionId, e);
+    }
+    return [...m.values()].map((e) => ({ actionName: e.actionName, rules: [...e.rules.values()] }));
   }
 
   /** 一位學生的平均分數（只算有分數的次數） */
@@ -136,6 +252,12 @@ export class SessionReport {
   /** 喇叭延遲自我檢查的補償（毫秒）；null = 沒檢查過 */
   audioExtraMs: number | null = null;
   addNote(n: string): void { this.extraNotes.push(n); }
+  /** 裝置太慢：快速動作會漏掉 */
+  noteModelSwitch(): void { const n = '上課中裝置太慢，姿態模型由 full 換成 lite；換之前和之後的結果不能直接比較。'; if (!this.extraNotes.includes(n)) this.extraNotes.push(n); }
+  noteSlow(action: string, need: number): void {
+    const n = `${action}：這台裝置有一段時間每秒分析不到 ${need} 張，次數可能比實際少。`;
+    if (!this.extraNotes.includes(n)) this.extraNotes.push(n);
+  }
   /** 用錄好的影片分析過：附註寫一次 */
   noteVideoFile(): void {
     const n = '有使用錄好的影片分析，不是現場鏡頭；影片的拍攝角度和幀率會影響結果，請以老師觀察為準。';
@@ -149,11 +271,27 @@ export class SessionReport {
 
   notes(): string[] {
     const out: string[] = [...this.extraNotes];
+    out.push(`程式版本 ${VERSION.text}。`);
+    for (const g of this.ruleGroups()) {
+      out.push(g.rules.length > 1
+        ? `${g.actionName}：這堂課用過 ${g.rules.length} 種規則設定（${g.rules.map((r) => `${r.key}：版本 ${r.version}、寬鬆度${TOL[r.tolerance] ?? r.tolerance}`).join('；')}）。設定不同，分數與達成比例不能直接比較。`
+        : `${g.actionName}：規則版本 ${g.rules[0].version}，設定指紋 ${g.rules[0].key}。和其他堂課比較前，請確認兩邊指紋相同。`);
+    }
     const byAction = new Map<string, StudentRecord[]>();
     for (const s of this.students) if (s.reps.length) byAction.set(s.actionId, [...(byAction.get(s.actionId) ?? []), s]);
     for (const [aid, list] of byAction) {
       const name = list[0].actionName;
-      const reps = list.flatMap((s) => s.reps);
+      const all = list.flatMap((s) => s.reps);
+      const un = all.filter((r) => r.partial);
+      if (un.length) {
+        const why = new Map<string, number>();
+        un.forEach((r) => { const k = r.reason ? REASON_LABEL[r.reason] : '原因不明'; why.set(k, (why.get(k) ?? 0) + 1); });
+        out.push(`${name}：${all.length} 次嘗試裡有 ${un.length} 次無法確認是不是這個動作（${[...why].map(([k, n]) => `${k} ${n} 次`).join('、')}），不列入達成率。`);
+      }
+      const src = new Map<string, number>();
+      all.forEach((r) => Object.values(r.sources ?? {}).forEach((x) => src.set(x, (src.get(x) ?? 0) + 1)));
+      if (src.size) out.push(`${name}・量測來源：${[...src].map(([k, n]) => `${SOURCE_LABEL[k] ?? k} ${n} 次`).join('、')}。`);
+      const reps = all.filter((r) => !r.partial);
       const skipped = new Map<string, number>();
       reps.forEach((r) => r.skipped?.forEach((id) => skipped.set(id, (skipped.get(id) ?? 0) + 1)));
       for (const [id, n] of [...skipped].sort((a, b) => b[1] - a[1])) {
@@ -183,18 +321,21 @@ export class SessionReport {
     // 所有動作出現過的量，各自一欄
     const fieldCols: { aid: string; f: StudentRecord['fields'][number] }[] = [];
     for (const s of this.students) for (const f of s.fields) if (!fieldCols.some((c) => c.aid === s.actionId && c.f.feature === f.feature)) fieldCols.push({ aid: s.actionId, f });
-    const head = ['班級', '座號/暱稱', '動作', '組', '第幾次', '時間', '結果', '分數', '未通過項目', '類別', '類別信心度（附註）', '沒評到的項目（附註）'];
+    const head = ['班級', '座號/暱稱', '動作', '組', '組的狀態', '第幾次', '時間', '有效辨識', '判定', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', '慣用手', '規則版本', '規則指紋', '寬鬆度', '程式版本'];
     for (const c of fieldCols) { head.push(`${c.f.label}${c.f.unit ? `（${c.f.unit}）` : ''}`); if (c.f.heightCm) head.push(`${c.f.label}（公分，推估）`); }
     const rows = [head];
     for (const s of this.sortedStudents()) for (const r of s.reps) {
       const row = [
-        s.klass ?? '', s.seat !== undefined ? String(s.seat) : s.label, s.actionName, String(r.set), r.partial ? '' : String(r.n),
+        s.klass ?? '', s.seat !== undefined ? String(s.seat) : s.label, s.actionName, String(r.set), SET_STATUS_LABEL[s.sets.find((x) => x.no === r.set)?.status ?? 'running'], r.partial ? '' : String(r.n),
         new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
-        r.partial ? '未完成' : r.failed.length ? '待改進' : '通過',
-        typeof r.score === 'number' ? String(r.score) : '',
+        r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], r.reason ? REASON_LABEL[r.reason] : '',
         r.failed.map((id) => this.checkLabel(s.actionId, id)).join('、'),
+        r.coverage === undefined ? '' : `${Math.round(r.coverage * 100)}%`,
+        typeof r.score === 'number' ? String(r.score) : '',
         r.cls ? s.classLabels[r.cls] ?? r.cls : '', r.classConf !== undefined ? r.classConf.toFixed(2) : '',
         (r.skipped ?? []).map((id) => this.checkLabel(s.actionId, id)).join('、'),
+        Object.values(r.sources ?? {}).map((x) => SOURCE_LABEL[x] ?? x).join('、'),
+        s.hand === 'left' ? '左手' : s.hand === 'right' ? '右手' : '', s.rule?.version ?? '', s.rule?.key ?? '', TOL[s.rule?.tolerance ?? ''] ?? '', VERSION.text,
       ];
       for (const c of fieldCols) {
         const v = c.aid === s.actionId ? r.measures?.[c.f.feature] : undefined;
@@ -224,11 +365,11 @@ export class SessionReport {
     g.fillStyle = p['chart-text']; g.font = 'bold 44px system-ui, sans-serif';
     g.fillText('PE MOTION 課後報告', 74, 80);
     g.font = '24px system-ui, sans-serif'; g.fillStyle = p['chart-muted'];
-    g.fillText(`${new Date(this.startedAt).toLocaleString('zh-TW')}　${tot.students} 人・完成 ${tot.reps} 次・未完成 ${tot.partials} 次・${tot.minutes} 分鐘`, 48, 124);
-    g.fillText('僅供學習參考，不是評分依據', 48, 160);
+    g.fillText(`${new Date(this.startedAt).toLocaleString('zh-TW')}　${tot.students} 人・嘗試 ${tot.attempts} 次（有效 ${tot.recognized}）・已達成 ${tot.achieved}・待改善 ${tot.improve}・無法判定 ${tot.undetermined}`, 48, 124);
+    g.fillText(`僅供學習參考，不是評分依據　${VERSION.text}`, 48, 160);
 
     let y = 220;
-    g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('各項檢查通過率', 48, y); y += 20;
+    g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('各項檢查達成率（只算看得清楚的次數）', 48, y); y += 20;
     g.font = '22px system-ui, sans-serif';
     for (const s of stats) {
       y += rowH;
@@ -250,15 +391,15 @@ export class SessionReport {
       g.font = '22px system-ui, sans-serif';
       for (const m of miss) {
         y += 36;
-        g.fillStyle = p['chart-text']; g.fillText(m.klass, 48, y);
-        g.fillStyle = p['chart-muted']; g.fillText(m.seats.length ? `${m.text}（${m.seats.length} 人）` : '全班都測過了', 160, y);
+        g.fillStyle = p['chart-text']; g.fillText(`${m.klass} ${m.actionName}`, 48, y);
+        g.fillStyle = p['chart-muted']; g.fillText(m.seats.length ? `${m.text}（${m.seats.length} 人）` : '全班都測過了', 340, y);
       }
     }
 
     y += 70;
     g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('時間軸', 48, y);
     g.font = '18px system-ui, sans-serif'; g.fillStyle = p['chart-muted'];
-    g.fillText('● 通過　▲ 待改進　○ 未完成', 200, y);
+    g.fillText('● 已達成　▲ 待改善　○ 無法判定', 200, y);
     y += 20;
     this.drawTimeline(g, 48, y, W - 96, 36, p);
     return c;
@@ -266,7 +407,7 @@ export class SessionReport {
 
   /**
    * 每位學生一列，每次動作一個記號。顏色之外也用形狀區分：
-   * 實心圓 = 通過、三角形 = 待改進、空心圓 = 未完成（色盲也分得出來）。
+   * 實心圓 = 已達成、三角形 = 待改善、空心圓 = 無法判定（色盲也分得出來）。
    */
   drawTimeline(g: CanvasRenderingContext2D, x: number, y: number, w: number, rowH: number, p: Palette = palette()): void {
     const all = this.students.flatMap((s) => s.reps.map((r) => r.t));
@@ -282,9 +423,10 @@ export class SessionReport {
         const px = x + labelW + ((r.t - t0) / Math.max(1, t1 - t0)) * (w - labelW);
         const cy = yy - 5;
         g.beginPath();
-        if (r.partial) {
+        const v = verdictOf(r);
+        if (v === 'undetermined') {
           g.arc(px, cy, 6, 0, Math.PI * 2); g.lineWidth = 2.5; g.strokeStyle = p['chart-partial']; g.stroke();
-        } else if (r.failed.length) {
+        } else if (v === 'improve') {
           g.moveTo(px, cy - 8); g.lineTo(px + 8, cy + 6); g.lineTo(px - 8, cy + 6); g.closePath(); g.fillStyle = p.form; g.fill();
         } else {
           g.arc(px, cy, 7, 0, Math.PI * 2); g.fillStyle = p.pass; g.fill();

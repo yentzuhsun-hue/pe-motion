@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "plank",
   "name": "棒式",
   "category": "體能",
@@ -9,28 +10,20 @@
   "viewHint": "側面對著鏡頭，頭到腳全部入鏡",
   "guide": "wide",
   "unit": "秒",
-  "defaults": { "sets": 3, "reps": 30 },
+  "defaults": {"sets": 3, "reps": 30},
   "landmarksRequired": ["best_shoulder", "best_elbow", "best_hip", "best_ankle"],
   "metrics": {
-    "body_offset": { "fn": "lineOffset", "points": ["best_shoulder", "best_hip", "best_ankle"] },
-    "body_incline": { "fn": "incline", "points": ["best_ankle", "best_shoulder"] },
-    "neck": { "fn": "angle", "points": ["best_ear", "best_shoulder", "best_hip"] },
-    "upper_arm": { "fn": "incline", "points": ["best_elbow", "best_shoulder"] }
+    "body_offset": {"fn": "lineOffset", "points": ["best_shoulder", "best_hip", "best_ankle"]},
+    "body_incline": {"fn": "incline", "points": ["best_ankle", "best_shoulder"]},
+    "neck": {"fn": "angle", "points": ["best_ear", "best_shoulder", "best_hip"]},
+    "upper_arm": {"fn": "incline", "points": ["best_elbow", "best_shoulder"]}
   },
-  "display": [["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"], ["upper_arm", "上臂與垂直夾角", "°", 0, 90]],
   "phases": [
-    {
-      "id": "setup",
-      "label": "準備",
-      "transitions": [{ "to": "holding", "metric": "body_incline", "op": ">", "value": 60 }]
-    },
-    {
-      "id": "holding",
-      "label": "維持中",
-      "transitions": [{ "to": "setup", "metric": "body_incline", "op": "<", "value": 45 }]
-    }
+    {"id": "setup", "label": "準備", "transitions": [{"to": "holding", "metric": "body_incline", "op": ">", "value": 60}]},
+    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "body_incline", "op": "<", "value": 45}]}
   ],
-  "repRule": { "type": "hold", "phase": "holding" },
+  "repRule": {"type": "hold", "phase": "holding"},
+  "display": [["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"], ["upper_arm", "上臂與垂直夾角", "°", 0, 90]],
   "checks": [
     {
       "id": "hip_sag",

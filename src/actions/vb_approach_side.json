@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "vb_approach_side",
   "name": "攻擊步伐（側面）",
   "category": "排球",
@@ -9,7 +10,7 @@
   "viewHint": "側面對著鏡頭，整段助跑都要在畫面內（鏡頭放遠一點）",
   "unit": "次",
   "defaults": {"sets": 1, "reps": 5},
-  "needs": {"calibration": true},
+  "needs": {"calibration": true, "minFps": 15},
   "landmarksRequired": ["best_hip", "left_foot_index", "right_foot_index"],
   "metrics": {
     "foot_l": {"fn": "elev", "point": "left_foot_index"},
@@ -30,6 +31,7 @@
     },
     "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"}
   },
+  "eventLabels": {"takeoff": "起跳", "landing": "著地"},
   "trigger": {
     "start": "takeoff",
     "end": "landing",
@@ -39,6 +41,10 @@
     "maxMs": 1500,
     "requires": [{"metric": "trunk", "range": [null, 45]}]
   },
+  "identify": {
+    "need": 1,
+    "evidence": [{"feature": "steps", "range": [2, null], "label": "起跳前至少踏兩步"}, {"feature": "run_x", "range": [0.5, null], "label": "起跳前往前移動"}]
+  },
   "features": {
     "steps": {"fn": "count", "event": "step", "window": ["takeoff-3000ms", "takeoff+50ms"]},
     "last_iv": {"fn": "interval", "event": "step", "index": -1, "before": "takeoff"},
@@ -46,7 +52,8 @@
     "tempo": {"fn": "ratio", "a": "last_iv", "b": "prev_iv"},
     "penult_len": {"fn": "deltaAt", "metric": "hip_x", "event": "step", "index": -2, "before": "takeoff", "abs": true},
     "last_len": {"fn": "deltaAt", "metric": "hip_x", "event": "step", "index": -1, "before": "takeoff", "abs": true},
-    "stagger": {"fn": "valueAt", "metric": "feet_gap", "at": "takeoff-100ms"}
+    "stagger": {"fn": "valueAt", "metric": "feet_gap", "at": "takeoff-100ms"},
+    "run_x": {"fn": "range", "metric": "hip_x", "window": ["takeoff-2000ms", "takeoff"]}
   },
   "display": [["feet_gap", "兩腳前後距離", "個身高", 0, 0.6], ["trunk", "軀幹傾斜", "°"]],
   "checks": [
@@ -99,5 +106,26 @@
     {"feature": "steps", "label": "助跑步數", "unit": "步", "digits": 0},
     {"feature": "tempo", "label": "最後兩步時間比", "unit": "", "digits": 2},
     {"feature": "penult_len", "label": "倒數第二步步幅", "unit": "個身高", "digits": 2, "heightCm": true}
-  ]
+  ],
+  "science": {
+    "teaching": ["三步助跑，步幅逐步加大", "最後一步短而快，後腳快速併上", "雙臂後擺再往上帶動起跳"],
+    "measures": ["起跳前 3 秒內的踏步次數", "最後兩步的時間比", "倒數第二步步幅（身高的倍數）", "起跳前兩腳前後距離", "是不是攻擊步伐：起跳前有踏步或往前移動"],
+    "thresholds": [
+      {"check": "too_few_steps", "basis": "teaching", "note": "三步助跑是常見教法；兩步、四步助跑也有人用，教學目標不同時請調整。"},
+      {"check": "short_penult", "basis": "literature", "note": "方向有文獻：越靠近起跳步幅越大。0.3 個身高是教學初值。"},
+      {"check": "last_step_slow", "basis": "teaching", "note": "最後一步要快的教學要點。"},
+      {"check": "feet_apart", "basis": "teaching", "note": "雙腳併上的教學要點。"}
+    ],
+    "sources": [
+      {
+        "title": "Fuchs 等（2019）Spike jump biomechanics in male versus female elite volleyball players，J Sports Sci",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/31280702/"
+      },
+      {"title": "助跑步幅逐步加大與跳躍高度（廣島大學）", "url": "https://ir.lib.hiroshima-u.ac.jp/15314/files/21262"},
+      {"title": "擺臂對反向跳高度的影響（菁英排球員）", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5260575"}
+    ],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "需要鏡頭固定、先站直做身高校正。", "踏步偵測沒有用真實助跑影片量過誤差。", "沒有跳起來就不會切出一次：只練步伐不起跳時不會計次。"],
+    "novice": "先分解練步伐（用教師模式看慢動作），再加起跳。",
+    "validation": {"level": "none", "note": "公開的扣球影片都是跟拍，鏡頭在動，不能用來驗證步數與步幅。起跳與著地時間用波比跳影片標記 3 次，誤差在 2 幀內。"}
+  }
 }

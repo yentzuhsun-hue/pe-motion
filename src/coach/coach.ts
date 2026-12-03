@@ -4,12 +4,15 @@
 // 教學原則：
 // - 同一時間只講一件事（取 severity 最高者）；同一句至少隔 2 秒才重複。
 // - 安全類一律即時講；形式類可選「做完一組再講」。
-// - 完成與進步要有正向回饋：乾淨的一下報數、上一下的問題這一下改正了就稱讚、這組比上一組分數高就說進步。
+// - 完成與進步要有正向回饋：做到的一下報數、上一下的問題這一下改正了就稱讚；
+//   同一項檢查在兩組都評到夠多次、而且規則設定相同，達成率明顯提高才說進步（不比總分）。
+// - 看不清楚就說「無法判定」，不猜、不糾正。
 // - 用具體動作語言，不評論身體；學生看得到的字不提信心度、推估、偵測。
 
 import { CONFIG } from '../config';
 import type { EngineEvent, FrameResult } from '../rules/engine';
 import { SEVERITY_RANK, type CheckDef, type Severity } from '../rules/schema';
+import type { SetScore } from '../rules/score';
 
 export type Tone = Severity | 'good' | 'info';
 
@@ -27,24 +30,35 @@ export interface CoachOptions {
 }
 
 /** 語音輸出。正式版是 Web Speech（Speaker），測試時換成假的 */
-export interface Voice { say(text: string, urgent?: boolean): void }
+export interface Voice { say(text: string, urgent?: boolean): void; stop?(): void }
 
 export const GENERIC_PRAISE = '修正了，很好！';
+
+/**
+ * 只用裝置上的中文語音。Chrome 的「Google 國語」這類雲端語音會把要唸的文字送到 Google，離線也不能用。
+ * 清單還沒載入（空的）時先不指定，等 voiceschanged 再選。
+ */
+export function pickVoice(vs: readonly SpeechSynthesisVoice[]): { voice: SpeechSynthesisVoice | null; noLocal: boolean } {
+  const zh = vs.filter((v) => v.localService && v.lang.toLowerCase().startsWith('zh'));
+  const norm = (l: string) => l.replace('_', '-').toLowerCase();
+  const voice = zh.find((v) => norm(v.lang) === CONFIG.coach.speechLang.toLowerCase()) ?? zh[0] ?? null;
+  return { voice, noLocal: vs.length > 0 && !voice };
+}
 
 export class Speaker implements Voice {
   enabled = true;
   private voice: SpeechSynthesisVoice | null = null;
+  /** 瀏覽器有給語音清單，但沒有裝置上的中文語音：不出聲（不能退回雲端語音） */
+  private noLocal = false;
   constructor() {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) { this.enabled = false; return; }
-    const pick = () => {
-      const vs = speechSynthesis.getVoices();
-      this.voice = vs.find((v) => v.lang === CONFIG.coach.speechLang) ?? vs.find((v) => v.lang.startsWith('zh')) ?? null;
-    };
+    const pick = () => { const r = pickVoice(speechSynthesis.getVoices()); this.voice = r.voice; this.noLocal = r.noLocal; };
     pick();
     speechSynthesis.addEventListener?.('voiceschanged', pick);
   }
+  stop(): void { if (typeof window !== 'undefined' && 'speechSynthesis' in window) speechSynthesis.cancel(); }
   say(text: string, urgent = false): void {
-    if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (!this.enabled || this.noLocal || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (urgent) speechSynthesis.cancel();
     else if (speechSynthesis.pending) return; // 不排隊，避免連珠炮
     const u = new SpeechSynthesisUtterance(text);
@@ -60,17 +74,21 @@ type RepEvent = Extract<EngineEvent, { type: 'rep' | 'partial' }>;
 export class Coach {
   private lastSaid = new Map<string, number>();
   private lastCueAt = -Infinity;
+  /** 連續幾下無法判定 */
+  private unclear = 0;
   private current: CoachOutput = { text: '', tone: 'info', highlight: [] };
   private currentUntil = 0;
   private setTally = new Map<string, { check: CheckDef; n: number }>();
   /** 上一下沒通過的檢查（用來判斷「這一下改正了」） */
   private prevFailed = new Set<string>();
-  /** 上一組的平均分數（用來說「進步了」）；換下一位學生時清掉 */
-  private prevSetScore: number | null = null;
+  /** 上一組每一項的評到次數與未達成次數，以及當時的規則指紋（用來說「進步了」）；換下一位學生時清掉 */
+  private prevSet: { key: string; items: SetScore['items'] } | null = null;
 
   constructor(public opts: CoachOptions, private speaker: Voice, private unit = '下',
     /** trial 動作每次評量後要報的量（例：反應 0.18 秒） */
-    private announce?: { feature: string; label: string; unit: string; digits?: number }) {}
+    private announce?: { feature: string; label: string; unit: string; digits?: number },
+    /** 連續看不清楚時要提醒的站位（例：斜 45 度） */
+    private view = '') {}
 
   setUnit(u: string): void { this.unit = u; }
 
@@ -105,14 +123,16 @@ export class Coach {
   }
 
   private onRep(t: number, e: RepEvent, checksById: Map<string, CheckDef>): void {
-    for (const id of e.failed) { const c = checksById.get(id); if (c) this.tally(c); }
     if (e.type === 'partial') {
-      if (!e.failed.length && t >= this.currentUntil) {
-        this.current = { text: '這次不算，動作再完整一點', tone: 'form', highlight: [] };
+      if (t >= this.currentUntil) {
+        const text = e.reason === 'small' ? '無法判定，動作再做完整一點' : '無法判定，全身入鏡再做一次';
+        this.current = { text, tone: 'info', highlight: [] };
         this.currentUntil = t + CONFIG.coach.goodCueMs;
       }
       return;
     }
+    this.unclear = e.verdict === 'undetermined' ? this.unclear + 1 : 0;
+    if (e.verdict !== 'undetermined') for (const id of e.failed) { const c = checksById.get(id); if (c) this.tally(c); }
     // 上一下沒做到、這一下有評到而且通過 → 稱讚那一項
     const fixed = e.score.items.filter((it) => it.status === 'pass' && this.prevFailed.has(it.id)).map((it) => checksById.get(it.id)!).filter(Boolean)
       .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
@@ -132,8 +152,13 @@ export class Coach {
       const text = fixed[0].praise ?? GENERIC_PRAISE;
       this.good(t, text);
       this.say(text);
-    } else if (!e.failed.length && t >= this.currentUntil) {
+    } else if (e.verdict === 'achieved' && t >= this.currentUntil) {
       this.good(t, this.unit === '秒' ? `撐住！${e.count} 秒` : `好！第 ${e.count} ${this.unit}`);
+    } else if (e.verdict === 'undetermined' && this.unit !== '秒' && t >= this.currentUntil) {
+      // 連續兩下都看不全：告訴學生怎麼站才看得到，而不是一直說無法判定
+      const text = this.unclear >= 2 && this.view ? `動作無法判定，請${this.view}站、全身入鏡` : `第 ${e.count} ${this.unit}，動作無法判定`;
+      this.current = { text, tone: 'info', highlight: [] };
+      this.currentUntil = t + CONFIG.coach.goodCueMs;
     }
   }
 
@@ -161,15 +186,17 @@ export class Coach {
    * 一組結束：回傳畫面上要顯示的一句話並唸出來，清空本組統計。
    * 優先序：這組反覆出現的問題（安全 > 形式 > 細節，同級看次數）→ 比上一組進步 → 動作很穩。
    * 有問題又有進步時兩句都講：先肯定，再給下一組的一件事。
+   * key = 規則指紋：和上一組不同（換了寬鬆度、做過校正）就不比。achieved = 這組有幾次已達成。
    */
-  endSet(setNo: number, setScore: number | null = null): string {
+  endSet(setNo: number, o: { set?: SetScore; key?: string; achieved?: number; checks?: Map<string, CheckDef> } = {}): string {
     const items = [...this.setTally.values()].filter((x) => x.n >= CONFIG.coach.setTipMinCount)
       .sort((a, b) => SEVERITY_RANK[a.check.severity] - SEVERITY_RANK[b.check.severity] || b.n - a.n);
-    const gain = setScore !== null && this.prevSetScore !== null ? setScore - this.prevSetScore : null;
-    const progress = gain !== null && gain >= CONFIG.coach.progressMinPoints ? `比上一組進步 ${gain} 分！` : '';
-    const tip = items.length ? `下一組注意：${items[0].check.cue}` : progress ? '' : '動作很穩，繼續保持！';
+    const progress = this.progress(o.set?.items ?? [], o.key ?? '', o.checks);
+    // 幾乎都無法判定時不說「很穩」：不知道就不評
+    const steady = o.achieved === undefined || o.achieved > 0 ? '動作很穩，繼續保持！' : '';
+    const tip = items.length ? `下一組注意：${items[0].check.cue}` : progress ? '' : steady;
     const msg = [progress, tip].filter(Boolean).join('');
-    if (setScore !== null) this.prevSetScore = setScore;
+    if (o.set) this.prevSet = { key: o.key ?? '', items: o.set.items };
     this.setTally.clear();
     this.prevFailed.clear();
     this.say(`第 ${setNo} 組完成。${msg}`, true);
@@ -178,12 +205,27 @@ export class Coach {
     return msg;
   }
 
-  /** 重設這組（R）或重新對位：清掉提示與本組統計，保留上一組分數 */
+  /** 同一項檢查兩組都評到夠多次、規則相同，達成率明顯提高 → 講那一項（取進步最多的） */
+  private progress(items: SetScore['items'], key: string, checks?: Map<string, CheckDef>): string {
+    const prev = this.prevSet;
+    if (!prev || prev.key !== key) return '';
+    const C = CONFIG.coach;
+    let best: { gain: number; id: string } | null = null;
+    for (const it of items) {
+      const p = prev.items.find((x) => x.id === it.id);
+      if (!p || p.evaluated < C.progressMinEvaluated || it.evaluated < C.progressMinEvaluated) continue;
+      const gain = p.failed / p.evaluated - it.failed / it.evaluated;
+      if (gain >= C.progressMinGain && (!best || gain > best.gain)) best = { gain, id: it.id };
+    }
+    return best ? `比上一組進步：${checks?.get(best.id)?.praise ?? GENERIC_PRAISE}` : '';
+  }
+
+  /** 重設這組（R）或重新對位：清掉提示與本組統計，保留上一組的結果 */
   reset(): void {
-    this.lastSaid.clear(); this.setTally.clear(); this.prevFailed.clear(); this.lastCueAt = -Infinity;
+    this.unclear = 0; this.lastSaid.clear(); this.setTally.clear(); this.prevFailed.clear(); this.lastCueAt = -Infinity;
     this.current = { text: '', tone: 'info', highlight: [] }; this.currentUntil = 0;
   }
 
-  /** 換下一位學生：連上一組分數也清掉，不拿別人的成績比 */
-  newStudent(): void { this.reset(); this.prevSetScore = null; }
+  /** 換下一位學生：連上一組結果也清掉，不拿別人的成績比；還在唸的話也停掉 */
+  newStudent(): void { this.reset(); this.prevSet = null; this.speaker.stop?.(); }
 }

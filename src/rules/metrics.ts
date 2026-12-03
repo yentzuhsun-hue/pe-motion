@@ -126,7 +126,7 @@ export function resolvePoint(frame: PoseFrame, name: string, minVis: number): Ve
 interface Prev { dtMs: number; values: Record<string, number | undefined>; points: Map<string, Vec3> }
 
 /** median metric 的歷史值（跨幀保存；掉幀時清空） */
-type History = Map<string, number[]>;
+type History = Map<string, { t: number; v: number }[]>;
 
 function evaluate(
   defs: Record<string, MetricDef>,
@@ -135,6 +135,7 @@ function evaluate(
   prev: Prev | null,
   curPoints: Map<string, Vec3>,
   hist: History = new Map(),
+  t = 0,
 ): MetricSample {
   const values: Record<string, number | undefined> = {};
   const conf: Record<string, number> = {};
@@ -211,6 +212,24 @@ function evaluate(
         if (torso && before && prev) { v = (-(Math.log(torso) - Math.log(before)) * 1000) / prev.dtMs; c = 1; }
         break;
       }
+      case 'stanceHeight': {
+        // 站著的那隻腳（比較低的腳踝）離同側髖部多高 ÷ 那條腿的長度
+        let best: { y: number; v: number; c: number } | undefined;
+        for (const s of ['left', 'right'] as const) {
+          const h = resolve(frame, `${s}_hip`, minVis), k = resolve(frame, `${s}_knee`, minVis), a = resolve(frame, `${s}_ankle`, minVis);
+          if (!h || !k || !a) continue;
+          const len = K.distance(h.p, k.p) + K.distance(k.p, a.p);
+          if (len > 0 && (!best || a.p.y > best.y)) best = { y: a.p.y, v: K.heightAbove(h.p, a.p) / len, c: Math.min(h.vis, k.vis, a.vis) };
+        }
+        if (best) { v = best.v; c = best.c; }
+        break;
+      }
+      case 'imgX': {
+        const r = resolve(frame, d.point, minVis, undefined, 'image');
+        if (r && !frame.cameraMoving) { v = r.p.x * (frame.aspect ?? 16 / 9); c = r.vis; }
+        break;
+      }
+      case 'torsoLen': v = torsoImg(frame, minVis); c = v === undefined ? undefined : 1; break;
       case 'yaw': geo(d.points, ([a, b]) => K.yawOf(a, b)); break;
       case 'forward': {
         const rs = pts([...d.points, 'nose', 'mid_ear']);
@@ -258,15 +277,17 @@ function evaluate(
       case 'max': agg(d.of, K.maxOf); break;
       case 'avg': agg(d.of, K.avgOf); break;
       case 'median': {
-        // 往回看最近 n 幀（含這一幀）取中位數；看不到的幀不放進去，有效幀不到一半就不給值
-        const n = d.frames ?? 5;
+        // 往回看最近 win 毫秒（含這一幀）取中位數，各種幀率的濾波效果才一樣；
+        // 幀率很低時至少看 3 個樣本。看不到的幀不放進去，有效樣本不到一半就不給值
+        const win = d.ms ?? Math.round(((d.frames ?? 5) - 1) * 33.4);
         const cur = calc(d.of);
         const h = prev ? (hist.get(name) ?? []) : [];
-        h.push(cur ?? NaN);
-        while (h.length > n) h.shift();
+        h.push({ t, v: cur ?? NaN });
+        while (h.length > 3 && t - h[0].t > win + 5) h.shift();
         hist.set(name, h);
-        const ok = h.filter((x) => Number.isFinite(x)).sort((x, y) => x - y);
-        if (cur !== undefined && ok.length * 2 > n) { v = ok[ok.length >> 1]; c = conf[d.of]; }
+        const ok = h.map((x) => x.v).filter((x) => Number.isFinite(x)).sort((x, y) => x - y);
+        const need = win >= 100 && h.length > 3 ? 3 : 2;
+        if (cur !== undefined && ok.length >= need && ok.length * 2 > h.length) { v = ok[ok.length >> 1]; c = conf[d.of]; }
         break;
       }
       case 'rate': {
@@ -310,22 +331,26 @@ export function computeMetrics(defs: Record<string, MetricDef>, frame: PoseFrame
  * 兩幀相隔超過 CONFIG.rules.maxRateGapMs（掉幀、人離開畫面）就不算變化率，避免一次算出很大的假速度。
  */
 export class MetricComputer {
-  private prevT: number | null = null;
-  private prevValues: Record<string, number | undefined> = {};
-  private prevPoints = new Map<string, Vec3>();
+  /** 最近 maxRateGapMs 內的每一幀，算變化率時挑約 rateWindowMs 以前的那一幀 */
+  private past: { t: number; values: Record<string, number | undefined>; points: Map<string, Vec3> }[] = [];
   private hist: History = new Map();
 
   constructor(private defs: Record<string, MetricDef>) {}
 
-  reset(): void { this.prevT = null; this.prevValues = {}; this.prevPoints.clear(); this.hist.clear(); }
+  reset(): void { this.past = []; this.hist.clear(); }
 
   compute(frame: PoseFrame, minVis: number, t: number): MetricSample {
-    const dtMs = this.prevT === null ? Infinity : t - this.prevT;
-    const prev = dtMs > 0 && dtMs <= CONFIG.rules.maxRateGapMs
-      ? { dtMs, values: this.prevValues, points: this.prevPoints } : null;
+    const R = CONFIG.rules;
+    const last = this.past[this.past.length - 1];
+    if (last && (t <= last.t || t - last.t > R.maxRateGapMs)) this.past = [];
+    while (this.past.length && t - this.past[0].t > R.maxRateGapMs) this.past.shift();
+    // 約 rateWindowMs 以前的那一幀（容許 4 毫秒誤差）；幀率低時就是上一幀
+    let ref = this.past[0];
+    for (const p of this.past) if (t - p.t >= R.rateWindowMs - 4) ref = p;
+    const prev = ref ? { dtMs: t - ref.t, values: ref.values, points: ref.points } : null;
     const cur = new Map<string, Vec3>();
-    const s = evaluate(this.defs, frame, minVis, prev, cur, this.hist);
-    this.prevT = t; this.prevValues = s.values; this.prevPoints = cur;
+    const s = evaluate(this.defs, frame, minVis, prev, cur, this.hist, t);
+    this.past.push({ t, values: s.values, points: cur });
     return s;
   }
 }

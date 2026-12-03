@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import squat from '../actions/squat.json';
 import type { EngineEvent, FrameResult, Violation } from '../rules/engine';
 import type { ActionDef, CheckDef } from '../rules/schema';
-import { scoreRep, summarizeSet } from '../rules/score';
-import { Coach, GENERIC_PRAISE, type Voice } from './coach';
+import { scoreRep, summarizeSet, type SetScore } from '../rules/score';
+import { countAttempts, judge } from '../rules/verdict';
+import { Coach, GENERIC_PRAISE, pickVoice, type Voice } from './coach';
 
 const SQUAT = squat as unknown as ActionDef;
 const byId = new Map(SQUAT.checks.map((c) => [c.id, c]));
@@ -16,14 +17,15 @@ function frame(violations: CheckDef[] = [], events: EngineEvent[] = []): FrameRe
   return {
     phase: 'bottom', phaseLabel: '最低點', repCount: 0, holdSeconds: 0, metrics: {},
     violations: violations.map((check): Violation => ({ check, value: 0 })), checks: [], missing: [], events,
-    lastRep: null, set: summarizeSet([]),
+    lastRep: null, set: summarizeSet([]), counts: countAttempts([]),
   };
 }
 
 function rep(count: number, failed: string[] = [], evaluated = ALL): EngineEvent {
+  const score = scoreRep(SQUAT.checks, new Set(evaluated), new Set(failed));
   return {
-    type: 'rep', count, t: 0, partial: false, failed, skipped: ALL.filter((x) => !evaluated.includes(x)),
-    score: scoreRep(SQUAT.checks, new Set(evaluated), new Set(failed)), durationMs: 2000, features: {}, rejectedBy: [],
+    type: 'rep', count, t: 0, partial: false, kind: 'recognized', verdict: judge('recognized', score, SQUAT.checks), failed, skipped: ALL.filter((x) => !evaluated.includes(x)),
+    score, durationMs: 2000, features: {}, rejectedBy: [],
   };
 }
 
@@ -77,7 +79,7 @@ describe('「做完一組再講」', () => {
     const { coach } = make('setEnd');
     coach.onFrame(0, frame([], [rep(1, ['trunk_lean'])]), byId);
     coach.onFrame(3000, frame([], [rep(2, ['trunk_lean'])]), byId);
-    expect(coach.endSet(1, 80)).toBe(`下一組注意：${C('trunk_lean').cue}`);
+    expect(coach.endSet(1)).toBe(`下一組注意：${C('trunk_lean').cue}`);
   });
 });
 
@@ -117,32 +119,56 @@ describe('正向回饋', () => {
     expect(out.text).toBe(C('knee_valgus').cue);
   });
 
-  it('這組分數比上一組高：說進步了幾分；換下一位學生就不比', () => {
+  /** 一組 n 次，depth 沒做到 bad 次 */
+  const setOf = (n: number, bad: number): SetScore => summarizeSet(Array.from({ length: n }, (_, i) => scoreRep(SQUAT.checks, new Set(ALL), new Set(i < bad ? ['depth'] : []))));
+  const end = (c: Coach, no: number, set: SetScore, key = 'A') => c.endSet(no, { set, key, achieved: 1, checks: byId });
+
+  it('同一項檢查的達成率明顯提高：說那一項進步，不比總分；換下一位就不比', () => {
     const { coach } = make();
-    coach.endSet(1, 70);
-    expect(coach.endSet(2, 82)).toBe('比上一組進步 12 分！');
-    expect(coach.endSet(3, 83)).toBe('動作很穩，繼續保持！'); // 只多 1 分不算進步
+    end(coach, 1, setOf(5, 4));
+    expect(end(coach, 2, setOf(5, 1))).toBe(`比上一組進步：${C('depth').praise}`);
+    expect(end(coach, 3, setOf(5, 0))).toBe('動作很穩，繼續保持！'); // 只少 1 次（20%）不算進步
+    end(coach, 4, setOf(5, 5));
     coach.newStudent();
-    expect(coach.endSet(1, 95)).toBe('動作很穩，繼續保持！');
+    expect(end(coach, 1, setOf(5, 0))).toBe('動作很穩，繼續保持！');
+  });
+
+  it('規則設定不同（例：做過校正、換了寬鬆度）或評到的次數太少：不說進步', () => {
+    const { coach } = make();
+    end(coach, 1, setOf(5, 5), 'A');
+    expect(end(coach, 2, setOf(5, 0), 'B')).not.toContain('進步');
+    end(coach, 3, setOf(2, 2), 'B');
+    expect(end(coach, 4, setOf(5, 0), 'B')).not.toContain('進步');
+  });
+
+  it('整組都無法判定：不說「很穩」', () => {
+    const { coach } = make();
+    expect(coach.endSet(1, { set: setOf(0, 0), key: 'A', achieved: 0 })).toBe('');
   });
 
   it('有進步也有問題：先肯定，再給一件事', () => {
     const { coach } = make();
-    coach.endSet(1, 60);
+    end(coach, 1, setOf(5, 5));
     coach.onFrame(0, frame([], [rep(1, ['knee_valgus'])]), byId);
     coach.onFrame(3000, frame([], [rep(2, ['knee_valgus', 'trunk_lean'])]), byId);
     coach.onFrame(6000, frame([], [rep(3, ['trunk_lean'])]), byId);
     // 兩項都出現 2 次：安全類優先
-    expect(coach.endSet(2, 70)).toBe(`比上一組進步 10 分！下一組注意：${C('knee_valgus').cue}`);
+    expect(end(coach, 2, setOf(5, 0))).toBe(`比上一組進步：${C('depth').praise}下一組注意：${C('knee_valgus').cue}`);
+  });
+
+  it('看不清楚的一下：只說無法判定，不糾正', () => {
+    const { coach } = make();
+    const out = coach.onFrame(0, frame([], [rep(1, [], ['trunk_lean'])]), byId);
+    expect(out).toMatchObject({ text: '第 1 下，動作無法判定', tone: 'info' });
   });
 });
 
 describe('學生看得到的字', () => {
-  const BANNED = ['無法判定', '推估', '偵測失敗', '辨識失敗', '信心', '可信度', '看不清楚'];
+  const BANNED = ['推估', '偵測失敗', '辨識失敗', '信心', '可信度', '看不清楚'];
   const ACTIONS = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
-  const SOURCES = import.meta.glob(['./coach.ts', '../ui/app.ts', '../ui/help.ts'], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+  const SOURCES = import.meta.glob(['./coach.ts', '../ui/app.ts', '../ui/flow.ts'], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 
-  it('動作定義裡的提示、稱讚、站位說明不含「無法判定」「推估」這類字', () => {
+  it('動作定義裡的提示、稱讚、站位說明不含「推估」「信心」這類字', () => {
     for (const [path, a] of Object.entries(ACTIONS)) {
       const texts = [a.name, a.summary ?? '', a.viewHint, ...a.checks.flatMap((c) => [c.cue, c.praise ?? '', c.label])];
       for (const s of texts) for (const w of BANNED) if (s.includes(w)) throw new Error(`${path}：「${s}」含有「${w}」`);
@@ -155,5 +181,16 @@ describe('學生看得到的字', () => {
       const strings = code.match(/'[^'\n]*'|`[^`]*`|"[^"\n]*"/g) ?? [];
       for (const s of strings) for (const w of BANNED) if (s.includes(w)) throw new Error(`${path}：${s} 含有「${w}」`);
     }
+  });
+});
+
+describe('語音只用裝置上的', () => {
+  const v = (name: string, lang: string, localService: boolean) => ({ name, lang, localService }) as SpeechSynthesisVoice;
+  it('有裝置上的中文語音就選它，不選雲端的；台灣優先', () => {
+    expect(pickVoice([v('Google 國語', 'zh-TW', false), v('Tingting', 'zh_CN', true), v('美佳', 'zh_TW', true)]).voice?.name).toBe('美佳');
+  });
+  it('只有雲端中文語音：不出聲；清單還沒載入：先等', () => {
+    expect(pickVoice([v('Google 國語', 'zh-TW', false), v('Samantha', 'en-US', true)])).toEqual({ voice: null, noLocal: true });
+    expect(pickVoice([])).toEqual({ voice: null, noLocal: false });
   });
 });

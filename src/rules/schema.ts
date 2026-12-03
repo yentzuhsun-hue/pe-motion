@@ -33,7 +33,10 @@ export type MetricDef =
   | { fn: 'absDiff'; of: [string, string] }                   // 兩個 metric 差的絕對值（左右對稱差）
   | { fn: 'min' | 'max' | 'avg'; of: string[] }               // 多個 metric 取最小 / 最大 / 平均
   | { fn: 'rate'; of: string }                                // 另一個 metric 每秒的變化量（角度 → 角速度）
-  | { fn: 'median'; of: string; frames?: number }             // 另一個 metric 最近 frames 幀（預設 5）的中位數：濾掉單幀跳動（手腕偶爾被認錯邊），延遲約 frames/2 幀
+  | { fn: 'median'; of: string; ms?: number; frames?: number } // 另一個 metric 最近 ms 毫秒（預設 133）的中位數：濾掉單幀跳動（手腕偶爾被認錯邊），延遲約 ms/2。frames 是舊寫法，當作 30 FPS 的幀數換算成毫秒
+  | { fn: 'stanceHeight' }                                    // 髖部離較低那隻腳多高 ÷ 腿長（大腿＋小腿）：站直約 0.95，深蹲約 0.5。和身高、拍攝距離無關，用來分辨「身體有沒有往下」
+  | { fn: 'imgX'; point: string }                             // 點在畫面的水平位置（以畫面高為單位）：看整個人有沒有移動
+  | { fn: 'torsoLen' }                                        // 軀幹在畫面上的長度（以畫面高為單位）：和 imgX 相除 = 移動了幾個軀幹長
   | { fn: 'speed'; point: string; axis?: SpeedAxis }          // 關鍵點相對髖部中心的速度（公尺/秒），見 kinematics.velocity
   | { fn: 'elev'; point: string }                             // 點在畫面中的高度，以「身高」為單位、往上為正（需要身高校正；用來判斷離地、著地、起跳高度）
   | { fn: 'xpos'; point: string }                             // 點在畫面中的水平位置，以「身高」為單位（需要身高校正；側面拍攝時可量步幅）
@@ -52,13 +55,14 @@ export interface Transition { to: string; metric: string; op: Op; value: number 
 export interface PhaseDef { id: string; label: string; transitions: Transition[] }
 
 /**
- * 一次動作要「算數」還得滿足的條件：feature 有把握算出來、而且落在 range 外，這次就不算（當作未完成）。
- * 例：深蹲要求軀幹最大前傾 ≤ 60 度，否則是彎腰撿東西，不是深蹲。沒把握算出來時不影響計數。
+ * 「這是不是目標動作」的條件：feature 有把握算出來、而且落在 range 外 = 明確不是這個動作，不算嘗試、也不給回饋。
+ * 只能放「身分」條件（例：深蹲要兩膝都彎、髖部要往下；走路時只有一膝彎），不能放「做得好不好」的條件——
+ * 那些寫在 checks，做不好仍然算一次。
  */
 export interface RepRequirement {
   feature: string;
   range: [number | null, number | null];
-  /** 這一下沒把握算出 feature 時怎麼辦：count = 照算（預設）；reject = 不算。例：伏地挺身看不到腳時無法確認身體是橫的，不算 */
+  /** 這一下沒把握算出 feature 時怎麼辦：count = 照算（預設）；reject = 不確認（列為「無法判定」，不計入有效次數）。例：伏地挺身看不到腳時無法確認身體是橫的 */
   ifUnknown?: 'count' | 'reject';
 }
 
@@ -103,7 +107,7 @@ export type FeatureDef =
   /** 兩個 feature 相減（a − b），abs = 取絕對值 */
   | { fn: 'diff'; a: string; b: string; abs?: boolean }
   /** 視窗內最大值 − 最小值（例：肩線轉動幅度） */
-  | { fn: 'range'; metric: string; window: [EventRef, EventRef] }
+  | { fn: 'range'; metric: string; window: 'rep' | [EventRef, EventRef] }
   /** 起跳腳（最後離地的那隻腳）和慣用手同一側 = 1，不同側 = 0（例：上籃同手同腳） */
   | { fn: 'sameSide'; event: string }
   /** 這次的 feature 減去「之前被分類為 class 的那幾次」的平均（例：切球的準備動作和自己的殺球比） */
@@ -227,6 +231,17 @@ export interface ActionDef {
   events?: Record<string, EventDef>;
   /** trial 必填：何時切出一次評量 */
   trigger?: TriggerDef;
+  /**
+   * 選填：確認「真的是這個動作」的證據。看得清楚的證據裡至少 need 項成立才算有效辨識；
+   * 不夠 = 無法確認（算一次嘗試，列為無法判定）。每一項都不是必要條件，所以某一項做不標準不會讓這一次消失。
+   */
+  identify?: { need: number; evidence: { feature: string; range: [number | null, number | null]; label: string }[] };
+  /** 規則版本：改門檻或判斷方式時要加號；不同版本的結果不能直接比較 */
+  ruleVersion?: string;
+  /** 事件的中文名稱（時間軸標記用） */
+  eventLabels?: Record<string, string>;
+  /** 規則的教學與科學依據（教師模式「規則說明」與 docs/RULES.md 用） */
+  science?: ScienceNote;
   /** trial 選填：把每次評量分類（例：殺球／切球） */
   classify?: ClassifyDef;
   /** 老師報告要列的量（學生畫面不顯示）。heightCm = 這個量以身高為單位，另外用全班平均身高換算成公分（標為推估） */
@@ -238,12 +253,35 @@ export interface ActionDef {
    * 這個動作需要的前置條件。calibration = 要先完成身高校正才能開始（有用到 vertical / elev / xpos 時）；
    * startSignal = 由系統發出起跑口令與訊號（各就位 → 預備 → 隨機 1–3 秒 → 嗶），並偵測搶跑
    */
-  needs?: { calibration?: boolean; startSignal?: boolean; objects?: 'ball'[] };
+  needs?: {
+    calibration?: boolean; startSignal?: boolean; objects?: 'ball'[];
+    /** 每秒至少要分析幾張才抓得到這個動作（快速揮臂、起跳）。達不到時提醒老師會漏掉，不影響判斷 */
+    minFps?: number;
+  };
   /** 覆寫全域的寬鬆度倍率（見 CONFIG.rules.toleranceFactor） */
   tolerance?: Partial<Record<ToleranceLevel, number>>;
   defaults: { sets: number; reps: number };
   /** 次數單位：「下」或「秒」 */
   unit: string;
+}
+
+/** 真人影片驗證程度：none = 沒有；limited = 少數幾支公開影片；videos = 有人工計數比對；class = 真實課堂 */
+export type ValidationLevel = 'none' | 'limited' | 'videos' | 'class';
+export const VALIDATION_LABEL: Record<ValidationLevel, string> = {
+  none: '還沒有用真人影片驗證', limited: '只用少數公開影片看過，沒有量化準確率', videos: '用公開影片和人工計數比對過次數；動作品質沒有和專家比對', class: '在真實課堂驗證過',
+};
+export interface ScienceNote {
+  /** 技術教學要點 */
+  teaching: string[];
+  /** 可量測的動作特徵（系統實際在量什麼） */
+  measures: string[];
+  /** 門檻怎麼來：literature = 有文獻；teaching = 依教學慣例；video = 用影片調的 */
+  thresholds: { check: string; basis: 'literature' | 'teaching' | 'video'; note: string }[];
+  sources: { title: string; url: string }[];
+  limits: string[];
+  /** 初學者適用性 */
+  novice: string;
+  validation: { level: ValidationLevel; note: string };
 }
 
 export const VIEW_LABEL: Record<ActionDef['view'], string> = { side: '側面', front: '正面', oblique45: '斜 45 度', rearOblique: '斜後方' };
@@ -370,6 +408,7 @@ export function validateAction(raw: unknown): string[] {
     for (const ref of metricRefs(m)) if (!(ref in metrics)) errs.push(`metric ${name} 參照不存在的 metric ${ref}`);
     if (m.fn === 'sizeRate' && m.role !== undefined && !a.roles?.names.includes(m.role)) errs.push(`metric ${name} 的 role ${m.role} 不存在`);
     if (m.fn === 'median' && m.frames !== undefined && (!Number.isInteger(m.frames) || m.frames < 3 || m.frames > 15)) errs.push(`metric ${name} 的 frames 要是 3–15 的整數`);
+    if (m.fn === 'median' && m.ms !== undefined && !(m.ms >= 30 && m.ms <= 600)) errs.push(`metric ${name} 的 ms 要在 30–600`);
     if (m.fn === 'speed' && m.axis !== undefined && !['any', 'h', 'up'].includes(m.axis)) errs.push(`metric ${name} 的 axis 必須是 any / h / up`);
   }
   const has = (m: string) => m in metrics;
@@ -434,7 +473,7 @@ export function validateAction(raw: unknown): string[] {
       else if (Array.isArray(f.window) && f.window.length === 2 && trial) f.window.forEach((w) => refOk(w, where));
       else errs.push(`${where} 的 window 錯誤（rep 動作只能寫 "rep"）`);
     }
-    if (!trial && !['min', 'max', 'mean', 'duration', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
+    if (!trial && !['min', 'max', 'mean', 'range', 'duration', 'ratio', 'diff', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
     if (f.fn === 'valueAt') refOk(f.at, where);
     if (f.fn === 'timeBetween') { refOk(f.from, where); refOk(f.to, where); }
     if ((f.fn === 'count' || f.fn === 'interval' || f.fn === 'deltaAt') && !(a.events ?? {})[f.event]) errs.push(`${where} 用了不存在的事件 ${f.event}`);
@@ -447,6 +486,15 @@ export function validateAction(raw: unknown): string[] {
       if (!a.classify) errs.push(`${where}：vsClass 需要 classify`);
     }
   }
+
+  if (a.identify) {
+    if (!(a.identify.need >= 1) || a.identify.need > a.identify.evidence.length) errs.push('identify.need 要在 1 到證據數量之間');
+    for (const q of a.identify.evidence) {
+      if (!(q.feature in features)) errs.push(`identify 用了不存在的 feature ${q.feature}`);
+      if (!isRange(q.range)) errs.push(`identify 的 ${q.feature} range 格式錯誤`);
+    }
+  }
+  for (const t of a.science?.thresholds ?? []) if (!(a.checks ?? []).some((c) => c.id === t.check)) errs.push(`science.thresholds 的檢查 ${t.check} 不存在`);
 
   if (!trial && (!Array.isArray(a.phases) || a.phases.length === 0)) errs.push('phases 至少要有一個');
   const phaseIds = new Set((a.phases ?? []).map((p) => p.id));
@@ -466,7 +514,6 @@ export function validateAction(raw: unknown): string[] {
     for (const q of r.requires ?? []) {
       const f = features[q.feature];
       if (!f) errs.push(`repRule.requires 用了不存在的 feature ${q.feature}`);
-      else if (f.fn !== 'min' && f.fn !== 'max' && f.fn !== 'mean') errs.push('repRule.requires 只支援 min / max / mean 的 feature');
       if (!isRange(q.range)) errs.push('repRule.requires 的 range 必須是 [下限或 null, 上限或 null]');
       if (q.ifUnknown !== undefined && q.ifUnknown !== 'count' && q.ifUnknown !== 'reject') errs.push('repRule.requires 的 ifUnknown 必須是 count 或 reject');
     }

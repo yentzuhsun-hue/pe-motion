@@ -20,7 +20,7 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
         <button class="tab" role="tab" data-tab="全部" aria-selected="${lastTab === '全部'}" style="--c:var(--text)">全部</button>
         ${cats.map((c) => `<button class="tab" role="tab" data-tab="${c}" aria-selected="${lastTab === c}" style="--c:${CATEGORY_COLOR[c]}"><span class="sport">${SPORT_ICON[c]}</span>${c}</button>`).join('')}
       </div>
-      <button class="btn ghost" id="pk-close" aria-label="關閉"><span data-icon>${ICON.close}</span></button>
+      <button class="btn ghost icon-only" id="pk-close" aria-label="關閉"><span data-icon>${ICON.close}</span></button>
     </div>
     <div class="dlg-body">
       <div class="grid-cards">
@@ -30,7 +30,7 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
             <div class="top"><span class="sport">${SPORT_ICON[c]}</span><span class="cat">${c}</span></div>
             <div class="nm">${esc(a.name)}</div>
             <div class="sm">${esc(a.summary ?? a.viewHint)}</div>
-            <div class="tags"><span>${VIEW_LABEL[a.view]}站位</span><span>${a.unit === '秒' ? '計秒' : '計次'}</span><span>${a.checks.length} 項檢查</span></div>
+            <div class="tags"><span>${VIEW_LABEL[a.view]}站位</span><span>${a.unit === '秒' ? '計秒' : '計次'}</span><span>${a.needs?.objects?.includes('ball') ? '會看球' : '只看身體'}</span>${a.science && a.science.validation.level !== 'none' ? '' : '<span>門檻未驗證</span>'}</div>
           </button>`;
         }).join('')}
       </div>

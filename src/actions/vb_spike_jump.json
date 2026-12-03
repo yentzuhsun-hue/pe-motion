@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "vb_spike_jump",
   "name": "起跳扣球",
   "category": "排球",
@@ -9,7 +10,7 @@
   "viewHint": "側面對著鏡頭，起跳和落地都要在畫面內",
   "unit": "次",
   "defaults": {"sets": 1, "reps": 5},
-  "needs": {"calibration": true},
+  "needs": {"calibration": true, "minFps": 15},
   "landmarksRequired": ["best_hip", "left_foot_index", "right_foot_index", "dom_wrist"],
   "metrics": {
     "foot_l": {"fn": "elev", "point": "left_foot_index"},
@@ -21,7 +22,8 @@
     "hit_h": {"fn": "vertical", "points": ["dom_wrist", "nose"]},
     "wrist_speed": {"fn": "speed", "point": "dom_wrist"},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
-    "knee": {"fn": "angle", "points": ["best_hip", "best_knee", "best_ankle"]}
+    "knee": {"fn": "angle", "points": ["best_hip", "best_knee", "best_ankle"]},
+    "dom_up": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]}
   },
   "events": {
     "arm_up": {"detector": "crossAbove", "metric": "arms_h", "value": 0, "hysteresis": 0.05},
@@ -31,8 +33,10 @@
       "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee", "range": [120, null]}]
     },
     "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"},
-    "contact": {"detector": "peak", "metric": "wrist_speed", "within": ["takeoff", "landing"]}
+    "contact": {"detector": "peak", "metric": "wrist_speed", "within": ["takeoff", "landing"]},
+    "step": {"detector": "footStrike", "metrics": ["foot_l", "foot_r"]}
   },
+  "eventLabels": {"arm_up": "雙臂上擺", "takeoff": "起跳", "contact": "手最快", "landing": "著地"},
   "trigger": {
     "start": "takeoff",
     "end": "landing",
@@ -42,13 +46,16 @@
     "maxMs": 1500,
     "requires": [{"metric": "trunk", "range": [null, 45]}]
   },
+  "identify": {"need": 1, "evidence": [{"feature": "hand_top", "range": [0.1, null], "label": "空中揮擊手高過肩膀"}]},
   "features": {
     "jump": {"fn": "rise", "metric": "hip", "window": ["takeoff", "landing"]},
     "air_time": {"fn": "duration", "window": ["takeoff", "landing"]},
     "arm_lead": {"fn": "timeBetween", "from": "arm_up", "to": "takeoff"},
     "contact_h": {"fn": "valueAt", "metric": "hit_h", "at": "contact"},
     "lean_air": {"fn": "max", "metric": "trunk", "window": ["takeoff", "landing"]},
-    "land_knee": {"fn": "min", "metric": "knee", "window": ["landing", "landing+300ms"]}
+    "land_knee": {"fn": "min", "metric": "knee", "window": ["landing", "landing+300ms"]},
+    "hand_top": {"fn": "max", "metric": "dom_up", "window": ["takeoff-100ms", "landing"]},
+    "steps": {"fn": "count", "event": "step", "window": ["takeoff-2500ms", "takeoff+50ms"]}
   },
   "display": [["knee", "膝角", "°"], ["trunk", "軀幹傾斜", "°"], ["hit_h", "手腕高於鼻子", "個身高", -0.3, 0.5]],
   "checks": [
@@ -76,12 +83,12 @@
     },
     {
       "id": "low_contact",
-      "label": "擊球點太低",
+      "label": "揮擊時手太低",
       "feature": "contact_h",
       "range": [0.2, null],
       "slack": 0.05,
       "cue": "手臂伸直，在最高點擊球",
-      "praise": "擊球點夠高，很好！",
+      "praise": "手舉得夠高，很好！",
       "severity": "form",
       "parts": ["dom_elbow", "dom_wrist"]
     },
@@ -100,6 +107,30 @@
   "reportFields": [
     {"feature": "jump", "label": "起跳高度", "unit": "個身高", "digits": 2, "heightCm": true},
     {"feature": "air_time", "label": "滯空", "unit": "秒", "digits": 2},
-    {"feature": "contact_h", "label": "擊球點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
-  ]
+    {"feature": "contact_h", "label": "揮最快時手高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
+  ],
+  "science": {
+    "teaching": ["雙臂先後擺再上擺，帶動起跳", "空中手肘抬高、手臂伸直在最高點揮擊", "雙腳落地，屈膝緩衝"],
+    "measures": ["雙臂上擺時間相對起跳時間", "空中揮最快時手的高度", "空中軀幹傾斜", "著地後 0.3 秒內最小膝角", "起跳高度（身高的倍數）"],
+    "thresholds": [
+      {"check": "arm_late", "basis": "literature", "note": "方向有文獻：擺臂能增加跳躍高度。時間門檻是教學初值。"},
+      {"check": "low_contact", "basis": "teaching", "note": "在高點揮擊的教學要點。"},
+      {"check": "over_arch", "basis": "teaching", "note": "避免過度後仰的提醒，40 度是初值。"},
+      {"check": "stiff_landing", "basis": "teaching", "note": "屈膝緩衝的教學提醒。只看膝角外觀，不是落地衝擊力。"}
+    ],
+    "sources": [
+      {
+        "title": "Fuchs 等（2019）Spike jump biomechanics in male versus female elite volleyball players，J Sports Sci",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/31280702/"
+      },
+      {"title": "擺臂對反向跳高度的影響（菁英排球員）", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5260575"},
+      {
+        "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
+        "url": "https://preprints.jmir.org/preprint/102399"
+      }
+    ],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "跳起時把手舉高（例：波比跳）也會被當成起跳扣球。", "30 FPS 下，揮擊最快那一刻可能落在兩格之間，手腕常因殘影看不清楚。"],
+    "novice": "先確認能穩定雙腳落地再練揮擊。",
+    "validation": {"level": "limited", "note": "起跳與著地時間用波比跳影片標記過 3 次；揮擊的項目沒有固定鏡頭的真人扣球影片可驗證。"}
+  }
 }

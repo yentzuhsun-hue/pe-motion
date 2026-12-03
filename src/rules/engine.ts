@@ -5,10 +5,16 @@
 // 「沒把握就不要講」在這裡實作：metric 缺值或可信度低於 check 的 minConfidence 時，
 // 該項檢查那一幀算「跳過」，不會出現在 violations，也不會讓連續違規計數增加。
 // 一次動作結束時，有把握的幀數不夠的檢查整項跳過，不計分。
+//
+// 「是不是這個動作」和「做得好不好」分開（見 verdict.ts）：
+//   rep      = 有效辨識的一次（做得不標準也算）
+//   partial  = 像這個動作但無法確認（幅度太小、關鍵部位看不清楚）：算嘗試，列為無法判定
+//   rejected = 明確不是這個動作（走路、彎腰撿東西）：不算嘗試、不給回饋，只記在 console
 
 import { CONFIG, type ToleranceLevel } from '../config';
 import { SEVERITY_RANK, type ActionDef, type CheckDef, type RepRule, type Severity } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
+import { countAttempts, judge, type AttemptCounts, type AttemptKind, type UnconfirmedReason, type Verdict } from './verdict';
 
 export type Range = [number | null, number | null];
 
@@ -22,7 +28,7 @@ export interface EngineOptions {
   minConfidence?: number;
   /** 慣用手（trial 的 sameSide 用） */
   hand?: 'right' | 'left';
-  violationMinFrames?: number;
+  violationMinMs?: number;
 }
 
 /** skipped = 這一幀看不清楚，安靜跳過；idle = 不在檢查的階段，或還沒做完一次 */
@@ -34,8 +40,16 @@ export interface Violation { check: CheckDef; value: number }
 
 /** 一次動作（或維持型動作的一秒）結束時的結算 */
 export interface RepOutcome {
-  /** 沒有完成（沒蹲到底就站回來） */
+  /** 無法確認是不是這個動作（= kind 是 unconfirmed） */
   partial: boolean;
+  kind: AttemptKind;
+  verdict: Verdict;
+  /** 無法確認的原因 */
+  reason?: UnconfirmedReason;
+  /** 辨識證據：看得清楚的項數、成立的項數、需要幾項（動作有寫 identify 時） */
+  evidence?: { known: number; met: number; need: number };
+  /** coalesce 的量實際用了哪個來源（例：運球高度用球還是用手） */
+  sources?: Record<string, string>;
   failed: string[];
   /** 看不清楚、沒評到的檢查（只寫進 console 與老師報告，不給學生看） */
   skipped: string[];
@@ -45,10 +59,10 @@ export interface RepOutcome {
   features: Record<string, number | undefined>;
   /**
    * 每項有評到的檢查實際量到的值 [最低, 最高]（老師示範校正用）。
-   * 逐幀檢查取「連續 violationMinFrames 幀都超過」的極值，和判定違規的方式一致；彙總檢查兩個值相同。
+   * 逐幀檢查取「持續 violationMinMs 都超過」的極值，和判定違規的方式一致；彙總檢查兩個值相同。
    */
   measured?: Record<string, [number, number]>;
-  /** 因為不符合 repRule.requires 而不算的原因（feature 名稱） */
+  /** 不符合 repRule.requires / trigger.accept 的項目（feature 名稱） */
   rejectedBy: string[];
   /** trial 有 classify 時：這次的類別與信心度（信心度只給 console 與老師報告） */
   class?: string;
@@ -58,6 +72,7 @@ export interface RepOutcome {
 export type EngineEvent =
   | ({ type: 'rep'; count: number; t: number } & RepOutcome)
   | ({ type: 'partial'; t: number } & RepOutcome)
+  | { type: 'rejected'; t: number; by: string[]; features: Record<string, number | undefined> }
   | { type: 'violation'; check: CheckDef; value: number; t: number }
   | { type: 'phase'; from: string; to: string; t: number };
 
@@ -75,11 +90,16 @@ export interface FrameResult {
   events: EngineEvent[];
   /** 最近一次結算（含未完成的那次）；這組還沒有時為 null */
   lastRep: RepOutcome | null;
-  /** 這一組到目前為止的分數（只算完成的次數） */
+  /** 這一組到目前為止的分數（只算有效辨識的次數） */
   set: SetScore;
+  /** 這一組的嘗試、有效辨識、達成、待改善、無法判定 */
+  counts: AttemptCounts;
 }
 
-/** 套用寬鬆度：倍率 > 1 放寬、< 1 收緊。effective = bound ∓ (倍率 − 1) × slack */
+/**
+ * 套用寬鬆度：倍率 > 1 放寬、< 1 收緊。effective = bound ∓ (倍率 − 1) × slack。
+ * 安全類檢查只會收緊、不會放寬：「初學」是動作要求比較寬，不是可以比較不安全。
+ */
 export function effectiveRange(
   check: CheckDef,
   tolerance: ToleranceLevel,
@@ -87,7 +107,8 @@ export function effectiveRange(
   factors?: Partial<Record<ToleranceLevel, number>>,
 ): Range {
   const base = override ?? check.range;
-  const k = (factors?.[tolerance] ?? CONFIG.rules.toleranceFactor[tolerance]) - 1;
+  const k0 = (factors?.[tolerance] ?? CONFIG.rules.toleranceFactor[tolerance]) - 1;
+  const k = check.severity === 'safety' ? Math.min(0, k0) : k0;
   const s = check.slack ?? CONFIG.rules.defaultSlack;
   return [base[0] === null ? null : base[0] - k * s, base[1] === null ? null : base[1] + k * s];
 }
@@ -103,12 +124,19 @@ interface Acc {
   /** 逐幀檢查：其中有把握的幀數 */
   confident: number;
   failed: boolean;
-  /** 彙總檢查：有把握的樣本數與極值 */
-  n: number; min: number; max: number; sum: number;
-  /** 逐幀檢查：最近幾個有把握的值，與「連續 N 幀都低於／高於」的極值 */
-  recent: number[]; sMin: number; sMax: number;
+  /** 逐幀檢查：有把握的資料涵蓋的時間（毫秒） */
+  t0: number; t1: number;
+  /** 這次已經即時提示過 */
+  surfaced: boolean;
+  /** 逐幀檢查：最近一小段有把握的值，與「整段都低於／高於」的極值 */
+  recent: { t: number; v: number }[]; sMin: number; sMax: number;
 }
-const newAcc = (): Acc => ({ active: 0, confident: 0, failed: false, n: 0, min: Infinity, max: -Infinity, sum: 0, recent: [], sMin: Infinity, sMax: -Infinity });
+const newAcc = (): Acc => ({ active: 0, confident: 0, failed: false, t0: Infinity, t1: -Infinity, surfaced: false, recent: [], sMin: Infinity, sMax: -Infinity });
+
+/** 一次動作裡的一幀 */
+export interface Sample { t: number; values: Record<string, number | undefined>; conf: Record<string, number> }
+/** 一次動作最多留幾幀（蹲著不動很久時避免越積越多；60 FPS 約 50 秒） */
+const MAX_REP_SAMPLES = 3000;
 
 export class RuleEngine {
   readonly action: ActionDef;
@@ -123,12 +151,15 @@ export class RuleEngine {
   private lastT: number | null = null;
   // cycle 狀態：idle（尚未就位）→ armed（回到起始側）→ inRep（過 start）→ reachedLow（過 enter）
   private cycle: 'idle' | 'armed' | 'inRep' | 'reachedLow' = 'idle';
-  private streak = new Map<string, number>();
-  /** 每項檢查連續看不清楚的幀數 */
+  /** 每項檢查目前連續違規：從什麼時候開始、幾個樣本 */
+  private streak = new Map<string, { t0: number; n: number }>();
+  /** 每項檢查從什麼時候開始看不清楚 */
   private gap = new Map<string, number>();
   private lastHoldSecond = 0;
   /** 目前的評分區間；null = 不在一次動作中 */
-  private win: { start: number; frames: number } | null = null;
+  private win: { start: number; samples: Sample[] } | null = null;
+  /** 這一組每次嘗試的結果 */
+  private attempts: { kind: AttemptKind; verdict: Verdict }[] = [];
   private acc = new Map<string, Acc>();
   private repScores: RepScore[] = [];
   private setScore: SetScore = summarizeSet([]);
@@ -139,7 +170,7 @@ export class RuleEngine {
     this.action = action;
     this.rule = action.repRule;
     this.opts = {
-      violationMinFrames: CONFIG.rules.violationMinFrames, minConfidence: CONFIG.rules.defaultMinConfidence, hand: 'right', ...opts,
+      violationMinMs: CONFIG.rules.violationMinMs, minConfidence: CONFIG.rules.defaultMinConfidence, hand: 'right', ...opts,
       overrides: opts.overrides ?? {}, disabled: opts.disabled ?? [],
     };
     this.phase = action.phases[0].id;
@@ -164,7 +195,7 @@ export class RuleEngine {
   reset(): void {
     this.interrupt();
     this.repCount = 0; this.holdMs = 0; this.lastHoldSecond = 0;
-    this.repScores = []; this.setScore = summarizeSet([]); this.lastRep = null;
+    this.repScores = []; this.setScore = summarizeSet([]); this.lastRep = null; this.attempts = [];
   }
 
   /** 人離開畫面時呼叫：中斷進行中的一次，但保留次數與分數 */
@@ -182,86 +213,124 @@ export class RuleEngine {
   private requirements() { return this.rule.type === 'cycle' ? this.rule.requires ?? [] : []; }
 
   private openWindow(t: number): void {
-    this.win = { start: t, frames: 0 };
-    this.acc = new Map(this.checks.map((c) => [c.id, newAcc()]));
-    for (const c of this.checks) {
-      const f = c.feature ? this.action.features?.[c.feature] : undefined;
-      if (f?.fn === 'coalesce') for (const n of f.of) this.acc.set(`co:${c.id}:${n}`, newAcc());
+    this.win = { start: t, samples: [] };
+    this.acc = new Map(this.checks.filter((c) => !c.feature).map((c) => [c.id, newAcc()]));
+  }
+
+  /**
+   * 這一次的彙總量。有把握的樣本太少、涵蓋時間太短就回傳 undefined。
+   * source 收集 coalesce 實際用了哪個來源。
+   */
+  private repFeature(name: string, minConf: number, durationMs: number, source?: Record<string, string>, depth = 0): number | undefined {
+    const f = this.action.features?.[name];
+    if (!f || depth > 4) return undefined;
+    const sub = (n: string) => this.repFeature(n, minConf, durationMs, source, depth + 1);
+    switch (f.fn) {
+      case 'duration': return durationMs / 1000;
+      case 'coalesce': {
+        for (const n of f.of) { const v = sub(n); if (v !== undefined) { if (source) source[name] = n; return v; } }
+        return undefined;
+      }
+      case 'ratio': { const x = sub(f.a), y = sub(f.b); return x === undefined || !y ? undefined : x / y; }
+      case 'diff': { const x = sub(f.a), y = sub(f.b); return x === undefined || y === undefined ? undefined : f.abs ? Math.abs(x - y) : x - y; }
+      case 'min': case 'max': case 'mean': case 'range': {
+        const all = this.win!.samples, C = CONFIG.rules;
+        let n = 0, min = Infinity, max = -Infinity, sum = 0, t0 = 0, t1 = 0;
+        for (const q of all) {
+          const v = q.values[f.metric];
+          if (v === undefined || (q.conf[f.metric] ?? 1) < minConf) continue;
+          if (!n) t0 = q.t;
+          t1 = q.t; n++; sum += v; min = Math.min(min, v); max = Math.max(max, v);
+        }
+        if (n < C.minEvalSamples || t1 - t0 < C.minEvalMs || n < C.minEvalCoverage * all.length) return undefined;
+        return f.fn === 'min' ? min : f.fn === 'max' ? max : f.fn === 'range' ? max - min : sum / n;
+      }
+      default: return undefined;
     }
-    for (const q of this.requirements()) this.acc.set(`req:${q.feature}`, newAcc());
   }
 
-  /** coalesce：依序取第一個算得出來的 feature（只支援 min / max / mean / duration） */
-  private coalesce(names: string[], frames: number, durationMs: number, c: CheckDef): number | undefined {
-    for (const n of names) {
-      const f = this.action.features?.[n];
-      if (!f) continue;
-      if (f.fn === 'duration') return durationMs / 1000;
-      const acc = this.acc.get(`co:${c.id}:${n}`);
-      if (acc && (f.fn === 'min' || f.fn === 'max' || f.fn === 'mean')) { const v = this.featureValue(f.fn, acc, frames); if (v !== undefined) return v; }
+  /** 身分條件：明確不符合的（不是這個動作）、以及看不清楚而無法確認的 */
+  private checkIdentity(durationMs: number, features: Record<string, number | undefined> = {}): { no: string[]; unseen: string[] } {
+    const no: string[] = [], unseen: string[] = [];
+    for (const q of this.requirements()) {
+      const v = this.repFeature(q.feature, CONFIG.rules.defaultMinConfidence, durationMs);
+      if (v === undefined) { if (q.ifUnknown === 'reject') unseen.push(q.feature); continue; }
+      features[q.feature] = v;
+      if (!inRange(v, q.range)) no.push(q.feature);
     }
-    return undefined;
+    return { no, unseen };
   }
 
-  /** 從累計值算出 feature；有把握的樣本不夠就回傳 undefined */
-  private featureValue(fn: string, acc: Acc, frames: number): number | undefined {
-    if (!(acc.n >= CONFIG.rules.minEvalFrames && acc.n >= CONFIG.rules.minEvalCoverage * frames)) return undefined;
-    return fn === 'min' ? acc.min : fn === 'max' ? acc.max : acc.sum / acc.n;
-  }
-
-  /** 結束一個評分區間：結算彙總檢查、決定哪些項目有評到、算分數 */
-  private closeWindow(t: number, partial: boolean, events: EngineEvent[]): RepOutcome {
+  /** 結束一個評分區間。回傳 null = 明確不是這個動作（已送出 rejected 事件） */
+  private closeWindow(t: number, reached: boolean, events: EngineEvent[]): RepOutcome | null {
     const win = this.win!;
     const durationMs = t - win.start;
-    const evaluated = new Set<string>();
-    const failed = new Set<string>();
     const features: Record<string, number | undefined> = {};
-    const measured: Record<string, [number, number]> = {};
-    const minF = CONFIG.rules.minEvalFrames;
-    const cov = CONFIG.rules.minEvalCoverage;
+    const id = this.checkIdentity(durationMs, features);
+    if (id.no.length) {
+      events.push({ type: 'rejected', t, by: id.no, features });
+      this.win = null; this.acc.clear();
+      return null;
+    }
+    const evaluated = new Set<string>(), failed = new Set<string>();
+    const measured: Record<string, [number, number]> = {}, sources: Record<string, string> = {};
+    const viol: Violation[] = [];
+    const C = CONFIG.rules;
     for (const c of this.checks) {
-      const acc = this.acc.get(c.id) ?? newAcc();
       if (c.feature) {
-        const f = this.action.features![c.feature];
-        let val: number | undefined;
-        if (f.fn === 'duration') val = durationMs / 1000;
-        else if (f.fn === 'coalesce') val = this.coalesce(f.of, win.frames, durationMs, c);
-        else val = this.featureValue(f.fn, acc, win.frames);
+        const val = this.repFeature(c.feature, this.minConf(c), durationMs, sources);
         if (val === undefined) continue;
         features[c.feature] = val;
         measured[c.id] = [val, val];
         evaluated.add(c.id);
-        if (!inRange(val, this.range(c))) {
-          failed.add(c.id);
-          events.push({ type: 'violation', check: c, value: val, t });
-        }
-      } else if (acc.failed) {
-        evaluated.add(c.id); failed.add(c.id);
-      } else if (acc.active > 0 && acc.confident >= minF && acc.confident >= cov * acc.active) {
-        evaluated.add(c.id);
+        if (!inRange(val, this.range(c))) { failed.add(c.id); viol.push({ check: c, value: val }); }
+        continue;
       }
-      if (!c.feature && evaluated.has(c.id) && Number.isFinite(acc.sMin)) measured[c.id] = [acc.sMin, acc.sMax];
+      const acc = this.acc.get(c.id) ?? newAcc();
+      if (acc.failed) {
+        evaluated.add(c.id); failed.add(c.id);
+        // 即時還沒提示過的（例：還在確認是不是這個動作時發生的），結束時補講
+        if (!acc.surfaced) viol.push({ check: c, value: acc.sMax });
+      } else if (acc.confident >= C.minEvalSamples && acc.t1 - acc.t0 >= C.minEvalMs && acc.confident >= C.minEvalCoverage * acc.active) evaluated.add(c.id);
+      if (evaluated.has(c.id) && Number.isFinite(acc.sMin)) measured[c.id] = [acc.sMin, acc.sMax];
     }
-    // 計數條件：有把握算出來且不符合 → 這次不算
-    const rejectedBy: string[] = [];
-    for (const q of this.requirements()) {
-      const f = this.action.features![q.feature];
-      const val = this.featureValue(f.fn, this.acc.get(`req:${q.feature}`) ?? newAcc(), win.frames);
-      if (val === undefined) { if (q.ifUnknown === 'reject') rejectedBy.push(q.feature); continue; }
-      features[q.feature] = val;
-      if (!inRange(val, q.range)) rejectedBy.push(q.feature);
+    // 沒有檢查用到、但老師報告想看的量
+    for (const f of this.action.reportFields ?? []) if (!(f.feature in features)) features[f.feature] = this.repFeature(f.feature, this.opts.minConfidence, durationMs, sources);
+    const ev = this.evidence(durationMs);
+    const reason: UnconfirmedReason | undefined = !reached ? 'small' : id.unseen.length ? 'unseen' : ev && ev.met < ev.need ? 'evidence' : undefined;
+    const kind: AttemptKind = reason ? 'unconfirmed' : 'recognized';
+    const score = scoreRep(this.checks, evaluated, failed);
+    const verdict = judge(kind, score, this.checks);
+    if (verdict !== 'undetermined') {
+      viol.sort((x, y) => SEVERITY_RANK[x.check.severity] - SEVERITY_RANK[y.check.severity]);
+      for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
     }
     this.win = null;
     this.acc.clear();
-    const score = scoreRep(this.checks, evaluated, failed);
     return {
-      partial: partial || rejectedBy.length > 0, failed: [...failed], skipped: this.checks.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
-      score, durationMs, features, rejectedBy, measured,
+      partial: kind === 'unconfirmed', kind, verdict, ...(reason ? { reason } : {}), ...(ev ? { evidence: ev } : {}),
+      ...(Object.keys(sources).length ? { sources } : {}),
+      failed: [...failed], skipped: this.checks.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
+      score, durationMs, features, rejectedBy: id.unseen, measured,
     };
+  }
+
+  private evidence(durationMs: number): RepOutcome['evidence'] {
+    const d = this.action.identify;
+    if (!d) return undefined;
+    let known = 0, met = 0;
+    for (const q of d.evidence) {
+      const v = this.repFeature(q.feature, CONFIG.rules.defaultMinConfidence, durationMs);
+      if (v === undefined) continue;
+      known++;
+      if (inRange(v, q.range)) met++;
+    }
+    return { known, met, need: d.need };
   }
 
   private recordRep(o: RepOutcome): void {
     this.lastRep = o;
+    this.attempts.push({ kind: o.kind, verdict: o.verdict });
     if (o.partial) return;
     this.repScores.push(o.score);
     this.setScore = summarizeSet(this.repScores);
@@ -310,7 +379,7 @@ export class RuleEngine {
       if (inPhase && !this.win) this.openWindow(t);
       else if (!inPhase && this.win) { this.win = null; this.acc.clear(); } // 中途離開姿勢，這不滿一秒不評
     }
-    if (this.win) this.win.frames++;
+    if (this.win) { this.win.samples.push({ t, values, conf }); if (this.win.samples.length > MAX_REP_SAMPLES) this.win.samples.shift(); }
 
     // 3. 逐幀檢查（含連續幀去抖動）與彙總量累計
     const checks: CheckState[] = [];
@@ -318,20 +387,6 @@ export class RuleEngine {
     for (const c of this.checks) {
       const acc = this.win ? this.acc.get(c.id) : undefined;
       if (c.feature) {
-        const f = a.features![c.feature];
-        if (acc && f.fn === 'coalesce') for (const n of f.of) {
-          const sf = a.features![n];
-          const sa = this.acc.get(`co:${c.id}:${n}`);
-          if (!sa || !('metric' in sf)) continue;
-          const v = values[sf.metric];
-          if (v !== undefined && (conf[sf.metric] ?? 1) >= this.minConf(c)) { sa.n++; sa.sum += v; sa.min = Math.min(sa.min, v); sa.max = Math.max(sa.max, v); }
-        }
-        if (acc && 'metric' in f) {
-          const v = values[f.metric];
-          if (v !== undefined && (conf[f.metric] ?? 1) >= this.minConf(c)) {
-            acc.n++; acc.sum += v; acc.min = Math.min(acc.min, v); acc.max = Math.max(acc.max, v);
-          }
-        }
         const last = this.lastRep?.score.items.find((x) => x.id === c.id)?.status;
         checks.push({ id: c.id, label: c.label, severity: c.severity, status: last ?? 'idle', value: this.lastRep?.features[c.feature] });
         continue;
@@ -341,46 +396,40 @@ export class RuleEngine {
       const metric = c.metric!;
       const v = values[metric];
       state.value = v;
-      if (c.phases && !c.phases.includes(this.phase)) { this.streak.set(c.id, 0); continue; }
+      if (c.phases && !c.phases.includes(this.phase)) { this.streak.delete(c.id); continue; }
       if (acc) acc.active++;
       // 看不清楚：跳過。短暫看不清楚時連續違規計數維持不變（不當作證據，也不當作反證）；
-      // 連續看不清楚超過 violationMinFrames 幀就歸零，避免把相隔很久的零星幾幀串成一次違規
+      // 看不清楚超過 violationMinMs 的 1.5 倍就歸零，避免把相隔很久的零星幾幀串成一次違規
       if (v === undefined || (conf[metric] ?? 1) < this.minConf(c)) {
         state.status = 'skipped';
-        const g = (this.gap.get(c.id) ?? 0) + 1;
-        this.gap.set(c.id, g);
-        if (g > this.opts.violationMinFrames) { this.streak.set(c.id, 0); if (acc) acc.recent = []; }
+        const g0 = this.gap.get(c.id) ?? t;
+        this.gap.set(c.id, g0);
+        if (t - g0 > this.opts.violationMinMs * 1.5) { this.streak.delete(c.id); if (acc) acc.recent = []; }
         continue;
       }
-      this.gap.set(c.id, 0);
+      this.gap.delete(c.id);
       if (acc) {
         acc.confident++;
-        acc.recent.push(v);
-        if (acc.recent.length > this.opts.violationMinFrames) acc.recent.shift();
-        if (acc.recent.length === this.opts.violationMinFrames) {
-          acc.sMax = Math.max(acc.sMax, Math.min(...acc.recent));
-          acc.sMin = Math.min(acc.sMin, Math.max(...acc.recent));
+        acc.t0 = Math.min(acc.t0, t); acc.t1 = t;
+        acc.recent.push({ t, v });
+        // 剛好涵蓋 violationMinMs 的最短一段
+        while (acc.recent.length > 1 && t - acc.recent[1].t >= this.opts.violationMinMs) acc.recent.shift();
+        if (acc.recent.length >= CONFIG.rules.minSamples && t - acc.recent[0].t >= this.opts.violationMinMs) {
+          const vs = acc.recent.map((x) => x.v);
+          acc.sMax = Math.max(acc.sMax, Math.min(...vs));
+          acc.sMin = Math.min(acc.sMin, Math.max(...vs));
         }
       }
-      const bad = !inRange(v, this.range(c));
-      const n = bad ? (this.streak.get(c.id) ?? 0) + 1 : 0;
-      this.streak.set(c.id, n);
-      if (n >= this.opts.violationMinFrames) {
+      if (inRange(v, this.range(c))) { this.streak.delete(c.id); state.status = 'pass'; continue; }
+      const st = this.streak.get(c.id) ?? { t0: t, n: 0 };
+      st.n++;
+      this.streak.set(c.id, st);
+      if (st.n >= CONFIG.rules.minSamples && t - st.t0 >= this.opts.violationMinMs) {
         state.status = 'fail';
-        violations.push({ check: c, value: v });
         if (acc) acc.failed = true;
+        // 還沒確認是這個動作之前不糾正（走路、彎腰時膝蓋也會彎）；確認後才即時提示
+        if (r.type === 'hold' || this.confirmedSoFar(t)) { violations.push({ check: c, value: v }); if (acc) acc.surfaced = true; }
       } else state.status = 'pass';
-    }
-
-    // 計數條件要用的 feature 也逐幀累計（用預設可信度門檻）
-    if (this.win) for (const q of this.requirements()) {
-      const f = a.features![q.feature];
-      const acc = this.acc.get(`req:${q.feature}`);
-      if (!acc || !('metric' in f)) continue;
-      const v = values[f.metric];
-      if (v !== undefined && (conf[f.metric] ?? 1) >= CONFIG.rules.defaultMinConfidence) {
-        acc.n++; acc.sum += v; acc.min = Math.min(acc.min, v); acc.max = Math.max(acc.max, v);
-      }
     }
 
     // 4. 計次（後半）：判斷這一幀是否完成一次
@@ -388,24 +437,25 @@ export class RuleEngine {
       if (cv !== undefined) {
         if (this.cycle === 'inRep' && cv < th.enter) this.cycle = 'reachedLow';
         else if ((this.cycle === 'inRep' || this.cycle === 'reachedLow') && cv > th.exit) {
-          const o = this.closeWindow(t, this.cycle !== 'reachedLow', events);
-          if (!o.partial) { this.repCount++; events.push({ type: 'rep', count: this.repCount, t, ...o }); }
-          else events.push({ type: 'partial', t, ...o });
-          this.recordRep(o);
+          const o = this.closeWindow(t, this.cycle === 'reachedLow', events);
+          if (o) {
+            if (!o.partial) { this.repCount++; events.push({ type: 'rep', count: this.repCount, t, ...o }); }
+            else events.push({ type: 'partial', t, ...o });
+            this.recordRep(o);
+          }
           this.cycle = 'armed';
         }
       }
     } else {
-      const safetyBad = violations.some((x) => x.check.severity === 'safety');
-      if (this.phase === r.phase && !safetyBad && missing.length === 0) {
+      // 姿勢不標準（例：塌腰）仍然在做這個動作，秒數照算，每一秒另外判定做得好不好
+      if (this.phase === r.phase && missing.length === 0) {
         this.holdMs += dt;
         const sec = Math.floor(this.holdMs / 1000);
         if (sec > this.lastHoldSecond) {
           this.lastHoldSecond = sec;
           this.repCount = sec;
-          const o = this.closeWindow(t, false, events);
-          events.push({ type: 'rep', count: sec, t, ...o });
-          this.recordRep(o);
+          const o = this.closeWindow(t, true, events);
+          if (o) { events.push({ type: 'rep', count: sec, t, ...o }); this.recordRep(o); }
           this.openWindow(t);
         }
       }
@@ -415,7 +465,14 @@ export class RuleEngine {
     const label = a.phases.find((p) => p.id === this.phase)!.label;
     return {
       phase: this.phase, phaseLabel: label, repCount: this.repCount, holdSeconds: this.holdMs / 1000,
-      metrics: values, violations, checks, missing, events, lastRep: this.lastRep, set: this.setScore,
+      metrics: values, violations, checks, missing, events, lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts),
     };
+  }
+
+  /** 進行中的這一次：已經過了有效幅度，而且到目前為止沒有「不是這個動作」的跡象 */
+  private confirmedSoFar(t: number): boolean {
+    if (this.cycle !== 'reachedLow' || !this.win) return false;
+    // 「至少多久」這種條件還沒做完當然不成立，進行中不看
+    return this.checkIdentity(t - this.win.start).no.every((f) => this.action.features?.[f]?.fn === 'duration');
   }
 }

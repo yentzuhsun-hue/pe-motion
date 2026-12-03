@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "ruleVersion": "2.0.0",
   "id": "volleyball_bump",
   "name": "低手傳球",
   "category": "排球",
@@ -9,7 +10,7 @@
   "viewHint": "斜 45 度面向鏡頭，雙手併攏做出平台，全身入鏡",
   "guide": "tall",
   "unit": "下",
-  "defaults": { "sets": 3, "reps": 10 },
+  "defaults": {"sets": 3, "reps": 10},
   "landmarksRequired": [
     "left_shoulder",
     "right_shoulder",
@@ -25,43 +26,49 @@
     "right_ankle"
   ],
   "metrics": {
-    "knee_l": { "fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"] },
-    "knee_r": { "fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"] },
-    "knee": { "fn": "avg", "of": ["knee_l", "knee_r"] },
-    "arm_l": { "fn": "angle", "points": ["left_hip", "left_shoulder", "left_wrist"] },
-    "arm_r": { "fn": "angle", "points": ["right_hip", "right_shoulder", "right_wrist"] },
-    "arm": { "fn": "avg", "of": ["arm_l", "arm_r"] },
-    "elbow_l": { "fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"] },
-    "elbow_r": { "fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"] },
-    "elbow": { "fn": "min", "of": ["elbow_l", "elbow_r"] },
-    "hands_gap": { "fn": "ratio", "points": ["left_wrist", "right_wrist", "left_shoulder", "right_shoulder"] }
+    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "arm_l": {"fn": "angle", "points": ["left_hip", "left_shoulder", "left_wrist"]},
+    "arm_r": {"fn": "angle", "points": ["right_hip", "right_shoulder", "right_wrist"]},
+    "arm": {"fn": "avg", "of": ["arm_l", "arm_r"]},
+    "elbow_l": {"fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"]},
+    "elbow_r": {"fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"]},
+    "elbow": {"fn": "min", "of": ["elbow_l", "elbow_r"]},
+    "hands_gap": {"fn": "ratio", "points": ["left_wrist", "right_wrist", "left_shoulder", "right_shoulder"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]}
   },
-  "features": {
-    "arm_max": { "fn": "max", "metric": "arm", "window": "rep" },
-    "knee_min": { "fn": "min", "metric": "knee", "window": "rep" }
-  },
-  "display": [["arm", "手臂抬起角", "°"], ["elbow", "手肘角", "°"], ["knee", "膝角", "°"]],
   "phases": [
-    {
-      "id": "ready",
-      "label": "準備",
-      "transitions": [{ "to": "swing", "metric": "arm", "op": ">", "value": 52 }]
-    },
+    {"id": "ready", "label": "準備", "transitions": [{"to": "swing", "metric": "arm", "op": ">", "value": 52}]},
     {
       "id": "swing",
       "label": "上送",
-      "transitions": [
-        { "to": "contact", "metric": "arm", "op": ">", "value": 65 },
-        { "to": "ready", "metric": "arm", "op": "<", "value": 45 }
-      ]
+      "transitions": [{"to": "contact", "metric": "arm", "op": ">", "value": 65}, {"to": "ready", "metric": "arm", "op": "<", "value": 45}]
     },
-    {
-      "id": "contact",
-      "label": "擊球",
-      "transitions": [{ "to": "ready", "metric": "arm", "op": "<", "value": 45 }]
-    }
+    {"id": "contact", "label": "手臂最高", "transitions": [{"to": "ready", "metric": "arm", "op": "<", "value": 45}]}
   ],
-  "repRule": { "type": "cycle", "direction": "up", "metric": "arm", "startAbove": 52, "enterAbove": 65, "exitBelow": 45 },
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "arm",
+    "startAbove": 52,
+    "enterAbove": 65,
+    "exitBelow": 45,
+    "requires": [
+      {"feature": "arm_max", "range": [null, 150]},
+      {"feature": "trunk_max", "range": [null, 70]},
+      {"feature": "gap_min", "range": [null, 1.1], "ifUnknown": "reject"},
+      {"feature": "rep_time", "range": [0.25, null]}
+    ]
+  },
+  "features": {
+    "arm_max": {"fn": "max", "metric": "arm", "window": "rep"},
+    "knee_min": {"fn": "min", "metric": "knee", "window": "rep"},
+    "gap_min": {"fn": "min", "metric": "hands_gap", "window": "rep"},
+    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["arm", "手臂抬起角", "°"], ["elbow", "手肘角", "°"], ["knee", "膝角", "°"]],
   "checks": [
     {
       "id": "straight",
@@ -105,5 +112,26 @@
       "parts": ["left_wrist", "right_wrist"],
       "slack": 0.15
     }
-  ]
+  ],
+  "science": {
+    "teaching": ["先移動到位、屈膝降低重心", "雙手併攏、手臂打直做出平台", "用腿往上送，手臂不要大幅揮動"],
+    "measures": ["手臂抬起角（髖—肩—腕）", "手肘角", "最低膝角", "兩手腕水平距離 ÷ 肩寬", "是不是低手傳球：雙手靠攏、手臂沒有舉過頭"],
+    "thresholds": [
+      {"check": "overswing", "basis": "literature", "note": "方向有文獻：低技巧者手臂擺動多約 10 度。100 度這個數字是教學初值。"},
+      {"check": "legs", "basis": "literature", "note": "方向有文獻：技巧好的人較多用腿。150 度是教學初值。"},
+      {"check": "straight", "basis": "teaching", "note": "手臂打直的教學要點，150 度容許單鏡頭誤差。"},
+      {"check": "platform", "basis": "teaching", "note": "雙手併攏的教學要點。側面看兩手會重疊，量不到就不評。"}
+    ],
+    "sources": [
+      {"title": "Ridgway & Hamilton：低技巧與高技巧球員低手傳球的運動學（高技巧者較靠腿、低技巧者手臂多擺約 10 度）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/2336"},
+      {"title": "喬治亞大學開放教材 Volleyball：Passing", "url": "https://open.online.uga.edu/volleyball/chapter/passing"},
+      {
+        "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
+        "url": "https://preprints.jmir.org/preprint/102399"
+      }
+    ],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "研究者指出低手傳球的最佳技術在文獻和教練之間沒有共識。", "兩手腕常被手臂擋住，手腕位置會跳動。", "在其他運動影片裡，雙手放在身體前面抬起仍會被當成低手傳球，見 AUDIT.md。"],
+    "novice": "適合先練沒有來球的動作或自拋自傳。初學者先看手臂打直和屈膝兩項。",
+    "validation": {"level": "none", "note": "沒有可用的低手傳球公開影片做人工比對；只做過合成數據測試，以及在其他動作的影片上檢查誤判。"}
+  }
 }

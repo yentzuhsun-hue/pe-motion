@@ -16,6 +16,10 @@ export function startHelp(e: unknown): StartHelp {
       return { title: '請關掉其他正在用鏡頭的程式', hint: '例如視訊會議或相機程式，關掉後按「再試一次」。' };
     case 'VideoFileError':
       return { title: '請換一支影片', hint: '用 MP4 或 WebM 格式的影片，按「用影片」重選。' };
+    case 'CameraStalledError':
+      return { title: '鏡頭沒有畫面', hint: '外接鏡頭先拔掉再插上，然後按「再試一次」。上課紀錄會保留。' };
+    case 'ModelError':
+      return { title: '畫面分析停住了', hint: '瀏覽器的顯示卡功能停住了。按瀏覽器的重新整理（鍵盤 Ctrl+R 或 ⌘R），上課紀錄會保留。' };
     case 'CameraUnsupportedError':
       return { title: '請換瀏覽器打開', hint: '用 Chrome、Edge 或 Safari 打開，網址要是 https 或 localhost。' };
     default:

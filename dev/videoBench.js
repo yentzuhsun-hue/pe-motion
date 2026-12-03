@@ -1,28 +1,10 @@
-// 開發用：拿本機影片檔取代鏡頭，跑整條流程做可行性驗證。只在 npm run dev 時可用，不會進到 dist/。
+// 開發用：拿本機影片檔逐幀跑模型做可行性驗證。整個 App 的流程測試在 e2e/，大量重播比對用 scripts/dump-poses.mjs 存好的關鍵點。只在 npm run dev 時可用，不會進到 dist/。
 //
 // 用法（瀏覽器 console）：
 //   const b = await import('/dev/videoBench.js')
-//   await b.live('/dev/videos/squat_demo_side.webm')         // 把影片當鏡頭，整個 App 照常跑
 //   await b.measure('/dev/videos/squats_wikipedia_480p.webm', { model: 'lite' })  // 逐幀量推論耗時與偵測率
 //
 // measure 用「跳到指定時間 → 推論」的方式逐幀處理，不受分頁是否在前景影響，結果可重現。
-
-/** 把影片接成假鏡頭，啟動 App */
-export async function live(src, { rate = 1 } = {}) {
-  const v = document.createElement('video');
-  v.src = src; v.muted = true; v.loop = true; v.playbackRate = rate; v.playsInline = true;
-  await v.play();
-  navigator.mediaDevices.getUserMedia = async () => v.captureStream();
-  navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'file', label: src }];
-  const { App } = await import('/src/ui/app.ts');
-  for (const id of ['btn-action', 'btn-settings', 'btn-report', 'btn-skeleton', 'btn-help', 'student', 'hand']) {
-    const el = document.getElementById(id); el?.replaceWith(el.cloneNode(true));
-  }
-  const app = new App();
-  await Promise.race([app.init(), new Promise((r) => setTimeout(r, 30000))]);
-  window.__benchApp = app;
-  return { app, video: v };
-}
 
 /** 跳到 t 秒。無頭 Chrome 偶爾不送 seeked 事件，所以加逾時，並回傳是否真的跳到了 */
 const seek = (v, t) => new Promise((res) => {
@@ -504,32 +486,6 @@ export async function peopleRun(src, { segments = [[0, 10]], fps = 15 } = {}) {
   }
   v.remove();
   return out;
-}
-
-/** 球體偵測對效能的影響：姿態單獨、姿態 + 每幀球、姿態 + 每 3 幀球的平均耗時，以及抓到球的比例 */
-export async function ballBench(src, { from = 0, to = 10, fps = 15 } = {}) {
-  const { PoseTracker } = await import('/src/pose/landmarker.ts');
-  const { BallDetector } = await import('/src/objects/detector.ts');
-  const { CONFIG } = await import('/src/config.ts');
-  const tr = new PoseTracker(CONFIG.smoothing); await tr.load('lite');
-  const bd = new BallDetector(); await bd.load();
-  const v = document.createElement('video');
-  v.src = src; v.muted = true; v.preload = 'auto';
-  attach(v);
-  await new Promise((r, j) => { v.addEventListener('loadeddata', r, { once: true }); setTimeout(() => j(new Error('載入逾時')), 15000); });
-  const poseMs = [], ballMs = []; let found = 0, n = 0; const balls = [];
-  let i = 0;
-  for (let t = from; t < to; t += 1 / fps, i++) {
-    await seek(v, t);
-    const t0 = performance.now(); tr.detect(v, t * 1000 + 1); poseMs.push(performance.now() - t0);
-    const b = bd.detect(v, t * 1000 + 1, true); n++;
-    if (i > 3) ballMs.push(bd.lastMs);
-    if (b && b !== 'skip') { found++; if (balls.length < 40) balls.push([+t.toFixed(2), +b.x.toFixed(2), +b.y.toFixed(2), +b.score.toFixed(2)]); }
-  }
-  const med = (a) => { const s = [...a].sort((x, y) => x - y); return +s[Math.floor(s.length / 2)].toFixed(1); };
-  v.remove();
-  const p = med(poseMs.slice(4)), bm = med(ballMs);
-  return { src, delegate: bd.delegate, poseMs: p, ballMs: bm, estFps: { poseOnly: Math.round(1000 / p), ballEveryFrame: Math.round(1000 / (p + bm)), ballEvery3: Math.round(1000 / (p + bm / 3)) }, ballFoundRate: +(found / n).toFixed(2), balls };
 }
 
 /** 球體偵測模型本身：比較 GPU / CPU 速度、看偵測到哪些類別（不限 sports ball） */

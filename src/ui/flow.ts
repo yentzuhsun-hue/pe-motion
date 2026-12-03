@@ -1,0 +1,89 @@
+// 負責：上課流程的狀態機——目前狀態下，主要按鈕是什麼、哪些次要操作可以按、每個操作把狀態帶到哪裡。
+//       鍵盤、觸控按鈕都只送「指令」給 app.ts，由這裡決定合不合法，兩邊的行為因此一定相同。
+// 不負責：畫面（app.ts、index.html）與實際動作（開鏡頭、重設引擎）。純函式，可以單元測試。
+
+export type State = 'off' | 'loading' | 'align' | 'running' | 'paused' | 'rest' | 'done' | 'error';
+
+/** 使用者能下的指令 */
+export type Command = 'primary' | 'endSet' | 'reset' | 'next' | 'stopCamera';
+
+/** 主要按鈕按下去實際要做的事 */
+export type PrimaryAction = 'open' | 'retry' | 'start' | 'pause' | 'resume' | 'nextSet' | 'nextStudent' | 'signal' | 'cancelSignal' | 'replayFile' | 'none';
+
+export interface FlowContext {
+  state: State;
+  /** 對位完成、可以開始 */
+  canStart: boolean;
+  /** 這個動作要先確認慣用手，而且還沒確認 */
+  needHand: boolean;
+  /** 起跑類動作：由系統發口令 */
+  startSignal: boolean;
+  /** 口令進行中（各就位、預備、等嗶聲） */
+  signalBusy: boolean;
+  /** 影片檔播完了 */
+  fileEnded: boolean;
+  /** 這一組已經有嘗試紀錄 */
+  hasAttempts: boolean;
+  /** 剛做完的是第幾組 */
+  setNo: number;
+}
+
+export interface PrimaryButton { action: PrimaryAction; label: string; enabled: boolean }
+
+export function primaryButton(c: FlowContext): PrimaryButton {
+  const b = (action: PrimaryAction, label: string, enabled = true): PrimaryButton => ({ action, label, enabled });
+  switch (c.state) {
+    case 'off': return b('open', '開啟相機');
+    case 'loading': return b('none', '準備中…', false);
+    case 'error': return b('retry', '再試一次');
+    case 'align':
+      if (c.needHand) return b('none', '先選慣用手', false);
+      return c.canStart ? b('start', '開始') : b('none', '等待對位…', false);
+    case 'running':
+      if (c.startSignal) return c.signalBusy ? b('cancelSignal', '取消口令') : b('signal', '下一次起跑');
+      return b('pause', '暫停');
+    case 'paused': return c.fileEnded ? b('replayFile', '從頭再看') : b('resume', '繼續');
+    case 'rest': return b('nextSet', `開始第 ${c.setNo + 1} 組`);
+    case 'done': return b('nextStudent', '下一位');
+  }
+}
+
+/** 次要操作能不能按 */
+export function allowed(cmd: Exclude<Command, 'primary'>, c: FlowContext): boolean {
+  const inSet = c.state === 'running' || c.state === 'paused';
+  switch (cmd) {
+    case 'endSet': return inSet && c.hasAttempts;
+    case 'reset': return inSet;
+    case 'next': return c.state !== 'loading';
+    case 'stopCamera': return c.state !== 'off' && c.state !== 'loading' && c.state !== 'error';
+  }
+}
+
+/** 這一組做到一半：換人、換動作、停相機之前要先問要不要留 */
+export function unfinished(c: Pick<FlowContext, 'state' | 'hasAttempts'>): boolean {
+  return (c.state === 'running' || c.state === 'paused') && c.hasAttempts;
+}
+
+/** 主要操作之後的狀態（不合法的操作回傳原狀態） */
+export function afterPrimary(a: PrimaryAction, s: State): State {
+  const next: Record<PrimaryAction, State> = {
+    open: 'loading', retry: 'loading', start: 'running', pause: 'paused', resume: 'running', nextSet: 'running',
+    nextStudent: 'align', signal: 'running', cancelSignal: 'running', replayFile: 'running', none: s,
+  };
+  return next[a];
+}
+
+/** 容易誤觸的操作：第一次按只是「準備」，時間內再按一次才執行 */
+export class ArmedConfirm {
+  private armed: string | null = null;
+  private until = -Infinity;
+  constructor(private windowMs = 3000) {}
+  /** 回傳 true = 可以執行了 */
+  press(id: string, now: number): boolean {
+    if (this.armed === id && now <= this.until) { this.armed = null; return true; }
+    this.armed = id; this.until = now + this.windowMs;
+    return false;
+  }
+  isArmed(id: string, now: number): boolean { return this.armed === id && now <= this.until; }
+  cancel(): void { this.armed = null; }
+}

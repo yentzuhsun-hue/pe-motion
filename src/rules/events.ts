@@ -70,12 +70,12 @@ export class FeetState {
     if (g === null || low === undefined) { this.airRun = []; return; }
     const C = CONFIG.trial;
     this.recent.push({ t, d: low - g, a, b });
-    if (this.recent.length > 20) this.recent.shift();
+    while (this.recent.length && t - this.recent[0].t > 700) this.recent.shift();
 
     if (!this.airborne) {
-      // 起跳：兩腳都看得到、而且較低的那隻腳也離地，連續 minAirFrames 幀；剛落地的回彈不算
+      // 起跳：兩腳都看得到、而且較低的那隻腳也離地，持續 minAirMs；剛落地的回彈不算
       if (both && low - g > C.liftThreshold && t - this.lastLanding >= C.minGroundMs && this.canTakeOff(v)) this.airRun.push(t); else this.airRun = [];
-      if (this.airRun.length >= C.minAirFrames) {
+      if (this.airRun.length >= C.minAirSamples && t - this.airRun[0] >= C.minAirMs) {
         // 門檻要腳抬到一定高度才確認，實際離地更早：往回找最後一幀還貼近地面的時間，起跳 = 它的下一幀
         let t0 = this.airRun[0];
         const before = this.recent.filter((r) => r.t < t0 && r.d <= C.onsetThreshold);
