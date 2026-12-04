@@ -1,10 +1,12 @@
 // 負責：在背景執行緒跑球體偵測。CPU 推論一次約 100 毫秒以上，放在主執行緒會讓姿態偵測與畫面一起停住。
 // 不負責：決定何時送圖、軌跡（detector.ts、ballTrack.ts）。圖片用完立刻釋放，不保存。
 import './netGuard';
-import { FilesetResolver, ObjectDetector } from '@mediapipe/tasks-vision';
+import { ObjectDetector } from '@mediapipe/tasks-vision';
+import { loadVerified } from '../security/assets';
+import { prepareVision } from '../security/vision';
 import type { BallBox } from './detector';
 
-export type ToWorker = { type: 'load'; wasm: string; model: string; minScore: number } | { type: 'detect'; bm: ImageBitmap; t: number } | { type: 'close' };
+export type ToWorker = { type: 'load'; base: string; minScore: number } | { type: 'detect'; bm: ImageBitmap; t: number } | { type: 'close' };
 export type FromWorker = { type: 'ready' } | { type: 'error'; message: string } | { type: 'result'; t: number; ms: number; box: BallBox | null };
 
 let det: ObjectDetector | null = null;
@@ -22,14 +24,15 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const m = e.data;
   if (m.type === 'load') {
     try {
-      const fileset = await FilesetResolver.forVisionTasks(m.wasm, true);
+      const model = await loadVerified('models/efficientdet_lite0.tflite', m.base);
+      const fileset = await prepareVision(m.base);
       det = await ObjectDetector.createFromOptions(fileset, {
         // 一律用 CPU：實測 int8 模型在 GPU（WebGL）上輸出是錯的（把籃球認成 boat / bed）
-        baseOptions: { modelAssetPath: m.model, delegate: 'CPU' },
+        baseOptions: { modelAssetBuffer: model, delegate: 'CPU' },
         runningMode: 'VIDEO', categoryAllowlist: ['sports ball'], scoreThreshold: m.minScore, maxResults: 3,
       });
       post({ type: 'ready' });
-    } catch (err) { post({ type: 'error', message: String(err) }); }
+    } catch (err) { post({ type: 'error', message: err instanceof Error ? `${err.name}: ${err.message}` : '載入失敗' }); }
   } else if (m.type === 'detect') {
     const t0 = performance.now();
     let box: BallBox | null = null;

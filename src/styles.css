@@ -23,7 +23,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
 body {
-  height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+  height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden auto; /* 平常剛好放滿不捲；文字放大、放不下時可以往下捲 */
   padding: var(--sat) var(--sar) var(--sab) var(--sal);
 }
 button, select, input { font: inherit; color: inherit; }
@@ -67,7 +67,7 @@ body:not([data-mode="compare"]) .only-compare { display: none !important; }
 .seg input:focus-visible + span { outline: 3px solid var(--info); outline-offset: 2px; }
 
 /* ─────────── 主版面 ─────────── */
-.layout { flex: 1; min-height: 0; display: grid; gap: var(--gap); padding: var(--gap) 12px 8px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: "stage" "transport" "bar"; }
+.layout { flex: 1; min-height: 0; display: grid; gap: var(--gap); padding: var(--gap) 12px 8px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 1fr) auto auto; grid-template-areas: "stage" "transport" "bar"; }
 .stage { grid-area: stage; } .transport { grid-area: transport; } .bar { grid-area: bar; } .detail { grid-area: detail; } .ref { grid-area: ref; }
 .detail, .ref { display: none; }
 body[data-mode="teacher"] .layout { grid-template-columns: minmax(0, 1fr) var(--detail); grid-template-areas: "stage detail" "transport detail" "bar detail"; }
@@ -159,7 +159,7 @@ body[data-state="off"] .hold, body[data-state="error"] .hold { display: none; }
 body[data-mode="teacher"] .count-side .vchips { display: none; }
 
 /* ─────────── 操作列 ─────────── */
-.bar { display: grid; grid-template-columns: auto minmax(180px, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line-2); }
+.bar { display: grid; grid-template-columns: auto minmax(max-content, 1fr) auto; gap: 14px; align-items: center; padding: 10px 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line-2); }
 .count { position: relative; display: flex; align-items: center; gap: 14px; padding-bottom: 8px; min-width: 0; }
 .big { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
 .count .big span { font-size: clamp(64px, 11vh, 132px); font-weight: 900; line-height: .9; letter-spacing: -.04em; }
@@ -355,7 +355,7 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 1240px) { .brand .word { display: none; } }
 /* 平板直向、小筆電：操作列分兩行 */
 @media (max-width: 1100px) {
-  .bar { grid-template-columns: minmax(0, 1fr) minmax(200px, 1fr); }
+  .bar { grid-template-columns: minmax(min-content, 1fr) minmax(200px, 1fr); }
   .acts { grid-column: 1 / -1; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
   .primary-btn { min-height: 64px; }
   .count .big span { font-size: clamp(60px, 9vh, 96px); }
@@ -365,14 +365,14 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 900px) {
   body[data-mode="teacher"] .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 5fr) auto minmax(0, 4fr) auto; grid-template-areas: "stage" "transport" "detail" "bar"; }
   .topbar { flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; }
-  .action-chip { flex: 1 1 auto; max-width: calc(100% - 4 * var(--tap) - 60px); }
+  .action-chip { flex: 1 1 auto; max-width: calc(100% - 5 * var(--tap) - 60px); }
   .tools { margin-left: auto; }
   .student { order: 3; } .topbar .mode { order: 4; margin-left: auto; }
 }
 /* 手機直向 */
 @media (max-width: 600px) and (orientation: portrait) {
   .brand { display: none; }
-  .action-chip { max-width: calc(100% - 4 * var(--tap) - 16px); }
+  .action-chip { max-width: calc(100% - 5 * var(--tap) - 18px); }
   .layout { padding: 6px 8px 4px; gap: 6px; }
   .stage, .pane { border-radius: 16px; }
   body[data-mode="compare"] .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto auto; grid-template-areas: "ref" "stage" "transport" "bar"; }
@@ -473,3 +473,33 @@ select {
   .picker .dlg-head { flex-wrap: nowrap; gap: 8px; } .picker .tabs { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; } .picker .tab { flex: none; }
 }
 @media (max-width: 700px), (max-height: 520px) { .picker { width: 100%; } }
+
+/* ─────────── 課堂鎖定、資料、更新 ─────────── */
+body[data-locked="true"] #mode, body[data-locked="true"] #btn-report, body[data-locked="true"] #btn-settings, body[data-locked="true"] #btn-source, body[data-locked="true"] #btn-reset, body[data-locked="true"] #btn-use-file { display: none; }
+body[data-locked="true"] #btn-class { color: var(--pass); border-color: var(--pass); }
+body[data-locked="true"] .chev { display: none; } body[data-locked="true"] .tools { margin-left: auto; }
+#btn-action:disabled, #klass:disabled { opacity: 1; cursor: default; }
+.pin { width: 9em; letter-spacing: .2em; }
+input[type=password] { background: var(--bg); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; min-height: var(--tap); font-size: 16px; }
+.row.end { justify-content: flex-end; }
+h3.gap { margin-top: 18px; }
+.tag.custom { --tone: var(--form); margin-left: 0; } .tag.builtin { --tone: var(--pass); margin-left: 0; }
+.rules { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; } .rules li { display: grid; } .rules .note, .err { overflow-wrap: anywhere; }
+.update { position: fixed; left: 50%; bottom: calc(12px + var(--sab)); transform: translateX(-50%); z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 8px 28px var(--shadow), inset 0 0 0 1.5px var(--info); font-weight: 700; max-width: 94vw; }
+.framed { margin: auto; max-width: 480px; padding: 24px; display: grid; gap: 14px; text-align: center; } .framed a { text-decoration: none; }
+
+/* ─────────── 放大 200%／400%、很小的視窗（WCAG 1.4.4、1.4.10）：改成一欄往下捲，不左右捲 ─────────── */
+.topbar .student { max-width: 100%; }
+@media (max-width: 640px) and (max-height: 520px) {
+  body { display: block; height: auto; min-height: 100dvh; }
+  .topbar { flex-wrap: wrap; } .topbar .mode { margin-left: 0; } .action-chip { max-width: 100%; }
+  .layout, body[data-mode="student"] .layout, body[data-mode="teacher"] .layout, body[data-mode="compare"] .layout { display: flex; flex-direction: column; height: auto; overflow: visible; }
+  .stage, .pane { flex: none; height: max(190px, 62dvh); } .bar { order: 1; display: grid; overflow: visible; } .detail { order: 2; max-height: none; overflow: visible; } .ref { order: 0; }
+  .bar .acts { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  .align-card { max-width: 100% !important; }
+}
+/* 文字放大時：計數那一塊可以換行，按鈕的字可以折成兩行，不互相蓋住 */
+.count { flex-wrap: wrap; } .count-side { flex: 1 1 100px; min-width: min-content; }
+.act { white-space: normal; } .act .lbl { line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+/* 窄手機：工具有五顆，動作名稱要留得下四個字 */
+@media (max-width: 400px) and (orientation: portrait) { .action-chip .sport { display: none; } .action-chip b { font-size: 16px; } .action-chip { gap: 4px; padding: 0 8px; } }

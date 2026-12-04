@@ -1,8 +1,9 @@
-// 負責：在背景執行緒擋掉連到其他網站的請求。
-// 為什麼需要：網頁的 Content-Security-Policy（index.html）不會套用到從檔案載入的 Worker，
-// 而 MediaPipe 內建會把使用統計送到 Google。這裡在載入 MediaPipe 之前先把 fetch / XHR 換掉，只准連回自己的網站。
+// 負責：背景執行緒的第二道防線——在載入 MediaPipe 之前，把會對外連線的功能換掉或關掉。
+// 第一道是 CSP：Worker 由 security/spawn.ts 用 blob 建立，會繼承 index.html 的 CSP（connect-src 'self'），由瀏覽器擋。
+// 這裡只是以防某個瀏覽器沒有照規格繼承 CSP。攔 fetch/XHR 本身不能證明「所有連線都被擋住」；實際連線紀錄見 docs/NETWORK.md。
 // 一定要是 Worker 的第一個 import。
-const sameOrigin = (u: string | URL) => { const x = new URL(String(u), self.location.href); return x.origin === self.location.origin || x.protocol === 'blob:' || x.protocol === 'data:'; };
+const sameOrigin = (u: string | URL) => { const x = new URL(String(u), self.location.origin === 'null' ? undefined : self.location.href); return x.origin === self.location.origin || x.protocol === 'blob:' || x.protocol === 'data:'; };
+const deny = () => { throw new TypeError('只允許連回自己的網站'); };
 const realFetch = self.fetch.bind(self);
 self.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : input;
@@ -11,10 +12,12 @@ self.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
 const XHR = self.XMLHttpRequest;
 if (XHR) {
   const open = XHR.prototype.open as (...a: unknown[]) => void;
-  XHR.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
-    if (!sameOrigin(url)) throw new TypeError('只允許連回自己的網站');
+  XHR.prototype.open = function (this: XMLHttpRequest, method: string, url: string, ...rest: unknown[]) {
+    if (!sameOrigin(url)) deny();
     return open.call(this, method, url, ...rest);
   } as typeof XHR.prototype.open;
 }
 if ('sendBeacon' in self.navigator) Object.defineProperty(self.navigator, 'sendBeacon', { value: () => false });
+// 這個 Worker 用不到的連線方式，整個拿掉
+for (const k of ['WebSocket', 'WebSocketStream', 'EventSource', 'WebTransport', 'RTCPeerConnection', 'BroadcastChannel']) if (k in self) Object.defineProperty(self, k, { value: undefined, configurable: false, writable: false });
 export {};

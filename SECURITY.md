@@ -1,0 +1,40 @@
+# 安全政策
+
+PE MOTION 是純前端網頁，沒有後端、沒有帳號、沒有資料庫。影像、骨架座標、課堂紀錄都在使用者自己的裝置上。
+
+**沒有任何軟體可以保證完全安全。** 這份文件寫的是：防了什麼、怎麼驗證、哪些防不了。逐項結果和證據在 [AUDIT.md](AUDIT.md)，威脅分析在 [THREAT_MODEL.md](THREAT_MODEL.md)，學生資料怎麼處理在 [PRIVACY.md](PRIVACY.md)。
+
+## 支援的版本
+
+只支援線上最新版：<https://yentzuhsun-hue.github.io/pe-motion/>。版本號在右上角「?」最下面。舊版不修。
+
+## 發現漏洞怎麼回報
+
+1. 到 GitHub 專案的 **Security → Report a vulnerability** 私下回報：<https://github.com/yentzuhsun-hue/pe-motion/security/advisories/new>
+2. 請寫：版本號、瀏覽器、步驟、會造成什麼影響。
+3. **不要附上真實學生的影像、姓名、班級座號。** 請用編出來的資料重現。
+4. 修好之前請不要公開細節。
+
+這是一位老師維護的專案，沒有專職資安人員，也沒有獎金。我們會盡快看，但不能保證固定的回覆時間。
+
+## 防護與驗證方式
+
+| 防什麼 | 怎麼做 | 怎麼驗證 |
+| --- | --- | --- |
+| 輸入內容被當成網頁程式（XSS） | 所有畫面都用會自動跳脫的模板（`src/ui/html.ts`）；Trusted Types；CSP 不准行內程式與行內樣式 | `html.test.ts` 檢查原始碼沒有其他寫法；`security.spec.ts` 用被污染的設定、規則、紀錄實際打開每個畫面 |
+| 匯出的檔案在 Excel 變成公式 | 文字欄位加引號、公式前綴加單引號；數字維持數字 | `csv.test.ts`（逗號、分號、Tab 三種分隔） |
+| 惡意或壞掉的規則檔 | 白名單結構、大小、深度、數量、數值範圍；不能蓋掉內建規則；安全門檻不能用匯入放寬 | `registry.test.ts`，含 400 次隨機竄改 |
+| 相機、麥克風沒關掉 | 串流先放區域變數，確認要求還有效才採用；停止、離開、切走 2 分鐘都會關 | `camera.test.ts`、`micLifecycle.test.ts`、`security.spec.ts` |
+| 資料被送出去 | CSP 只准連自己的網站；背景執行緒繼承同一份 CSP；語音只用本機的 | [docs/NETWORK.md](docs/NETWORK.md) 用瀏覽器底層紀錄量實際連線 |
+| 模型、程式被換掉或混到別版 | 模型與 WASM 固定版本，使用前核對完整 SHA-256；進入點有 SRI；離線快取整包核對後才切換 | `offline.spec.ts` 實際竄改模型、做出壞掉的更新 |
+| 套件有漏洞或被植入 | 版本寫死、安裝時不執行套件腳本、`npm audit`、Dependabot、[SBOM](docs/security/sbom.cdx.json) | `npm run security` |
+
+## 已知限制（防不了、或還沒做）
+
+- **GitHub Pages 不能設定 HTTP 標頭。** 所以 `frame-ancestors`、`X-Content-Type-Options`、`Permissions-Policy` **目前沒有生效**。別的網站可以用 iframe 包住這個網頁；程式發現被包住時不會啟動，但這只是減輕。要真的擋，得換到能設標頭的主機：[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+- **同一個網域的其他專案。** `yentzuhsun-hue.github.io` 底下的所有專案共用瀏覽器儲存空間與相機授權。同網域的另一個網頁如果有問題，讀得到這裡的班級名單。解法是用獨立網域。
+- **主機或 GitHub 帳號被入侵。** 能改網站內容的人就能改任何防護，SHA-256 也會一起被改。請替 GitHub 帳號開兩步驟驗證。
+- **裝置本身不安全**：瀏覽器外掛、惡意軟體、別人能用的共用電腦、螢幕錄影，網頁管不到。
+- **匯出的檔案**：存到下載資料夾之後，系統管不到。
+- **課堂鎖定的 PIN 是防誤觸**，不是身分驗證。會用開發者工具的人解得開。
+- 自動測試只在 macOS 的 Chrome 與 Playwright WebKit 跑過。沒有請第三方做滲透測試。

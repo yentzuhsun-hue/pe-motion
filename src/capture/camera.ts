@@ -6,6 +6,11 @@ import { CONFIG } from '../config';
 
 export interface CameraInfo { deviceId: string; label: string }
 
+/** 等待期間使用者按了停止、或改開別的來源：不是錯誤，呼叫的人安靜結束就好 */
+const superseded = () => Object.assign(new Error('已經停止或改成別的來源'), { name: 'SupersededError' });
+export const isSuperseded = (e: unknown): boolean => (e as { name?: string } | null)?.name === 'SupersededError';
+const release = (s: MediaStream): void => s.getTracks().forEach((t) => t.stop());
+
 export class Camera {
   readonly video: HTMLVideoElement;
   private stream: MediaStream | null = null;
@@ -24,47 +29,57 @@ export class Camera {
   /** 鏡頭實際給的幀率（不一定等於要求的值） */
   captureFps = 0;
 
+  /**
+   * 開鏡頭。新拿到的串流先放在區域變數，確認「這次要求還算數」之後才寫進 this.stream。
+   * 競態的例子：要求 A 還在等授權，使用者改選鏡頭 B；B 先拿到，A 才被允許。以前 A 會蓋掉 B，B 就再也關不掉、鏡頭燈一直亮。
+   */
   async start(width: number, height: number, deviceId?: string, fps: number = CONFIG.perf.captureFps): Promise<void> {
     this.stop();
     const gen = this.gen;
     if (!navigator.mediaDevices?.getUserMedia) {
       throw Object.assign(new Error('這個瀏覽器無法使用鏡頭。請用 Chrome / Edge，並從 localhost 或 https 開啟。'), { name: 'CameraUnsupportedError' });
     }
-    const open = (id?: string) => navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps },
-        ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }),
-      },
-    });
-    try {
-      this.stream = await open(deviceId);
-    } catch (e) {
+    const open = async (id?: string): Promise<MediaStream> => {
+      const st = await navigator.mediaDevices.getUserMedia({
+        audio: false, // 一般分析不需要聲音，任何情況都不在這裡要求麥克風
+        video: {
+          width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps },
+          ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }),
+        },
+      });
+      if (gen !== this.gen) { release(st); throw superseded(); }
+      return st;
+    };
+    let stream: MediaStream;
+    try { stream = await open(deviceId); }
+    catch (e) {
+      if (gen !== this.gen) throw superseded(); // 等待期間已經停止：不要再開第二次
       // 設定裡存的鏡頭已經拔掉或換了一台：改用預設鏡頭
       const name = (e as { name?: string }).name;
       if (!deviceId || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) throw e;
       console.info('[capture] 找不到設定裡的鏡頭，改用預設鏡頭');
-      this.stream = await open();
+      stream = await open();
     }
-    if (gen !== this.gen) {
-      // 等待期間使用者按了停止或改開別的來源：這個鏡頭不能留著開
-      this.stream.getTracks().forEach((t) => t.stop());
-      this.stream = null;
-      throw Object.assign(new Error('已經改成別的來源'), { name: 'SupersededError' });
-    }
-    this.stream.getVideoTracks()[0]?.addEventListener?.('ended', () => this.onEnded());
-    this.captureFps = Math.round(this.stream.getVideoTracks()[0]?.getSettings().frameRate ?? 0);
-    console.info(`[capture] 要求 ${width}×${height}@${fps}，實際 ${this.stream.getVideoTracks()[0]?.getSettings().width}×${this.stream.getVideoTracks()[0]?.getSettings().height}@${this.captureFps}`);
-    this.video.srcObject = this.stream;
+    this.stream = stream;
+    const track = stream.getVideoTracks()[0];
+    track?.addEventListener?.('ended', () => { if (this.stream === stream) this.onEnded(); });
+    const got = track?.getSettings() ?? {};
+    this.captureFps = Math.round(got.frameRate ?? 0);
+    console.info(`[capture] 要求 ${width}×${height}@${fps}，實際 ${got.width}×${got.height}@${this.captureFps}`);
+    this.video.srcObject = stream;
     this.video.muted = true;
     this.video.playsInline = true;
     // 鏡頭開了卻沒有送出任何畫面時，play() 會一直等下去：超過時間就說「鏡頭沒有畫面」
-    let timer = 0;
-    const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(Object.assign(new Error('鏡頭沒有畫面'), { name: 'CameraStalledError' })), CONFIG.perf.cameraFirstFrameMs); });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('鏡頭沒有畫面'), { name: 'CameraStalledError' })), CONFIG.perf.cameraFirstFrameMs); });
     try { await Promise.race([this.video.play(), late]); }
-    catch (e) { if (gen === this.gen) this.stop(); throw e; }
+    catch (e) { if (gen !== this.gen) throw superseded(); this.stop(); throw e; }
     finally { clearTimeout(timer); }
+    if (gen !== this.gen) throw superseded();
   }
+
+  /** 現在有沒有任何鏡頭在送畫面（測試與「確定都關了」用） */
+  get live(): boolean { return !!this.stream?.getTracks().some((t) => t.readyState === 'live'); }
 
   /**
    * 不中斷鏡頭，直接改擷取解析度（長邊 px），長寬比和方向不變——比例一變就要重新對位，上課會被打斷。
@@ -88,7 +103,7 @@ export class Camera {
 
   async startFile(file: Blob): Promise<void> {
     this.stop();
-    const v = this.video;
+    const gen = this.gen, v = this.video;
     this.fileUrl = URL.createObjectURL(file);
     this.captureFps = 0;
     v.srcObject = null;
@@ -98,10 +113,12 @@ export class Camera {
     v.src = this.fileUrl;
     try { await v.play(); }
     catch (e) {
+      if (gen !== this.gen) throw superseded();
       this.stop();
-      console.error('[capture] 影片打不開', e);
+      console.error('[capture] 影片打不開', (e as Error).name);
       throw Object.assign(new Error('影片打不開'), { name: 'VideoFileError' });
     }
+    if (gen !== this.gen) throw superseded();
   }
 
   /** 影片檔：回到開頭並播放（開始計數時不循環，同一次動作才不會重複算） */
@@ -115,7 +132,7 @@ export class Camera {
   private gen = 0;
   stop(): void {
     this.gen++;
-    this.stream?.getTracks().forEach((t) => t.stop());
+    if (this.stream) release(this.stream);
     this.stream = null;
     this.video.srcObject = null;
     if (this.fileUrl) {

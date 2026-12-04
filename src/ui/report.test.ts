@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import spike from '../actions/vb_spike_jump.json';
 import overhead from '../actions/bd_overhead.json';
 import type { ActionDef } from '../rules/schema';
+import { readCsv } from './readCsv.fixture';
 import { SessionReport } from './report';
+
+const parse = (csv: string) => readCsv(csv);
 
 describe('課後報告', () => {
   const rep = new SessionReport();
@@ -21,7 +24,7 @@ describe('課後報告', () => {
   });
 
   it('CSV：分數、類別、量測與推估公分各一欄；只有座號或暱稱', () => {
-    const csv = rep.toCSV().replace(/^﻿/, '').split('\n').map((l) => l.split(','));
+    const csv = parse(rep.toCSV());
     const head = csv[0];
     expect(head).toEqual(expect.arrayContaining(['分數（教師參考）', '判定', '判定覆蓋率', '規則指紋', '類別', '起跳高度（個身高）', '起跳高度（公分，推估）', '沒評到的項目（附註）']));
     const row = csv[1];
@@ -47,8 +50,8 @@ describe('課後報告', () => {
     r.begin('701 4號', spike as unknown as ActionDef, { klass: '701', seat: 4 });   // 開始了但一次都沒做：不算測過
     r.begin('小明', spike as unknown as ActionDef).reps.push(rep1);
     expect(r.sortedStudents().map((s) => s.label)).toEqual(['701 2號', '701 4號', '701 12號', '702 3號', '小明']);
-    const csv = r.toCSV().replace(/^\uFEFF/, '').split('\n').map((l) => l.split(','));
-    expect(csv[0].slice(0, 2)).toEqual(['班級', '座號/暱稱']);
+    const csv = parse(r.toCSV());
+    expect(csv[0].slice(0, 2)).toEqual(['班級', '座號/代號']);
     expect(csv.slice(1).map((row) => row.slice(0, 2).join(' '))).toEqual(['701 2', '701 12', '702 3', ' 小明']);
     expect(r.missing([{ name: '701', size: 5 }, { name: '702', size: 3 }])).toEqual([
       { klass: '701', actionId: 'vb_spike_jump', actionName: '起跳扣球', seats: [1, 3, 4, 5], text: '1、3–5', partial: '' },
@@ -115,7 +118,7 @@ describe('重新整理後接續', () => {
     expect(b.students[0]).toMatchObject({ label: '701 1號', sets: [{ no: 1, status: 'saved' }] });
     expect(b.checkStats().find((x) => x.fails)?.label).toContain('揮擊時手太低');
     expect([...store.values()].join()).not.toMatch(/blob|data:image/);
-    SessionReport.forget();
+    b.destroy();
     expect(SessionReport.restore().students).toEqual([]);
     vi.unstubAllGlobals();
   });

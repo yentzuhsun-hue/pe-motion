@@ -19,5 +19,6 @@ export function ruleKey(a: ActionDef, o: Pick<EngineOptions, 'tolerance' | 'over
     const base = a.checks.find((c) => c.id === id)?.range;
     return !base || base[0] !== r[0] || base[1] !== r[1];
   }).sort(([x], [y]) => x.localeCompare(y));
-  return hash(JSON.stringify([a.id, ruleVersion(a), a.checks, o.tolerance, ov, [...(o.disabled ?? [])].sort(), o.minConfidence ?? null, model]));
+  // 量法也算在內：門檻數字一樣、量的東西不同，結果一樣不能比
+  return hash(JSON.stringify([a.id, ruleVersion(a), a.checks, a.metrics, a.features ?? null, a.repRule ?? null, a.events ?? null, a.trigger ?? null, a.identify ?? null, a.classify ?? null, o.tolerance, ov, [...(o.disabled ?? [])].sort(), o.minConfidence ?? null, model]));
 }

@@ -1,20 +1,39 @@
 // 負責：課後報告畫面——通過率表、次數、前三名問題、每位學生摘要、時間軸，以及 CSV / PNG 匯出按鈕。
 // 不負責：統計計算（report.ts）。畫面不含任何影像。
 
+import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { ICON } from './icons';
 import { palette } from './theme/theme';
 import { ask } from './ask';
 import { download, SET_STATUS_LABEL, type SessionReport } from './report';
 import type { ClassRoster } from './roster';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const pctClass = (p: number) => (p >= 0.8 ? 'hi' : p >= 0.5 ? 'mid' : 'lo');
+
+/** 匯出前先選內容：含班級座號的要多看一次提醒；預設建議匿名 */
+async function exportFlow(report: SessionReport, rosters: ClassRoster[]): Promise<void> {
+  const few = report.totals().students < 5;
+  const kind = await ask('匯出哪一種？', [
+    '匿名報告：每位學生用隨機代號，沒有班級、座號、慣用手、時刻。給教學研究、自己存檔用。',
+    `全班摘要：只有合計，沒有個別學生。適合分享${few ? '（這次不到 5 位，從合計還是可能猜得出是誰）' : ''}。`,
+    '完整報告：有班級座號或代號。只給需要知道是誰的老師。',
+  ].join('\n'), [{ id: 'anon', label: '匿名報告', tone: 'primary' }, { id: 'sum', label: '全班摘要' }, { id: 'full', label: '完整報告（含班級座號）', tone: 'danger' }]);
+  if (!kind) return;
+  if (kind === 'full') {
+    const ok = await ask('這份檔案認得出學生', '檔案裡有班級、座號或代號和每一次的結果。存到下載資料夾之後，系統就管不到了。\n請不要放上公開的地方或群組，用完自己刪掉。', [{ id: 'ok', label: '我知道，匯出', tone: 'danger' }]);
+    if (!ok) return;
+  }
+  const fmt = await ask('存成什麼格式？', 'CSV 可以用 Excel、Numbers 打開。PNG 是一張圖。', [{ id: 'csv', label: 'CSV', tone: 'primary' }, { id: 'png', label: 'PNG' }]);
+  if (!fmt) return;
+  const r = kind === 'anon' ? report.anonymized() : report, name = `pe-motion-${{ anon: '匿名', sum: '摘要', full: '完整' }[kind]}-${new Date().toISOString().slice(0, 10)}`;
+  if (fmt === 'csv') download(`${name}.csv`, new Blob([kind === 'sum' ? report.toSummaryCSV() : r.toCSV()], { type: 'text/csv;charset=utf-8' }));
+  else r.toPNG(rosters, { perStudent: kind !== 'sum' }).toBlob((b) => b && download(`${name}.png`, b));
+}
 
 export function openReport(dlg: HTMLDialogElement, report: SessionReport, rosters: ClassRoster[], onClear: () => void): void {
   const stats = report.checkStats();
   const top = report.topProblems();
   const tot = report.totals();
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
   const notes = report.notes();
   const missing = report.missing(rosters);
 
@@ -27,18 +46,17 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     s.reps.filter((r) => !r.partial).forEach((r) => r.failed.forEach((f) => counts.set(f, (counts.get(f) ?? 0) + 1)));
     const worst = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
     const avg = report.avgScore(s), cov = report.avgCoverage(s);
-    const meas = s.fields.map((f) => `<div class="note">${esc(f.label)}：${esc(report.fmtMeasure(f, report.avgMeasure(s, f.feature)))}</div>`).join('');
+    const meas = s.fields.map((f) => html`<div class="note">${f.label}：${report.fmtMeasure(f, report.avgMeasure(s, f.feature))}</div>`);
     const sets = s.sets.map((x) => `第 ${x.no} 組${x.status === 'complete' ? '' : `（${SET_STATUS_LABEL[x.status]}）`}`).join('、');
-    return `<tr><td><b>${esc(s.label)}</b>${s.hand ? `<div class="note">${s.hand === 'left' ? '左手' : '右手'}</div>` : ''}</td><td>${esc(s.actionName)}<div class="note">${esc(sets)}</div>${meas}</td>
+    return html`<tr><td><b>${s.label}</b>${s.hand ? html`<div class="note">${s.hand === 'left' ? '左手' : '右手'}</div>` : ''}</td><td>${s.actionName}<div class="note">${sets}</div>${meas}</td>
       <td>${c.attempts}</td><td>${c.recognized}</td><td class="hi pct">${c.achieved}</td><td class="mid pct">${c.improve}</td><td class="pct">${c.undetermined}</td>
-      <td>${worst ? esc(report.checkLabel(s.actionId, worst[0])) : '—'}</td>
-      <td class="pct">${avg ?? '—'}<div class="note">覆蓋 ${cov === null ? '—' : `${Math.round(cov * 100)}%`}<br>${esc(s.rule?.key ?? '')}${mixed.has(s.actionName) ? ' ⚠' : ''}</div></td></tr>`;
-  }).join('');
+      <td>${worst ? report.checkLabel(s.actionId, worst[0]) : '—'}</td>
+      <td class="pct">${avg ?? '—'}<div class="note">覆蓋 ${cov === null ? '—' : `${Math.round(cov * 100)}%`}<br>${s.rule?.key ?? ''}${mixed.has(s.actionName) ? ' ⚠' : ''}</div></td></tr>`;
+  });
 
-  dlg.innerHTML = `
+  resetHtml(dlg, html`
   <div class="dlg-head"><h2>課後報告</h2><div class="row">
-    <button id="r-csv" class="btn"><span data-icon>${ICON.download}</span>CSV</button>
-    <button id="r-png" class="btn"><span data-icon>${ICON.download}</span>PNG</button>
+    <button id="r-export" class="btn" ${report.empty ? 'disabled' : ''}><span data-icon>${ICON.download}</span>匯出</button>
     <button id="r-clear" class="btn danger"><span data-icon>${ICON.trash}</span>清空</button>
     <button id="r-close" class="btn primary">完成</button>
   </div></div>
@@ -52,33 +70,33 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
       <div class="stat"><b>${tot.undetermined}</b><span>○ 無法判定</span></div>
     </div>
     <p class="note">只以班級座號或暱稱標示，不含任何影像。僅供學習參考，不是評分依據。有效辨識 = 確認是這個動作；無法判定 = 看不清楚或不能確認，不代表做錯。</p>
-    ${mixed.size ? `<p class="warn-box">⚠ ${[...mixed].map(esc).join('、')}這堂課用過不同的規則設定（寬鬆度、校正或檢查項目不同）。指紋不同的分數與達成比例不能直接比較。</p>` : ''}
+    ${mixed.size ? html`<p class="warn-box">⚠ ${[...mixed].join('、')}這堂課用過不同的規則設定（寬鬆度、校正或檢查項目不同）。指紋不同的分數與達成比例不能直接比較。</p>` : ''}
 
-    ${missing.length ? `<section class="box"><h3>還沒測到的座號（依項目）</h3>${missing.map((m) => `<p><b>${esc(m.klass)}・${esc(m.actionName)}</b>　${m.seats.length ? `${esc(m.text)}（${m.seats.length} 人）` : '全班都測過了'}${m.partial ? `<span class="note">　只做到一半：${esc(m.partial)}</span>` : ''}</p>`).join('')}</section>` : ''}
+    ${missing.length ? html`<section class="box"><h3>還沒測到的座號（依項目）</h3>${missing.map((m) => html`<p><b>${m.klass}・${m.actionName}</b>　${m.seats.length ? `${m.text}（${m.seats.length} 人）` : '全班都測過了'}${m.partial ? html`<span class="note">　只做到一半：${m.partial}</span>` : ''}</p>`)}</section>` : ''}
 
     <section><h3 class="sec">最常出現的問題</h3>
-      ${top.length ? `<div class="problems">${top.map((s, i) => `<div class="problem"><div class="rank">第 ${i + 1} 名</div><div class="nm">${esc(s.label)}</div><div class="n">${s.fails} 次・佔看得清楚的 ${Math.round((s.fails / s.attempts) * 100)}%</div></div>`).join('')}</div>` : '<p class="note">目前沒有。</p>'}
+      ${top.length ? html`<div class="problems">${top.map((s, i) => html`<div class="problem"><div class="rank">第 ${i + 1} 名</div><div class="nm">${s.label}</div><div class="n">${s.fails} 次・佔看得清楚的 ${Math.round((s.fails / s.attempts) * 100)}%</div></div>`)}</div>` : html`<p class="note">目前沒有。</p>`}
     </section>
 
     <section class="box"><h3>各項檢查達成率（只算看得清楚的次數）</h3>
-      ${stats.length ? `<div class="table-wrap"><table><thead><tr><th>項目</th><th>看得清楚</th><th>待改善</th><th class="w-bar">達成率</th><th></th></tr></thead><tbody>
-      ${stats.map((s) => `<tr><td>${esc(s.label)}</td><td>${s.attempts}</td><td>${s.fails}</td>
-        <td><div class="bar-g"><i class="${pctClass(s.passRate)}" style="width:${s.passRate * 100}%"></i></div></td>
-        <td class="pct ${pctClass(s.passRate)}">${Math.round(s.passRate * 100)}%</td></tr>`).join('')}
-      </tbody></table></div>` : '<p class="note">還沒有資料。開始上課後會自動累積。</p>'}
+      ${stats.length ? html`<div class="table-wrap"><table><thead><tr><th>項目</th><th>看得清楚</th><th>待改善</th><th class="w-bar">達成率</th><th></th></tr></thead><tbody>
+      ${stats.map((s) => html`<tr><td>${s.label}</td><td>${s.attempts}</td><td>${s.fails}</td>
+        <td><div class="bar-g"><i class="${pctClass(s.passRate)}" data-css="width:${s.passRate * 100}%"></i></div></td>
+        <td class="pct ${pctClass(s.passRate)}">${Math.round(s.passRate * 100)}%</td></tr>`)}
+      </tbody></table></div>` : html`<p class="note">還沒有資料。開始上課後會自動累積。</p>`}
     </section>
 
     <section class="box"><h3>每位學生</h3>
-      ${studentRows ? `<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
-      <p class="note">教師評分 = 看得清楚的項目裡，通過的權重比例，下方是平均判定覆蓋率與規則指紋。指紋相同才能比較。</p>` : '<p class="note">還沒有資料。</p>'}
+      ${studentRows ? html`<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
+      <p class="note">教師評分 = 看得清楚的項目裡，通過的權重比例，下方是平均判定覆蓋率與規則指紋。指紋相同才能比較。</p>` : html`<p class="note">還沒有資料。</p>`}
     </section>
 
     <section class="box"><h3>附註（給老師）</h3>
-      ${notes.length ? `<ul class="notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p class="note">沒有需要特別說明的地方。</p>'}
+      ${notes.length ? html`<ul class="notes">${notes.map((n) => html`<li>${n}</li>`)}</ul>` : html`<p class="note">沒有需要特別說明的地方。</p>`}
     </section>
 
     <section class="box"><h3>整堂時間軸</h3><p class="note">每個記號是一次動作：● 已達成、▲ 待改善、○ 無法判定。</p><div class="table-wrap"><canvas id="timeline" role="img" aria-label="整堂時間軸"></canvas></div></section>
-  </div>`;
+  </div>`);
 
   const cv = dlg.querySelector<HTMLCanvasElement>('#timeline')!;
   const rows = Math.max(1, report.students.length);
@@ -89,8 +107,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
 
   const $ = (id: string) => dlg.querySelector<HTMLElement>(`#${id}`)!;
   $('r-close').addEventListener('click', () => dlg.close());
-  $('r-csv').addEventListener('click', () => download(`pe-motion-${stamp}.csv`, new Blob([report.toCSV()], { type: 'text/csv;charset=utf-8' })));
-  $('r-png').addEventListener('click', () => report.toPNG(rosters).toBlob((b) => b && download(`pe-motion-${stamp}.png`, b)));
+  $('r-export').addEventListener('click', () => void exportFlow(report, rosters));
   $('r-clear').addEventListener('click', async () => {
     const a = await ask('清空這堂課的所有紀錄？', `${tot.students} 位學生、${tot.attempts} 次嘗試會全部刪掉，沒有辦法復原。需要留存的話，先匯出 CSV。`, [{ id: 'clear', label: '全部清空', tone: 'danger' }]);
     if (a) { onClear(); dlg.close(); }

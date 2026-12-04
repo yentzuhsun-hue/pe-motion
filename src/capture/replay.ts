@@ -7,6 +7,8 @@
 // 隱私：畫面只放在記憶體，從不寫入硬碟、不上傳；超過保留時間、換下一位、切到別的分頁、
 //       或在設定關掉重播時就清掉。「只看骨架」開著時完全不留畫面，只留骨架座標。
 
+import { spawn } from '../security/spawn';
+import replayWorkerUrl from './replayWorker.ts?worker&url';
 import type { PosePoint } from '../pose/landmarker';
 import type { Tone } from '../coach/coach';
 
@@ -172,7 +174,7 @@ export class ReplayRecorder {
 
   private ensure(): Worker | null {
     if (this.worker || !this.available) return this.worker;
-    this.worker = new Worker(new URL('./replayWorker.ts', import.meta.url), { type: 'module' });
+    this.worker = spawn(replayWorkerUrl);
     this.worker.onmessage = (e: MessageEvent<{ id: number; blob: Blob | null }>) => {
       const f = this.pending.get(e.data.id);
       this.pending.delete(e.data.id);

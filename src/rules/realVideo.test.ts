@@ -4,6 +4,7 @@
 // 注意：這些影片也用來調整辨識條件，不是獨立的測試資料。
 import { describe, expect, it } from 'vitest';
 import { hasDump, loadDump, replay, type ReplayOptions } from './fixtures/replayPose';
+import { usesImagePosition } from './metrics';
 import { normalizeAction, type ActionDef } from './schema';
 
 const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
@@ -79,5 +80,24 @@ describe('投球：品質不標準不會讓一次投球消失', () => {
   real('bsb_ryu_480p.webm')('已知限制：每秒只分析約 14 張時會漏掉投球（needs.minFps 會提醒老師）', () => {
     expect(act('bs_pitch').needs?.minFps).toBe(20);
     expect(run('bsb_ryu_480p.webm', 'bs_pitch', { hand: 'left', every: 2 }).last!.counts.recognized).toBeLessThan(2);
+  });
+});
+
+describe('鏡頭移動、慣用手、很低的幀率', () => {
+  real('kb_goblet_squat.webm')('手持鏡頭慢慢平移：偵測到鏡頭在動時，深蹲次數與判定照常；沒有偵測的話每一下都會被當成走動而漏掉', () => {
+    for (const pan of [0.05, -0.1]) {
+      expect(run('kb_goblet_squat.webm', 'squat', { pan }).last!.counts.attempts, '沒有偵測（v0.2 的行為）').toBe(0);
+      expect(run('kb_goblet_squat.webm', 'squat', { pan, guard: true }).last!.counts).toMatchObject({ recognized: 2, achieved: 2 });
+      expect(run('kb_racked_squat.webm', 'squat', { pan, guard: true }).last!.counts.recognized).toBe(5);
+    }
+  });
+  it('用到畫面位置的動作都會開鏡頭移動偵測', () => {
+    expect(usesImagePosition(act('squat'))).toBe(true); expect(usesImagePosition(act('vb_spike_jump'))).toBe(true); expect(usesImagePosition(act('plank'))).toBe(false);
+    for (const a of Object.values(ALL)) if (/"(imgX|elev|xpos)"/.test(JSON.stringify(a.metrics))) expect(usesImagePosition(a), a.id).toBe(true);
+  });
+  real('kb_goblet_squat.webm')('小幅晃動（畫面寬的 1%）、每秒只分析 5 張：深蹲次數不變', () => { for (const o of [{ shake: 0.01 }, { every: 6 }]) expect(run('kb_goblet_squat.webm', 'squat', o).last!.counts).toMatchObject({ recognized: 2, achieved: 2 }); });
+  real('bsb_ryu_480p.webm')('慣用手設錯：左投設成右手，抓不到真正的那 2 球，也不會說「已達成」（已知限制：仍可能冒出 1 次「待改善」，所以每位同學都要確認慣用手）', () => {
+    const c = run('bsb_ryu_480p.webm', 'bs_pitch', { hand: 'right' }).last!.counts; expect(c.recognized).toBeLessThan(2); expect(c.achieved).toBe(0);
+    for (const id of ['vb_serve_under', 'vb_serve_over', 'basketball_shot', 'bd_clear']) for (const hand of ['left', 'right'] as const) expect(run('bsb_ryu_480p.webm', id, { hand }).last!.counts.achieved, `${id} ${hand}`).toBe(0);
   });
 });

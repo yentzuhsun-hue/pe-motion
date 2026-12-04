@@ -4,9 +4,10 @@
 // 不負責：軌跡、最高點（ballTrack.ts）、任何以球為基礎的判斷（rules/）。
 
 import { CONFIG } from '../config';
+import { spawn } from '../security/spawn';
 import type { FromWorker, ToWorker } from './ballWorker';
+import ballWorkerUrl from './ballWorker.ts?worker&url';
 
-const BASE = import.meta.env.BASE_URL;
 
 export interface BallBox {
   /** 中心與寬高，正規化畫面座標（0–1） */
@@ -33,7 +34,7 @@ export class BallDetector {
   constructor(private onResult: (box: BallBox | null, t: number) => void) {}
 
   load(): Promise<void> {
-    const w = new Worker(new URL('./ballWorker.ts', import.meta.url), { type: 'module' });
+    const w = spawn(ballWorkerUrl);
     this.worker = w;
     return new Promise((resolve, reject) => {
       w.onerror = (e) => { reject(new Error(e.message || '背景執行緒載入失敗')); this.close(); };
@@ -49,8 +50,7 @@ export class BallDetector {
           this.onResult(m.box, m.t);
         }
       };
-      const abs = (p: string) => new URL(`${BASE}${p}`, document.baseURI).href;
-      this.send({ type: 'load', wasm: abs('mediapipe/wasm'), model: abs('models/efficientdet_lite0.tflite'), minScore: CONFIG.objects.minScore });
+      this.send({ type: 'load', base: new URL(import.meta.env.BASE_URL, document.baseURI).href, minScore: CONFIG.objects.minScore });
     });
   }
 

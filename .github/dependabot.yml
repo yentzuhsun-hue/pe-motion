@@ -1,0 +1,15 @@
+# 相依套件更新：每週檢查一次，安全性更新另外由 Dependabot security updates 立即開。
+# 升級 @mediapipe/tasks-vision 之前要重跑 npm test（真人影片回歸測試）：換版本可能讓同一個動作的判定不同。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "08:00", timezone: Asia/Taipei }
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

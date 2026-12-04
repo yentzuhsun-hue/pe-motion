@@ -39,16 +39,19 @@ export class CameraMotion {
   private canvas: HTMLCanvasElement | null = null;
   private refs: { t: number; img: Uint8Array; mask: Uint8Array }[] = [];
   private movingUntil = -Infinity;
+  private lastAt = -Infinity;
   private hits: { t: number; v: number }[] = [];
   /** 最近一次估到的位移（像素，96 寬）與吻合程度，給 console 除錯 */
   last = { dx: 0, dy: 0, sad0: 0, sadBest: 0 };
   moving = false;
 
-  reset(): void { this.refs = []; this.hits = []; this.movingUntil = -Infinity; this.moving = false; }
+  reset(): void { this.refs = []; this.hits = []; this.movingUntil = -Infinity; this.lastAt = -Infinity; this.moving = false; }
 
   /** 每幀呼叫。boxes = 人與球的方框（0–1 正規化座標），會被遮掉不比。回傳鏡頭是否在動。 */
   update(video: HTMLVideoElement, t: number, boxes: Box[]): boolean {
     const C = CONFIG.cameraMotion;
+    if (t - this.lastAt < C.everyMs && t >= this.lastAt) { this.moving = t < this.movingUntil; return this.moving; }
+    this.lastAt = t;
     const w = C.width, h = Math.round((C.width * (video.videoHeight || 9)) / (video.videoWidth || 16));
     this.canvas ??= document.createElement('canvas');
     const c = this.canvas;

@@ -3,7 +3,8 @@
 
 import { CONFIG, type ToleranceLevel } from '../config';
 import type { Range } from '../rules/engine';
-import type { ClassRoster } from './roster';
+import { arr, bool, ident, IDENT, isReserved, match, nullable, num, obj, one, orDefault, parseJson, run, text, tuple, type Check } from '../security/guard';
+import { parseRoster, ROSTER_MAX_SIZE, rosterText, type ClassRoster } from './roster';
 import type { ThemeName } from './theme/theme';
 
 /** student = 學生練習；teacher = 教師分析；compare = 動作比較 */
@@ -39,8 +40,10 @@ export interface Settings {
   audioExtraMs: number | null;
   /** 班級名單：只有班級名稱與人數，不存姓名 */
   classes: ClassRoster[];
-  /** 目前選的班級；'' = 不分班，直接輸入座號或暱稱 */
+  /** 目前選的班級；'' = 匿名（不分班），直接輸入代號 */
   currentClass: string;
+  /** 班級名單最近一次使用的時間：太久沒用會自動刪除 */
+  classesUsedAt: number;
   /** 延遲重播與重看上一次：畫面只暫存在記憶體幾秒，不寫入、不上傳 */
   replay: boolean;
   /** 延遲畫面落後幾秒（2–30） */
@@ -75,21 +78,69 @@ export const DEFAULT_SETTINGS: Settings = {
   audioExtraMs: null,
   classes: [],
   currentClass: '',
+  classesUsedAt: 0,
   replay: true,
   replayDelaySec: 6,
   themeVersion: THEME_VERSION,
 };
 
-export function loadSettings(): Settings {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    // 舊版預設是深色球場；升級後轉成新的淺色預設一次，之後老師改回深色就尊重他的選擇
-    if ((raw.themeVersion ?? 1) < THEME_VERSION) {
-      if (raw.theme === 'court') raw.theme = 'light';
-      raw.themeVersion = THEME_VERSION;
-    }
-    return { ...DEFAULT_SETTINGS, ...raw, smoothing: { ...DEFAULT_SETTINGS.smoothing, ...raw.smoothing } };
-  } catch { return { ...DEFAULT_SETTINGS }; }
+/** 班級名單多久沒用就自動刪除（大約一學期） */
+export const CLASS_KEEP_DAYS = 200;
+
+const R = (x: unknown): Range | null => { const r = run(tuple<[number | null, number | null]>([nullable(num(-1e5, 1e5)), nullable(num(-1e5, 1e5))]), x); return r.ok ? r.value : null; };
+const entries = (x: unknown, max: number): [string, unknown][] => (x && typeof x === 'object' && !Array.isArray(x) ? Object.entries(x).filter(([k]) => IDENT.test(k) && !isReserved(k)).slice(0, max) : []);
+
+/**
+ * localStorage 的內容不能信任：同一個網域的其他網頁、舊版程式、瀏覽器外掛都可能寫過。
+ * 一欄一欄檢查型別與範圍，不合格的那一欄用預設值，不認得的欄位丟掉。
+ */
+export function sanitizeSettings(raw: unknown): Settings {
+  const o = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>, D = DEFAULT_SETTINGS;
+  const g = <T>(k: keyof Settings, f: Check<T>): T => (Object.hasOwn(o, k) ? orDefault(f, o[k], D[k] as T) : D[k] as T);
+  const sm = (o.smoothing && typeof o.smoothing === 'object' ? o.smoothing : {}) as Record<string, unknown>;
+  const overrides: Settings['overrides'] = {}, disabledChecks: Settings['disabledChecks'] = {};
+  for (const [a, cs] of entries(o.overrides, 100)) {
+    const rs = entries(cs, 40).flatMap(([c, r]) => { const v = R(r); return v ? [[c, v] as const] : []; });
+    if (rs.length) overrides[a] = Object.fromEntries(rs);
+  }
+  for (const [a, ids] of entries(o.disabledChecks, 100)) { const v = orDefault(arr(ident, 40), ids, []); if (v.length) disabledChecks[a] = v; }
+  const classes = cleanClasses(o.classes), cur = g('currentClass', text(12));
+  return {
+    mode: g('mode', one('student', 'teacher', 'compare')), actionId: g('actionId', ident), sets: g('sets', num(1, 20, true)), reps: g('reps', num(1, 300, true)),
+    tolerance: g('tolerance', one('beginner', 'normal', 'advanced')), voice: g('voice', bool), mirror: g('mirror', bool), cameraId: g('cameraId', match(/^[A-Za-z0-9+/=_.:{}-]{0,256}$/, '')),
+    model: g('model', one('auto', 'lite', 'full')), formTiming: g('formTiming', one('live', 'setEnd')), theme: g('theme', one('light', 'court', 'contrast', 'outdoor')),
+    hand: g('hand', one('right', 'left')), skeletonOnly: g('skeletonOnly', bool),
+    smoothing: { minCutoff: orDefault(num(0.01, 50), sm.minCutoff, D.smoothing.minCutoff), beta: orDefault(num(0, 10), sm.beta, D.smoothing.beta), dCutoff: orDefault(num(0.01, 50), sm.dCutoff, D.smoothing.dCutoff) },
+    minVisibility: g('minVisibility', num(0.1, 0.95)), overrides, disabledChecks, minConfidence: g('minConfidence', num(0.3, 0.95)),
+    classHeightCm: g('classHeightCm', num(100, 200)), audioExtraMs: g('audioExtraMs', nullable(num(0, 2000))),
+    classes, currentClass: classes.some((c) => c.name === cur) ? cur : '', classesUsedAt: g('classesUsedAt', num(0, 4e12)),
+    replay: g('replay', bool), replayDelaySec: g('replayDelaySec', num(2, 30, true)), themeVersion: THEME_VERSION,
+  };
 }
 
-export function saveSettings(s: Settings): void { localStorage.setItem(KEY, JSON.stringify(s)); }
+/** 名單走和設定頁輸入同一套規則（長度、人數、班數、重複） */
+function cleanClasses(x: unknown): ClassRoster[] {
+  const list = orDefault(arr((v, p, c) => { const o = obj({ name: text(12, 1), size: num(1, ROSTER_MAX_SIZE, true) })(v, p, c); return o; }, 60), x, []);
+  return parseRoster(rosterText(list)).filter((c) => list.some((y) => y.name === c.name && y.size === c.size));
+}
+
+export function loadSettings(now = Date.now()): Settings {
+  let raw: unknown = {};
+  try {
+    const p = parseJson(localStorage.getItem(KEY) ?? '{}', { maxBytes: 400_000, maxDepth: 8 });
+    if (p.ok) raw = p.value;
+  } catch { /* 不能用 localStorage：用預設值 */ }
+  // 舊版預設是深色球場；升級後轉成新的淺色預設一次，之後老師改回深色就尊重他的選擇
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (!(Number(o.themeVersion) >= THEME_VERSION) && o.theme === 'court') o.theme = 'light';
+  const s = sanitizeSettings(raw);
+  if (s.classes.length && !s.classesUsedAt) s.classesUsedAt = now;
+  if (s.classes.length && now - s.classesUsedAt > CLASS_KEEP_DAYS * 86400_000) { s.classes = []; s.currentClass = ''; s.classesUsedAt = 0; saveSettings(s); } // 過期就真的刪掉，不只是不顯示
+  return s;
+}
+
+/** 存不進去（空間不足、無痕視窗）不能讓上課中斷：回傳 false，呼叫的人決定要不要說 */
+export function saveSettings(s: Settings): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
+}
+export function forgetSettings(): void { try { localStorage.removeItem(KEY); } catch { /* 本來就不能存 */ } }

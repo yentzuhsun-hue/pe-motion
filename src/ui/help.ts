@@ -1,6 +1,7 @@
 // 負責：右上角「?」——操作說明（觸控與鍵盤對照）、隱私說明、離線狀態、版本。內容刻意精簡，不放整段教學。
 // 不負責：任何設定的儲存（設定在 settingsDialog.ts）。
 
+import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { VERSION } from '../version';
 import { ICON } from './icons';
 import { offlinePanel } from './offlinePanel';
@@ -15,23 +16,25 @@ export function openHelp(dlg: HTMLDialogElement, o: HelpOptions): void {
     ['下一位', '換同學；做到一半會先問要不要保留', 'N'],
     ['重看', '慢動作重看上一次', 'P'],
     ['延遲', '看幾秒前的自己', 'V'],
-    ['停止相機', '關掉相機，並清掉所有影像', ''],
+    ['停止相機', '關掉相機，並清掉所有影像；等授權時按「取消」也可以', ''],
+    ['鎖頭圖示', '課堂鎖定、結束課堂、清除學生資料', ''],
     ['學生／教師／比較', '切換模式', 'D、C'],
     ...(o.handed ? [['右手／左手', '每位同學開始前確認一次', 'H'] as [string, string, string]] : []),
   ];
-  dlg.innerHTML = `
+  resetHtml(dlg, html`
   <div class="dlg-head"><h2>說明</h2><button class="btn ghost icon-only" id="h-close" aria-label="關閉"><span data-icon>${ICON.close}</span></button></div>
   <div class="dlg-body">
     <section class="box"><h3>操作</h3><div class="table-wrap"><table><thead><tr><th>按鈕</th><th>做什麼</th><th>鍵盤（可不用）</th></tr></thead><tbody>
-      ${rows.map(([b, d, k]) => `<tr><td><b>${b}</b></td><td>${d}</td><td>${k ? k.split('、').map((x) => `<kbd>${x}</kbd>`).join(' ') : ''}</td></tr>`).join('')}</tbody></table></div></section>
+      ${rows.map(([b, d, k]) => html`<tr><td><b>${b}</b></td><td>${d}</td><td>${k ? k.split('、').map((x) => html`<kbd>${x}</kbd> `) : ''}</td></tr>`)}</tbody></table></div></section>
     <section class="box"><h3>結果怎麼看</h3>
       <p><b>已達成</b>：看得清楚，而且該做到的都做到了。<b>待改善</b>：看得清楚，有一項以上還沒做到。<b>無法判定</b>：看不清楚，或不能確定是不是這個動作，不代表做錯。</p>
       <p class="note">系統只看身體動作，大部分項目沒有看球，不會確認有沒有擊到球或投進。結果是學習參考，不是評分依據。</p></section>
     <section class="box"><h3>隱私</h3>
-      <p class="note">畫面只在這台裝置處理，不上傳、不辨識身分。最近幾秒與最近幾次動作的影像只暫存在記憶體：換同學、換動作、停止相機、離開頁面就清掉；切到別的分頁會清掉延遲畫面。老師示範的片段會留到停止相機。只有老師在分析畫面主動按「存到這台裝置」才會產生檔案。報告只用班級座號或暱稱，不存姓名。語音只用這台裝置內建的中文語音，不用雲端語音；裝置沒有中文語音時不會出聲。</p></section>
+      <p class="note">畫面只在這台裝置處理，不上傳、不辨識身分。最近幾秒與最近幾次動作的影像只暫存在記憶體：換同學、換動作、停止相機、離開頁面就清掉；切到別的分頁會清掉延遲畫面，超過 2 分鐘會自動停止相機。老師示範的片段會留到停止相機。只有老師在分析畫面主動按「存到這台裝置」才會產生檔案。報告只用班級座號或代號，不存姓名；匯出時預設是匿名版。課堂紀錄在關掉分頁、按「結束課堂」或 8 小時後刪除。語音只用這台裝置內建的中文語音，不用雲端語音；裝置沒有中文語音時不會出聲。</p></section>
+    <section class="box"><h3>這個系統的限制</h3><p class="note">沒有任何國中小學生的實測。大部分動作的門檻是教學慣例的初值，角度是單一鏡頭推估的。請以老師觀察為準，不要拿來打成績。</p></section>
     <section class="box"><h3>沒有網路時</h3><div id="h-offline"></div></section>
     <p class="note">版本 ${VERSION.text}</p>
-  </div>`;
+  </div>`);
   dlg.querySelector('#h-close')!.addEventListener('click', () => dlg.close());
   void offlinePanel(dlg.querySelector<HTMLElement>('#h-offline')!);
   dlg.showModal();

@@ -1,9 +1,11 @@
 // 負責：包裝 MediaPipe Pose Landmarker——本地載入 wasm 與模型、逐幀推論、去重、平滑、輸出關鍵點。
 // 不負責：攝影機（capture/）、角度計算（kinematics/）、畫面（ui/）。
 
-import { FilesetResolver, PoseLandmarker, type PoseLandmarkerResult } from '@mediapipe/tasks-vision';
+import { PoseLandmarker, type PoseLandmarkerResult } from '@mediapipe/tasks-vision';
 import { CONFIG } from '../config';
 import type { Vec3 } from '../kinematics';
+import { loadVerified } from '../security/assets';
+import { prepareVision } from '../security/vision';
 import { PoseSmoother } from './smoother';
 import type { OneEuroParams } from './oneEuro';
 
@@ -28,7 +30,8 @@ export interface PoseOutput {
 
 export interface PersonPose { image: PosePoint[]; world: Vec3[]; visibility: number[] }
 
-const BASE = import.meta.env.BASE_URL;
+/** 這個網站的根目錄（模型、WASM 都從這裡拿） */
+const base = () => new URL(import.meta.env.BASE_URL, document.baseURI).href;
 
 /**
  * 自動 = 每一台裝置都用 lite。以前依 CPU 核心數選 full，結果同一個動作換一台電腦判定就不同：
@@ -97,9 +100,10 @@ export class PoseTracker {
       canvases.push(c);
       return c;
     };
-    const fileset = await FilesetResolver.forVisionTasks(`${BASE}mediapipe/wasm`);
-    const make = (delegate: 'GPU' | 'CPU', mode: 'VIDEO' | 'IMAGE' = 'VIDEO', n = numPoses) => PoseLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: `${BASE}models/pose_landmarker_${variant}.task`, delegate },
+    const seq = ++this.loadSeq;
+    const model = await loadVerified(`models/pose_landmarker_${variant}.task`, base());
+    const make = async (delegate: 'GPU' | 'CPU', mode: 'VIDEO' | 'IMAGE' = 'VIDEO', n = numPoses) => PoseLandmarker.createFromOptions(await prepareVision(base()), {
+      baseOptions: { modelAssetBuffer: model.slice(), delegate }, // 每次給一份：MediaPipe 會把內容收走
       runningMode: mode,
       numPoses: n,
       canvas: glCanvas(),
@@ -107,6 +111,7 @@ export class PoseTracker {
     let lm: PoseLandmarker;
     try { lm = await make('GPU'); this.delegate = 'GPU'; }
     catch (e) { console.warn('GPU 初始化失敗，改用 CPU', e); lm = await make('CPU'); this.delegate = 'CPU'; }
+    if (seq !== this.loadSeq) { lm.close(); return; } // 載入期間已經關掉或換成別的模型
     this.glCanvases = [];
     for (const old of [this.landmarker, this.second]) { try { old?.close(); } catch (e) { console.warn('舊模型關閉時出錯，略過', e); } }
     this.landmarker = null;
@@ -192,5 +197,21 @@ export class PoseTracker {
     };
   }
 
+  private loadSeq = 0;
+  /** 停止相機時：用一張空白圖蓋掉顯示卡貼圖裡的最後一張畫面。模型留著，下次開比較快 */
+  blank(): void {
+    if (!this.landmarker || this.contextLost) return;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    c.getContext('2d')!.fillRect(0, 0, 64, 64);
+    this.lastTs++;
+    try { this.landmarker.detectForVideo(c, this.lastTs); this.second?.detect(c); } catch { /* 顯示卡資源已經沒了，畫面也就沒了 */ }
+    this.smoother.reset(); this.lastVideoTime = -1;
+  }
+  /** 結束課堂、離開頁面：模型與它的顯示卡資源全部釋放 */
+  close(): void {
+    this.loadSeq++;
+    for (const x of [this.landmarker, this.second]) { try { x?.close(); } catch { /* 已經失效 */ } }
+    this.landmarker = null; this.second = null; this.glCanvases = []; this.contextLost = false; this.smoother.reset();
+  }
   resetSmoothing(): void { this.smoother.reset(); }
 }

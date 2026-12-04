@@ -3,7 +3,9 @@
 
 import type { ActionDef } from '../rules/schema';
 import { REASON_LABEL, VERDICT_LABEL, type AttemptKind, type UnconfirmedReason, type Verdict } from '../rules/verdict';
+import { arr, bool, ident, IDENT, match, nullable, num, obj, one, orDefault, parseJson, rec, run, text, tuple, type Check } from '../security/guard';
 import { VERSION } from '../version';
+import { numCell, pctCell, toCsv, type Cell } from './csv';
 import { missingSeats, seatRanges, type ClassRoster } from './roster';
 import { palette, type Palette } from './theme/theme';
 
@@ -65,33 +67,76 @@ export function verdictOf(r: RepRecord): Verdict { return r.verdict ?? (r.partia
 export interface CheckStat { id: string; label: string; attempts: number; fails: number; passRate: number }
 
 const STORE = 'pe-motion.session';
-/** 同一個分頁重新整理後可以接續的時間上限 */
-const KEEP_MS = 8 * 3600_000;
+/** 按過「清除」的時間。重新打開已關閉的分頁、複製分頁時，瀏覽器會把舊的 sessionStorage 帶回來；比這個時間早的一律刪掉 */
+const CLEARED = 'pe-motion.clearedAt';
+/** 本堂紀錄最多留多久（從最後一次記錄算起）。時間到就刪掉，不只是不顯示 */
+export const KEEP_MS = 8 * 3600_000;
+
+const N = num(-1e9, 1e9), T = num(0, 4e12), L = text(60);
+const ids = arr(ident, 40);
+const repShape = obj({ t: T, set: num(1, 99, true), n: num(0, 9999, true), partial: bool, failed: ids }, {
+  kind: one('recognized', 'unconfirmed'), verdict: one('achieved', 'improve', 'undetermined'), reason: one('small', 'unseen', 'evidence'), coverage: num(0, 1),
+  sources: rec(IDENT, text(48), 20), skipped: ids, score: nullable(num(0, 100)), cls: ident, classConf: num(0, 1), measures: rec(IDENT, N, 40),
+});
+const studentShape = obj({
+  label: text(24, 1), actionId: ident, actionName: text(40), unit: text(12), startedAt: T, reps: arr(repShape, 3000), sets: arr(obj({ no: num(1, 99, true), status: one('running', 'complete', 'ended', 'saved'), target: num(1, 300, true) }), 99),
+  fields: arr(obj({ feature: ident, label: text(40), unit: text(12) }, { digits: num(0, 4, true), heightCm: bool }), 16), classLabels: rec(IDENT, text(40), 8),
+}, { hand: one('right', 'left'), rule: obj({ version: text(24), key: match(/^[0-9A-Z]{6}$/, '指紋格式錯誤'), tolerance: one('beginner', 'normal', 'advanced') }), klass: text(12, 1), seat: num(1, 99, true) }) as unknown as Check<StudentRecord>;
+
+const store = (f: () => void): void => { try { f(); } catch { /* 無痕視窗或空間不足：不影響上課 */ } };
 
 export class SessionReport {
   startedAt = Date.now();
+  /** 最後一次寫入的時間；0 = 還沒有任何紀錄 */
+  savedAt = 0;
+  /** 已經清除或換新的紀錄：晚到的寫入不能把它存回去 */
+  private dead = false;
 
   /**
-   * 存一份在這個分頁的 sessionStorage：只有數字與座號，沒有任何影像；關掉分頁就沒了。
+   * 存一份在這個分頁的 sessionStorage：只有數字與代號，沒有任何影像；關掉分頁就沒了。
    * 用途：不小心重新整理、或顯示卡當掉必須重新整理時，上課紀錄還在。
    */
-  persist(): void {
-    try {
-      sessionStorage.setItem(STORE, JSON.stringify({ at: Date.now(), startedAt: this.startedAt, students: this.students, classHeightCm: this.classHeightCm, labels: [...this.checkLabels], notes: this.extraNotes }));
-    } catch { /* 無痕視窗或空間不足：不影響上課 */ }
+  persist(now = Date.now()): void {
+    if (this.dead) return;
+    this.savedAt = now;
+    store(() => sessionStorage.setItem(STORE, JSON.stringify({ at: now, startedAt: this.startedAt, students: this.students, classHeightCm: this.classHeightCm, labels: [...this.checkLabels], notes: this.extraNotes })));
   }
-  static restore(): SessionReport {
+
+  /** 讀回同一個分頁的紀錄。過期、清除過、內容不對的都會真的從 storage 刪掉 */
+  static restore(now = Date.now()): SessionReport {
     const r = new SessionReport();
-    try {
-      const d = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as null | { at: number; startedAt: number; students: StudentRecord[]; classHeightCm: number; labels: [string, string][]; notes: string[] };
-      if (!d || Date.now() - d.at > KEEP_MS || !Array.isArray(d.students)) return r;
-      // 重新整理當下還在做的那一組：標成「沒做完」
-      for (const s of d.students) for (const x of s.sets) if (x.status === 'running') x.status = 'saved';
-      r.startedAt = d.startedAt; r.students = d.students.filter((s) => s.reps.length); r.classHeightCm = d.classHeightCm; r.checkLabels = new Map(d.labels); r.extraNotes = d.notes;
-    } catch { /* 內容壞掉就當作沒有 */ }
+    let raw: string | null = null, cleared = 0;
+    store(() => { raw = sessionStorage.getItem(STORE); cleared = Number(localStorage.getItem(CLEARED)) || 0; });
+    if (raw === null) return r;
+    const p = parseJson(raw, { maxBytes: 5_000_000, maxDepth: 12 });
+    const d = (p.ok && p.value && typeof p.value === 'object' ? p.value : {}) as Record<string, unknown>;
+    const at = orDefault(T, d.at, 0);
+    if (!at || at > now + 60_000 || now - at > KEEP_MS || at <= cleared) { SessionReport.wipe(); return r; }
+    const list = Array.isArray(d.students) ? d.students.slice(0, 2000) : [];
+    r.students = list.flatMap((x) => { const c = run(studentShape, x, 400_000); return c.ok && c.value.reps.length ? [c.value] : []; });
+    // 重新整理當下還在做的那一組：標成「沒做完」
+    for (const s of r.students) for (const x of s.sets) if (x.status === 'running') x.status = 'saved';
+    r.startedAt = orDefault(T, d.startedAt, at); r.classHeightCm = orDefault(num(100, 200), d.classHeightCm, 160);
+    r.checkLabels = new Map(orDefault(arr((v, q, c) => tuple<[string, string]>([match(/^[A-Za-z_]\w{0,47}:[A-Za-z_]\w{0,47}$/, '格式錯誤'), L])(v, q, c), 2000), d.labels, []));
+    r.extraNotes = orDefault(arr(text(400), 60), d.notes, []);
+    r.savedAt = at;
+    if (!r.students.length) SessionReport.wipe();
     return r;
   }
-  static forget(): void { try { sessionStorage.removeItem(STORE); } catch { /* 同上 */ } }
+  private static wipe(): void { store(() => sessionStorage.removeItem(STORE)); }
+
+  /** 這份紀錄作廢：記憶體清空、storage 刪掉，之後任何 persist() 都不會再寫回去 */
+  destroy(): void {
+    this.dead = true;
+    this.students = []; this.extraNotes = []; this.checkLabels.clear(); this.savedAt = 0;
+    SessionReport.wipe();
+  }
+  /** 清除全部學生資料時：留下時間戳，其他分頁與之後還原的舊分頁也會刪掉 */
+  static markCleared(now = Date.now()): void { store(() => localStorage.setItem(CLEARED, String(now))); }
+  static readonly clearedKey = CLEARED;
+  expiresAt(): number | null { return this.savedAt ? this.savedAt + KEEP_MS : null; }
+  expired(now = Date.now()): boolean { return this.savedAt > 0 && now - this.savedAt > KEEP_MS; }
+  get empty(): boolean { return !this.students.some((s) => s.reps.length); }
 
   students: StudentRecord[] = [];
   /** 全班平均身高（公分）：把「幾個身高」換算成公分，報告標為推估 */
@@ -317,55 +362,83 @@ export class SessionReport {
     return out;
   }
 
+  /**
+   * 匿名版：同一位學生給同一個隨機代號；拿掉班級、座號、暱稱、慣用手，時間改成「開始後第幾分鐘」。
+   * 代號每次匯出都重新抽，兩份檔案對不起來，也不照座號排序。
+   */
+  anonymized(): SessionReport {
+    const out = new SessionReport();
+    out.dead = true; // 只用來產生檔案，不會存進 storage
+    out.startedAt = this.startedAt; out.classHeightCm = this.classHeightCm; out.extraNotes = [...this.extraNotes]; out.audioExtraMs = this.audioExtraMs; out.checkLabels = new Map(this.checkLabels); out.anon = true;
+    const who = (s: StudentRecord) => (s.klass !== undefined ? `${s.klass}\u0000${s.seat}` : `\u0001${s.label}`);
+    const keys = [...new Set(this.students.filter((s) => s.reps.length).map(who))];
+    const rnd = crypto.getRandomValues(new Uint32Array(keys.length));
+    const code = new Map(keys.map((k, i) => [k, rnd[i]] as const).sort((x, y) => x[1] - y[1]).map(([k], i) => [k, `學生 ${String(i + 1).padStart(2, '0')}`]));
+    out.students = this.students.filter((s) => s.reps.length).map((s) => { const { klass: _k, seat: _s, hand: _h, ...rest } = s; return { ...rest, label: code.get(who(s))! }; })
+      .sort((x, y) => x.label.localeCompare(y.label) || x.actionId.localeCompare(y.actionId));
+    return out;
+  }
+  private anon = false;
+
   toCSV(): string {
     // 所有動作出現過的量，各自一欄
     const fieldCols: { aid: string; f: StudentRecord['fields'][number] }[] = [];
     for (const s of this.students) for (const f of s.fields) if (!fieldCols.some((c) => c.aid === s.actionId && c.f.feature === f.feature)) fieldCols.push({ aid: s.actionId, f });
-    const head = ['班級', '座號/暱稱', '動作', '組', '組的狀態', '第幾次', '時間', '有效辨識', '判定', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', '慣用手', '規則版本', '規則指紋', '寬鬆度', '程式版本'];
+    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
     for (const c of fieldCols) { head.push(`${c.f.label}${c.f.unit ? `（${c.f.unit}）` : ''}`); if (c.f.heightCm) head.push(`${c.f.label}（公分，推估）`); }
-    const rows = [head];
-    for (const s of this.sortedStudents()) for (const r of s.reps) {
-      const row = [
-        s.klass ?? '', s.seat !== undefined ? String(s.seat) : s.label, s.actionName, String(r.set), SET_STATUS_LABEL[s.sets.find((x) => x.no === r.set)?.status ?? 'running'], r.partial ? '' : String(r.n),
-        new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
+    const rows: Cell[][] = [head];
+    for (const s of this.anon ? this.students : this.sortedStudents()) for (const r of s.reps) {
+      const row: Cell[] = [
+        ...(this.anon ? [s.label] : [s.klass ?? '', s.seat !== undefined ? numCell(s.seat) : s.label]), s.actionName, numCell(r.set), SET_STATUS_LABEL[s.sets.find((x) => x.no === r.set)?.status ?? 'running'], r.partial ? '' : numCell(r.n),
+        this.anon ? numCell(Math.max(0, Math.floor((r.t - this.startedAt) / 60_000))) : new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
         r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], r.reason ? REASON_LABEL[r.reason] : '',
         r.failed.map((id) => this.checkLabel(s.actionId, id)).join('、'),
-        r.coverage === undefined ? '' : `${Math.round(r.coverage * 100)}%`,
-        typeof r.score === 'number' ? String(r.score) : '',
-        r.cls ? s.classLabels[r.cls] ?? r.cls : '', r.classConf !== undefined ? r.classConf.toFixed(2) : '',
+        pctCell(r.coverage), numCell(r.score),
+        r.cls ? s.classLabels[r.cls] ?? r.cls : '', numCell(r.classConf, 2),
         (r.skipped ?? []).map((id) => this.checkLabel(s.actionId, id)).join('、'),
         Object.values(r.sources ?? {}).map((x) => SOURCE_LABEL[x] ?? x).join('、'),
-        s.hand === 'left' ? '左手' : s.hand === 'right' ? '右手' : '', s.rule?.version ?? '', s.rule?.key ?? '', TOL[s.rule?.tolerance ?? ''] ?? '', VERSION.text,
+        ...(this.anon ? [] : [s.hand === 'left' ? '左手' : s.hand === 'right' ? '右手' : '']), s.rule?.version ?? '', s.rule?.key ?? '', TOL[s.rule?.tolerance ?? ''] ?? '', VERSION.text,
       ];
       for (const c of fieldCols) {
         const v = c.aid === s.actionId ? r.measures?.[c.f.feature] : undefined;
-        row.push(v === undefined ? '' : v.toFixed(c.f.digits ?? 2));
-        if (c.f.heightCm) row.push(v === undefined ? '' : String(Math.round(v * this.classHeightCm)));
+        row.push(numCell(v, c.f.digits ?? 2));
+        if (c.f.heightCm) row.push(numCell(v === undefined ? undefined : Math.round(v * this.classHeightCm)));
       }
       rows.push(row);
     }
-    const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-    return '﻿' + rows.map((r) => r.map(esc).join(',')).join('\n'); // BOM：Excel 開中文不亂碼
+    return toCsv(rows);
+  }
+
+  /** 分享用摘要：只有全班合計，沒有任何一位學生的資料 */
+  toSummaryCSV(): string {
+    const t = this.totals();
+    return toCsv([
+      ['項目', '數量'], ['學生人數', numCell(t.students)], ['嘗試次數', numCell(t.attempts)], ['有效辨識', numCell(t.recognized)], ['已達成', numCell(t.achieved)], ['待改善', numCell(t.improve)], ['無法判定', numCell(t.undetermined)],
+      [], ['檢查項目', '看得清楚的次數', '待改善次數', '達成率'],
+      ...this.checkStats().map((s): Cell[] => [s.label, numCell(s.attempts), numCell(s.fails), pctCell(s.passRate)]),
+      [], ['說明', '僅供學習參考，不是評分依據。'], ['程式版本', VERSION.text],
+    ]);
   }
 
   /** 把報告畫成一張 PNG（不含任何影像）。顏色取自目前主題。 */
-  toPNG(rosters: ClassRoster[] = []): HTMLCanvasElement {
+  toPNG(rosters: ClassRoster[] = [], o: { perStudent?: boolean } = {}): HTMLCanvasElement {
+    const per = o.perStudent ?? true;
     const p = palette();
     const stats = this.checkStats();
     const top = this.topProblems();
     const tot = this.totals();
-    const miss = this.missing(rosters);
+    const miss = per && !this.anon ? this.missing(rosters) : [];
     const W = 1200, rowH = 44;
-    const H = 260 + stats.length * rowH + 80 + Math.max(1, top.length) * 40 + (miss.length ? 70 + miss.length * 36 : 0) + 120 + this.students.length * 36 + 80;
+    const H = 260 + stats.length * rowH + 80 + Math.max(1, top.length) * 40 + (miss.length ? 70 + miss.length * 36 : 0) + (per ? 120 + this.students.length * 36 : 0) + 80;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d')!;
     g.fillStyle = p['chart-bg']; g.fillRect(0, 0, W, H);
     g.fillStyle = p.pass; g.fillRect(48, 44, 10, 44);
     g.fillStyle = p['chart-text']; g.font = 'bold 44px system-ui, sans-serif';
-    g.fillText('PE MOTION 課後報告', 74, 80);
+    g.fillText(`PE MOTION ${!per ? '全班摘要' : this.anon ? '課後報告（匿名）' : '課後報告'}`, 74, 80);
     g.font = '24px system-ui, sans-serif'; g.fillStyle = p['chart-muted'];
-    g.fillText(`${new Date(this.startedAt).toLocaleString('zh-TW')}　${tot.students} 人・嘗試 ${tot.attempts} 次（有效 ${tot.recognized}）・已達成 ${tot.achieved}・待改善 ${tot.improve}・無法判定 ${tot.undetermined}`, 48, 124);
+    g.fillText(`${this.anon || !per ? new Date(this.startedAt).toLocaleDateString('zh-TW') : new Date(this.startedAt).toLocaleString('zh-TW')}　${tot.students} 人・嘗試 ${tot.attempts} 次（有效 ${tot.recognized}）・已達成 ${tot.achieved}・待改善 ${tot.improve}・無法判定 ${tot.undetermined}`, 48, 124);
     g.fillText(`僅供學習參考，不是評分依據　${VERSION.text}`, 48, 160);
 
     let y = 220;
@@ -396,6 +469,7 @@ export class SessionReport {
       }
     }
 
+    if (!per) return c;
     y += 70;
     g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('時間軸', 48, y);
     g.font = '18px system-ui, sans-serif'; g.fillStyle = p['chart-muted'];

@@ -8,7 +8,7 @@ export type State = 'off' | 'loading' | 'align' | 'running' | 'paused' | 'rest' 
 export type Command = 'primary' | 'endSet' | 'reset' | 'next' | 'stopCamera';
 
 /** 主要按鈕按下去實際要做的事 */
-export type PrimaryAction = 'open' | 'retry' | 'start' | 'pause' | 'resume' | 'nextSet' | 'nextStudent' | 'signal' | 'cancelSignal' | 'replayFile' | 'none';
+export type PrimaryAction = 'open' | 'retry' | 'start' | 'pause' | 'resume' | 'nextSet' | 'nextStudent' | 'signal' | 'cancelSignal' | 'replayFile' | 'cancelOpen' | 'none';
 
 export interface FlowContext {
   state: State;
@@ -34,7 +34,7 @@ export function primaryButton(c: FlowContext): PrimaryButton {
   const b = (action: PrimaryAction, label: string, enabled = true): PrimaryButton => ({ action, label, enabled });
   switch (c.state) {
     case 'off': return b('open', '開啟相機');
-    case 'loading': return b('none', '準備中…', false);
+    case 'loading': return b('cancelOpen', '取消'); // 等授權、載入模型時可以反悔
     case 'error': return b('retry', '再試一次');
     case 'align':
       if (c.needHand) return b('none', '先選慣用手', false);
@@ -55,7 +55,7 @@ export function allowed(cmd: Exclude<Command, 'primary'>, c: FlowContext): boole
     case 'endSet': return inSet && c.hasAttempts;
     case 'reset': return inSet;
     case 'next': return c.state !== 'loading';
-    case 'stopCamera': return c.state !== 'off' && c.state !== 'loading' && c.state !== 'error';
+    case 'stopCamera': return c.state !== 'off' && c.state !== 'error';
   }
 }
 
@@ -68,7 +68,7 @@ export function unfinished(c: Pick<FlowContext, 'state' | 'hasAttempts'>): boole
 export function afterPrimary(a: PrimaryAction, s: State): State {
   const next: Record<PrimaryAction, State> = {
     open: 'loading', retry: 'loading', start: 'running', pause: 'paused', resume: 'running', nextSet: 'running',
-    nextStudent: 'align', signal: 'running', cancelSignal: 'running', replayFile: 'running', none: s,
+    nextStudent: 'align', signal: 'running', cancelSignal: 'running', replayFile: 'running', cancelOpen: 'off', none: s,
   };
   return next[a];
 }

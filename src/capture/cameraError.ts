@@ -18,6 +18,10 @@ export function startHelp(e: unknown): StartHelp {
       return { title: '請換一支影片', hint: '用 MP4 或 WebM 格式的影片，按「用影片」重選。' };
     case 'CameraStalledError':
       return { title: '鏡頭沒有畫面', hint: '外接鏡頭先拔掉再插上，然後按「再試一次」。上課紀錄會保留。' };
+    case 'AssetLoadError':
+      return { title: '分析用的檔案下載不到', hint: '檢查網路，然後按「再試一次」。沒有網路的場地，要先在有網路時按「?」→「下載離線版」。' };
+    case 'IntegrityError':
+      return { title: '分析用的檔案不完整', hint: '下載中斷，或網站正在更新。系統沒有使用它。請過幾分鐘重新整理再試。' };
     case 'ModelError':
       return { title: '畫面分析停住了', hint: '瀏覽器的顯示卡功能停住了。按瀏覽器的重新整理（鍵盤 Ctrl+R 或 ⌘R），上課紀錄會保留。' };
     case 'CameraUnsupportedError':

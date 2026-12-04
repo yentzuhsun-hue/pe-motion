@@ -1,6 +1,7 @@
 // 負責：教師分析與動作比較——逐格、時間軸、慢速播放、關鍵時刻標記、角度變化曲線，
 //       以及兩段片段（示範／學生、前一次／這一次、左手／右手鏡像）對齊後同步播放。
 // 不負責：片段的保存與清除（clips.ts）、即時畫面（app.ts）。畫面只來自記憶體裡的片段，不連網、不寫檔。
+import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import type { ActionDef } from '../rules/schema';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { curve, frameIndexAt, timeline, type Clip } from './clips';
@@ -9,7 +10,6 @@ import { Overlay } from './overlay';
 import { palette } from './theme/theme';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** 一個片段畫面：解碼目前這一幀、疊骨架 */
 class ClipPane {
@@ -127,15 +127,15 @@ export class Analysis {
     // 自動鏡像：示範和學生慣用手不同時，把示範左右翻轉，兩邊方向才一致
     if (a && !this.mirrorTouched.a) this.a.mirror = this.host.mirrorLive() !== (!!b && a.hand !== b.hand);
     if (b && !this.mirrorTouched.b) this.b.mirror = this.host.mirrorLive();
-    const opts = (cur: number | null, first: string) => `<option value="">${first}</option>`
-      + (demo.length ? `<optgroup label="老師示範">${demo.map((c) => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</optgroup>` : '')
-      + (student.length ? `<optgroup label="這位同學">${[...student].reverse().map((c) => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.label)}・${VERDICT_LABEL[c.verdict]}</option>`).join('')}</optgroup>` : '');
-    $('ref-pick').innerHTML = opts(this.aId, all.length ? '選一段當參考' : '還沒有片段');
-    $('clip-pick').innerHTML = opts(this.bId, '即時畫面');
+    const opts = (cur: number | null, first: string) => html`<option value="">${first}</option>${
+      demo.length ? html`<optgroup label="老師示範">${demo.map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.label}</option>`)}</optgroup>` : ''}${
+      student.length ? html`<optgroup label="這位同學">${[...student].reverse().map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.label}・${VERDICT_LABEL[c.verdict]}</option>`)}</optgroup>` : ''}`;
+    resetHtml($('ref-pick'), opts(this.aId, all.length ? '選一段當參考' : '還沒有片段'));
+    resetHtml($('clip-pick'), opts(this.bId, '即時畫面'));
     const act = this.host.action();
     const keys = act.display.map(([m]) => m);
     if (!keys.includes(this.metric)) this.metric = keys[0] ?? '';
-    $('an-metric').innerHTML = act.display.map(([m, l]) => `<option value="${m}" ${m === this.metric ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    resetHtml($('an-metric'), html`${act.display.map(([m, l]) => html`<option value="${m}" ${m === this.metric ? 'selected' : ''}>${l}</option>`)}`);
     $('ref').classList.toggle('empty', !this.a.clip);
     $('clip-layer').classList.toggle('hidden', !this.b.clip);
     $('transport').classList.toggle('hidden', !this.active);
@@ -195,7 +195,7 @@ export class Analysis {
   }
 
   private syncButtons(): void {
-    $('an-play').innerHTML = `<span data-icon>${this.playing ? ICON.pause : ICON.play}</span>${this.playing ? '暫停' : '播放'}`;
+    setHtml($('an-play'), html`<span data-icon>${this.playing ? ICON.pause : ICON.play}</span>${this.playing ? '暫停' : '播放'}`);
     $('ref-mirror').setAttribute('aria-pressed', String(this.a.mirror));
     $('clip-mirror').setAttribute('aria-pressed', String(this.b.mirror));
   }
@@ -245,7 +245,7 @@ export class Analysis {
     g.strokeStyle = p.text; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, bottom); g.stroke();
     const unit = d?.[2] ?? '';
     const val = (s: { t: number; v: number }[]) => { const q = s.reduce<{ t: number; v: number } | null>((b, y) => (!b || Math.abs(y.t - this.pos) < Math.abs(b.t - this.pos) ? y : b), null); return q && Math.abs(q.t - this.pos) < 120 ? `${unit === '°' ? Math.round(q.v) : q.v.toFixed(2)}${unit === '°' ? '°' : ` ${unit}`}` : '—'; };
-    $('an-values').innerHTML = `${this.a.clip ? `<span class="ln ref">參考 <b>${val(series[0])}</b></span>` : ''}${this.b.clip ? `<span class="ln me">這一次 <b>${val(series[1])}</b></span>` : ''}`;
+    setHtml($('an-values'), html`${this.a.clip ? html`<span class="ln ref">參考 <b>${val(series[0])}</b></span>` : ''}${this.b.clip ? html`<span class="ln me">這一次 <b>${val(series[1])}</b></span>` : ''}`);
     cv.setAttribute('aria-label', `${d?.[1] ?? ''}變化曲線，${this.clipsNow().map((c) => c.label).join('與')}`);
   }
 

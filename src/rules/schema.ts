@@ -347,6 +347,29 @@ export function metricRefs(m: MetricDef): string[] {
   return [];
 }
 
+/** feature 參照的其他 feature */
+export function featureRefs(f: FeatureDef | undefined): string[] {
+  if (!f) return [];
+  if (f.fn === 'ratio' || f.fn === 'diff') return [f.a, f.b];
+  if (f.fn === 'coalesce') return f.of;
+  return f.fn === 'vsClass' ? [f.feature] : [];
+}
+
+/** 找第一個循環參照；沒有就回傳 null。也擋住超過 64 層的長鏈 */
+export function findCycle(names: string[], refs: (n: string) => string[]): string[] | null {
+  const done = new Set<string>();
+  const walk = (n: string, path: string[]): string[] | null => {
+    if (path.includes(n)) return [...path.slice(path.indexOf(n)), n];
+    if (done.has(n)) return null;
+    if (path.length > 64) return path.slice(0, 4);
+    for (const r of refs(n)) { const c = walk(r, [...path, n]); if (c) return c; }
+    done.add(n);
+    return null;
+  };
+  for (const n of names) { const c = walk(n, []); if (c) return c; }
+  return null;
+}
+
 // ───────────── v1 → v2 ─────────────
 
 interface CheckDefV1 extends Omit<CheckDef, 'feature'> { metric: string; evaluate?: 'frame' | 'repMin' | 'repMax' }
@@ -391,7 +414,7 @@ export function validateAction(raw: unknown): string[] {
   const trial = a.mode === 'trial';
   if (a.numPoses !== undefined && a.numPoses !== 1 && a.numPoses !== 2) errs.push('numPoses 只能是 1 或 2');
   if (a.roles && (a.numPoses ?? 1) < a.roles.names.length) errs.push('roles 的人數比 numPoses 多');
-  if (a.view && !(a.view in VIEW_LABEL)) errs.push('view 必須是 side / front / oblique45 / rearOblique');
+  if (a.view && !Object.hasOwn(VIEW_LABEL, a.view)) errs.push('view 必須是 side / front / oblique45 / rearOblique');
   if (a.category !== undefined && !(CATEGORIES as readonly string[]).includes(a.category)) errs.push(`category 必須是 ${CATEGORIES.join(' / ')}`);
   if (!a.defaults || typeof a.defaults.sets !== 'number' || typeof a.defaults.reps !== 'number') errs.push('缺少 defaults.sets / defaults.reps');
   if (a.tolerance) for (const [k, v] of Object.entries(a.tolerance)) {
@@ -405,13 +428,13 @@ export function validateAction(raw: unknown): string[] {
   if (!a.metrics) errs.push('缺少 metrics');
   for (const [name, m] of Object.entries(metrics)) {
     for (const p of metricPoints(m)) if (!isPointName(p, a.roles?.names)) errs.push(`metric ${name} 有未知關鍵點 ${p}`);
-    for (const ref of metricRefs(m)) if (!(ref in metrics)) errs.push(`metric ${name} 參照不存在的 metric ${ref}`);
+    for (const ref of metricRefs(m)) if (!Object.hasOwn(metrics, ref)) errs.push(`metric ${name} 參照不存在的 metric ${ref}`);
     if (m.fn === 'sizeRate' && m.role !== undefined && !a.roles?.names.includes(m.role)) errs.push(`metric ${name} 的 role ${m.role} 不存在`);
     if (m.fn === 'median' && m.frames !== undefined && (!Number.isInteger(m.frames) || m.frames < 3 || m.frames > 15)) errs.push(`metric ${name} 的 frames 要是 3–15 的整數`);
     if (m.fn === 'median' && m.ms !== undefined && !(m.ms >= 30 && m.ms <= 600)) errs.push(`metric ${name} 的 ms 要在 30–600`);
     if (m.fn === 'speed' && m.axis !== undefined && !['any', 'h', 'up'].includes(m.axis)) errs.push(`metric ${name} 的 axis 必須是 any / h / up`);
   }
-  const has = (m: string) => m in metrics;
+  const has = (m: string) => Object.hasOwn(metrics, m);
   const usesScale = Object.values(metrics).some((m) => m.fn === 'vertical' || m.fn === 'elev' || m.fn === 'xpos' || m.fn === 'ballAbove');
   if (Object.values(metrics).some((m) => m.fn === 'ballAbove') && !a.needs?.objects?.includes('ball')) errs.push('有用到 ballAbove 的動作要寫 "needs": { "objects": ["ball"] }');
   if (usesScale && !a.needs?.calibration) errs.push('有用到 vertical / elev / xpos 的動作要寫 "needs": { "calibration": true }');
@@ -427,15 +450,15 @@ export function validateAction(raw: unknown): string[] {
     const tr = a.trigger;
     if (!tr) errs.push('trial 動作必須有 trigger');
     else {
-      if (!(a.events ?? {})[tr.start]) errs.push(`trigger.start ${tr.start} 必須是 events 裡的事件`);
-      if (!(a.events ?? {})[tr.end]) errs.push(`trigger.end ${tr.end} 必須是 events 裡的事件`);
+      if (!Object.hasOwn(a.events ?? {}, tr.start)) errs.push(`trigger.start ${tr.start} 必須是 events 裡的事件`);
+      if (!Object.hasOwn(a.events ?? {}, tr.end)) errs.push(`trigger.end ${tr.end} 必須是 events 裡的事件`);
       if (!(tr.preRollMs >= 0) || !(tr.cooldownMs >= 0)) errs.push('trigger.preRollMs / cooldownMs 要是非負數');
       for (const q of tr.requires ?? []) {
         if (!has(q.metric)) errs.push(`trigger.requires 用了不存在的 metric ${q.metric}`);
         if (!isRange(q.range)) errs.push('trigger.requires 的 range 格式錯誤');
       }
       for (const q of tr.accept ?? []) {
-        if (!(q.feature in (a.features ?? {}))) errs.push(`trigger.accept 用了不存在的 feature ${q.feature}`);
+        if (!Object.hasOwn(a.features ?? {}, q.feature)) errs.push(`trigger.accept 用了不存在的 feature ${q.feature}`);
         if (!isRange(q.range)) errs.push('trigger.accept 的 range 格式錯誤');
       }
     }
@@ -453,11 +476,11 @@ export function validateAction(raw: unknown): string[] {
       if (e.detector === 'peak' || e.detector === 'trough') e.within.forEach((w) => refOk(w, `event ${name}`));
     }
   } else if (a.events || a.trigger || a.classify) errs.push('events / trigger / classify 只用於 trial 動作');
-  for (const r of a.reportFields ?? []) if (!(r.feature in (a.features ?? {}))) errs.push(`reportFields 用了不存在的 feature ${r.feature}`);
-  if (a.announce && !(a.announce.feature in (a.features ?? {}))) errs.push(`announce 用了不存在的 feature ${a.announce.feature}`);
+  for (const r of a.reportFields ?? []) if (!Object.hasOwn(a.features ?? {}, r.feature)) errs.push(`reportFields 用了不存在的 feature ${r.feature}`);
+  if (a.announce && !Object.hasOwn(a.features ?? {}, a.announce.feature)) errs.push(`announce 用了不存在的 feature ${a.announce.feature}`);
   const classes = new Set(a.classify ? [a.classify.default, ...a.classify.rules.map((r) => r.class)] : []);
   if (a.classify) for (const r of a.classify.rules) for (const q of r.when) {
-    if (!(q.feature in (a.features ?? {}))) errs.push(`classify 的 ${r.class} 用了不存在的 feature ${q.feature}`);
+    if (!Object.hasOwn(a.features ?? {}, q.feature)) errs.push(`classify 的 ${r.class} 用了不存在的 feature ${q.feature}`);
     if (!isRange(q.range)) errs.push(`classify 的 ${r.class} range 格式錯誤`);
   }
 
@@ -476,21 +499,27 @@ export function validateAction(raw: unknown): string[] {
     if (!trial && !['min', 'max', 'mean', 'range', 'duration', 'ratio', 'diff', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
     if (f.fn === 'valueAt') refOk(f.at, where);
     if (f.fn === 'timeBetween') { refOk(f.from, where); refOk(f.to, where); }
-    if ((f.fn === 'count' || f.fn === 'interval' || f.fn === 'deltaAt') && !(a.events ?? {})[f.event]) errs.push(`${where} 用了不存在的事件 ${f.event}`);
+    if ((f.fn === 'count' || f.fn === 'interval' || f.fn === 'deltaAt') && !Object.hasOwn(a.events ?? {}, f.event)) errs.push(`${where} 用了不存在的事件 ${f.event}`);
     if (f.fn === 'interval' || f.fn === 'deltaAt') { refOk(f.before, where); if (!Number.isInteger(f.index) || f.index >= 0) errs.push(`${where} 的 index 要是負整數（-1 = 最後一個）`); }
-    if (f.fn === 'coalesce') for (const x of f.of) if (!(x in features)) errs.push(`${where} 參照不存在的 feature ${x}`);
-    if (f.fn === 'ratio' || f.fn === 'diff') for (const x of [f.a, f.b]) if (!(x in features)) errs.push(`${where} 參照不存在的 feature ${x}`);
+    if (f.fn === 'coalesce') for (const x of f.of) if (!Object.hasOwn(features, x)) errs.push(`${where} 參照不存在的 feature ${x}`);
+    if (f.fn === 'ratio' || f.fn === 'diff') for (const x of [f.a, f.b]) if (!Object.hasOwn(features, x)) errs.push(`${where} 參照不存在的 feature ${x}`);
     if (f.fn === 'sameSide') { const e = (a.events ?? {})[f.event]; if (!e || e.detector !== 'leaveGround') errs.push(`${where} 的 event 必須是 leaveGround 事件`); }
     if (f.fn === 'vsClass') {
-      if (!(f.feature in features)) errs.push(`${where} 參照不存在的 feature ${f.feature}`);
+      if (!Object.hasOwn(features, f.feature)) errs.push(`${where} 參照不存在的 feature ${f.feature}`);
       if (!a.classify) errs.push(`${where}：vsClass 需要 classify`);
     }
+  }
+
+  // 互相參照繞成一圈會讓每一幀無限遞迴
+  for (const [kind, refs] of [['metric', (n: string) => (Object.hasOwn(metrics, n) ? metricRefs(metrics[n]) : [])], ['feature', (n: string) => featureRefs(features[n])]] as const) {
+    const cyc = findCycle(Object.keys(kind === 'metric' ? metrics : features), refs);
+    if (cyc) errs.push(`${kind} 互相參照繞成一圈：${cyc.join(' → ')}`);
   }
 
   if (a.identify) {
     if (!(a.identify.need >= 1) || a.identify.need > a.identify.evidence.length) errs.push('identify.need 要在 1 到證據數量之間');
     for (const q of a.identify.evidence) {
-      if (!(q.feature in features)) errs.push(`identify 用了不存在的 feature ${q.feature}`);
+      if (!Object.hasOwn(features, q.feature)) errs.push(`identify 用了不存在的 feature ${q.feature}`);
       if (!isRange(q.range)) errs.push(`identify 的 ${q.feature} range 格式錯誤`);
     }
   }
@@ -527,7 +556,7 @@ export function validateAction(raw: unknown): string[] {
     ids.add(c.id);
     if (!!c.metric === !!c.feature) errs.push(`check ${c.id} 要指定 metric 或 feature 其中一個`);
     if (c.metric && !has(c.metric)) errs.push(`check ${c.id} 用了不存在的 metric ${c.metric}`);
-    if (c.feature && !(c.feature in features)) errs.push(`check ${c.id} 用了不存在的 feature ${c.feature}`);
+    if (c.feature && !Object.hasOwn(features, c.feature)) errs.push(`check ${c.id} 用了不存在的 feature ${c.feature}`);
     if (c.feature && c.phases) errs.push(`check ${c.id}：彙總檢查不能指定 phases`);
     if (trial && c.metric) errs.push(`check ${c.id}：trial 動作的檢查要用 feature（一次評量結束時判斷）`);
     for (const k of c.onlyFor ?? []) if (!classes.has(k)) errs.push(`check ${c.id} 的 onlyFor 用了不存在的類別 ${k}`);

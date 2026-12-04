@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
+// @ts-expect-error 純 JS 工具，給建置與腳本共用
+import { checkPublic } from './scripts/assets.mjs';
 import { defineConfig } from 'vitest/config';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
@@ -22,11 +24,20 @@ function offline(): Plugin {
   return {
     name: 'pe-offline', apply: 'build',
     configResolved(c) { out = c.build.outDir; },
+    buildStart() {
+      // 模型、WASM 不對就不建置：不會把不明的檔案部署出去
+      const bad = checkPublic() as string[];
+      if (bad.length) throw new Error(`模型檔核對失敗：\n${bad.join('\n')}`);
+    },
     closeBundle() {
+      // 進入點的程式與樣式加上完整性雜湊（SRI）：部署到一半、快取混到別的版本時，瀏覽器會拒絕執行
+      const page = join(out, 'index.html');
+      writeFileSync(page, readFileSync(page, 'utf8').replace(/<(script|link)\b[^>]*?(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"[^>]*>/g, (tag, _t, u: string) =>
+        (tag.includes('integrity=') ? tag : tag.replace(/>$/, ` integrity="sha384-${createHash('sha384').update(readFileSync(join(out, u))).digest('base64')}">`))));
       const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
       const files = walk(out).filter((p) => !/(^|\/)(sw\.js|\.nojekyll|\.DS_Store)$/.test(p) && !p.endsWith('.map')).map((p) => {
         const b = readFileSync(p);
-        return { url: relative(out, p).split('\\').join('/'), hash: createHash('sha256').update(b).digest('hex').slice(0, 16), size: b.length };
+        return { url: relative(out, p).split('\\').join('/'), hash: createHash('sha256').update(b).digest('hex'), size: b.length };
       }).sort((a, b) => a.url.localeCompare(b.url));
       const build = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 10);
       const tpl = readFileSync(new URL('./src/offline/sw.template.js', import.meta.url), 'utf8');

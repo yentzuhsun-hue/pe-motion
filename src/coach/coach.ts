@@ -45,6 +45,14 @@ export function pickVoice(vs: readonly SpeechSynthesisVoice[]): { voice: SpeechS
   return { voice, noLocal: vs.length > 0 && !voice };
 }
 
+/** 給設定頁：現在用哪個語音，是不是在這台裝置上合成 */
+export function voiceStatus(): string {
+  if (typeof speechSynthesis === 'undefined') return '這個瀏覽器不能唸出提示，只會顯示文字。';
+  const vs = speechSynthesis.getVoices(), r = pickVoice(vs);
+  if (r.voice) return `用這台裝置上的「${r.voice.name}」，文字不會送到網路上。`;
+  return r.noLocal ? '這台裝置沒有本機的中文語音，所以不出聲（雲端語音會把文字送出去，不使用）。可以在系統設定下載中文語音。' : '語音清單還沒載入。';
+}
+
 export class Speaker implements Voice {
   enabled = true;
   private voice: SpeechSynthesisVoice | null = null;

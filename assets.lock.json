@@ -1,0 +1,37 @@
+{
+  "//": "模型與 WASM 的清單：固定版本網址、完整 SHA-256、大小、授權。npm run setup:models 下載後核對；建置時核對；網頁使用前再核對一次。要換版本時，改這裡並重跑 npm test 與真人影片回歸測試。",
+  "files": [
+    {
+      "path": "models/pose_landmarker_lite.task",
+      "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+      "bytes": 5777746,
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      "name": "MediaPipe Pose Landmarker (lite, float16)", "version": "1", "license": "Apache-2.0", "supplier": "Google",
+      "docs": "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker"
+    },
+    {
+      "path": "models/pose_landmarker_full.task",
+      "sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+      "bytes": 9398198,
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+      "name": "MediaPipe Pose Landmarker (full, float16)", "version": "1", "license": "Apache-2.0", "supplier": "Google",
+      "docs": "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker"
+    },
+    {
+      "path": "models/efficientdet_lite0.tflite",
+      "sha256": "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb",
+      "bytes": 4602795,
+      "url": "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+      "name": "EfficientDet-Lite0 (int8, COCO)", "version": "1", "license": "Apache-2.0", "supplier": "Google",
+      "docs": "https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector"
+    },
+    {
+      "path": "mediapipe/wasm/vision_wasm_module_internal.wasm",
+      "sha256": "a269e84b12aefc93c9d6a4d62b01f41e5434a9fa941533bb8e75b1e3d1669e46",
+      "bytes": 14665738,
+      "npm": "@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm",
+      "name": "MediaPipe Tasks Vision WASM runtime", "version": "1.2.3", "license": "Apache-2.0", "supplier": "Google",
+      "docs": "https://www.npmjs.com/package/@mediapipe/tasks-vision/v/1.2.3"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 // （對位 → 開始 → 暫停 → 組間休息 → 下一位）、鍵盤操作、效能自動降級、人離開畫面的恢復。
 // 不負責：任何判斷邏輯或計算（交給 rules/、kinematics/、coach/）。
 
-import { Camera, type CameraInfo } from '../capture/camera';
+import { Camera, isSuperseded, type CameraInfo } from '../capture/camera';
 import { startHelp } from '../capture/cameraError';
 import { Coach, Speaker, type CoachOutput, type Tone } from '../coach/coach';
 import { Starter, WebAudioBeeper } from '../coach/starter';
@@ -19,9 +19,9 @@ import { LANDMARK_INDEX, LANDMARK_LABEL, type LandmarkName } from '../pose/landm
 import { effectiveRange, type EngineEvent, type FrameResult, type Range, type RepOutcome } from '../rules/engine';
 import { createEngine } from '../rules/createEngine';
 import { TrialEngine, type AnyEngine } from '../rules/trial';
-import { MetricComputer, missingPoints, type PoseFrame } from '../rules/metrics';
+import { MetricComputer, missingPoints, usesImagePosition, type PoseFrame } from '../rules/metrics';
 import { log } from '../log';
-import { listActions } from '../rules/registry';
+import { listActions, removeAllCustom } from '../rules/registry';
 import { checkMetric, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
@@ -45,9 +45,13 @@ import { SubjectGuard } from '../pose/subjectGuard';
 import { ruleKey, ruleVersion } from '../rules/ruleKey';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { VERSION } from '../version';
-import { loadSettings, saveSettings, type Mode, type Settings } from './settings';
+import { html, resetHtml, setHtml, type SafeHtml } from './html';
+import { forgetSettings, loadSettings, saveSettings, type Mode, type Settings } from './settings';
 import { applyTheme } from './theme/theme';
 import { openSettings } from './settingsDialog';
+import { openClass } from './classDialog';
+import { ClassLock } from './lock';
+import { removeOffline } from '../offline/client';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -89,6 +93,7 @@ export class App {
   private tracker = new PoseTracker(this.settings.smoothing);
   private overlay = new Overlay($<HTMLCanvasElement>('canvas'), $<HTMLVideoElement>('video'));
   private report = SessionReport.restore();
+  private lock = new ClassLock();
   private record: StudentRecord | null = null;
   private studentNo = 1;
   /** 不分班時的座號或暱稱 */
@@ -180,7 +185,6 @@ export class App {
   private height: number = CONFIG.perf.defaultHeight;
   private busy = false;
   /** 正在打開畫面來源；主迴圈只啟動一次 */
-  private opening = false;
   /** 第一次設定好動作之後才更新畫面 */
   private ready = false;
   private looping = false;
@@ -189,17 +193,27 @@ export class App {
     applyTheme(this.settings.theme);
     document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
       const name = el.dataset.icon as keyof typeof ICON;
-      if (ICON[name]) el.innerHTML = ICON[name];
+      if (ICON[name]) setHtml(el, ICON[name]);
     });
     $('version').textContent = VERSION.text;
     this.clips.onChange = () => { this.analysis.refresh(); this.syncReplayButtons(); };
     this.selectAction(this.settings.actionId, false);
     this.ready = true;
     this.bindUI();
-    this.setMode(this.settings.mode);
+    this.setMode(this.lock.on ? 'student' : this.settings.mode);
+    this.syncLock();
     this.showOff();
     // 頁面載入後不自動開相機：要使用者按「開啟相機」才開（隱私，也讓 iPad 允許播放聲音）
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  /** 什麼都還沒開始：可以直接換新版 */
+  get idle(): boolean { return this.state === 'off' && this.report.empty && !document.querySelector('dialog[open]'); }
+  /** 有新版本，但已經在上課：讓老師決定。紀錄會保留（同一個分頁） */
+  offerUpdate(apply: () => void): void {
+    $('update').classList.remove('hidden');
+    $('btn-update').onclick = () => { $('update').classList.add('hidden'); void (async () => { if (await this.settleSet('更新')) { this.shutdown(); this.showOff(); apply(); } })(); };
+    $('btn-update-later').onclick = () => $('update').classList.add('hidden');
   }
 
   /** 相機關著的畫面 */
@@ -210,9 +224,11 @@ export class App {
     this.updatePanel();
   }
 
+  /** 每次開啟、停止都加一：等授權、載入模型期間如果被取消或換成別的來源，晚到的結果一律作廢 */
+  private openSeq = 0;
+
   private async openSource(file?: File): Promise<void> {
-    if (this.opening) return;
-    this.opening = true;
+    const seq = ++this.openSeq, stale = () => seq !== this.openSeq;
     this.busy = true;
     this.armed.cancel();
     $('align-actions').classList.add('hidden');
@@ -231,14 +247,18 @@ export class App {
         if (this.degradeLevel >= 2) this.degradeLevel = 1; // 重新開相機：從原本的解析度開始，太慢會再降
         this.upgrades = 0; this.fastSince = null;
         await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
-        this.cameras = await this.camera.list();
+        const list = await this.camera.list();
+        if (stale()) return;
+        this.cameras = list;
       }
+      if (stale()) return;
       this.frameClock.attach(this.camera.video);
       this.restarts = 0;
       this.camera.onEnded = () => { if (!this.camera.isFile && this.state !== 'off') this.fail(Object.assign(new Error('鏡頭中斷'), { name: 'NotReadableError' })); };
       if (!this.tracker.loaded || this.tracker.contextLost || this.tracker.numPoses !== (this.action.numPoses ?? 1)) {
         this.setAlign('載入姿態模型中…', '', '第一次需要下載，之後會比較快');
         await this.tracker.load(this.pickModel(), this.action.numPoses ?? 1);
+        if (stale()) return;
         this.perf.infer.reset(); this.warmup = 15;
       }
       void this.ensureBall();
@@ -246,36 +266,41 @@ export class App {
       this.state = 'align';
       this.camera.restartFile(true);
     } catch (e) {
-      this.fail(e);
+      if (!stale()) this.fail(e);
     } finally {
-      this.opening = false;
-      this.busy = false;
-      this.frameClock.touch();
-      if (this.camera.isFile) this.replayPlayer.delayOn = false; // 延遲畫面是給現場的學生看自己，影片用不到
-      this.syncReplayButtons();
-      this.updatePanel();
+      if (!stale()) {
+        this.busy = false;
+        this.frameClock.touch();
+        if (this.camera.isFile) this.replayPlayer.delayOn = false; // 延遲畫面是給現場的學生看自己，影片用不到
+        this.syncReplayButtons();
+        this.updatePanel();
+      }
     }
   }
 
   private fail(e: unknown): void {
+    if (isSuperseded(e)) return; // 使用者自己停止或改來源，不是錯誤
     this.state = 'error';
     const help = startHelp(e);
     this.setAlign(help.title, '', help.hint);
     $('align-actions').classList.remove('hidden');
-    console.error(e);
+    console.error('[app]', (e as Error)?.name ?? '錯誤', (e as Error)?.message ?? '');
     this.updatePanel();
   }
 
   /** 停相機：鏡頭燈熄掉，影像、骨架、片段全部清掉，畫面塗白 */
   private async stopCamera(): Promise<void> {
-    if (!(await this.settleSet('停止相機'))) return;
+    if (this.state !== 'loading' && !(await this.settleSet('停止相機'))) return;
     this.shutdown();
     this.showOff();
   }
 
   /** 不問任何問題，立刻釋放相機與影像（停相機、離開頁面都走這裡） */
   private shutdown(): void {
+    this.openSeq++;
+    this.busy = false;
     this.camera.stop();
+    this.beeper.close();
     this.releaseImages('all');
     this.ballDet?.close(); this.ballDet = null;
     this.replayRec.dispose();
@@ -285,6 +310,91 @@ export class App {
     this.lastCoach = { text: '', tone: 'info', highlight: [] };
     this.resetPipeline();
     this.overlay.clear();
+    this.tracker.blank(); // 模型的顯示卡貼圖裡還有最後一張畫面，用空白蓋掉
+  }
+
+  // ───────────── 課堂資料 ─────────────
+
+  /** 結束課堂：停相機、清影像與示範、清這堂課的紀錄。班級名單留著 */
+  private async endClass(): Promise<void> {
+    if (!(await this.settleSet('結束課堂'))) return;
+    if (!this.report.empty) {
+      const a = await ask('結束課堂？', `這堂課有 ${this.report.totals().students} 位、${this.report.totals().attempts} 次嘗試。結束後紀錄就刪掉了。`, [{ id: 'report', label: '先看報告、匯出', tone: 'primary' }, { id: 'end', label: '結束並清除', tone: 'danger' }]);
+      if (!a) return;
+      if (a === 'report') { this.openReport(); return; }
+    }
+    this.shutdown();
+    this.tracker.close();
+    this.clearSession();
+    this.showOff();
+  }
+
+  /** 清掉這堂課的紀錄。舊的紀錄物件作廢，晚到的寫入不會把它存回來 */
+  private clearSession(): void {
+    this.report.destroy();
+    this.report = new SessionReport();
+    this.handMemory.clear();
+    this.nick = '1號'; this.studentNo = 1; this.seat = 1;
+    this.freshStudent();
+    if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') this.toAlign();
+    this.renderWho(); this.syncHand(); this.updatePanel();
+  }
+
+  /** 清除全部學生資料：加上班級名單，並通知其他分頁 */
+  private clearStudents(fromOtherTab = false): void {
+    if (!fromOtherTab) SessionReport.markCleared();
+    this.releaseImages('all');
+    this.settings.classes = []; this.settings.currentClass = ''; this.settings.classesUsedAt = 0;
+    this.save();
+    this.clearSession();
+  }
+
+  private async factoryReset(): Promise<void> {
+    this.shutdown(); this.tracker.close();
+    SessionReport.markCleared();
+    this.report.destroy();
+    removeAllCustom(); this.lock.forget();
+    await removeOffline();
+    this.frozen = true; // 之後不要再存任何設定
+    forgetSettings();
+    location.reload();
+  }
+
+  /** 過期的紀錄真的刪掉（分頁一直開著也算） */
+  private sweep(): void { if (this.report.expired() && this.state !== 'running') { this.clearSession(); log.info('課堂紀錄已超過保存期限，自動刪除'); } }
+
+  private frozen = false;
+  private save(): void { if (!this.frozen && !saveSettings(this.settings)) log.info('設定沒有存進瀏覽器（空間不足或無痕視窗），這次使用不受影響'); }
+
+  private openClass(): void {
+    this.pauseForDialog();
+    openClass($<HTMLDialogElement>('class-dialog'), {
+      report: this.report, settings: this.settings, lock: this.lock,
+      onLocked: () => this.syncLock(), openReport: () => this.openReport(), endClass: () => this.endClass(),
+      clearSession: () => this.clearSession(), clearStudents: () => this.clearStudents(), factoryReset: () => this.factoryReset(),
+    });
+  }
+
+  /** 鎖定時：學生模式、只留練習需要的按鈕。真正擋的是各個操作開頭的 blocked()，不只是把按鈕藏起來 */
+  private syncLock(): void {
+    const on = this.lock.on;
+    document.body.dataset.locked = String(on);
+    if (on && this.settings.mode !== 'student') this.setMode('student');
+    $<HTMLSelectElement>('klass').disabled = on;
+    $<HTMLButtonElement>('btn-action').disabled = on;
+    $('btn-class').setAttribute('aria-label', on ? '課堂已鎖定，按這裡解鎖' : '課堂與資料');
+    this.updatePanel();
+  }
+  private blocked(): boolean {
+    if (!this.lock.on) return false;
+    $('live-text').textContent = '課堂已鎖定，請老師解鎖';
+    return true;
+  }
+
+  private openReport(): void {
+    this.pauseForDialog();
+    this.report.audioExtraMs = this.settings.audioExtraMs;
+    openReport($<HTMLDialogElement>('report-dialog'), this.report, this.settings.classes, () => this.clearSession());
   }
 
   /** 影像與片段：student = 只清這位學生的；all = 連老師示範一起清 */
@@ -317,14 +427,14 @@ export class App {
     const cat = categoryOf(this.action);
     const chip = $('btn-action');
     chip.style.setProperty('--cat', CATEGORY_COLOR[cat]);
-    $('action-icon').innerHTML = SPORT_ICON[cat];
+    setHtml($('action-icon'), SPORT_ICON[cat]);
     $('action-name').textContent = this.action.name;
-    $('align-view').innerHTML = VIEW_ICON[this.action.view];
+    setHtml($('align-view'), VIEW_ICON[this.action.view]);
     this.bands.clear();
     this.teacher.reset();
     this.renderWho();
     this.syncHand();
-    saveSettings(this.settings);
+    this.save();
   }
 
   /** trial 動作：各事件相對起跳（開始事件）的毫秒數，只寫進 console */
@@ -389,7 +499,7 @@ export class App {
     this.handMemory.set(this.studentLabel(), h);
     if (this.settings.hand !== h) {
       this.settings.hand = h;
-      saveSettings(this.settings);
+      this.save();
       this.engine.interrupt();
       this.engine.setOptions(this.engineOptions());
       this.metricComp.reset();
@@ -466,7 +576,7 @@ export class App {
   private async dispatch(cmd: Command): Promise<void> {
     const c = this.flow();
     if (cmd === 'primary') { const b = primaryButton(c); if (b.enabled) await this.runPrimary(b.action); else this.flashAlign(); return; }
-    if (!allowed(cmd, c)) return;
+    if (!allowed(cmd, c) || (cmd === 'reset' && this.lock.on)) return;
     if (cmd === 'reset') {
       // 已經做了幾下才需要按兩次；還沒做就直接重來
       if (c.hasAttempts && !this.armed.press('reset', performance.now())) { this.updatePanel(); setTimeout(() => this.updatePanel(), 3100); return; }
@@ -481,6 +591,7 @@ export class App {
     this.armed.cancel();
     this.beeper.unlock(); // 手勢當下解鎖聲音（iPad 需要）
     if (a === 'open' || a === 'retry') { await this.openSource(); return; }
+    if (a === 'cancelOpen') { this.shutdown(); this.showOff(); return; }
     if (a === 'nextStudent') { await this.nextStudent(); return; }
     if (a === 'replayFile') { this.resetSet(); return; }
     if (a === 'signal') this.beginStart();
@@ -535,6 +646,8 @@ export class App {
       if (this.record && (this.state === 'running' || this.state === 'paused')) this.report.discardSet(this.record, this.setNo);
       return true;
     }
+    // 鎖定時學生不能刪紀錄：一律保留
+    if (this.lock.on) { if (this.record) { this.report.closeSet(this.record, this.setNo, 'saved'); this.report.persist(); } return true; }
     const was = this.state;
     if (was === 'running') this.state = 'paused';
     this.updatePanel();
@@ -571,7 +684,7 @@ export class App {
   private async switchStudent(apply: () => void): Promise<boolean> {
     if (!(await this.settleSet('換同學'))) { this.renderWho(); return false; }
     apply();
-    saveSettings(this.settings);
+    this.save();
     this.freshStudent();
     this.renderWho();
     if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') this.toAlign();
@@ -644,17 +757,15 @@ export class App {
 
   private renderWho(): void {
     const kSel = $<HTMLSelectElement>('klass'), seatSel = $<HTMLSelectElement>('seat'), input = $<HTMLInputElement>('student');
-    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     const k = this.roster();
-    kSel.innerHTML = this.settings.classes.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')
-      + '<option value="">不分班</option><option value="__add">＋ 新增班級…</option>';
+    resetHtml(kSel, html`${this.settings.classes.map((c) => html`<option value="${c.name}">${c.name}</option>`)}<option value="">匿名</option><option value="__add">＋ 新增班級…</option>`);
     kSel.value = k ? k.name : '';
     seatSel.classList.toggle('hidden', !k);
     input.classList.toggle('hidden', !!k);
     input.value = this.nick;
     if (k) {
       this.seat = Math.min(Math.max(1, this.seat), k.size);
-      seatSel.innerHTML = Array.from({ length: k.size }, (_, i) => `<option value="${i + 1}">${this.seatText(k.name, i + 1)}</option>`).join('');
+      resetHtml(seatSel, html`${Array.from({ length: k.size }, (_, i) => html`<option value="${i + 1}">${this.seatText(k.name, i + 1)}</option>`)}`);
       seatSel.value = String(this.seat);
     }
   }
@@ -757,7 +868,7 @@ export class App {
     const cam = this.settings.cameraId || undefined;
     void this.camera.start(this.width, this.height, cam)
       .then(async () => { if (this.degradeLevel >= 2) await this.camera.setLongSide(P.lowResLongSide); })
-      .catch((e) => { if (this.state !== 'off' && (e as Error).name !== 'SupersededError') this.fail(e); })
+      .catch((e) => { if (this.state !== 'off') this.fail(e); })
       .finally(() => { this.busy = false; this.frameClock.touch(); this.lastSeen = performance.now(); });
     return true;
   }
@@ -1300,14 +1411,13 @@ export class App {
     $('int-title').textContent = title;
     $('int-msg').textContent = msg;
     $('int-counts').classList.toggle('hidden', !counts?.attempts);
-    if (counts) $('int-counts').innerHTML = this.countChips(counts, true);
+    if (counts) setHtml($('int-counts'), this.countChips(counts));
   }
 
   /** 已達成／待改善／無法判定。顏色之外一定有形狀與文字 */
-  private countChips(c: FrameResult['counts'], big = false): string {
-    const chip = (cls: string, icon: string, label: string, n: number) => `<span class="vchip ${cls}"><i>${icon}</i>${label}<b>${n}</b></span>`;
-    const out = chip('achieved', ICON.check, '已達成', c.achieved) + chip('improve', ICON.bang, '待改善', c.improve) + chip('undetermined', ICON.question, '無法判定', c.undetermined);
-    return big ? out : out;
+  private countChips(c: FrameResult['counts']): SafeHtml {
+    const chip = (cls: string, icon: SafeHtml, label: string, n: number) => html`<span class="vchip ${cls}"><i>${icon}</i>${label}<b>${n}</b></span>`;
+    return html`${chip('achieved', ICON.check, '已達成', c.achieved)}${chip('improve', ICON.bang, '待改善', c.improve)}${chip('undetermined', ICON.question, '無法判定', c.undetermined)}`;
   }
 
   private updatePanel(): void {
@@ -1326,26 +1436,24 @@ export class App {
 
     // 操作列：主要按鈕的文字與能不能按，完全由 flow.ts 決定
     const pb = primaryButton(c), prim = $<HTMLButtonElement>('btn-primary');
-    const icon = { open: ICON.camera, retry: ICON.camera, start: ICON.play, pause: ICON.pause, resume: ICON.play, nextSet: ICON.play, nextStudent: ICON.next, signal: ICON.play, cancelSignal: ICON.close, replayFile: ICON.replay, none: '' }[pb.action];
-    const html = `${icon ? `<span data-icon>${icon}</span>` : ''}<span>${this.recordingDemo && pb.action === 'start' ? '開始示範' : pb.label}</span>`;
-    if (prim.dataset.h !== html) { prim.dataset.h = html; prim.innerHTML = html; }
+    const icon = { open: ICON.camera, retry: ICON.camera, start: ICON.play, pause: ICON.pause, resume: ICON.play, nextSet: ICON.play, nextStudent: ICON.next, signal: ICON.play, cancelSignal: ICON.close, replayFile: ICON.replay, cancelOpen: ICON.close, none: '' }[pb.action];
+    setHtml(prim, html`${icon ? html`<span data-icon>${icon}</span>` : ''}<span>${this.recordingDemo && pb.action === 'start' ? '開始示範' : pb.label}</span>`);
     prim.setAttribute('aria-disabled', String(!pb.enabled));
     prim.classList.toggle('waiting', !pb.enabled);
     prim.classList.toggle('calm', pb.action === 'pause' || pb.action === 'cancelSignal');
     const armed = this.armed.isArmed('reset', performance.now());
     const reset = $<HTMLButtonElement>('btn-reset');
-    reset.disabled = !allowed('reset', c);
+    reset.disabled = this.lock.on || !allowed('reset', c); // 鎖定時不能刪掉做過的次數
     reset.classList.toggle('armed', armed);
     reset.querySelector('.lbl')!.textContent = armed ? '再按一次' : '重設';
     $<HTMLButtonElement>('btn-end').disabled = !allowed('endSet', c);
     $<HTMLButtonElement>('btn-next').disabled = !allowed('next', c);
     const live = st !== 'off' && st !== 'loading' && st !== 'error';
     const cam = $<HTMLButtonElement>('btn-camera');
-    cam.disabled = st === 'loading';
     cam.classList.toggle('hidden', !live); // 關著時，大按鈕就是「開啟相機」
     cam.classList.toggle('on', live);
     cam.querySelector('.lbl')!.textContent = live ? (this.camera.isFile ? '關閉影片' : '停止相機') : '開啟相機';
-    cam.querySelector('[data-icon]')!.innerHTML = live ? ICON.stop : ICON.camera;
+    setHtml(cam.querySelector('[data-icon]')!, live ? ICON.stop : ICON.camera);
     $<HTMLButtonElement>('btn-demo-clip').disabled = !live;
     $('btn-demo-clip').classList.toggle('armed', this.recordingDemo);
 
@@ -1355,17 +1463,16 @@ export class App {
     $('reps-target').textContent = `/${this.settings.reps} ${a.unit}`;
     $('reps-bar').style.width = `${Math.min(100, (reps / Math.max(1, this.settings.reps)) * 100)}%`;
     const counts = r?.counts ?? { attempts: 0, recognized: 0, achieved: 0, improve: 0, undetermined: 0 };
-    const chips = this.countChips(counts);
-    if ($('count-chips').dataset.h !== chips) { $('count-chips').dataset.h = chips; $('count-chips').innerHTML = chips; }
+    setHtml($('count-chips'), this.countChips(counts));
 
     // 組數圓點
     $('sets-label').textContent = this.recordingDemo ? '老師示範' : `第 ${this.setNo} 組`;
     const dots = Array.from({ length: Math.min(10, this.settings.sets) }, (_, i) => {
       const n = i + 1;
       const done = n < this.setNo || (n === this.setNo && (st === 'rest' || st === 'done'));
-      return `<i class="${done ? 'done' : n === this.setNo ? 'now' : ''}"></i>`;
-    }).join('');
-    if ($('set-dots').dataset.h !== dots) { $('set-dots').dataset.h = dots; $('set-dots').innerHTML = dots; }
+      return html`<i class="${done ? 'done' : n === this.setNo ? 'now' : ''}"></i>`;
+    });
+    setHtml($('set-dots'), html`${dots}`);
 
     // 提示（轉播字幕）。重看上一次時：字幕換成那一次要改的那一句（沒把握時不講）
     const cue = replaying ? { text: this.lastClip?.cue?.text ?? '', tone: this.lastClip?.cue?.tone ?? 'info' } : this.lastCoach;
@@ -1377,7 +1484,7 @@ export class App {
       const ic = ICON[cue.tone as keyof typeof ICON] ?? ICON.info;
       if (cueEl.dataset.text !== cue.text) {
         cueEl.dataset.text = cue.text;
-        cueEl.querySelector('.cue-icon')!.innerHTML = ic;
+        setHtml(cueEl.querySelector('.cue-icon')!, ic);
         cueEl.querySelector('.cue-text')!.textContent = cue.text;
         $('live-text').textContent = cue.text; // 給報讀軟體
         cueEl.style.animation = 'none'; void cueEl.offsetWidth; cueEl.style.animation = '';
@@ -1447,8 +1554,9 @@ export class App {
 
   /** 學生練習／教師分析／動作比較 */
   private setMode(m: Mode): void {
+    if (m !== 'student' && this.blocked()) return;
     this.settings.mode = m;
-    saveSettings(this.settings);
+    this.save();
     document.body.dataset.mode = m;
     document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
     if (m === 'student') this.analysis.reset(); else this.analysis.refresh();
@@ -1458,12 +1566,14 @@ export class App {
   // ───────────── 事件 ─────────────
 
   private bindUI(): void {
-    const tap = (id: string, f: () => void) => $(id).addEventListener('click', () => { $(id).blur(); f(); });
+    // 用手指或滑鼠按的才移開焦點（之後按空白鍵、簡報器才會是「開始」）；用鍵盤按的要留著，關掉對話框後才回得來
+    const tap = (id: string, f: () => void) => $(id).addEventListener('click', (e) => { if ((e as PointerEvent).detail > 0) $(id).blur(); f(); });
     tap('btn-primary', () => void this.dispatch('primary'));
     tap('btn-end', () => void this.dispatch('endSet'));
     tap('btn-reset', () => void this.dispatch('reset'));
     tap('btn-next', () => void this.dispatch('next'));
     tap('btn-camera', () => { if (this.state === 'off' || this.state === 'error') void this.openSource(); else void this.dispatch('stopCamera'); });
+    tap('btn-class', () => this.openClass());
     tap('btn-delay', () => this.toggleDelay());
     tap('btn-replay', () => this.playLastClip());
     tap('btn-demo-clip', () => { if (this.recordingDemo) { this.recordingDemo = false; this.toAlign(); this.updatePanel(); } else void this.startDemoClip(); });
@@ -1474,14 +1584,14 @@ export class App {
 
     // 影片檔
     const file = $<HTMLInputElement>('video-file');
-    const pickFile = () => void (async () => { if (await this.settleSet('換成影片')) file.click(); })();
+    const pickFile = () => void (async () => { if (!this.blocked() && await this.settleSet('換成影片')) file.click(); })();
     tap('btn-source', pickFile);
-    tap('btn-use-file', () => file.click());
+    tap('btn-use-file', () => { if (!this.blocked()) file.click(); });
     tap('btn-retry', () => void this.openSource());
     file.addEventListener('change', () => {
       const f = file.files?.[0];
       file.value = ''; // 選同一支也會再觸發
-      if (f) void this.openSource(f);
+      if (f && !this.blocked()) void this.openSource(f);
     });
 
     // 學生：三種改法都走 switchStudent
@@ -1489,6 +1599,7 @@ export class App {
     kSel.addEventListener('change', () => {
       kSel.blur();
       const v = kSel.value;
+      if (this.blocked()) { this.renderWho(); return; }
       if (v === '__add') { this.renderWho(); void this.openSettings('classes'); return; }
       void this.switchStudent(() => {
         this.settings.currentClass = v;
@@ -1508,8 +1619,20 @@ export class App {
     seatSel.addEventListener('focus', mark);
 
     // 切到別的分頁或縮小視窗：重播畫面全部丟掉；離開頁面：相機與所有影像都釋放
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.frameClock.touch(); else { this.clearReplay(); if (this.state === 'running' && !this.camera.isFile) void this.runPrimary('pause'); } });
-    window.addEventListener('pagehide', () => { if (this.state !== 'off') { this.shutdown(); this.showOff(); } });
+    // 切走太久（老師去做別的事、裝置被拿走）：相機自動停掉，紀錄保留
+    let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(hiddenTimer);
+      if (document.visibilityState === 'visible') { this.frameClock.touch(); this.sweep(); return; }
+      this.clearReplay();
+      if (this.state === 'running' && !this.camera.isFile) void this.runPrimary('pause');
+      hiddenTimer = setTimeout(() => this.autoStop(), CONFIG.privacy.hiddenStopMs);
+    });
+    // 離開頁面：不管現在是什麼狀態（包含還在等授權），相機、影像、模型全部釋放
+    window.addEventListener('pagehide', () => { this.shutdown(); this.tracker.close(); this.showOff(); });
+    // 別的分頁按了「清除全部學生資料」：這裡也清掉
+    window.addEventListener('storage', (e) => { if (e.key === SessionReport.clearedKey && e.newValue) this.clearStudents(true); });
+    setInterval(() => this.sweep(), 60_000);
     this.syncReplayButtons();
 
     const skBtn = $('btn-skeleton');
@@ -1517,15 +1640,11 @@ export class App {
     syncSk();
     tap('btn-skeleton', () => {
       this.settings.skeletonOnly = !this.settings.skeletonOnly;
-      saveSettings(this.settings); syncSk();
+      this.save(); syncSk();
       if (this.settings.skeletonOnly) this.dropImages();
     });
 
-    tap('btn-report', () => {
-      this.pauseForDialog();
-      this.report.audioExtraMs = this.settings.audioExtraMs;
-      openReport($<HTMLDialogElement>('report-dialog'), this.report, this.settings.classes, () => { SessionReport.forget(); this.report = new SessionReport(); this.record = null; this.renderWho(); if (this.state === 'running' || this.state === 'paused') this.toAlign(); this.updatePanel(); });
-    });
+    tap('btn-report', () => { if (!this.blocked()) this.openReport(); });
     tap('btn-settings', () => void this.openSettings());
 
     window.addEventListener('keydown', (e) => {
@@ -1555,6 +1674,13 @@ export class App {
     });
   }
 
+  private autoStop(): void {
+    if (document.visibilityState === 'visible' || this.state === 'off') return;
+    if (this.record) { if (unfinished(this.flow())) this.report.closeSet(this.record, this.setNo, 'saved'); this.report.persist(); }
+    this.shutdown(); this.freshStudent(); this.showOff();
+    $('align-status').textContent = '離開太久，已自動停止相機。紀錄還在。';
+  }
+
   /** 開「只看骨架」：已經留著的影像（延遲、重看、所有片段）立刻丟掉，只留骨架座標 */
   private dropImages(): void {
     for (const f of this.replayBuf.frames) f.img = null;
@@ -1569,6 +1695,7 @@ export class App {
   // ───────────── 老師示範校正 ─────────────
 
   private async startDemo(): Promise<void> {
+    if (this.blocked()) return;
     if (!(await this.settleSet('老師示範校正'))) return;
     this.record = null;
     this.setNo = 1;
@@ -1599,10 +1726,11 @@ export class App {
 
   /** 這個動作會用到畫面絕對位置（腳離地高度、水平位置）或身高校正，才需要鏡頭移動偵測 */
   private guardsCamera(): boolean {
-    return !!this.action.needs?.calibration || Object.values(this.action.metrics).some((m) => m.fn === 'elev' || m.fn === 'xpos');
+    return usesImagePosition(this.action);
   }
 
   private async openSettings(focus?: 'classes'): Promise<void> {
+    if (this.blocked()) return;
     this.pauseForDialog();
     this.cameras = await this.camera.list().catch(() => this.cameras);
     openSettings($<HTMLDialogElement>('settings-dialog'), this.settings, this.actions, this.cameras, (s, actionsChanged) => void this.applySettings(s, actionsChanged), () => void this.startDemo(), focus);
@@ -1618,6 +1746,7 @@ export class App {
   }
 
   private openPicker(): void {
+    if (this.blocked()) return;
     this.pauseForDialog();
     openPicker($<HTMLDialogElement>('picker-dialog'), this.actions, this.action.id, (id) => void (async () => {
       if (id !== this.action.id && (await this.settleSet('換動作'))) this.selectAction(id);
@@ -1634,7 +1763,8 @@ export class App {
     // 第一次建好班級名單（從上方列「新增班級…」來）：直接選第一班的 1 號
     if (!prev.classes.length && s.classes.length && !s.currentClass) { s.currentClass = s.classes[0].name; this.seat = 1; }
     this.settings = s;
-    saveSettings(s);
+    if (s.classes.length) s.classesUsedAt = Date.now();
+    this.save();
     this.replayPlayer.delayMs = s.replayDelaySec * 1000;
     this.replayBuf.keepMs = this.replayKeepMs();
     if (!s.replay) { this.replayPlayer.delayOn = false; this.clearReplay(); }

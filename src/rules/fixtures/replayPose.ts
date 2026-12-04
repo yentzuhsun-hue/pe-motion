@@ -28,6 +28,12 @@ export interface ReplayOptions extends Partial<EngineOptions> {
   every?: number;
   /** 某段時間內看不到的點（模擬遮擋） */
   hide?: { from: number; to: number; points: LandmarkName[] };
+  /** 鏡頭平移：畫面座標每秒往右移多少個畫面寬（模擬手持、跟拍） */
+  pan?: number;
+  /** 鏡頭移動偵測已經判定在動（正式流程由 capture/cameraMotion.ts 判斷） */
+  guard?: boolean;
+  /** 鏡頭晃動：每幀隨機移動的幅度（畫面寬） */
+  shake?: number;
   /** 需要身高校正的動作：影片裡沒有站直 3 秒時，用這個值（像素／身高）；省略 = 跑真的校正 */
   pxPerHeight?: number;
 }
@@ -65,7 +71,9 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
       return f[1 + 33 * 5 + k] / 100;
     });
     const rawW: Vec3[] = Array.from({ length: 33 }, (_, k) => ({ x: f[1 + k * 3] / 1000, y: f[2 + k * 3] / 1000, z: f[3 + k * 3] / 1000 }));
-    const rawI: PosePoint[] = Array.from({ length: 33 }, (_, k) => ({ x: f[100 + k * 2] / 1e4, y: f[101 + k * 2] / 1e4, z: 0, visibility: vis[k] }));
+    // 鏡頭移動只影響畫面座標，世界座標（以髖為原點）不變；移出畫面的點就看不到
+    const dx = (o.pan ?? 0) * sec + (o.shake ?? 0) * Math.sin(i * 12.9898) , dy = (o.shake ?? 0) * Math.cos(i * 78.233);
+    const rawI: PosePoint[] = Array.from({ length: 33 }, (_, k) => ({ x: f[100 + k * 2] / 1e4 + dx, y: f[101 + k * 2] / 1e4 + dy, z: 0, visibility: vis[k] }));
     if (guard.update(t, rawI, aspect)) { eng.interrupt(); mc.reset(); sm.reset(); }
     const image = sm.apply(rawI, t, 0), world = sm.apply(rawW, t, 99);
     const trial = action.mode === 'trial';
@@ -75,7 +83,7 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
       out.calibrated = !!scale;
       if (!scale) continue;
     }
-    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null };
+    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null, cameraMoving: !!o.guard };
     const s = mc.compute(frame, CONFIG.pose.minVisibility, t);
     const missing = missingPoints(action.landmarksRequired, frame, CONFIG.pose.minVisibility);
     const r = eng.update(t, s.values, missing, s.conf);

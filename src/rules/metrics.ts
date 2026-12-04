@@ -11,7 +11,7 @@ import { CONFIG } from '../config';
 import * as K from '../kinematics';
 import type { Vec3 } from '../kinematics';
 import { LANDMARK_INDEX, type LandmarkName } from '../pose/landmarks';
-import type { MetricDef } from './schema';
+import type { ActionDef, MetricDef } from './schema';
 
 export interface PoseFrame {
   /** 世界座標（公尺）。偵測不到時為 null */
@@ -322,6 +322,9 @@ export function computeMetricSample(defs: Record<string, MetricDef>, frame: Pose
   return evaluate(defs, frame, minVis, null, new Map());
 }
 
+
+/** 這個動作有沒有用到「畫面上的位置」：鏡頭一動就會誤把鏡頭的移動當成人的移動，要開鏡頭移動偵測 */
+export const usesImagePosition = (a: Pick<ActionDef, 'metrics' | 'needs'>): boolean => !!a.needs?.calibration || Object.values(a.metrics).some((m) => m.fn === 'elev' || m.fn === 'xpos' || m.fn === 'imgX');
 export function computeMetrics(defs: Record<string, MetricDef>, frame: PoseFrame, minVis: number): Record<string, number | undefined> {
   return computeMetricSample(defs, frame, minVis).values;
 }

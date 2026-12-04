@@ -1,3 +1,5 @@
+> 第二階段（v0.2.0）的紀錄，保留當時的內容。最新的在 [AUDIT.md](../AUDIT.md)。截圖是當時的畫面。
+
 # PE MOTION 第二階段修正紀錄（v0.2.0）
 
 - 修正前：`a1a8017`（v0.1）。修正後：**v0.2.0，2026-12-03 13:21 建置，提交 `a67a0a4`**。網頁右上角「?」最下面和課後報告附註也會寫。
@@ -87,7 +89,7 @@
 
 ### P1-7 運動科學規則
 
-- 優先的動作都整理了：教學要點、可量測特徵、拍攝方向、門檻與來源、量測限制、初學者適用性、真人影片驗證狀態。共 11 個動作，見 [docs/RULES.md](docs/RULES.md)，由程式從動作檔產生，教師模式顯示同一份。
+- 優先的動作都整理了：教學要點、可量測特徵、拍攝方向、門檻與來源、量測限制、初學者適用性、真人影片驗證狀態。共 11 個動作，見 [docs/RULES.md](RULES.md)，由程式從動作檔產生，教師模式顯示同一份。
 - **查文獻的程度**：讀的是公開摘要、開放全文或搜尋到的內容，沒有逐篇精讀全文。多數門檻標為「教學慣例」，不是文獻數字。
 - 膝距比寫明只是「膝蓋對齊的外觀」，不是膝關節受力。模型的 visibility 寫明是「看不看得到」，不是準確率。
 - 老師示範與「初學」都**不能放寬安全項目**。設定分成三區：拍攝校正、個人差異、教學目標。
@@ -149,31 +151,31 @@
 
 ## 3. 修正前後截圖
 
-畫面裡的人來自公開影片（[CDC 半蹲示範](dev/videos/SOURCES.md)、[壺鈴深蹲](dev/videos/SOURCES.md)），不是學生。「修正前」是 v0.1 在同一台電腦、同樣尺寸拍的。
+畫面裡的人來自公開影片（[CDC 半蹲示範](../dev/videos/SOURCES.md)、[壺鈴深蹲](../dev/videos/SOURCES.md)），不是學生。「修正前」是 v0.1 在同一台電腦、同樣尺寸拍的。
 
 **手機直式**：舊版沒有任何開始按鈕，計次面板蓋在影像上。
 
-![手機直式，修正前後](docs/audit/compare-phone.jpg)
+![手機直式，修正前後](audit/compare-phone.jpg)
 
 **手機橫式**：舊版計次面板掉出畫面外，看不到次數。
 
-![手機橫式，修正前後](docs/audit/compare-landscape.jpg)
+![手機橫式，修正前後](audit/compare-landscape.jpg)
 
 **平板**：舊版直式下半部空白，提示卡蓋住學生的頭。
 
-![平板，修正前後](docs/audit/compare-tablet.jpg)
+![平板，修正前後](audit/compare-tablet.jpg)
 
 **電腦**
 
-![電腦，修正前後](docs/audit/compare-desktop.jpg)
+![電腦，修正前後](audit/compare-desktop.jpg)
 
 新增的畫面：
 
 | 動作比較 | 教師分析 | 戶外高對比 |
 | --- | --- | --- |
-| ![比較](docs/audit/after/compare-1180x820.jpg) | ![教師](docs/audit/after/teacher-clip-1180x820.jpg) | ![戶外](docs/audit/after/outdoor-390x844.jpg) |
+| ![比較](audit/after/compare-1180x820.jpg) | ![教師](audit/after/teacher-clip-1180x820.jpg) | ![戶外](audit/after/outdoor-390x844.jpg) |
 
-全部截圖（12 種尺寸 × 10 個畫面）：[docs/audit/after/](docs/audit/after/)。修正前：[docs/audit/before/](docs/audit/before/)。
+全部截圖（12 種尺寸 × 10 個畫面）：[docs/audit/after/](audit/after/)。修正前：[docs/audit/before/](audit/before/)。
 
 ---
 
@@ -232,7 +234,7 @@
 
 ### 4.4 效能實測
 
-MacBook Air（Intel i5-1030NG7，內建顯示）、Chrome、1280×720@30 的真人影片經由假攝影機走真的 `getUserMedia`。原始紀錄在 [docs/audit/perf/](docs/audit/perf/)，腳本是 `e2e/perf.mjs`。量測用的是 12 月 2 日的建置；之後到部署之間只改了版面、無障礙名稱與自動選模型的規則（這台電腦本來就用 lite），沒有重量一次。
+MacBook Air（Intel i5-1030NG7，內建顯示）、Chrome、1280×720@30 的真人影片經由假攝影機走真的 `getUserMedia`。原始紀錄在 [docs/audit/perf/](audit/perf/)，腳本是 `e2e/perf.mjs`。量測用的是 12 月 2 日的建置；之後到部署之間只改了版面、無障礙名稱與自動選模型的規則（這台電腦本來就用 lite），沒有重量一次。
 
 **球體模型搬到背景執行緒前後**（選「運球」，各量 20 秒，同一台、同一時段）：
 
@@ -274,7 +276,7 @@ MacBook Air（Intel i5-1030NG7，內建顯示）、Chrome、1280×720@30 的真�
 
 ## 5. 真人影片驗證程度
 
-資料：Wikimedia Commons 與 Pexels 的公開影片，都是成人（[來源與授權](dev/videos/SOURCES.md)）。版本庫裡只放 11 段 CC 授權影片的關鍵點（沒有影像），讓測試可以重跑。
+資料：Wikimedia Commons 與 Pexels 的公開影片，都是成人（[來源與授權](../dev/videos/SOURCES.md)）。版本庫裡只放 11 段 CC 授權影片的關鍵點（沒有影像），讓測試可以重跑。
 
 **這些影片也用來調規則，不是獨立的測試資料。** 準確率不能外推到學生。
 

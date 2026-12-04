@@ -33,13 +33,30 @@ export function findOnset(buf: Float32Array, from: number, noiseUntil: number): 
 /** 錄音節點（public/worklets/pe-rec.js）：CSP 不允許 blob: 腳本，所以是同源靜態檔 */
 const WORKLET_URL = `${import.meta.env.BASE_URL}worklets/pe-rec.js`;
 
-export async function probeSpeakerLatency(): Promise<ProbeResult> {
+/**
+ * 唯一會要求麥克風的地方：老師在設定頁按「檢查」才會執行，全程約 4 秒。
+ * 不管成功、失敗、逾時、關掉設定、離開頁面，finally 都會停掉麥克風與 AudioContext。
+ */
+export async function probeSpeakerLatency(signal?: AbortSignal): Promise<ProbeResult> {
   const P = CONFIG.start.probe;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  const ctx = new AudioContext();
+  const aborted = () => Object.assign(new Error('已取消'), { name: 'AbortError' });
+  if (signal?.aborted) throw aborted();
+  const stream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  let ctx: AudioContext | null = null;
+  const off = () => { stream.getTracks().forEach((t) => t.stop()); if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {}); };
+  signal?.addEventListener('abort', off, { once: true });
+  /** 等待，途中被取消就立刻中止 */
+  const wait = (ms: number) => new Promise<void>((ok, no) => {
+    const t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms);
+    const stop = () => { clearTimeout(t); no(aborted()); };
+    signal?.addEventListener('abort', stop, { once: true });
+  });
   try {
+    if (signal?.aborted) throw aborted(); // 等授權的時候已經關掉設定
+    ctx = new AudioContext();
     await ctx.resume();
     await ctx.audioWorklet.addModule(WORKLET_URL);
+    if (signal?.aborted) throw aborted();
     const src = ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(ctx, 'pe-rec');
     const mute = ctx.createGain(); mute.gain.value = 0; // 錄音節點要接到輸出才會跑，但不要把麥克風放出來
@@ -53,8 +70,8 @@ export async function probeSpeakerLatency(): Promise<ProbeResult> {
       const off = e.data.frame - startFrame;
       if (off >= 0 && off + e.data.data.length <= total) rec.set(e.data.data, off);
     };
-    // 等錄音開始，再排嗶聲
-    while (startFrame === null) await new Promise((r) => setTimeout(r, 20));
+    // 等錄音開始，再排嗶聲。麥克風一直沒有資料就放棄，不能無限等下去（麥克風會一直開著）
+    for (let i = 0; startFrame === null; i++) { if (i > 150) throw new Error('麥克風沒有送出聲音'); await wait(20); }
     const t0 = ctx.currentTime + P.leadMs / 1000;
     const scheduled: number[] = [];
     for (let k = 0; k < P.beeps; k++) {
@@ -66,7 +83,7 @@ export async function probeSpeakerLatency(): Promise<ProbeResult> {
       scheduled.push(at);
     }
     const reportedMs = (ctx.outputLatency || ctx.baseLatency || 0) * 1000;
-    await new Promise((r) => setTimeout(r, P.leadMs + P.beeps * P.gapMs + 400));
+    await wait(P.leadMs + P.beeps * P.gapMs + 400);
     node.disconnect(); src.disconnect();
     const roundTripMs: number[] = [];
     for (const at of scheduled) {
@@ -82,8 +99,5 @@ export async function probeSpeakerLatency(): Promise<ProbeResult> {
       roundTripMs, reportedMs, spreadMs: s[s.length - 1] - s[0],
       extraMs: Math.max(0, Math.round(med - reportedMs - P.assumedInputMs)),
     };
-  } finally {
-    stream.getTracks().forEach((t) => t.stop());
-    void ctx.close();
-  }
+  } finally { signal?.removeEventListener('abort', off); off(); }
 }

@@ -15,7 +15,7 @@ export class WebAudioBeeper implements Beeper {
   extraMs = 0;
   private osc: OscillatorNode | null = null;
   /** 第一次按開始時建立（瀏覽器要求使用者互動後才能播聲音） */
-  unlock(): void { this.ctx ??= new AudioContext(); void this.ctx.resume(); }
+  unlock(): void { this.ctx ??= new AudioContext(); void this.ctx.resume().catch(() => {}); } // 還沒恢復就關掉時會失敗，不是錯誤
   schedule(atPerfMs: number): number {
     this.unlock();
     const ctx = this.ctx!;
@@ -36,6 +36,8 @@ export class WebAudioBeeper implements Beeper {
     return perfNow + (startCtx - ctxNow) * 1000 + latency + this.extraMs;
   }
   cancel(): void { try { this.osc?.stop(); } catch { /* 已經停了 */ } this.osc = null; }
+  /** 停止相機、離開頁面：把聲音輸出也關掉，下次按開始再開 */
+  close(): void { this.cancel(); const c = this.ctx; this.ctx = null; if (c && c.state !== 'closed') void c.close().catch(() => {}); }
 }
 
 export type StarterPhase = 'idle' | 'marks' | 'set' | 'armed' | 'go' | 'false';
