@@ -5,7 +5,7 @@
 //   node e2e/perf.mjs run <網址> [動作 id] [分鐘] [CPU 放慢倍數]   長時間使用：每 30 秒記一次；每 3 分鐘換一位同學
 // 結果印成 JSON 行，也寫到 node_modules/.perf/。
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, appendFileSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, appendFileSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -26,7 +26,7 @@ async function makeCam() {
     v.src = URL.createObjectURL(blob); await new Promise((r) => { v.onloadeddata = r; });
     const c = document.createElement('canvas'); c.width = 1280; c.height = 720; window.__c = c; window.__v = v; return v.duration;
   });
-  writeFileSync(CAM, '');
+  const jpgs = [];
   for (let t = 0; t < Math.min(dur, 20); t += 1 / 30) {
     const b64 = await p.evaluate(async (t) => {
       const v = window.__v, c = window.__c, g = c.getContext('2d');
@@ -34,8 +34,9 @@ async function makeCam() {
       g.drawImage(v, v.videoWidth * 0.2, v.videoHeight * 0.2, v.videoWidth * 0.6, v.videoHeight * 0.6, 0, 0, 1280, 720); // 裁中間，人才夠大
       return c.toDataURL('image/jpeg', 0.85).split(',')[1];
     }, t);
-    appendFileSync(CAM, Buffer.from(b64, 'base64'));
+    jpgs.push(Buffer.from(b64, 'base64'));
   }
+  writeFileSync(`${CAM}.part`, Buffer.concat(jpgs)); renameSync(`${CAM}.part`, CAM); // 中途中斷不會留下半段影片
   await b.close();
 }
 

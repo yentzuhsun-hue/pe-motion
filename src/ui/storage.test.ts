@@ -23,7 +23,7 @@ describe('設定', () => {
     expect(({} as Record<string, unknown>).evil).toBeUndefined();
   });
   it('門檻微調：鍵名與數值都檢查；__proto__ 進不來', () => {
-    const s = sanitizeSettings(JSON.parse(`{"overrides":{"squat":{"depth":[null,90],"x y":[0,1],"bad":["a",1]},"__proto__":{"depth":[0,1]}},"disabledChecks":{"squat":["depth"],"z":["${P.replace(/"/g, '\\"')}"]}}`));
+    const s = sanitizeSettings(JSON.parse(`{"overrides":{"squat":{"depth":[null,90],"x y":[0,1],"bad":["a",1]},"__proto__":{"depth":[0,1]}},"disabledChecks":{"squat":["depth"],"z":[${JSON.stringify(P)}]}}`));
     expect(s.overrides).toEqual({ squat: { depth: [null, 90] } }); expect(s.disabledChecks).toEqual({ squat: ['depth'] }); expect(Object.getPrototypeOf(s.overrides)).toBe(Object.prototype);
   });
   it.each(['{', '[]', 'null', '5', '"x"', '['.repeat(500)])('整份是 %j：全部用預設值，不會當掉', (x) => { L.set(CK, x); expect(loadSettings()).toEqual(DEFAULT_SETTINGS); });

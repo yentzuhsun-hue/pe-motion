@@ -6,6 +6,7 @@ import { expect, fakeCamera, hasVideo, openFile, state, test, text, V, waitState
 
 const SQUAT = 'kb_goblet_squat.webm';
 test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+test.skip(!!process.env.E2E_URL, '這一組會放入惡意內容，只准在本機跑');
 const squat = JSON.parse(readFileSync('src/actions/squat.json', 'utf8')) as Record<string, any>;
 const P = '"><img src=x id=pwn onerror="window.__xss=1"><b id=pwn2 title="';
 /** 給 AUDIT 用的截圖：等淡入動畫結束；只存 Chrome 的 */

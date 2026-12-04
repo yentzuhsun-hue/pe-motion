@@ -66,8 +66,10 @@ npm run test:e2e
 把 `dist/` 的內容放到 `gh-pages` 分支。部署後跑：
 
 ```bash
-E2E_URL=https://yentzuhsun-hue.github.io/pe-motion/ npx playwright test offline security
+E2E_URL=https://yentzuhsun-hue.github.io/pe-motion/ npx playwright test --project=chrome offline flow analysis devices
 node e2e/network.mjs https://yentzuhsun-hue.github.io/pe-motion/ docs/NETWORK.md
 ```
+
+`security` 那一組會放入惡意內容，**只在本機跑**，設了 `E2E_URL` 會自動略過。
 
 **回復**：把 `gh-pages` 還原到上一個提交再推送。裝置上的 Service Worker 會把它當成一版新的，整包核對後換過去。

@@ -14,7 +14,8 @@ export function spawn(fileUrl: string): Worker {
   const abs = new URL(fileUrl, document.baseURI);
   if (abs.origin !== location.origin) throw new TypeError('只能載入自己網站的程式');
   const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(abs.href)};`], { type: 'text/javascript' }));
-  const w = new Worker(scriptUrl(blob), { type: 'module' });
+  // 網址都是 blob:，用檔名當名字，開發者工具和測試才分得出是哪一個
+  const w = new Worker(scriptUrl(blob), { type: 'module', name: abs.pathname.split('/').pop()!.split(/[-.]/)[0] });
   const done = () => URL.revokeObjectURL(blob);
   w.addEventListener('message', done, { once: true }); w.addEventListener('error', done, { once: true });
   return w;

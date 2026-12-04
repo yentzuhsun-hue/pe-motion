@@ -4,5 +4,5 @@ import { join } from 'node:path';
 import { root } from './assets.mjs';
 const h = Object.entries(JSON.parse(readFileSync(join(root, 'deploy/headers.json'), 'utf8'))).filter(([k]) => k !== '//');
 writeFileSync(join(root, 'deploy/_headers'), `/*\n${h.map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n  Cache-Control: no-cache\n\n/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n`);
-writeFileSync(join(root, 'deploy/nginx.conf'), `# 放進 server { } 裡；root 指到 dist/。\n${h.map(([k, v]) => `add_header ${k} "${v.replace(/"/g, '\\"')}" always;`).join('\n')}\nlocation / { try_files $uri $uri/ =404; }\ntypes { application/wasm wasm; }\n`);
+writeFileSync(join(root, 'deploy/nginx.conf'), `# 放進 server { } 裡；root 指到 dist/。\n${h.map(([k, v]) => `add_header ${k} "${v.replace(/[\\"]/g, '\\$&')}" always;`).join('\n')}\nlocation / { try_files $uri $uri/ =404; }\ntypes { application/wasm wasm; }\n`);
 console.log('deploy/_headers、deploy/nginx.conf');

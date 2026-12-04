@@ -78,7 +78,8 @@ test('需要球的動作：球體偵測在背景執行緒跑，而且不對外�
   await page.tap('#mode [data-mode=teacher]');
   await page.locator('#detail summary', { hasText: '效能' }).tap();
   await page.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf')!.textContent!.replace(/\s+/g, ' ')), null, { timeout: 60_000 });
-  expect(page.workers().some((w) => /ballWorker/.test(w.url()))).toBe(true);
+  expect(await Promise.all(page.workers().map((w) => w.evaluate(() => (self as unknown as { name: string }).name)))).toContain('ballWorker');
+  expect(page.workers().every((w) => w.url().startsWith('blob:')), '背景執行緒都要受網頁的 CSP 管').toBe(true);
   for (const k of ['相機', '姿態推論', '畫面']) await expect.poll(async () => Number(new RegExp(`${k}(\\d+) FPS`).exec((await text(page, 't-perf')).replace(/\s+/g, ' '))?.[1]), { message: `${k} FPS`, timeout: 30_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(3000);
   expect(outside).toEqual([]);

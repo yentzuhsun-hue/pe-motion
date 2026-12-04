@@ -1,0 +1,26 @@
+# 持續整合：每次推送、每個合併請求、每週一各跑一次。只有讀取權限，不使用任何秘密。
+# 這個檔案要放在 .github/workflows/security.yml 才會執行。推送 workflow 檔需要 GitHub 權杖有 workflow 範圍。
+name: security
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "0 1 * * 1" }]
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false } # 要掃整段歷史
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm audit signatures
+      - run: npm run setup:models # 核對 SHA-256
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/scan-secrets.mjs

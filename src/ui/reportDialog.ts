@@ -87,7 +87,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     </section>
 
     <section class="box"><h3>每位學生</h3>
-      ${studentRows ? html`<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
+      ${studentRows.length ? html`<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
       <p class="note">教師評分 = 看得清楚的項目裡，通過的權重比例，下方是平均判定覆蓋率與規則指紋。指紋相同才能比較。</p>` : html`<p class="note">還沒有資料。</p>`}
     </section>
 
