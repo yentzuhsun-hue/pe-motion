@@ -5,15 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!--
     隱私：只允許連回自己的網站。MediaPipe 內建會把使用統計送到 Google，這裡直接擋掉，確保任何資料都不離開裝置。
-    背景執行緒（Worker）不受這個設定管，另外由 src/objects/netGuard.ts 擋。
+    背景執行緒由 src/security/spawn.ts 用 blob 建立，會繼承這份 CSP；src/objects/netGuard.ts 是第二道。
   -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+  <!--
+    最小權限的 CSP。注意：frame-ancestors、sandbox、report 寫在 meta 裡沒有作用，所以這裡沒有寫；
+    要擋別的網站用 iframe 嵌入，需要能設 HTTP 標頭的主機（見 docs/DEPLOYMENT.md）。
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pe-html pe-url" />
   <meta name="referrer" content="no-referrer" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
-  <script type="module" crossorigin src="./assets/index-De0N4W_Z.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DgyK3kft.css">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <script type="module" crossorigin src="./assets/index-w6DHuqRv.js" integrity="sha384-HPH8ofDy78WkoqZ+z4+PUvmwCtAFU/kdVG7yqnrDtsG7lEEFgfmmkGTCQcw8+bWz"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C51JvmZ7.css" integrity="sha384-KTPZuZnvQOMJYaSSSSId1Ty8kqhbUulz68cvWT3cBaJoawg5p0NUiSSK5j1if0h8">
 </head>
 <body data-mode="student" data-state="off">
   <header class="topbar">
@@ -42,6 +47,7 @@
       <button id="btn-skeleton" class="tool toggle" title="只看骨架：遮住影像" aria-label="只看骨架" aria-pressed="false"><span data-icon="skeleton"></span></button>
       <button id="btn-report" class="tool" title="課後報告" aria-label="課後報告"><span data-icon="report"></span></button>
       <button id="btn-settings" class="tool" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
+      <button id="btn-class" class="tool" title="課堂與資料" aria-label="課堂與資料"><span data-icon="lock"></span></button>
       <button id="btn-help" class="tool" title="說明" aria-label="說明"><span data-icon="help"></span></button>
     </nav>
   </header>
@@ -162,6 +168,7 @@
     </section>
   </main>
 
+  <div id="update" class="update hidden" role="status"><span>有新版本，已經下載核對好。</span><button id="btn-update" class="btn">現在更新</button><button id="btn-update-later" class="btn ghost">先不要</button></div>
   <div id="live-text" class="sr-only" aria-live="polite"></div>
   <input id="video-file" type="file" accept="video/*" class="hidden" aria-label="選一支影片" tabindex="-1" />
   <footer class="foot"><span id="version"></span></footer>
@@ -169,6 +176,7 @@
   <dialog id="picker-dialog" class="picker" aria-label="選動作"></dialog>
   <dialog id="settings-dialog" aria-label="設定"></dialog>
   <dialog id="report-dialog" aria-label="課後報告"></dialog>
+  <dialog id="class-dialog" aria-label="課堂與資料"></dialog>
   <dialog id="help-dialog" class="help" aria-label="說明"></dialog>
   <dialog id="demo-dialog" aria-label="老師示範校正結果"></dialog>
   <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title"></dialog>
