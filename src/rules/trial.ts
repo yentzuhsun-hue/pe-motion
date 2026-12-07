@@ -7,6 +7,7 @@
 // 「沒把握就不要講」：feature 的資料點可信度不夠或數量不足時是 undefined，對應的檢查跳過、不計分。
 
 import { CONFIG } from '../config';
+import { axialTurn } from '../kinematics';
 import { log } from '../log';
 import { effectiveRange, inRange, type EngineEvent, type EngineOptions, type FrameResult, type Range, type RepOutcome, type Sample } from './engine';
 import { countAttempts, judge, type AttemptKind, type Verdict } from './verdict';
@@ -280,12 +281,13 @@ export class TrialEngine {
         if (a === undefined || b === undefined) return undefined;
         return f.abs ? Math.abs(a - b) : a - b;
       }
-      case 'range': {
+      case 'range': case 'turn': {
         if (f.window === 'rep') return undefined;
         const a = this.ref(f.window[0]), b = this.ref(f.window[1]);
         if (a === undefined || b === undefined) return undefined;
         const vs = this.samples(a, b, f.metric, minConf).map((x) => x.values[f.metric]!);
-        return vs.length >= CONFIG.rules.minEvalSamples ? Math.max(...vs) - Math.min(...vs) : undefined;
+        if (vs.length < CONFIG.rules.minEvalSamples) return undefined;
+        return f.fn === 'turn' ? axialTurn(vs) : Math.max(...vs) - Math.min(...vs);
       }
       case 'sameSide': {
         const e = this.action.events?.[f.event];

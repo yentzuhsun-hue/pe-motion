@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absDiff, angle, angularVelocity, avgOf, distanceRatio, heightAbove, inclineFromVertical, lateralOffset, lineOffset, minOf, speedAlong, velocity } from './index';
+import { absDiff, angle, angularVelocity, avgOf, axialTurn, distanceRatio, heightAbove, inclineFromVertical, lateralOffset, lineOffset, minOf, speedAlong, velocity, yawOf } from './index';
 
 const v = (x: number, y: number, z = 0) => ({ x, y, z });
 
@@ -94,4 +94,13 @@ describe('速度', () => {
 
 describe('對稱差', () => {
   it('左右膝角差', () => { expect(absDiff(92, 110)).toBe(18); expect(absDiff(110, 92)).toBe(18); });
+});
+
+describe('方向角實際轉過的範圍（axialTurn）', () => {
+  it('一般轉動：最大減最小', () => { expect(axialTurn([30, 45, 60, 50])).toBeCloseTo(30); });
+  it('在 0／180 交界來回抖動不算轉動（直接取最大減最小會得到 176）', () => { expect(axialTurn([2, 178, 3, 177, 1])).toBeCloseTo(6); });
+  it('跨過交界的連續轉動照算', () => { expect(axialTurn([150, 170, 10, 40])).toBeCloseTo(70); });
+  it('左右點被認反（方向差 180 度）不算轉動', () => { const l = v(0, 0, 0), r = v(1, 0, 0.8); expect(axialTurn([yawOf(l, r)!, yawOf(r, l)!, yawOf(l, r)!])).toBeCloseTo(0); });
+  it('轉超過半圈也量得到（投球時骨盆轉 140 度以上）', () => { expect(axialTurn([0, 40, 80, 120, 160, 20])).toBeCloseTo(200); });
+  it('沒有資料回傳 undefined', () => { expect(axialTurn([])).toBeUndefined(); });
 });

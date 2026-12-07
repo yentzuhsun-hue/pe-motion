@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.1",
+  "ruleVersion": "2.1.0",
   "id": "squat",
   "name": "深蹲",
   "category": "體能",
@@ -22,7 +22,8 @@
     "stance_h": {"fn": "stanceHeight"},
     "hip_x_img": {"fn": "imgX", "point": "mid_hip"},
     "torso_img": {"fn": "torsoLen"},
-    "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]}
+    "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]},
+    "hip_yaw": {"fn": "yaw", "points": ["left_hip", "right_hip"]}
   },
   "phases": [
     {"id": "standing", "label": "站立", "transitions": [{"to": "descending", "metric": "knee", "op": "<", "value": 140}]},
@@ -50,7 +51,8 @@
       {"feature": "trunk_max", "range": [null, 75]},
       {"feature": "travel", "range": [null, 0.6]},
       {"feature": "feet_move", "range": [null, 0.26]},
-      {"feature": "rep_time", "range": [0.5, null]}
+      {"feature": "rep_time", "range": [0.5, null]},
+      {"feature": "hip_turn", "range": [null, 90]}
     ]
   },
   "features": {
@@ -62,7 +64,8 @@
     "torso_mean": {"fn": "mean", "metric": "torso_img", "window": "rep"},
     "travel": {"fn": "ratio", "a": "hip_move", "b": "torso_mean"},
     "feet_move": {"fn": "range", "metric": "feet_gap", "window": "rep"},
-    "rep_time": {"fn": "duration", "window": "rep"}
+    "rep_time": {"fn": "duration", "window": "rep"},
+    "hip_turn": {"fn": "turn", "metric": "hip_yaw", "window": "rep"}
   },
   "display": [["knee", "膝角", "°"], ["trunk", "軀幹前傾", "°"], ["knee_width", "膝距/踝距", "", 0, 1.5]],
   "checks": [
@@ -119,7 +122,7 @@
   "reportFields": [{"feature": "depth", "label": "最低膝角", "unit": "°", "digits": 0}],
   "science": {
     "teaching": ["雙腳與肩同寬，膝蓋朝腳尖方向", "臀部往後往下坐，軀幹保持挺直", "蹲到大腿接近水平再站起（依個人活動度，不勉強）"],
-    "measures": ["膝角（髖—膝—踝，3D 推估）：下蹲深度", "軀幹與垂直線的夾角", "兩膝水平距離 ÷ 兩踝水平距離：膝蓋對齊的外觀", "左右膝角差", "是不是深蹲：髖部高度 ÷ 腿長變小、兩膝都彎、腳沒有移動"],
+    "measures": ["膝角（髖—膝—踝，3D 推估）：下蹲深度", "軀幹與垂直線的夾角", "兩膝水平距離 ÷ 兩踝水平距離：膝蓋對齊的外觀", "左右膝角差", "是不是深蹲：髖部高度 ÷ 腿長變小、兩膝都彎、腳沒有移動、骨盆沒有轉身（一下之內骨盆轉超過 90 度，例如投球、轉身，就不算）"],
     "thresholds": [
       {"check": "depth", "basis": "teaching", "note": "「大腿接近水平」大約是膝角 90–100 度，用 100 度。文獻把深度列為深蹲評估項目，但沒有給適用國中小學生的單一角度。"},
       {"check": "trunk_lean", "basis": "teaching", "note": "評估工具看的是軀幹和小腿是否大致平行，不是固定角度；50 度是方便教學的初值。身材比例會影響，不適合拿來比較學生。"},
@@ -142,12 +145,12 @@
       "關節角度由單一鏡頭推估，研究中平均誤差約 7 度、彎曲角度容易低估；同一段影片換另一個姿態模型，膝角就差 3–17 度；角度在門檻附近 ±10 度內的結果請以老師觀察為準。半蹲示範影片裡，大腿看起來離水平還有一段，系統量到的膝角是 86–95 度而判為達到深度，所以「深度已達成」可能偏寬。",
       "膝距比不代表膝關節受力或受傷風險：平面影像和 3D 測量的一致性差，研究中只能解釋一到兩成多的力矩變異。",
       "側面拍只看得清楚一條腿，膝蓋對齊和左右差都看不到，結果會是「無法判定」。要斜 45 度。",
-      "跨步、甩壺鈴等雙膝微彎的動作偶爾會被當成淺蹲（核對影片 23 次有效裡有 1 次）。"
+      "跨步、甩壺鈴、彎腰拿起壺鈴這類膝蓋微彎、上半身前傾很多的動作，偶爾會被當成淺蹲：核對影片照原本幀率是 23 次有效裡多 1 次；換抽幀方式重跑時，影片開頭彎腰拿壺鈴也有時會多算 1 次。"
     ],
     "novice": "可以。活動度不足的學生先看膝蓋方向和軀幹，深度門檻可在「教學目標」調高。有膝、髖、腰不適的學生不要照系統提示勉強蹲低。",
     "validation": {
       "level": "videos",
-      "note": "6 支公開的成人影片（各取前 45 秒），人工數 22 次，系統有效辨識 23 次：22 次都有數到，另外多算 1 次（甩壺鈴）。這些影片也用來調辨識條件，不是獨立的測試。沒有國中小學生影片；動作品質的判定沒有和專家或動作捕捉比對。"
+      "note": "6 支公開的成人影片（各取前 45 秒），人工數 22 次，系統有效辨識 23 次：22 次都有數到，另外多算 1 次（甩壺鈴）。這些影片也用來調辨識條件，不是獨立的測試。非目標動作：一支棒球投球影片的 5 份關鍵點、各換 6 種抽幀方式，都不會被算成深蹲；這些深蹲影片的每一下骨盆最多轉 54 度，原本被誤算的投球動作轉了 135 度以上。沒有國中小學生影片；動作品質的判定沒有和專家或動作捕捉比對。"
     }
   }
 }

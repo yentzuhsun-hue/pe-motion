@@ -12,6 +12,7 @@
 //   rejected = 明確不是這個動作（走路、彎腰撿東西）：不算嘗試、不給回饋，只記在 console
 
 import { CONFIG, type ToleranceLevel } from '../config';
+import { axialTurn } from '../kinematics';
 import { SEVERITY_RANK, type ActionDef, type CheckDef, type RepRule, type Severity } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
 import { countAttempts, judge, type AttemptCounts, type AttemptKind, type UnconfirmedReason, type Verdict } from './verdict';
@@ -233,16 +234,19 @@ export class RuleEngine {
       }
       case 'ratio': { const x = sub(f.a), y = sub(f.b); return x === undefined || !y ? undefined : x / y; }
       case 'diff': { const x = sub(f.a), y = sub(f.b); return x === undefined || y === undefined ? undefined : f.abs ? Math.abs(x - y) : x - y; }
-      case 'min': case 'max': case 'mean': case 'range': {
+      case 'min': case 'max': case 'mean': case 'range': case 'turn': {
         const all = this.win!.samples, C = CONFIG.rules;
         let n = 0, min = Infinity, max = -Infinity, sum = 0, t0 = 0, t1 = 0;
+        const seq: number[] = [];
         for (const q of all) {
           const v = q.values[f.metric];
           if (v === undefined || (q.conf[f.metric] ?? 1) < minConf) continue;
           if (!n) t0 = q.t;
           t1 = q.t; n++; sum += v; min = Math.min(min, v); max = Math.max(max, v);
+          if (f.fn === 'turn') seq.push(v);
         }
         if (n < C.minEvalSamples || t1 - t0 < C.minEvalMs || n < C.minEvalCoverage * all.length) return undefined;
+        if (f.fn === 'turn') return axialTurn(seq);
         return f.fn === 'min' ? min : f.fn === 'max' ? max : f.fn === 'range' ? max - min : sum / n;
       }
       default: return undefined;

@@ -148,6 +148,22 @@ export function yawOf(a: Vec3, b: Vec3): number | undefined {
   return d;
 }
 
+/**
+ * 一串 0–180 度的方向角（yawOf）實際轉過的範圍（度）。
+ * 相鄰兩個值取 ±90 度內最短的轉法再接起來，所以在 0／180 交界來回跳、或左右點被模型認反（差 180 度）都不算轉動；
+ * 直接用「最大 − 最小」的話，正面拍時線段在 0／180 附近抖動會被算成轉了將近 180 度。
+ * 相鄰兩個值之間真的轉超過 90 度（幀率太低）會被低估。
+ */
+export function axialTurn(values: number[]): number | undefined {
+  if (!values.length) return undefined;
+  let u = values[0], min = u, max = u;
+  for (let i = 1; i < values.length; i++) {
+    u += ((((values[i] - values[i - 1]) % 180) + 270) % 180) - 90;
+    min = Math.min(min, u); max = Math.max(max, u);
+  }
+  return max - min;
+}
+
 /** 線段方向在 dtMs 內轉了多少度，換成每秒（不分方向） */
 export function segmentAngularSpeed(a0: Vec3, b0: Vec3, a1: Vec3, b1: Vec3, dtMs: number): number | undefined {
   if (dtMs <= 0) return undefined;

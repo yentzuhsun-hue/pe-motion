@@ -54,6 +54,10 @@ describe('動作定義檔', () => {
     const bad = { ...SQUAT, repRule: { type: 'cycle', metric: 'knee', startBelow: 150, enterBelow: 160, exitAbove: 155 } };
     expect(validateAction(bad).join()).toMatch(/遲滯/);
   });
+  it('turn 只能用在方向角（yaw）metric', () => {
+    const bad = { ...SQUAT, features: { ...SQUAT.features, hip_turn: { fn: 'turn', metric: 'knee', window: 'rep' } } };
+    expect(validateAction(bad).join()).toMatch(/turn 只能用在 yaw/);
+  });
   it('參照不存在的 metric 會被擋下', () => {
     const bad = { ...SQUAT, checks: [{ ...SQUAT.checks[0], metric: 'nope' }] };
     expect(validateAction(bad).length).toBeGreaterThan(0);

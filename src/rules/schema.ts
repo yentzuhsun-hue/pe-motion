@@ -108,6 +108,8 @@ export type FeatureDef =
   | { fn: 'diff'; a: string; b: string; abs?: boolean }
   /** 視窗內最大值 − 最小值（例：肩線轉動幅度） */
   | { fn: 'range'; metric: string; window: 'rep' | [EventRef, EventRef] }
+  /** 視窗內方向角（yaw，0–180 度）實際轉過的範圍：跨過 0／180 交界、左右點認反都不會被誤算成大轉動（例：骨盆有沒有轉身） */
+  | { fn: 'turn'; metric: string; window: 'rep' | [EventRef, EventRef] }
   /** 起跳腳（最後離地的那隻腳）和慣用手同一側 = 1，不同側 = 0（例：上籃同手同腳） */
   | { fn: 'sameSide'; event: string }
   /** 這次的 feature 減去「之前被分類為 class 的那幾次」的平均（例：切球的準備動作和自己的殺球比） */
@@ -485,7 +487,7 @@ export function validateAction(raw: unknown): string[] {
   }
 
   const features = a.features ?? {};
-  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'sameSide', 'vsClass', 'coalesce'];
+  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'turn', 'sameSide', 'vsClass', 'coalesce'];
   for (const [name, f] of Object.entries(features)) {
     if (!FNS.includes(f.fn)) { errs.push(`feature ${name} 的 fn 錯誤`); continue; }
     const where = `feature ${name}`;
@@ -496,7 +498,8 @@ export function validateAction(raw: unknown): string[] {
       else if (Array.isArray(f.window) && f.window.length === 2 && trial) f.window.forEach((w) => refOk(w, where));
       else errs.push(`${where} 的 window 錯誤（rep 動作只能寫 "rep"）`);
     }
-    if (!trial && !['min', 'max', 'mean', 'range', 'duration', 'ratio', 'diff', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
+    if (!trial && !['min', 'max', 'mean', 'range', 'turn', 'duration', 'ratio', 'diff', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
+    if (f.fn === 'turn' && has(f.metric) && a.metrics?.[f.metric]?.fn !== 'yaw') errs.push(`${where}：turn 只能用在 yaw（方向角）metric`);
     if (f.fn === 'valueAt') refOk(f.at, where);
     if (f.fn === 'timeBetween') { refOk(f.from, where); refOk(f.to, where); }
     if ((f.fn === 'count' || f.fn === 'interval' || f.fn === 'deltaAt') && !Object.hasOwn(a.events ?? {}, f.event)) errs.push(`${where} 用了不存在的事件 ${f.event}`);

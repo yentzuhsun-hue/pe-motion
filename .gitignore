@@ -20,6 +20,7 @@ dev/poses/*
 !dev/poses/squat_frontal_raise.webm.json.gz
 !dev/poses/pushups_interval.webm.json.gz
 !dev/poses/bsb_ryu_480p.webm.json.gz
+!dev/poses/bsb_ryu_480p.webm.rerun-*.json.gz
 !dev/poses/burpee.webm.json.gz
 !dev/poses/relay_evd_001.webm.json.gz
 !dev/poses/bb_dribbling.webm.json.gz

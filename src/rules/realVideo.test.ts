@@ -61,6 +61,15 @@ describe('非目標動作：不會被算成「已達成」', () => {
     expect(run(file, id).last!.counts.achieved).toBe(0);
   });
 
+  // 同一支投球影片：存的那份，加上評估 MediaPipe 1.3.0 時重播的 4 份（1.2.3、1.3.0 各兩輪，每次抓到的幀不同）。
+  // 每份再用 6 種抽幀方式重跑（每 1／2／3 幀取一幀、從不同幀開始）。修正前 30 組裡有 16 組被算成 1–2 次深蹲。
+  const PITCH_RUNS = ['bsb_ryu_480p.webm', ...['123a', '123b', '130', '130c'].map((r) => `bsb_ryu_480p.webm.rerun-${r}`)];
+  const SAMPLING = [[1, 0], [2, 0], [2, 1], [3, 0], [3, 1], [3, 2]] as const;
+  real('bsb_ryu_480p.webm')('投球：5 份關鍵點 × 6 種抽幀，深蹲都不算任何嘗試（投球時骨盆轉超過 90 度）', () => {
+    for (const f of PITCH_RUNS) if (hasDump(f)) for (const [every, offset] of SAMPLING) {
+      expect(run(f, 'squat', { every, offset }).last!.counts.attempts, `${f} 每 ${every} 幀取第 ${offset} 幀`).toBe(0);
+    }
+  });
   real('relay_evd_001.webm')('接力跑、走動的人：深蹲不算任何嘗試', () => expect(run('relay_evd_001.webm', 'squat').last!.counts.attempts).toBe(0));
   real('burpee.webm')('波比跳：深蹲不算任何嘗試，也不給任何糾正', () => {
     const r = run('burpee.webm', 'squat');

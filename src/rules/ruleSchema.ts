@@ -32,7 +32,7 @@ const metric = variant<unknown>('fn', {
 
 const agg = (k: string) => obj({ fn: fn(k), metric: ident, window: win });
 const feature = variant<unknown>('fn', {
-  min: agg('min'), max: agg('max'), mean: agg('mean'), range: agg('range'),
+  min: agg('min'), max: agg('max'), mean: agg('mean'), range: agg('range'), turn: agg('turn'),
   duration: obj({ fn: fn('duration'), window: win }), valueAt: obj({ fn: fn('valueAt'), metric: ident, at: when }),
   rise: obj({ fn: fn('rise'), metric: ident, window: win }), timeBetween: obj({ fn: fn('timeBetween'), from: when, to: when }),
   count: obj({ fn: fn('count'), event: ident, window: win }), interval: obj({ fn: fn('interval'), event: ident, index: num(-20, -1, true), before: when }),

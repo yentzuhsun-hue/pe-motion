@@ -26,6 +26,8 @@ export interface ReplayOptions extends Partial<EngineOptions> {
   from?: number; to?: number;
   /** 每幾幀取一幀（模擬低幀率裝置） */
   every?: number;
+  /** 搭配 every：從第幾幀開始取（0 到 every−1），模擬同樣幀率下抓到的是不同的幀 */
+  offset?: number;
   /** 某段時間內看不到的點（模擬遮擋） */
   hide?: { from: number; to: number; points: LandmarkName[] };
   /** 鏡頭平移：畫面座標每秒往右移多少個畫面寬（模擬手持、跟拍） */
@@ -56,7 +58,7 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
   for (const f of d.frames) {
     const sec = f[0] / 1000;
     if (sec < (o.from ?? 0) || sec > (o.to ?? Infinity)) continue;
-    if (i++ % (o.every ?? 1)) continue;
+    if (i++ % (o.every ?? 1) !== (o.offset ?? 0)) continue;
     const t = 1000 + f[0];
     out.frames++;
     out.seconds = sec;
