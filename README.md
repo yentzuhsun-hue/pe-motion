@@ -176,4 +176,5 @@ node scripts/rules-doc.mjs                      # 改過動作 JSON 後重新產
 - 角度是單一鏡頭推估的，門檻附近 ±10 度請以老師觀察為準。站的方向和建議的不同時，多半會變成「無法判定」。
 - **正式網站在 GitHub Pages，不能設定 HTTP 標頭**，也和同一個帳號的其他專案共用瀏覽器儲存空間。影響與改善方案：[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 - 較慢的裝置上，投球、發球、揮拍這類很快的動作會漏掉。教師模式會警告。
+- 在開發用的 Intel MacBook Air（Chrome）上，打開影片或相機後的第一次分析偶爾會讓顯示卡當掉，畫面會出現「瀏覽器暫停了顯示卡」，最多約 2 分鐘後自動接著做，紀錄不會不見。v0.2 就有，原因在顯示卡驅動，網頁端試過的方法都避不掉（[AUDIT.md](AUDIT.md) 第 7 節）。其他裝置還沒測。
 - 第一階段逐項的量測紀錄在 [docs/VALIDATION-v0.1.md](docs/VALIDATION-v0.1.md)。

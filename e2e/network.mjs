@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
-const [base, out] = process.argv.slice(2), site = new URL(base).host;
+const [base, out] = process.argv.slice(2), site = new URL(base).host, only = process.env.ONLY; // ONLY=報告：只跑名稱含這個字的流程，不寫檔
+const CANARY = 'ZQXCANARY701'; // 不會自然出現的記號：當成班級與代號輸入，再到瀏覽器送出的位元組裡找
 const CAM = resolve('node_modules/.perf/cam.mjpeg'), VIDEO = 'dev/videos/kb_goblet_squat.webm';
 const open = async (p) => { await p.goto(base); await p.waitForTimeout(1500); };
 const st = (p, s, t = 60000) => p.waitForFunction((x) => document.body.dataset.state === x, s, { timeout: t });
@@ -15,7 +16,7 @@ const camera = async (p) => { await p.click('#btn-primary'); await st(p, 'align'
 const reps = (p, n) => p.waitForFunction((k) => Number(document.getElementById('reps').textContent) >= k, n, { timeout: 90000 });
 const report = async (p) => { await p.click('#btn-report'); for (const k of ['匿名報告', '全班摘要', '完整報告']) for (const f of ['CSV', 'PNG']) { await p.click('#r-export'); await p.getByRole('button', { name: k }).click(); if (k === '完整報告') await p.getByRole('button', { name: '我知道，匯出' }).click(); const d = p.waitForEvent('download'); await p.getByRole('button', { name: f }).click(); await d; } };
 const FLOWS = [
-  ['打開網頁、看說明與設定', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class', '#btn-action']) { await p.click(b); await p.waitForTimeout(800); await p.keyboard.press('Escape'); } }],
+  ['打開網頁、看說明與設定', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class', '#btn-action']) { await p.click(b); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); } }],
   ['相機：對位、做 2 下、語音回饋、延遲、重看、教師與比較模式、停止', async (p) => {
     await open(p); await camera(p); await p.click('#btn-primary'); await reps(p, 2); await p.click('#btn-delay'); await p.waitForTimeout(2500); await p.click('#btn-delay'); await p.click('#btn-replay'); await p.waitForTimeout(4000);
     await p.click('#mode [data-mode=teacher]'); await p.waitForTimeout(800); await p.click('#mode [data-mode=compare]'); await p.waitForTimeout(800); await p.click('#btn-end').catch(() => {}); await p.click('#btn-camera'); await st(p, 'off');
@@ -28,19 +29,25 @@ const FLOWS = [
   }],
   ['課後報告：三種內容、兩種格式', async (p) => { await open(p); await p.setInputFiles('#video-file', VIDEO); await st(p, 'align'); await p.waitForTimeout(4000); await p.click('#btn-primary'); await reps(p, 1); await p.click('#btn-end'); await report(p); }],
   ['下載離線版', async (p) => { await open(p); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.click('#btn-help'); const b = p.locator('#off-dl'); if (await b.isVisible({ timeout: 8000 }).catch(() => false)) { await b.click(); await p.waitForFunction(() => /可以離線使用。/.test(document.getElementById('h-offline').textContent), null, { timeout: 200000 }); } else await p.waitForTimeout(3000); }],
+  ['輸入班級、座號與代號，做 1 下，開報告（記號測試）', async (p) => {
+    await open(p); await p.fill('#student', CANARY); await p.keyboard.press('Tab');
+    await p.selectOption('#klass', '__add'); await p.fill('#s-classes', `${CANARY} 30`); await p.click('#s-save'); await p.waitForTimeout(800);
+    await camera(p); await p.click('#btn-primary'); await reps(p, 1); await p.click('#btn-end').catch(() => {}); await p.click('#btn-report'); await p.waitForTimeout(1500); await p.keyboard.press('Escape');
+  }, true],
   ['對照組：一個故意連到 example.com 的空白頁', async (p) => { await p.goto('about:blank'); await p.evaluate(() => fetch('https://example.com/?control', { mode: 'no-cors' }).catch(() => {})); await p.waitForTimeout(2500); }],
 ];
 
 const rows = [];
-for (const [name, run] of FLOWS) {
+/** 跑一個流程、讀它的網路紀錄 */
+async function once(name, run, deep) {
   const dir = mkdtempSync(join(tmpdir(), 'pe-net-')), log = join(dir, 'net.json'); let err = '', csp = 0, voice = '';
-  const b = await chromium.launch({ channel: 'chrome', args: [`--log-net-log=${log}`, '--net-log-capture-mode=IncludeSensitive', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${CAM}`, '--autoplay-policy=no-user-gesture-required', '--disable-component-update'] });
+  const b = await chromium.launch({ channel: 'chrome', args: [`--log-net-log=${log}`, `--net-log-capture-mode=${deep ? 'Everything' : 'IncludeSensitive'}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${CAM}`, '--autoplay-policy=no-user-gesture-required', '--disable-component-update'] });
   const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true }), p = await ctx.newPage();
   const seen = []; p.on('console', (m) => { if (/Content Security Policy/.test(m.text())) { csp++; const u = /https?:\/\/[^\s'"]+/.exec(m.text()); if (u) seen.push(u[0]); } });
   try { await run(p); voice = await p.evaluate(() => { const v = speechSynthesis.getVoices().filter((x) => x.lang.startsWith('zh')); return `本機 ${v.filter((x) => x.localService).length}、雲端 ${v.filter((x) => !x.localService).length}`; }).catch(() => ''); } catch (e) { err = String(e).split('\n')[0].slice(0, 160); }
   await p.waitForTimeout(6000); // MediaPipe 的使用統計會晚幾秒才送
   await b.close();
-  const raw = readFileSync(log, 'utf8'); let j; try { j = JSON.parse(raw); } catch { j = JSON.parse(raw.replace(/,\s*$/, '') + ']}'); }
+  const raw = readFileSync(log, 'utf8'); rmSync(dir, { recursive: true, force: true }); let j; try { j = JSON.parse(raw); } catch { j = JSON.parse(raw.replace(/,\s*$/, '') + ']}'); }
   const T = j.constants.logEventTypes, page = new Map(), other = new Set(), dns = new Set(), conn = new Set(), src = new Map();
   for (const e of j.events) {
     const q = e.params ?? {};
@@ -48,11 +55,21 @@ for (const [name, run] of FLOWS) {
     if ((e.type === T.HOST_RESOLVER_MANAGER_REQUEST || e.type === T.HOST_RESOLVER_MANAGER_JOB) && q.host) dns.add(String(q.host).replace(/^https?:\/\//, '').replace(/:\d+$/, ''));
     if (e.type === T.TCP_CONNECT_ATTEMPT && q.address) conn.add(q.address); if (e.type === T.QUIC_SESSION && q.host) conn.add(`QUIC ${q.host}`);
   }
+  // 記號：網址、標頭、送出的每一個位元組（TLS 加密前）裡都找。只在 deep 流程有位元組
+  let canary = '';
+  if (deep) { let sent = 0, hit = 0; for (const e of j.events) { const q = e.params ?? {}; if ((e.type === T.SSL_SOCKET_BYTES_SENT || e.type === T.SOCKET_BYTES_SENT || e.type === T.UDP_BYTES_SENT) && q.bytes) { const buf = Buffer.from(q.bytes, 'base64'); sent += buf.length; if (buf.includes(CANARY) || buf.includes(Buffer.from(CANARY, 'utf16le'))) hit++; } } canary = `送出 ${sent} 位元組，記號出現 ${hit + (raw.includes(CANARY) ? 1 : 0)} 次`; }
   const outside = [...page.keys()].filter((h) => h !== site), up = [...page.values()].flat().filter((x) => !/^(GET|HEAD) /.test(x));
-  rows.push({ name, err, outside, requests: [...page.values()].flat().length, paths: [...new Set(page.get(site) ?? [])].length, up, other: [...other], dns: [...dns].filter((h) => h !== new URL(base).hostname), csp, blocked: [...new Set(seen.map((u) => new URL(u).host))], voice });
-  console.log(JSON.stringify(rows.at(-1))); rmSync(dir, { recursive: true, force: true });
+  return ({ name, err, outside, requests: [...page.values()].flat().length, paths: [...new Set(page.get(site) ?? [])].length, up, other: [...other], dns: [...dns].filter((h) => h !== new URL(base).hostname), csp, blocked: [...new Set(seen.map((u) => new URL(u).host))], voice, canary });
 }
-if (out) {
+// 這台 Intel Mac 的顯示卡偶爾在第一次推論時當掉（AUDIT.md 第 7 節），流程就走不完：重試一次，兩次的連線都算進去，文件上註明
+const union = (a, b) => [...new Set([...a, ...b])];
+for (const [name, run, deep] of FLOWS) {
+  if (only && !name.includes(only)) continue;
+  let r = await once(name, run, deep);
+  if (r.err) { const first = r; r = await once(name, run, deep); r.retried = first.err; for (const k of ['outside', 'up', 'other', 'dns', 'blocked']) r[k] = union(first[k], r[k]); }
+  rows.push(r); console.log(JSON.stringify(r));
+}
+if (out && !only) {
   const vb = await chromium.launch({ channel: 'chrome' }), ver = vb.version(); await vb.close();
   writeFileSync(out, `# 實際網路連線紀錄
 
@@ -62,13 +79,15 @@ if (out) {
 
 | 流程 | 網頁發出的請求 | 連到自己網站以外 | 有送出內容（非 GET） | 被 CSP 擋下的目的地 |
 | --- | --- | --- | --- | --- |
-${rows.map((r) => `| ${r.name}${r.err ? `（⚠ 沒走完：${r.err}）` : ''} | ${r.requests} | ${r.outside.length ? `**${r.outside.join('、')}**` : '沒有'} | ${r.up.length ? r.up.join('、') : '沒有'} | ${r.blocked.join('、') || '—'} |`).join('\n')}
+${rows.map((r) => `| ${r.name}${r.err ? `（⚠ 沒走完：${r.err}）` : r.retried ? `（第 1 次沒走完：${r.retried}；重試後走完，兩次的連線都列入）` : ''} | ${r.requests} | ${r.outside.length ? `**${r.outside.join('、')}**` : '沒有'} | ${r.up.length ? r.up.join('、') : '沒有'} | ${r.blocked.join('、') || '—'} |`).join('\n')}
 
 **請求的用途與資料類型**：到 \`${site}\` 的都是 GET，拿程式（HTML、JS、CSS、圖示）、姿態與球體模型、WASM。請求裡沒有班級、座號、暱稱、影像、座標（\`e2e/security.spec.ts\` 另外檢查網址與內容）。和任何網站一樣，主機（GitHub）看得到 IP、瀏覽器版本和時間。
 
 **對照組**：最後一列故意從空白頁連到 \`example.com\`，紀錄裡抓得到，表示這個方法看得見對外連線。
 
-**瀏覽器自己的連線**（不是這個網頁發起的，一般瀏覽器開著就會有）：${[...new Set(rows.flatMap((r) => [...r.other]))].join('、') || '沒有'}。DNS 查過的其他名稱：${[...new Set(rows.flatMap((r) => r.dns))].join('、') || '沒有'}。
+**記號測試**：把一個不會自然出現的字串（\`${CANARY}\`）當成班級名稱和學生代號輸入，做 1 下、打開報告。這個流程錄下 Chrome 送出的**每一個位元組**（TLS 加密之前），再找這個字串：${rows.filter((r) => r.canary).map((r) => r.canary).join('；') || '沒有跑'}。
+
+**瀏覽器自己的連線**（不是這個網頁發起的）：${[...new Set(rows.flatMap((r) => [...r.other]))].join('、') || '沒有'}。其中 \`content-autofill.googleapis.com\` 是 Chrome 的自動填入：網頁上有輸入欄位時，Chrome 會送出「瀏覽器版本」和「這組欄位結構」的雜湊數字，向 Google 查這些欄位可能是什麼；**不包含輸入的內容**（記號測試沒有找到）。空白頁的對照組沒有這個連線。學校可以用 Chrome 的政策關掉自動填入。\`update.googleapis.com\` 是 Chrome 自己的更新檢查，\`www.gstatic.com\` 是 Chrome 取得加密金鑰。DNS 查過的其他名稱：${[...new Set(rows.flatMap((r) => r.dns))].join('、') || '沒有'}。
 
 **語音**：這台電腦的中文語音：${rows.find((r) => r.voice)?.voice ?? '—'}。系統只用標示為本機（\`localService\`）的語音。這個標示由瀏覽器提供，Android 與 iOS 上是否真的完全離線合成，沒有驗證。
 

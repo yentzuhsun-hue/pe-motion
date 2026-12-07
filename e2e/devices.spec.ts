@@ -14,7 +14,12 @@ for (const [name, engine] of LIST) test(`模擬 ${name}`, async ({ browser, base
   await page.tap('#btn-primary'); await waitState(page, 'align'); await page.waitForFunction(() => /開始/.test(document.getElementById('btn-primary')!.textContent!), null, { timeout: 60_000 });
   for (const b of ['#btn-settings', '#btn-class', '#btn-report', '#btn-help']) { await page.tap(b); const d = page.locator('dialog[open]'); await d.waitFor({ timeout: 15_000 }); expect(await d.evaluate((e) => e.scrollWidth - e.clientWidth), b).toBeLessThanOrEqual(1); await page.keyboard.press('Escape'); }
   await page.waitForTimeout(400); await page.screenshot({ path: `docs/audit/security/device-${name.replace(/ /g, '-')}.jpg`, type: 'jpeg', quality: 70, scale: 'css' });
-  await page.tap('#btn-primary'); await waitState(page, 'running'); await page.tap('#btn-camera'); if (await page.locator('#ask-dialog[open]').isVisible()) await page.locator('#ask-dialog button').first().tap(); await waitState(page, 'off');
+  // 假鏡頭的影片循環播放，人在框裡站好的時間很短：按鈕變成「開始」時按下去，那一瞬間剛好又離開就再按一次（真人也是這樣）
+  await expect(async () => {
+    if (await page.evaluate(() => document.body.dataset.state) === 'align') { await page.waitForFunction(() => { const b = document.getElementById('btn-primary') as HTMLButtonElement; return !b.disabled && /開始/.test(b.textContent!); }, null, { timeout: 30_000 }); await page.tap('#btn-primary', { timeout: 1000 }); }
+    await waitState(page, 'running', 1500);
+  }).toPass({ timeout: 90_000 });
+  await page.tap('#btn-camera'); if (await page.locator('#ask-dialog[open]').isVisible()) await page.locator('#ask-dialog button').first().tap(); await waitState(page, 'off');
   expect(await page.evaluate(() => (window as any).__stream.getVideoTracks()[0].readyState)).toBe('ended'); expect(errs).toEqual([]); await ctx.close();
 });
 

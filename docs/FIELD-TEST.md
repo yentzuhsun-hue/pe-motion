@@ -44,6 +44,7 @@
 | 下載離線版 → 開飛航模式 → 重新打開能用 | ☐ | |
 | 代號輸入 `=1+1`，做一次，匯出完整報告 CSV，用 **Excel、Numbers、LibreOffice** 各開一次：看到的是 `'=1+1` 文字，不是 2；分數、角度可以加總 | ☐ | |
 | 連續用 40 分鐘：沒有當掉，記下最後的 FPS 與燙不燙 | ☐ | |
+| 重新整理後開影片或相機，**連續 10 次**：記下幾次出現「瀏覽器暫停了顯示卡」。開發用的 Intel MacBook Air（Chrome）約 2–6 成會出現，要知道學校的裝置是不是也這樣 | ☐ | 10 次裡 ＿ 次 |
 
 優先順序：iPad（Safari，直橫各一）、Android 手機或平板（Chrome）、iPhone（Safari）、Windows（Chrome、Edge）、macOS Safari。
 
