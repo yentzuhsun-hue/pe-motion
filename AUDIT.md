@@ -122,6 +122,7 @@ CSP 與 Trusted Types 是第二、第三道，不是唯一的。
 | GitHub secret scanning | 開啟，推送保護開啟，0 個警示 |
 | GitHub Dependabot alerts | **這次開啟**，0 個警示 |
 | GitHub CodeQL（延伸查詢） | **這次開啟**。v0.2.0 有 10 項，目前的程式剩 **6 項，還開著**，判斷見下表 |
+| GitHub Actions 持續整合（[security.yml](.github/workflows/security.yml)） | **這次啟用**。第一次執行（`fcb0870`，2026-12-07，GitHub 的 Ubuntu 主機，Node 24.22.3）每一步都通過：0 個漏洞；45 個套件的簽章、24 個套件的來源證明驗證通過；4 個檔案的 SHA-256 相符；612 項單元測試全過、沒有跳過；建置成功；秘密掃描沒有發現。[執行紀錄](https://github.com/yentzuhsun-hue/pe-motion/actions/runs/47738065523) |
 
 「0 個已知漏洞」的意思是**公開資料庫裡沒有登錄**，不是沒有漏洞。
 
@@ -194,10 +195,13 @@ CodeQL 剩下的 6 項。以下是**我看過程式後的判斷**，沒有在 Gi
 - 真的 Excel、Numbers、LibreOffice。
 - 真的報讀軟體（VoiceOver、TalkBack）。自動檢查只能抓到一部分問題。
 - 第三方滲透測試。
-- 持續整合的設定檔還沒啟用：推送 workflow 檔需要權杖有 `workflow` 範圍，目前沒有。檔案準備好了：[docs/security/ci-security.yml](docs/security/ci-security.yml)。CodeQL 與 Dependabot 不需要它，已經在跑。
+- 持續整合不跑瀏覽器端對端測試（相機、離線、惡意內容、網路流量）：這些要用到不放進版本庫的測試影片和顯示卡，只在這台 Mac 上跑過。
 
 ## 9. 下一步
 
 1. 用上課會用的平板照 [FIELD-TEST](docs/FIELD-TEST.md) 的 A 表走一次。
 2. 決定要不要搬到能設標頭、有獨立網域的主機（建議 Cloudflare Pages）。
 3. 收集學生的實測數字（B 表），先做深蹲和你最常教的一個球類動作。
+4. Dependabot 在 12-07 開了兩個更新（都在持續整合啟用之前開的，還沒跑過 security 檢查）：
+   - [#1](https://github.com/yentzuhsun-hue/pe-motion/pull/1) vite 8.4.0 → 8.4.1：開發工具的小版本，不會進到網站以外的地方。
+   - [#2](https://github.com/yentzuhsun-hue/pe-motion/pull/2) @mediapipe/tasks-vision 1.2.3 → 1.3.0：**不能直接合併**。它只改了 package.json，本機託管的 WASM 和 `assets.lock.json` 還是 1.2.3，兩邊版本會對不上；換版本也可能讓同一個動作的判定不同，要一起更新 WASM 與 SHA-256，再重跑真人影片回歸測試和 FIELD-TEST。
