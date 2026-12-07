@@ -19,7 +19,7 @@
 
 ## 只在開發、測試、建置時使用（不會交付）
 
-共 90 個套件：MIT 48 個、Apache-2.0 26 個、MPL-2.0 14 個、ISC 1 個、BSD-3-Clause 1 個。直接使用的：@axe-core/playwright 4.14.1、@playwright/test 1.65.2、@types/node 26.6.11、typescript 7.0.2、vite 8.4.0、vitest 5.1.2。
+共 90 個套件：MIT 48 個、Apache-2.0 26 個、MPL-2.0 14 個、ISC 1 個、BSD-3-Clause 1 個。直接使用的：@axe-core/playwright 4.14.1、@playwright/test 1.65.2、@types/node 26.6.11、typescript 7.0.2、vite 8.4.1、vitest 5.1.2。
 
 ## 測試資料
 

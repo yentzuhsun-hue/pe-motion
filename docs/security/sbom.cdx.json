@@ -2933,12 +2933,12 @@
    ]
   },
   {
-   "bom-ref": "vite@8.4.0",
+   "bom-ref": "vite@8.4.1",
    "type": "library",
    "name": "vite",
-   "version": "8.4.0",
+   "version": "8.4.1",
    "scope": "excluded",
-   "purl": "pkg:npm/vite@8.4.0",
+   "purl": "pkg:npm/vite@8.4.1",
    "properties": [
     {
      "name": "cdx:npm:package:development",
@@ -2948,13 +2948,13 @@
    "externalReferences": [
     {
      "type": "distribution",
-     "url": "https://registry.npmjs.org/vite/-/vite-8.4.0.tgz"
+     "url": "https://registry.npmjs.org/vite/-/vite-8.4.1.tgz"
     }
    ],
    "hashes": [
     {
      "alg": "SHA-512",
-     "content": "5f69d4260fbd72eb65cf7873ab23baa7e593c24f47db9ec38f00047fd11061416b41b0c8b667ad69d8bd81899bfa5ed50f2e2bdd55cb52798b4f0b8f9b37a30f"
+     "content": "d9b97c9f7f8690a04a41047c0990beb7edcdbe358204d87d4b40db7eeee1afbf898de83bd6371993bb8a17a9a8f066578c8c2cf8d97a8e1bc07c750edf6d15b9"
     }
    ],
    "licenses": [
@@ -3213,7 +3213,7 @@
     "@playwright/test@1.65.2",
     "@types/node@26.6.11",
     "typescript@7.0.2",
-    "vite@8.4.0",
+    "vite@8.4.1",
     "vitest@5.1.2"
    ]
   },
@@ -3427,7 +3427,7 @@
   {
    "ref": "@vitest/mocker@5.1.2",
    "dependsOn": [
-    "vite@8.4.0",
+    "vite@8.4.1",
     "@jridgewell/trace-mapping@0.3.31",
     "@vitest/spy@5.1.2",
     "estree-walker@3.0.3",
@@ -3659,7 +3659,7 @@
    "dependsOn": []
   },
   {
-   "ref": "vite@8.4.0",
+   "ref": "vite@8.4.1",
    "dependsOn": [
     "@types/node@26.6.11",
     "lightningcss@1.33.0",
@@ -3674,7 +3674,7 @@
   {
    "ref": "vitest@5.1.2",
    "dependsOn": [
-    "vite@8.4.0",
+    "vite@8.4.1",
     "@types/node@26.6.11",
     "@types/chai@5.2.3",
     "@vitest/mocker@5.1.2",
