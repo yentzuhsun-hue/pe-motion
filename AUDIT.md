@@ -204,4 +204,5 @@ CodeQL 剩下的 6 項。以下是**我看過程式後的判斷**，沒有在 Gi
 3. 收集學生的實測數字（B 表），先做深蹲和你最常教的一個球類動作。
 4. Dependabot 在 12-07 開了兩個更新：
    - [#1](https://github.com/yentzuhsun-hue/pe-motion/pull/1) vite 8.4.0 → 8.4.1：**已合併**（`0c68fb4`）。合併前 security 檢查通過；本機用兩個版本各建置一次逐檔比對，只差內嵌的建置時間、提交編號和因此改變的檔名，程式碼相同，所以正式網站沒有重新部署。`npm run dev` 沒有另外試。
-   - [#2](https://github.com/yentzuhsun-hue/pe-motion/pull/2) @mediapipe/tasks-vision 1.2.3 → 1.3.0：**不能直接合併**。它只改了 package.json，本機託管的 WASM 和 `assets.lock.json` 還是 1.2.3，兩邊版本會對不上；換版本也可能讓同一個動作的判定不同，要一起更新 WASM 與 SHA-256，再重跑真人影片回歸測試和 FIELD-TEST。
+   - [#2](https://github.com/yentzuhsun-hue/pe-motion/pull/2) @mediapipe/tasks-vision 1.2.3 → 1.3.0：**不能直接合併**（它只改了 package.json，WASM 和 `assets.lock.json` 還是 1.2.3）。評估見 [docs/MEDIAPIPE-1.3.0.md](docs/MEDIAPIPE-1.3.0.md)：同樣的畫面算出來的關鍵點逐位元相同，次數、瀏覽器測試、效能看不出差別；顯示卡第一次辨識出問題的次數 7／30 對 3／30，分不出是不是真的有差。建議先不升級，等 1.3.1 正式版再測。
+5. 評估時發現的既有弱點：棒球投球影片有時會被算成 1 次深蹲，1.2.3 也會，對抓到哪幾幀很敏感；真人影片回歸測試沒有涵蓋這一項，應該補上。
