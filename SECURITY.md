@@ -27,7 +27,7 @@ PE MOTION 是純前端網頁，沒有後端、沒有帳號、沒有資料庫。�
 | 相機、麥克風沒關掉 | 串流先放區域變數，確認要求還有效才採用；停止、離開、切走 2 分鐘都會關 | `camera.test.ts`、`micLifecycle.test.ts`、`security.spec.ts` |
 | 資料被送出去 | CSP 只准連自己的網站；背景執行緒繼承同一份 CSP；語音只用本機的 | [docs/NETWORK.md](docs/NETWORK.md) 用瀏覽器底層紀錄量實際連線 |
 | 模型、程式被換掉或混到別版 | 模型與 WASM 固定版本，使用前核對完整 SHA-256；進入點有 SRI；離線快取整包核對後才切換 | `offline.spec.ts` 實際竄改模型、做出壞掉的更新 |
-| 套件有漏洞或被植入 | 版本寫死、安裝時不執行套件腳本、`npm audit`、Dependabot、[SBOM](docs/security/sbom.cdx.json) | `npm run security` |
+| 套件有漏洞或被植入 | 版本寫死、安裝時不執行套件腳本、`npm audit`、Dependabot、[SBOM](docs/security/sbom.cdx.json) | `npm run security`；[持續整合](.github/workflows/security.yml)每次推送與每週一再跑一次 |
 
 ## 已知限制（防不了、或還沒做）
 

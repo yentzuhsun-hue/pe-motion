@@ -1,5 +1,6 @@
 # 持續整合：每次推送、每個合併請求、每週一各跑一次。只有讀取權限，不使用任何秘密。
-# 這個檔案要放在 .github/workflows/security.yml 才會執行。推送 workflow 檔需要 GitHub 權杖有 workflow 範圍。
+# 不跑瀏覽器端對端測試：要用到不放進版本庫的測試影片和顯示卡，只在本機跑（見 docs/DEPLOYMENT.md）。
+# 動作都用完整 SHA 固定版本，Dependabot 會開合併請求來更新。
 name: security
 on:
   push: { branches: [main] }
