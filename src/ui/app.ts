@@ -161,7 +161,7 @@ export class App {
   private lastSeen = 0;
   private lost = true;
   private alignOkSince: number | null = null;
-  /** 對位完成：位置正確且身高校正做完（畫面上的框變綠） */
+  /** 對位完成：位置正確且身高校正做完（畫面上的框變成主色） */
   private alignReady = false;
   private calibrator = new Calibrator();
   /** 這位學生的身高像素比；換下一位或重新對位時重算 */
@@ -963,7 +963,7 @@ export class App {
   }
 
   /**
-   * 教師、比較模式：儀表上每個角度類的量都在骨架上畫扇形（目標範圍 = 儀表上的綠色區間）。
+   * 教師、比較模式：儀表上每個角度類的量都在骨架上畫扇形（目標範圍 = 儀表上的主色區間）。
    * 學生模式不畫，免得運動時畫面太雜。
    */
   private detailArcs(pose: PosePoint[], values: Record<string, number | undefined>): AngleArc[] {

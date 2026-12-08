@@ -4,11 +4,11 @@
   不負責：版面與元件樣式（styles.css）。Canvas 透過 theme.ts 讀這裡的變數。
 
   語意色：
-    --pass   通過 / 進行中（主色）
+    --pass   通過 / 進行中（主色，藍色系；2026-12 由綠色改藍）
     --form   形式類提醒
     --safety 安全類提醒
     --polish 細節類提醒
-    --info   中性資訊、骨架關節
+    --info   中性資訊（焦點框、圖表線、連結）：藍灰，和主色的藍分開
   顏色一律搭配形狀或文字使用（✓ ! ✕ 圖示），不單靠紅綠傳達對錯。
 */
 
@@ -24,12 +24,12 @@
   --muted: #93a1b0;
   --dim: #5f6e7d;
 
-  --pass: #00e5a0;
-  --pass-ink: #002a1d;
+  --pass: #5aa7ff;
+  --pass-ink: #001a3d;
   --form: #ffc53d;
   --safety: #ff4d5e;
   --polish: #a594ff;
-  --info: #7dd3fc;
+  --info: #a9b8ca;
 
   --scrim: rgba(11, 15, 20, 0.82);
   --scrim-soft: rgba(11, 15, 20, 0.5);
@@ -57,9 +57,9 @@
   --chart-partial: #5f6e7d;
 
   /* 運動分類 */
-  --c-fit: #00e5a0;
+  --c-fit: #5aa7ff;
   --c-bb: #ff7a2f;
-  --c-vb: #3da9ff;
+  --c-vb: #22d3ee;
   --c-tt: #ff4fa3;
   --c-bd: #2ee6c5;
   --c-tr: #ffd23f;
@@ -80,12 +80,12 @@
   --muted: #d0d0d0;
   --dim: #9a9a9a;
 
-  --pass: #00ffa8;
-  --pass-ink: #001a10;
+  --pass: #7cc0ff;
+  --pass-ink: #00142e;
   --form: #ffd400;
   --safety: #ff3348;
   --polish: #c2b5ff;
-  --info: #9fe3ff;
+  --info: #cfdbe8;
 
   --scrim: rgba(0, 0, 0, 0.92);
   --scrim-soft: rgba(0, 0, 0, 0.6);
@@ -110,9 +110,9 @@
   --chart-muted: #d0d0d0;
   --chart-partial: #8a8a8a;
 
-  --c-fit: #00ffa8;
+  --c-fit: #7cc0ff;
   --c-bb: #ff8a3d;
-  --c-vb: #4db8ff;
+  --c-vb: #3ee6ff;
   --c-tt: #ff6bb5;
   --c-bd: #3dffd8;
   --c-tr: #ffe066;
@@ -135,12 +135,12 @@
   --muted: #585f66;
   --dim: #67635c;
 
-  --pass: #2d7a5f;
+  --pass: #2d5fb0;
   --pass-ink: #ffffff;
   --form: #8a5d00;
   --safety: #b42f3c;
   --polish: #5f4bc0;
-  --info: #2a6890;
+  --info: #4e6275;
 
   --scrim: rgba(250, 248, 243, 0.9);
   --scrim-soft: rgba(244, 241, 235, 0.6);
@@ -166,9 +166,9 @@
   --chart-muted: #585f66;
   --chart-partial: #b3ab9e;
 
-  --c-fit: #2d7a5f;
+  --c-fit: #2d5fb0;
   --c-bb: #b4531a;
-  --c-vb: #2a6890;
+  --c-vb: #0b6a85;
   --c-tt: #ad3670;
   --c-bd: #1d7068;
   --c-tr: #8a6608;
@@ -189,12 +189,12 @@
   --muted: #1f1f1f;
   --dim: #3a3a3a;
 
-  --pass: #005c38;
+  --pass: #0046a8;
   --pass-ink: #ffffff;
   --form: #7a3d00;
   --safety: #a30015;
   --polish: #3d1fa3;
-  --info: #003e73;
+  --info: #364250;
 
   --scrim: #ffffff;
   --scrim-soft: rgba(255, 255, 255, 0.82);
@@ -219,9 +219,9 @@
   --chart-muted: #1f1f1f;
   --chart-partial: #5a5a5a;
 
-  --c-fit: #005c38;
+  --c-fit: #0046a8;
   --c-bb: #8a3300;
-  --c-vb: #003e73;
+  --c-vb: #005d73;
   --c-tt: #8a0046;
   --c-bd: #00544c;
   --c-tr: #5c4300;

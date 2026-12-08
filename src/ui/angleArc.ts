@@ -79,7 +79,7 @@ export interface AngleArc extends ArcGeom {
   tone: Tone;
   /**
    * 目標是「這次動作要達到一次」（例：下蹲深度膝角 ≤ 100°），平常不在範圍內不算錯：
-   * 不在範圍時用中性色，到了才變綠
+   * 不在範圍時用中性色，到了才變主色
    */
   goal?: boolean;
 }

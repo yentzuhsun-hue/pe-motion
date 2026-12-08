@@ -186,7 +186,7 @@ test('學生畫面沒有分數；三種結果都有圖形和文字', async ({ pa
   await page.tap('#mode [data-mode=teacher]');
   await page.waitForTimeout(300);
   expect(await text(page, 't-score')).toMatch(/判定覆蓋率\s*100%/);
-  expect(await text(page, 't-score')).toMatch(/規則 2\.0\.\d・設定指紋 [0-9A-Z]{6}/);
+  expect(await text(page, 't-score')).toMatch(/規則 2\.1\.\d・設定指紋 [0-9A-Z]{6}/);
   expect(await text(page, 'detail')).not.toContain('膝關節受力是');
 });
 

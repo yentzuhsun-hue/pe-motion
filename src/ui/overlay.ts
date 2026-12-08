@@ -2,7 +2,7 @@
 // 不負責：文字與數值（DOM，見 app.ts）、顏色定義（tokens.css；這裡透過 theme.ts 讀取，不寫色碼）。
 //
 // 骨架樣式：關節是小圓點，骨線從軀幹往四肢漸層，被檢查到的部位用該 severity 的顏色加柔和發光。
-// 角度扇形（angleArc.ts）：綠色扇形 = 目標範圍，一條線 = 目前幾度，旁邊一張小卡寫度數與目標。
+// 角度扇形（angleArc.ts）：主色扇形 = 目標範圍，一條線 = 目前幾度，旁邊一張小卡寫度數與目標。
 
 import { CONFIG } from '../config';
 import type { PosePoint } from '../pose/landmarker';
@@ -118,7 +118,7 @@ export class Overlay {
     const cur = ok ? p.pass : a.goal ? p.info : toneColor(a.tone, p);
     ctx.save();
     ctx.lineCap = 'round';
-    // 目標範圍：綠色扇形
+    // 目標範圍：主色扇形
     if (a.range) {
       const a0 = rayAt(a, a.range[0] ?? 0), a1 = rayAt(a, a.range[1] ?? 180);
       ctx.beginPath(); ctx.moveTo(a.vx, a.vy); ctx.arc(a.vx, a.vy, r, a0, a1, a.sign < 0); ctx.closePath();
