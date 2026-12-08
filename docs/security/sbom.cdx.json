@@ -17,12 +17,12 @@
    }
   ],
   "component": {
-   "bom-ref": "pe-motion@0.3.0",
+   "bom-ref": "pe-motion@0.3.1",
    "type": "library",
    "name": "pe-motion",
-   "version": "0.3.0",
+   "version": "0.3.1",
    "scope": "required",
-   "purl": "pkg:npm/pe-motion@0.3.0",
+   "purl": "pkg:npm/pe-motion@0.3.1",
    "properties": [
     {
      "name": "cdx:npm:package:private",
@@ -3206,7 +3206,7 @@
  ],
  "dependencies": [
   {
-   "ref": "pe-motion@0.3.0",
+   "ref": "pe-motion@0.3.1",
    "dependsOn": [
     "@mediapipe/tasks-vision@1.2.3",
     "@axe-core/playwright@4.14.1",

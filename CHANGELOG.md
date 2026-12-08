@@ -2,7 +2,7 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/)。規則版本另外記在每個動作檔的 `ruleVersion`。
 
-## 未發布
+## 0.3.1（2026-12-08）深蹲規則修正、手機比較模式、藍色主色
 
 ### 安全
 - 啟用 GitHub Actions 持續整合（`.github/workflows/security.yml`）：每次推送、每個合併請求、每週一跑套件稽核、簽章、模型 SHA-256、型別、單元測試、建置、秘密掃描。網站本身沒有改。
