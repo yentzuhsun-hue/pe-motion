@@ -1,7 +1,7 @@
 # PE MOTION v0.4.0 可靠性、資安複審與產品成熟化
 
 - 範圍：第四階段要求的 10 項（P0-1～P0-5、P1-6～P1-10）。沒有新增運動項目、沒有加後端、**正式網址沒有改**。
-- 修正前：v0.3.1（`5610db1`，正式網站目前的版本）。修正後：**v0.4.0，程式 `{{COMMIT}}`**（本機建置；**還沒推送、還沒部署**，要專案擁有者同意）。
+- 修正前：v0.3.1（`5610db1`，正式網站目前的版本）。修正後：**v0.4.0，程式 `26d5560`**（本機建置；**還沒推送、還沒部署**，要專案擁有者同意）。
 - 測試電腦只有一台：MacBook Air（Intel Iris Plus），macOS 15，Chrome 158、Playwright WebKit。**沒有任何實機（手機、平板、Chromebook、Windows）測試。**
 - 前幾輪的紀錄：[docs/AUDIT-v0.3.md](docs/AUDIT-v0.3.md)、[docs/AUDIT-v0.2.md](docs/AUDIT-v0.2.md)。相關文件：[SECURITY](SECURITY.md)、[PRIVACY](PRIVACY.md)、[THREAT_MODEL](THREAT_MODEL.md)、[CHANGELOG](CHANGELOG.md)、[FIELD-TEST](docs/FIELD-TEST.md)、[GPU](docs/GPU.md)、[VALIDATION-v0.4](docs/VALIDATION-v0.4.md)、[DEPLOYMENT](docs/DEPLOYMENT.md)。
 
@@ -24,7 +24,7 @@
 | P1-6 | 動作選單依運動與成熟度分類、卡片資訊、實驗中標記 | **完成** | `75686f7` | `e2e/menu.spec.ts`；截圖第 8 節 |
 | P1-7 | 老師快速流程、站位圖、遠距大字、手機與平板、放大 200% | **完成**（模擬尺寸）；戶外與投影要實地看 | `75686f7` | `e2e/menu.spec.ts`、`e2e/static.spec.ts`（12 種尺寸）、`e2e/a11y.spec.ts` |
 | P1-8 | 比較工具：對齊、逐格、量角量線、軌跡、疊骨架、同階段數值、條件不同不並列 | **完成** | `0243622` | `src/ui/compareTools.test.ts`、`e2e/compare.spec.ts`（含手機直向） |
-| P1-9 | CI 瀏覽器測試、合成資料與真人驗證分開、CodeQL 複查 | **部分完成**：CI 工作寫好、本機模擬通過；**還沒在 GitHub 上真的跑過**（要推送） | `3873f84`、`{{COMMIT}}` | 第 4、7 節；`.github/workflows/security.yml` |
+| P1-9 | CI 瀏覽器測試、合成資料與真人驗證分開、CodeQL 複查 | **部分完成**：CI 工作寫好、本機模擬通過；**還沒在 GitHub 上真的跑過**（要推送） | `3873f84`、`26d5560` | 第 4、7 節；`.github/workflows/security.yml` |
 | P1-10 | 隱私：更正只看骨架、不開相機的教學方式、情境複查、編碼識別資料的網路測試 | **完成** | `3873f84` | [PRIVACY.md](PRIVACY.md) 第四階段複查表；`e2e/security.spec.ts`、`e2e/menu.spec.ts` |
 
 ## 2. 顯示卡（P0-1）
@@ -122,6 +122,7 @@ GitHub 上開著的 6 項，都在 `5610db1`。逐項看了程式碼，**一項�
 | 單元測試 | **694 個通過**（42 個檔案；v0.3.1 是 612 個）。第四階段新加的包含回饋文字、驗證指標、比較工具、老師觀察記錄、顯示卡降級與重試上限 |
 | `npm run security` | 秘密掃描：目前 501 個檔案、歷史 32 個提交、建置產物 21 個檔案，沒有發現；`npm audit`：0 個漏洞 |
 | 瀏覽器測試，完整（Chrome＋WebKit，含影片，本機，30.3 分鐘） | 238 項：198 通過、37 略過（只在某一種瀏覽器有意義的）、3 失敗。失敗的是：①「模型下載不到」在 Chrome、WebKit 都失敗——**測試本身的錯**：第 1 步把模型網址加上 `?sha256=`，測試用來擋下載的萬用字元 `**/models/*.task` 對不到帶查詢字串的網址，所以根本沒擋到。改成正規表示式後兩種瀏覽器都通過。②「片段分析」第一項在 Chrome：顯示卡重啟，見第 2 節。單獨重跑「片段分析」全部 4 項：WebKit 4／4 通過；Chrome 3／4，第一項輪流對照的結果在第 2 節 |
+| 用 `26d5560` 重新建置後再跑（靜態畫面、選單、模型下載不到、Service Worker） | Chrome＋WebKit：49 通過、11 略過、**0 失敗** |
 | 瀏覽器測試，模擬 CI（`E2E_NO_VIDEOS=1`，Chrome＋WebKit，本機） | 236 項：123 通過、113 略過（需要影片）、**0 失敗、0 重試**。GitHub 上的 CI **還沒跑**（要推送） |
 | 第四階段新加的瀏覽器測試 | `sw.spec.ts` 10、`headers.spec.ts` 4、`migrate.spec.ts` 2、`diag.spec.ts` 1、`menu.spec.ts` 6、`compare.spec.ts` 3、`static.spec.ts` 12 種尺寸；`security.spec.ts` 的識別資料測試改寫成查編碼過的形式 |
 | 識別資料不外流（P1-10） | 用過班級座號、暱稱、老師觀察記錄、報告、設定之後，所有請求的網址（原文與解碼）、標頭、內容、WebSocket 裡，**原文、網址編碼（大小寫）、Base64、Base64URL、十六進位、`\u` 跳脫、UTF-16 Base64 都找不到**；沒有連到別的網站；Chrome 與 WebKit 都通過 |
