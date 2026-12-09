@@ -15,7 +15,8 @@
     "setup:models": "node scripts/setup-models.mjs",
     "security": "node scripts/scan-secrets.mjs && npm audit --audit-level=low",
     "sbom": "node scripts/sbom.mjs",
-    "docs:rules": "node scripts/rules-doc.mjs"
+    "docs:rules": "node scripts/rules-doc.mjs",
+    "validate": "VALIDATE_WRITE=1 vitest run src/validation/report.test.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3"

@@ -1,0 +1,450 @@
+{
+ "generated": "2026-12-09T03:11:23.869Z",
+ "split": "dev",
+ "rows": [
+  {
+   "id": "basketball_shot",
+   "name": "投籃",
+   "clips": 0,
+   "groups": 0,
+   "count": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": null,
+   "undeterminedRate": null,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 5,
+   "negativeFp": 1,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "多人",
+    "揮拍",
+    "走動",
+    "跨步",
+    "轉身",
+    "運球",
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "bd_overhead",
+   "name": "切球與殺球",
+   "clips": 0,
+   "groups": 0,
+   "count": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": null,
+   "undeterminedRate": null,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 1,
+   "negativeFp": 0,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "bs_pitch",
+   "name": "過肩投球",
+   "clips": 1,
+   "groups": 1,
+   "count": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": 0,
+   "undeterminedRate": 1,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 2,
+   "negativeFp": 0,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "多人",
+    "走動",
+    "轉身",
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "lunge",
+   "name": "弓箭步",
+   "clips": 0,
+   "groups": 0,
+   "count": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": null,
+   "undeterminedRate": null,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 5,
+   "negativeFp": 1,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "多人",
+    "彎腰",
+    "走動",
+    "跨步",
+    "轉身",
+    "運球",
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "pushup",
+   "name": "伏地挺身",
+   "clips": 1,
+   "groups": 1,
+   "count": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+   },
+   "event": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+   },
+   "mae": 0,
+   "undeterminedRate": 0,
+   "latency": {
+    "n": 5,
+    "median": 0.3030000000000008,
+    "p90": 0.41639999999999877,
+    "max": 0.46999999999999886
+   },
+   "segmentFp": 0,
+   "negativeRuns": 6,
+   "negativeFp": 1,
+   "negativeAchieved": 1,
+   "negativeCategories": [
+    "多人",
+    "彎腰",
+    "揮拍",
+    "走動",
+    "跨步",
+    "轉身",
+    "運球",
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "squat",
+   "name": "深蹲",
+   "clips": 6,
+   "groups": 3,
+   "count": {
+    "tp": 22,
+    "fp": 1,
+    "fn": 0,
+    "precision": 0.9565217391304348,
+    "recall": 1,
+    "f1": 0.9777777777777777
+   },
+   "event": {
+    "tp": 14,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+   },
+   "mae": 0.16666666666666666,
+   "undeterminedRate": 0.782608695652174,
+   "latency": {
+    "n": 14,
+    "median": -0.11349999999999971,
+    "p90": 0.0030000000000001137,
+    "max": 0.2029999999999994
+   },
+   "segmentFp": 1,
+   "negativeRuns": 9,
+   "negativeFp": 2,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "多人",
+    "彎腰",
+    "揮拍",
+    "撿東西",
+    "走動",
+    "跨步",
+    "轉身",
+    "運球",
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "vb_spike_jump",
+   "name": "起跳扣球",
+   "clips": 0,
+   "groups": 0,
+   "count": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": null,
+   "undeterminedRate": null,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 1,
+   "negativeFp": 0,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "volleyball_bump",
+   "name": "低手傳球",
+   "clips": 0,
+   "groups": 0,
+   "count": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": null,
+   "undeterminedRate": null,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 4,
+   "negativeFp": 3,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "多人",
+    "走動",
+    "跨步",
+    "轉身",
+    "運球",
+    "非目標的另一種動作"
+   ]
+  },
+  {
+   "id": "volleyball_set",
+   "name": "上手傳球",
+   "clips": 0,
+   "groups": 0,
+   "count": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "event": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+   },
+   "mae": null,
+   "undeterminedRate": null,
+   "latency": {
+    "n": 0,
+    "median": null,
+    "p90": null,
+    "max": null
+   },
+   "segmentFp": 0,
+   "negativeRuns": 4,
+   "negativeFp": 1,
+   "negativeAchieved": 0,
+   "negativeCategories": [
+    "多人",
+    "揮拍",
+    "走動",
+    "運球",
+    "非目標的另一種動作"
+   ]
+  }
+ ],
+ "stability": [
+  {
+   "file": "kb_goblet_squat.webm",
+   "action": "squat",
+   "every": 2,
+   "truth": 2,
+   "system": 2
+  },
+  {
+   "file": "kb_goblet_squat.webm",
+   "action": "squat",
+   "every": 3,
+   "truth": 2,
+   "system": 2
+  },
+  {
+   "file": "kb_racked_squat.webm",
+   "action": "squat",
+   "every": 2,
+   "truth": 5,
+   "system": 5
+  },
+  {
+   "file": "kb_racked_squat.webm",
+   "action": "squat",
+   "every": 3,
+   "truth": 5,
+   "system": 5
+  },
+  {
+   "file": "kb_racked_squats_side.webm",
+   "action": "squat",
+   "every": 2,
+   "truth": 5,
+   "system": 5
+  },
+  {
+   "file": "kb_racked_squats_side.webm",
+   "action": "squat",
+   "every": 3,
+   "truth": 5,
+   "system": 6
+  },
+  {
+   "file": "squat_demo_side.webm",
+   "action": "squat",
+   "every": 2,
+   "truth": 2,
+   "system": 2
+  },
+  {
+   "file": "squat_demo_side.webm",
+   "action": "squat",
+   "every": 3,
+   "truth": 2,
+   "system": 2
+  },
+  {
+   "file": "pushups_interval.webm",
+   "action": "pushup",
+   "every": 2,
+   "truth": 5,
+   "system": 5
+  },
+  {
+   "file": "pushups_interval.webm",
+   "action": "pushup",
+   "every": 3,
+   "truth": 5,
+   "system": 5
+  }
+ ]
+}

@@ -6,7 +6,7 @@ const root = path.join(import.meta.dirname, '..');
 const dir = path.join(root, 'src/actions');
 const A = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
 const VIEW = { side: '側面', front: '正面', oblique45: '斜 45 度', rearOblique: '斜後方' };
-const LEVEL = { none: '還沒有用真人影片驗證', limited: '只用少數公開影片看過', videos: '用公開影片和人工計數比對過次數', class: '真實課堂驗證過' };
+const LEVEL = { none: '還沒有用真人影片驗證', limited: '只用少數公開影片看過', videos: '用公開影片和逐格計數比對過次數（開發集）', class: '真實課堂驗證過' };
 const BASIS = { literature: '有文獻支持方向，數字仍是教學初值', teaching: '教學慣例', video: '用影片調整' };
 const SEV = { safety: '優先', form: '動作', polish: '細節' };
 const INFO = { measured: '直接量測', estimated: '模型推估', observe: '教學觀察提示' };

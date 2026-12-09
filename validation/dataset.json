@@ -1,0 +1,58 @@
+{
+  "//": "第四階段 P0-5 驗證資料清單。影片本身不在版本庫（dev/videos，來源與授權見 dev/videos/SOURCES.md），關鍵點在 dev/poses。split：dev = 規則開發時看過、用過的；validation = 驗證集；heldout = 保留測試集（開發時完全沒看過）；beginner = 初學者或不標準動作。目前所有影片都在開發時看過，所以都是 dev；其他三組是空的，要有新資料才能填。group = 同一個人或同一個來源的影片，算指標時同一組只能在同一個分割裡，避免把同一個人的動作同時拿來調門檻和驗證。",
+  "annotators": {
+    "dev-count": "開發時看逐格圖數次數（AI 助理，第 1–3 階段）；沒有經過老師或第二位標註者確認",
+    "ai-frames-2026-12-09": "第四階段 AI 助理看 0.2–0.5 秒一格的逐格圖標出每一下的開始與站直（或撐起）的時間，誤差約 ±0.5 秒；沒有經過老師或第二位標註者確認"
+  },
+  "clips": [
+    { "file": "kb_goblet_squat.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "正面略斜", "who": "成人" },
+    { "file": "kb_racked_squat.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "斜側面", "who": "成人" },
+    { "file": "kb_racked_squats_side.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "側面", "who": "成人" },
+    { "file": "squat_frontal_raise.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "側面", "who": "成人" },
+    { "file": "pushups_interval.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "側面", "who": "成人" },
+    { "file": "burpee.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "側面", "who": "成人" },
+    { "file": "squat_demo_side.webm", "group": "fitnessscape", "split": "dev", "people": 1, "view": "斜後方", "who": "成人" },
+    { "file": "cdc_half_squat.webm", "group": "cdc", "split": "dev", "people": 1, "view": "正面，有剪接與特寫", "who": "成人" },
+    { "file": "bsb_ryu_480p.webm", "group": "bsb-ryu", "split": "dev", "people": 1, "view": "側面", "who": "成人選手" },
+    { "file": "bb_dribbling.webm", "group": "mart570", "split": "dev", "people": "多人", "view": "正面", "who": "青少年" },
+    { "file": "relay_evd_001.webm", "group": "evd", "split": "dev", "people": "多人", "view": "跟拍", "who": "學生" },
+    { "file": "lunge_forward.webm", "group": "mthiyane", "split": "dev", "people": 1, "view": "側面", "who": "成人" },
+    { "file": "bd_school_2009.webm", "group": "h3lla3x", "split": "dev", "people": "多人", "view": "斜側面", "who": "學生" },
+    { "file": "pxs_bd_8053487.mp4", "group": "pexels-bd", "split": "dev", "people": 2, "view": "正面", "who": "成人" },
+    { "file": "vb_nepal_360p_part.webm", "group": "nepal-vb", "split": "dev", "people": "多人", "view": "遠景", "who": "成人選手" }
+  ],
+  "positives": [
+    { "file": "kb_goblet_squat.webm", "action": "squat", "count": 2, "reps": [[8.0, 13.5], [15.5, 21.0]], "annotator": "ai-frames-2026-12-09" },
+    { "file": "kb_racked_squat.webm", "action": "squat", "count": 5, "reps": [[2.8, 4.8], [5.3, 6.8], [7.3, 8.8], [9.5, 11.0], [11.8, 13.3]], "annotator": "ai-frames-2026-12-09" },
+    { "file": "kb_racked_squats_side.webm", "action": "squat", "count": 5, "reps": [[4.5, 7.0], [12.0, 14.5], [20.0, 22.5], [28.0, 30.5], [36.0, 39.0]], "annotator": "ai-frames-2026-12-09", "note": "44 秒開始的第 6 下在影片結尾被切斷，不算" },
+    { "file": "squat_demo_side.webm", "action": "squat", "count": 2, "reps": [[1.4, 3.4], [4.6, 6.6]], "annotator": "ai-frames-2026-12-09" },
+    { "file": "cdc_half_squat.webm", "action": "squat", "count": 2, "annotator": "dev-count", "note": "第 3 次被影片剪接切斷，不算；有特寫鏡頭，沒有逐下時間" },
+    { "file": "squat_frontal_raise.webm", "action": "squat", "count": 6, "annotator": "dev-count", "note": "深蹲加前平舉；9.6–10.8 秒甩壺鈴不是深蹲；沒有逐下時間" },
+    { "file": "pushups_interval.webm", "action": "pushup", "count": 5, "reps": [[6.0, 8.0], [13.5, 16.0], [21.5, 24.0], [29.5, 32.5], [37.5, 40.0]], "annotator": "ai-frames-2026-12-09" },
+    { "file": "bsb_ryu_480p.webm", "action": "bs_pitch", "count": 2, "hand": "left", "annotator": "dev-count" }
+  ],
+  "negativeSegments": [
+    { "file": "kb_goblet_squat.webm", "action": "squat", "from": 0, "to": 2.8, "categories": ["彎腰", "撿東西"], "what": "彎腰撿起壺鈴", "annotator": "ai-frames-2026-12-09" },
+    { "file": "kb_racked_squat.webm", "action": "squat", "from": 0, "to": 1.8, "categories": ["彎腰", "撿東西"], "what": "彎腰撿起壺鈴", "annotator": "ai-frames-2026-12-09" },
+    { "file": "kb_racked_squats_side.webm", "action": "squat", "from": 1.0, "to": 3.5, "categories": ["彎腰", "撿東西"], "what": "彎腰撿起壺鈴", "annotator": "ai-frames-2026-12-09" },
+    { "file": "squat_frontal_raise.webm", "action": "squat", "from": 9.6, "to": 10.8, "categories": ["彎腰"], "what": "甩壺鈴", "annotator": "dev-count" },
+    { "file": "pushups_interval.webm", "action": "pushup", "from": 0, "to": 3.0, "categories": ["彎腰", "跨步"], "what": "走進來、蹲下、雙手撐地", "annotator": "ai-frames-2026-12-09" }
+  ],
+  "negatives": [
+    { "file": "bb_dribbling.webm", "categories": ["運球", "走動", "多人"], "actions": ["squat", "pushup", "lunge", "volleyball_bump", "volleyball_set", "basketball_shot"] },
+    { "file": "relay_evd_001.webm", "categories": ["走動", "多人", "轉身"], "actions": ["squat", "pushup", "lunge", "volleyball_bump", "bs_pitch"] },
+    { "file": "burpee.webm", "categories": ["彎腰"], "actions": ["squat", "lunge"], "note": "波比跳裡有撐地，伏地挺身數到不一定是錯，所以不拿來算伏地挺身" },
+    { "file": "bsb_ryu_480p.webm", "categories": ["轉身", "跨步"], "actions": ["squat", "lunge", "volleyball_bump", "basketball_shot"] },
+    { "file": "lunge_forward.webm", "categories": ["跨步"], "actions": ["squat", "pushup"] },
+    { "file": "kb_racked_squat.webm", "categories": ["非目標的另一種動作"], "actions": ["lunge", "pushup", "volleyball_bump", "bs_pitch", "bd_overhead"] },
+    { "file": "kb_goblet_squat.webm", "categories": ["非目標的另一種動作"], "actions": ["basketball_shot", "vb_spike_jump"] },
+    { "file": "pushups_interval.webm", "categories": ["非目標的另一種動作"], "actions": ["squat", "volleyball_set"] },
+    { "file": "bd_school_2009.webm", "categories": ["揮拍", "多人"], "actions": ["squat", "pushup", "volleyball_set", "basketball_shot"] },
+    { "file": "pxs_bd_8053487.mp4", "categories": ["揮拍", "多人"], "actions": ["squat", "volleyball_set", "basketball_shot"] },
+    { "file": "vb_nepal_360p_part.webm", "categories": ["多人", "走動"], "actions": ["squat", "pushup"] }
+  ],
+  "missing": {
+    "categories": ["撿球（只有撿壺鈴）", "初學者、不標準動作", "國中小學生在課堂的固定鏡頭影片"],
+    "splits": ["validation", "heldout", "beginner"]
+  }
+}

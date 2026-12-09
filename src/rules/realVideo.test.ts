@@ -1,5 +1,5 @@
 // 真人影片回歸測試：用公開影片的關鍵點（dev/poses，沒有影像）重跑整條規則管線。
-// 能證明的：次數和人工數的一致、非目標動作不會被算成達成、遮擋與低幀率時的行為。
+// 能證明的：次數和逐格數（開發時由 AI 助理數，未經老師確認）的一致、非目標動作不會被算成達成、遮擋與低幀率時的行為。
 // 不能證明的：動作品質判定的科學效度（沒有專家評分或動作捕捉可比），也不代表國中小學生的課堂表現。
 // 注意：這些影片也用來調整辨識條件，不是獨立的測試資料。
 import { describe, expect, it } from 'vitest';
@@ -12,12 +12,12 @@ const act = (id: string) => normalizeAction(ALL[`../actions/${id}.json`]);
 const run = (file: string, id: string, o: ReplayOptions = {}) => { const d = loadDump(file), a = act(id); return replay(d, a, { ...(a.needs?.calibration ? { pxPerHeight: d.h * 0.7 } : {}), ...o }); };
 const real = (file: string) => it.skipIf(!hasDump(file));
 
-describe('次數：和人工逐格數的比', () => {
-  // [檔案, 動作, 人工數的次數, 系統有效辨識, 說明]
+describe('次數：和逐格數的比', () => {
+  // [檔案, 動作, 逐格數的次數, 系統有效辨識, 說明]
   it.skipIf(!hasDump('kb_goblet_squat.webm')).each([
     ['kb_goblet_squat.webm', 'squat', 2, 2, ''], ['kb_racked_squat.webm', 'squat', 5, 5, ''], ['kb_racked_squats_side.webm', 'squat', 5, 5, '側面'],
     ['squat_demo_side.webm', 'squat', 2, 2, ''], ['cdc_half_squat.webm', 'squat', 2, 2, '第 3 次被影片剪接切斷，不算在內'], ['squat_frontal_raise.webm', 'squat', 6, 7, '已知問題：10.8 秒甩壺鈴被多算一次'], ['pushups_interval.webm', 'pushup', 5, 5, ''],
-  ])('%s（%s）人工 %d 次 → 系統 %d 次 %s', (file, id, _truth, want) => {
+  ])('%s（%s）逐格數 %d 次 → 系統 %d 次 %s', (file, id, _truth, want) => {
     if (!hasDump(file)) return;
     expect(run(file, id).last!.counts.recognized).toBe(want);
   });

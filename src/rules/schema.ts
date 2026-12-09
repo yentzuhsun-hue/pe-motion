@@ -287,10 +287,10 @@ export interface ActionDef {
   unit: string;
 }
 
-/** 真人影片驗證程度：none = 沒有；limited = 少數幾支公開影片；videos = 有人工計數比對；class = 真實課堂 */
+/** 真人影片驗證程度：none = 沒有；limited = 少數幾支公開影片；videos = 有逐格計數比對（開發集）；class = 真實課堂 */
 export type ValidationLevel = 'none' | 'limited' | 'videos' | 'class';
 export const VALIDATION_LABEL: Record<ValidationLevel, string> = {
-  none: '還沒有用真人影片驗證', limited: '只用少數公開影片看過，沒有量化準確率', videos: '用公開影片和人工計數比對過次數；動作品質沒有和專家比對', class: '在真實課堂驗證過',
+  none: '還沒有用真人影片驗證', limited: '只用少數公開影片看過，沒有量化準確率', videos: '用公開影片和逐格計數比對過次數（開發時用過的影片，不是獨立驗證）；動作品質沒有和專家比對', class: '在真實課堂驗證過',
 };
 export interface ScienceNote {
   /** 技術教學要點 */
