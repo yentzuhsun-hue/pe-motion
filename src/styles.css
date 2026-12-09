@@ -574,3 +574,18 @@ body.far .count .big span { font-size: clamp(96px, 22vh, 260px); }
 body.far .count .big small { font-size: clamp(24px, 4vh, 48px); }
 body.far .cue { font-size: clamp(32px, 6vw, 96px); max-width: 98%; }
 body.far .topbar .tools .tool:not(#btn-far), body.far .topbar #mode { display: none; }
+
+/* 第四階段：比較工具（標註、軌跡、疊骨架、同一階段的數值、拍攝條件不同的提醒） */
+.an-warn { margin: 2px 0; padding: 6px 10px; border-radius: 10px; font-size: 14px; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--form) 14%, transparent); box-shadow: inset 4px 0 0 var(--form); }
+.an-tools { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); max-height: min(26vh, 230px); overflow-y: auto; overscroll-behavior: contain; }
+.an-tool button { min-height: var(--tap); }
+.an-note { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.an-notes { margin: 0; min-height: 0; font-size: 15px; font-weight: 700; }
+.an-notes:empty { display: none; }
+.an-phase-t { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.an-phase-t caption { text-align: left; font-weight: 800; padding-bottom: 4px; }
+.an-phase-t th, .an-phase-t td { padding: 2px 14px 2px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.an-phase-t thead th { color: var(--muted); font-weight: 700; }
+.an-phase-t td { font-weight: 800; white-space: nowrap; }
+body.annotating #ref-canvas, body.annotating #clip-canvas { cursor: crosshair; touch-action: none; }
+@media (max-width: 700px), (max-height: 520px) { .an-tools { max-height: 40vh; overflow-y: auto; } .an-note { font-size: 12px; } }

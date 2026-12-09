@@ -89,6 +89,9 @@ export class App {
   /** 鏡頭移動偵測：只有用到「畫面絕對位置」或身高校正的動作才跑（約 1 毫秒／幀） */
   private camMotion = new CameraMotion();
   private camMovingSince: number | null = null;
+  /** 拍攝條件編號：開鏡頭／換影片、鏡頭被移動時加一；身高校正每完成一次加一。片段帶著它，比較時才知道能不能並列數值 */
+  private camSession = 0;
+  private calibSession = 0;
   private coach!: Coach;
   private camera = new Camera($<HTMLVideoElement>('video'));
   private cameras: CameraInfo[] = [];
@@ -271,6 +274,7 @@ export class App {
 
   private async openSource(file?: File): Promise<void> {
     const seq = ++this.openSeq, stale = () => seq !== this.openSeq;
+    this.camSession++;
     this.busy = true;
     this.armed.cancel();
     $('align-actions').classList.add('hidden');
@@ -508,7 +512,8 @@ export class App {
   }
 
   /** 目前的規則指紋：換了寬鬆度、門檻、開關就會不同 */
-  private ruleInfo() { return { version: ruleVersion(this.action), key: ruleKey(this.action, this.engineOptions(), `${this.tracker.loaded ? this.tracker.variant : this.pickModel()}${this.tracker.loaded && this.tracker.delegate === 'CPU' ? '+cpu' : ''}`), tolerance: this.settings.tolerance }; }
+  private modelTag(): string { return `${this.tracker.loaded ? this.tracker.variant : this.pickModel()}${this.tracker.loaded && this.tracker.delegate === 'CPU' ? '+cpu' : ''}`; }
+  private ruleInfo() { return { version: ruleVersion(this.action), key: ruleKey(this.action, this.engineOptions(), this.modelTag()), tolerance: this.settings.tolerance }; }
 
   /** 需要球的動作才載入球體偵測（背景執行緒） */
   private async ensureBall(): Promise<void> {
@@ -1119,6 +1124,7 @@ export class App {
       owner: demo ? 'demo' : 'student', actionId: this.action.id, label: demo ? `老師示範 ${n}` : `第 ${this.setNo} 組第 ${n} ${this.action.unit}`, n, frames,
       w: v.videoWidth || 1280, h: v.videoHeight || 720, hand: this.settings.hand, verdict: e.verdict, failed: e.failed,
       marks: marks.sort((a, b) => a.t - b.t), keyT, ruleKey: this.ruleInfo().key,
+      ctx: { model: this.modelTag(), calib: this.calibration ? this.calibSession : 0, camera: this.camSession, usesPosition: this.guardsCamera() },
     });
     if (demo) {
       this.recordingDemo = false;
@@ -1214,7 +1220,7 @@ export class App {
       for (const pp of this.pose?.people?.length ? this.pose.people : this.pose ? [this.pose] : []) { const b = boxOf(pp.image); if (b) boxes.push(b); }
       if (ballNow) boxes.push({ x0: ballNow.x - ballNow.r, x1: ballNow.x + ballNow.r, y0: ballNow.y - ballNow.r, y1: ballNow.y + ballNow.r });
       frame.cameraMoving = this.camMotion.update(video, frameT, boxes);
-      if (frame.cameraMoving && this.camMovingSince === null) log.info('鏡頭在動：畫面位置類的數值暫停計算', this.camMotion.last);
+      if (frame.cameraMoving && this.camMovingSince === null) { log.info('鏡頭在動：畫面位置類的數值暫停計算', this.camMotion.last); this.camSession++; }
       this.camMovingSince = frame.cameraMoving ? (this.camMovingSince ?? now) : null;
     }
     this.missingSince = missing.length ? (this.missingSince ?? now) : null;
@@ -1445,6 +1451,7 @@ export class App {
         this.calibStatus = this.calibrator.push(now, p, this.camera.video.videoWidth, this.camera.video.videoHeight);
         if (this.calibStatus.phase === 'done') {
           this.calibration = this.calibStatus.result;
+          this.calibSession++;
           const c = this.calibration;
           log.info('身高校正完成', {
             一個身高的像素: Math.round(c.pxPerHeight), 軀幹像素: Math.round(c.torsoPx),

@@ -24,6 +24,19 @@ export interface Clip {
   keyT: number;
   /** 規則指紋：不同設定的片段可以一起看，但判定結果不能直接比 */
   ruleKey: string;
+  /** 拍攝條件：不同的片段可以並排看畫面，但數值不並列（compareTools.ts 的 compareBlockers） */
+  ctx?: ClipCtx;
+}
+
+export interface ClipCtx {
+  /** 模型（含 +cpu） */
+  model: string;
+  /** 第幾次身高校正（0 = 沒有校正） */
+  calib: number;
+  /** 第幾次開鏡頭／換影片；鏡頭被移動過也會加一 */
+  camera: number;
+  /** 這個動作的數值會用到畫面位置或身高校正 */
+  usesPosition: boolean;
 }
 
 export const MAX_STUDENT_CLIPS = 6;
@@ -73,12 +86,23 @@ export function frameIndexAt(frames: { t: number }[], t: number): number {
   return best;
 }
 
+/** 對齊方式：關鍵時刻、開頭、或某個動作階段（例：mark:出手） */
+export type Align = 'key' | 'start' | `mark:${string}`;
+
+/** 對齊點（拍攝時間）：指定的階段這一段沒有時，退回關鍵時刻 */
+export function alignPoint(c: Clip, align: Align): number {
+  if (align === 'start') return c.frames[0]?.t ?? 0;
+  if (align.startsWith('mark:')) { const m = c.marks.find((x) => x.label === align.slice(5)); if (m) return m.t; }
+  return c.keyT;
+}
+
 /**
  * 兩段片段的共同時間軸（毫秒，0 = 對齊點）。
- * align = key：關鍵時刻對齊；start：開頭對齊。範圍取聯集，短的那一段在範圍外停在頭或尾。
+ * align = key：關鍵時刻對齊；start：開頭對齊；mark:階段名稱：該階段對齊。範圍取聯集，短的那一段在範圍外停在頭或尾。
+ * nudge = 手動微調（逐格只動一邊時累積的位移，毫秒）
  */
-export function timeline(clips: Clip[], align: 'key' | 'start'): { from: number; to: number; offset: (c: Clip) => number } {
-  const offset = (c: Clip) => (align === 'key' ? c.keyT : c.frames[0]?.t ?? 0);
+export function timeline(clips: Clip[], align: Align, nudge: (c: Clip) => number = () => 0): { from: number; to: number; offset: (c: Clip) => number } {
+  const offset = (c: Clip) => alignPoint(c, align) + nudge(c);
   const ok = clips.filter((c) => c.frames.length);
   if (!ok.length) return { from: 0, to: 0, offset };
   return { from: Math.min(...ok.map((c) => c.frames[0].t - offset(c))), to: Math.max(...ok.map((c) => c.frames[c.frames.length - 1].t - offset(c))), offset };
