@@ -52,7 +52,7 @@
     { "file": "vb_nepal_360p_part.webm", "categories": ["多人", "走動"], "actions": ["squat", "pushup"] }
   ],
   "missing": {
-    "categories": ["撿球（只有撿壺鈴）", "初學者、不標準動作", "國中小學生在課堂的固定鏡頭影片"],
+    "categories": ["撿球（只有撿壺鈴）", "初學者、不標準動作", "高中生在課堂的固定鏡頭影片"],
     "splits": ["validation", "heldout", "beginner"]
   }
 }

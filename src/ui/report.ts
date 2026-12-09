@@ -45,7 +45,7 @@ export interface StudentRecord {
   hand?: 'right' | 'left';
   rule?: RuleInfo;
   sets: SetRecord[];
-  /** 有選班級時：班級名稱與座號（標籤就是「701 5號」）；不分班時兩者都沒有 */
+  /** 有選班級時：班級名稱與座號（標籤就是「101 5號」）；不分班時兩者都沒有 */
   klass?: string;
   seat?: number;
   actionId: string;

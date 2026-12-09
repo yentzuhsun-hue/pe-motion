@@ -141,7 +141,7 @@ export function openSettings(
         <label>主題</label>${seg('s-theme', s.theme, [['light', '淺色'], ['court', '深色球場'], ['contrast', '投影高對比'], ['outdoor', '戶外高對比']])}
         <label>延遲重播</label><div class="row">${sw('s-replay', s.replay, '開啟')}<input id="s-delay" aria-label="延遲幾秒" type="number" min="2" max="30" step="1" value="${s.replayDelaySec}"> 秒前<span class="note">關掉就沒有延遲、重看與片段分析。畫面只暫存在記憶體，不寫入、不上傳，換下一位就清掉。</span></div>
         <label for="s-classes">班級</label><div>
-          <textarea id="s-classes" rows="4" placeholder="每行一班：班級 人數&#10;701 30&#10;702 29">${rosterText(s.classes)}</textarea>
+          <textarea id="s-classes" rows="4" placeholder="每行一班：班級 人數&#10;101 35&#10;102 34">${rosterText(s.classes)}</textarea>
           <p class="note">上方列就能選班級、座號；按「下一位」會跳到這個項目還沒測的座號。只存班級名稱和人數，不存姓名。</p>
         </div>
       </div></section>

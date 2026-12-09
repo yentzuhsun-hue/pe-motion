@@ -1,9 +1,9 @@
 // 負責：班級名單（只有班級名稱與人數）的解析、座號標籤、下一位座號、還沒測到的座號。
-// 不負責：任何姓名或身分資料——名單只存「701 有 30 號」這種資訊，不存學生姓名。
+// 不負責：任何姓名或身分資料——名單只存「101 有 35 號」這種資訊，不存學生姓名。
 //         畫面（app.ts 上方列、settingsDialog.ts 課堂分頁）與報告統計（report.ts）。
 
 export interface ClassRoster {
-  /** 班級名稱，例：701、三年二班 */
+  /** 班級名稱，例：101、高一2班 */
   name: string;
   /** 座號 1..size */
   size: number;
@@ -38,7 +38,7 @@ export function rosterText(list: ClassRoster[]): string {
   return list.map((c) => `${c.name} ${c.size}`).join('\n');
 }
 
-/** 報告與時間軸上的標籤：「701 5號」；不分班時就是老師輸入的座號或暱稱 */
+/** 報告與時間軸上的標籤：「101 5號」；不分班時就是老師輸入的座號或暱稱 */
 export function seatLabel(klass: string, seat: number): string {
   return `${klass} ${seat}號`;
 }

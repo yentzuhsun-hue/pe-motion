@@ -31,7 +31,7 @@ export function openHelp(dlg: HTMLDialogElement, o: HelpOptions): void {
       <p class="note">系統只看身體動作，大部分項目沒有看球，不會確認有沒有擊到球或投進。結果是學習參考，不是評分依據。</p></section>
     <section class="box"><h3>隱私</h3>
       <p class="note">畫面只在這台裝置處理，不上傳、不辨識身分。最近幾秒與最近幾次動作的影像只暫存在記憶體：換同學、換動作、停止相機、離開頁面就清掉；切到別的分頁會清掉延遲畫面，超過 2 分鐘會自動停止相機。老師示範的片段會留到停止相機。只有老師在分析畫面主動按「存到這台裝置」才會產生檔案。報告只用班級座號或代號，不存姓名；匯出時預設是匿名版。課堂紀錄在關掉分頁、按「結束課堂」或 8 小時後刪除。語音只用這台裝置內建的中文語音，不用雲端語音；裝置沒有中文語音時不會出聲。</p></section>
-    <section class="box"><h3>這個系統的限制</h3><p class="note">沒有任何國中小學生的實測。大部分動作的門檻是教學慣例的初值，角度是單一鏡頭推估的。請以老師觀察為準，不要拿來打成績。</p></section>
+    <section class="box"><h3>這個系統的限制</h3><p class="note">還沒有在高中生、實際課堂上測試過。大部分動作的門檻是教學慣例的初值；角度是從一台鏡頭的畫面算出來的，會有幾度的誤差。請以老師觀察為準，結果不拿來打成績。</p></section>
     <section class="box"><h3>沒有網路時</h3><div id="h-offline"></div></section>
     <section class="box"><h3>裝置診斷</h3><p class="note">看這台裝置能不能順利分析：顯示卡、版本、相容性提醒，並可以實際量 10 秒（每秒分析幾張、第一次分析要多久）。請先停止相機再打開。</p><p><a class="btn" href="./diag.html">打開裝置診斷</a></p></section>
     <p class="note">版本 ${VERSION.text}</p>

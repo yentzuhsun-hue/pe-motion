@@ -55,7 +55,7 @@ export function distanceRatio(a: Vec3, b: Vec3, c: Vec3, d: Vec3, minDen: number
 
 /**
  * 點 p 偏離 a→c 直線的「垂直方向」量，以 a–c 長度正規化。
- * 正值 = p 在直線下方（y 較大，例如棒式塌腰），負值 = 在上方（屁股翹高）。
+ * 正值 = p 在直線下方（y 較大，例如棒式塌腰），負值 = 在上方（臀部翹高）。
  * 只在 x–y 平面計算，適用側面站位的身體直線檢查；與身體朝左或朝右無關。
  */
 export function lineOffset(a: Vec3, p: Vec3, c: Vec3): number | undefined {
