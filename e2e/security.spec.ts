@@ -20,6 +20,8 @@ const seed = (page: Page, o: { settings?: object; custom?: object; session?: rea
   if (x.custom) localStorage.setItem('pe-motion.customActions', JSON.stringify([x.custom]));
   if (x.session) sessionStorage.setItem(x.session[0], x.session[1]);
 }, o);
+/** 班級「701」：前後不是數字才算（時間戳例如 clearedAt=1796806701984 裡也會剛好有 701，CI 上真的撞到過一次） */
+const K701 = /(^|\D)701(\D|$)/;
 const saved = (page: Page) => page.evaluate(() => Object.entries({ ...localStorage, ...sessionStorage }).map(([k, v]) => `${k}=${v}`).join('\n'));
 
 test.describe('被污染的儲存資料：畫面不被竄改，其他功能照常', () => {
@@ -137,8 +139,8 @@ test.describe('學生資料', () => {
     const other = await context.newPage(); await other.addInitScript((x) => { if (!sessionStorage.getItem('__s')) { sessionStorage.setItem('__s', '1'); sessionStorage.setItem(x[0], x[1]); } }, s); await other.goto(baseURL!);
     expect(await saved(other)).toContain('701 5號');
     await page.tap('#btn-class'); await page.tap('#c-students'); await page.getByRole('button', { name: '全部清除' }).tap(); await expect(page.locator('#class-dialog')).toContainText('沒有班級名單');
-    for (const p of [page, other]) { await expect.poll(() => saved(p)).not.toContain('701'); expect(await p.locator('#klass option').allTextContents()).toEqual(['匿名', '＋ 新增班級…']); }
-    await other.evaluate((x) => sessionStorage.setItem(x[0], x[1]), s); await other.reload(); expect(await saved(other)).not.toContain('701'); // 瀏覽器把舊的 sessionStorage 還原回來的情況
+    for (const p of [page, other]) { await expect.poll(() => saved(p)).not.toMatch(K701); expect(await p.locator('#klass option').allTextContents()).toEqual(['匿名', '＋ 新增班級…']); }
+    await other.evaluate((x) => sessionStorage.setItem(x[0], x[1]), s); await other.reload(); expect(await saved(other)).not.toMatch(K701); // 瀏覽器把舊的 sessionStorage 還原回來的情況
   });
   test('結束課堂：先提醒匯出；結束後鏡頭、紀錄都沒了', async ({ page, baseURL, browserName }) => {
     test.skip(noCanvasStream(browserName), 'Linux 版 WebKit 放不出畫布串流（見 noCanvasStream）');

@@ -1,7 +1,7 @@
 # PE MOTION v0.4.0 可靠性、資安複審與產品成熟化
 
 - 範圍：第四階段要求的 10 項（P0-1～P0-5、P1-6～P1-10）。沒有新增運動項目、沒有加後端、**正式網址沒有改**。
-- 修正前：v0.3.1（`5610db1`，正式網站目前的版本）。修正後：**v0.4.0，程式 `26d5560`**（本機建置；**還沒推送、還沒部署**，要專案擁有者同意）。
+- 修正前：v0.3.1（`5610db1`）。修正後：**v0.4.0**，專案擁有者同意後在 2026-12-09 推送並部署到正式網址（網站建置自 `c419465`，`gh-pages` 提交 `38127b1`）。之後的 `c9d492b`、`0a13597` 和這次的更新只改測試與文件，網站沒有重新部署。
 - 測試電腦只有一台：MacBook Air（Intel Iris Plus），macOS 15，Chrome 158、Playwright WebKit。**沒有任何實機（手機、平板、Chromebook、Windows）測試。**
 - 前幾輪的紀錄：[docs/AUDIT-v0.3.md](docs/AUDIT-v0.3.md)、[docs/AUDIT-v0.2.md](docs/AUDIT-v0.2.md)。相關文件：[SECURITY](SECURITY.md)、[PRIVACY](PRIVACY.md)、[THREAT_MODEL](THREAT_MODEL.md)、[CHANGELOG](CHANGELOG.md)、[FIELD-TEST](docs/FIELD-TEST.md)、[GPU](docs/GPU.md)、[VALIDATION-v0.4](docs/VALIDATION-v0.4.md)、[DEPLOYMENT](docs/DEPLOYMENT.md)。
 
@@ -24,7 +24,7 @@
 | P1-6 | 動作選單依運動與成熟度分類、卡片資訊、實驗中標記 | **完成** | `75686f7` | `e2e/menu.spec.ts`；截圖第 8 節 |
 | P1-7 | 老師快速流程、站位圖、遠距大字、手機與平板、放大 200% | **完成**（模擬尺寸）；戶外與投影要實地看 | `75686f7` | `e2e/menu.spec.ts`、`e2e/static.spec.ts`（12 種尺寸）、`e2e/a11y.spec.ts` |
 | P1-8 | 比較工具：對齊、逐格、量角量線、軌跡、疊骨架、同階段數值、條件不同不並列 | **完成** | `0243622` | `src/ui/compareTools.test.ts`、`e2e/compare.spec.ts`（含手機直向） |
-| P1-9 | CI 瀏覽器測試、合成資料與真人驗證分開、CodeQL 複查 | **部分完成**：CI 工作寫好、本機模擬通過；**還沒在 GitHub 上真的跑過**（要推送） | `3873f84`、`26d5560` | 第 4、7 節；`.github/workflows/security.yml` |
+| P1-9 | CI 瀏覽器測試、合成資料與真人驗證分開、CodeQL 複查 | **完成**（模擬瀏覽器）：推送後 GitHub 上第一次跑出 3 項失敗，都是 Linux 測試環境才有的差異，修正後兩個工作都通過（第 7 節）。Linux 版 WebKit 略過 2 項要畫面的相機測試，這兩項在 CI 的 Chrome 照跑；CodeQL 6 項逐項說明，沒有關閉 | `3873f84`、`26d5560`、`c9d492b`、`0a13597` | 第 4、7 節；`.github/workflows/security.yml` |
 | P1-10 | 隱私：更正只看骨架、不開相機的教學方式、情境複查、編碼識別資料的網路測試 | **完成** | `3873f84` | [PRIVACY.md](PRIVACY.md) 第四階段複查表；`e2e/security.spec.ts`、`e2e/menu.spec.ts` |
 
 ## 2. 顯示卡（P0-1）
@@ -70,7 +70,7 @@
 
 ### 標頭：正式網站（GitHub Pages）今天的實際回應
 
-`curl -sI https://yentzuhsun-hue.github.io/pe-motion/`（2026-12-09）只有 `server: GitHub.com`、`strict-transport-security: max-age=31556952`、`cache-control: max-age=600`。**沒有 CSP 標頭、`frame-ancestors`、`X-Frame-Options`、`X-Content-Type-Options`、`Permissions-Policy`。** CSP 用 `<meta>` 寫在網頁裡（對網頁與背景執行緒有效），其餘 GitHub Pages 做不到。這是**限制，不是已解決**。
+`curl -sI https://yentzuhsun-hue.github.io/pe-motion/`（2026-12-09）只有 `server: GitHub.com`、`strict-transport-security: max-age=31556952`、`cache-control: max-age=600`。**沒有 CSP 標頭、`frame-ancestors`、`X-Frame-Options`、`X-Content-Type-Options`、`Permissions-Policy`。** CSP 用 `<meta>` 寫在網頁裡（對網頁與背景執行緒有效），其餘 GitHub Pages 做不到。這是**限制，不是已解決**。部署 v0.4.0 之後再查 `/`、`/sw.js`、`/diag.html`，結果一樣。
 
 ### 標頭：Cloudflare Pages（還沒部署）
 
@@ -123,7 +123,11 @@ GitHub 上開著的 6 項，都在 `5610db1`。逐項看了程式碼，**一項�
 | `npm run security` | 秘密掃描：目前 501 個檔案、歷史 32 個提交、建置產物 21 個檔案，沒有發現；`npm audit`：0 個漏洞 |
 | 瀏覽器測試，完整（Chrome＋WebKit，含影片，本機，30.3 分鐘） | 238 項：198 通過、37 略過（只在某一種瀏覽器有意義的）、3 失敗。失敗的是：①「模型下載不到」在 Chrome、WebKit 都失敗——**測試本身的錯**：第 1 步把模型網址加上 `?sha256=`，測試用來擋下載的萬用字元 `**/models/*.task` 對不到帶查詢字串的網址，所以根本沒擋到。改成正規表示式後兩種瀏覽器都通過。②「片段分析」第一項在 Chrome：顯示卡重啟，見第 2 節。單獨重跑「片段分析」全部 4 項：WebKit 4／4 通過；Chrome 3／4，第一項輪流對照的結果在第 2 節 |
 | 用 `26d5560` 重新建置後再跑（靜態畫面、選單、模型下載不到、Service Worker） | Chrome＋WebKit：49 通過、11 略過、**0 失敗** |
-| 瀏覽器測試，模擬 CI（`E2E_NO_VIDEOS=1`，Chrome＋WebKit，本機） | 236 項：123 通過、113 略過（需要影片）、**0 失敗、0 重試**。GitHub 上的 CI **還沒跑**（要推送） |
+| 瀏覽器測試，模擬 CI（`E2E_NO_VIDEOS=1`，Chrome＋WebKit，本機） | 236 項：123 通過、113 略過（需要影片）、**0 失敗、0 重試**。GitHub 上的結果見下一列：本機模擬沒有抓到 Linux 才有的差異 |
+| GitHub 上的 CI（Ubuntu，Chrome＋WebKit，不放影片），推送後第一次跑 | **第 1 次**（`c419465`）：122 通過、113 略過、**3 失敗**。①`headers.spec`：Linux 版 Chrome 對 Permissions-Policy 的 `bluetooth`、`web-share` 報「不認得」（那台瀏覽器沒有這兩個功能）。②③`security.spec`「取消後重開、兩個授權倒過來回來」「結束課堂」在 WebKit 上報「鏡頭沒有畫面」：Linux 版 WebKit 放不出畫布做的假鏡頭。**第 2 次**（`c9d492b`）：①改成只放過這兩個名稱，打錯字的名稱照樣算失敗——修好；②③試著把畫布放進網頁、每畫一次要一格——**沒有用**（123 通過、2 失敗），這個推測錯了，已還原。**第 3 次**（`0a13597`）：②③只在 Linux＋WebKit 略過，原因寫在測試裡；CI 的 Chrome 和本機 macOS 的 WebKit 照跑（本機 8 項通過）。結果：**兩個工作都通過**，122 通過、115 略過、1 項重試後通過。重試的是 WebKit「清除全部學生資料」：測試檢查儲存空間裡不能有班級「701」，但清除時間的時間戳 `1796806701984` 剛好含 701——**是測試的錯，資料有清掉**。改成只抓前後不是數字的 701（本機兩種瀏覽器各重複 3 次，12 項通過） |
+| Dependabot 的 MediaPipe 1.3.0 合併請求（#2），推送後重跑 | CI 停在「核對模型」：`vision_wasm_module_internal.wasm` 大小應為 14665738、實際 14936553。鎖定檔擋下沒核對過的新版，符合設計；要升級照 [docs/MEDIAPIPE-1.3.0.md](docs/MEDIAPIPE-1.3.0.md) |
+| 部署後對正式網址（本機 Chrome，`offline flow analysis devices`） | 31 項：19 通過、11 略過、1 重試後通過。重試的是「片段分析」第一項：Metal 回報 command buffer 執行失敗、WebGL 失去繪圖環境，就是第 2 節的顯示卡問題 |
+| 部署後的網路連線（[docs/NETWORK.md](docs/NETWORK.md)，Chrome 159，8 個流程） | 網頁沒有連到自己網站以外；MediaPipe 的使用統計（`odml.pa.googleapis.com`）仍被 CSP 擋下；記號字串在送出的 24706 位元組裡出現 0 次；對照組抓得到 `example.com`，表示方法看得見外連 |
 | 第四階段新加的瀏覽器測試 | `sw.spec.ts` 10、`headers.spec.ts` 4、`migrate.spec.ts` 2、`diag.spec.ts` 1、`menu.spec.ts` 6、`compare.spec.ts` 3、`static.spec.ts` 12 種尺寸；`security.spec.ts` 的識別資料測試改寫成查編碼過的形式 |
 | 識別資料不外流（P1-10） | 用過班級座號、暱稱、老師觀察記錄、報告、設定之後，所有請求的網址（原文與解碼）、標頭、內容、WebSocket 裡，**原文、網址編碼（大小寫）、Base64、Base64URL、十六進位、`\u` 跳脫、UTF-16 Base64 都找不到**；沒有連到別的網站；Chrome 與 WebKit 都通過 |
 | 老師觀察記錄 | 不要求相機（攔截 `getUserMedia`，計 0 次）；報告標成老師觀察、不算進系統合計；對話框通過自動無障礙檢查 |
@@ -166,19 +170,22 @@ GitHub 上開著的 6 項，都在 `5610db1`。逐項看了程式碼，**一項�
 8. GitHub 帳號或主機被入侵時，所有防護都可以一起被改。請開兩步驟驗證。
 9. 匿名報告在人數很少時仍可能猜得出是誰。
 10. 課堂鎖定的 PIN 是防誤觸，不是身分驗證。
+11. **Dependabot 提醒 #1（中度，推送後出現）**：`experiments/movenet/package-lock.json` 裡的 `glob` 7.2.3（GHSA-c6wh-w8c3-cv3g：路徑含大括號時，`ignore` 樣式會失效）。來源是 MoveNet 可行性實驗：`@tensorflow-models/pose-detection` → `rimraf` 3 → `glob` 7。**這個資料夾不進網站、不進 `dist/`**，實驗程式也沒有呼叫 `rimraf`。修正版是 `glob` 14，但 `rimraf` 3 只接受 7 版，Dependabot 自己試著更新也失敗了（2026-12-09）。所以沒有處理，也沒有關閉提醒。網站本身 `npm audit` 0 個漏洞。
+12. CI 的 Linux 版 WebKit 放不出畫布做的假鏡頭（第 7 節）。真的鏡頭在 Linux 上的 WebKit 瀏覽器（例如 GNOME Web）能不能用，**沒有驗證**。
 
 ## 11. 還沒驗證的
 
 - **任何國中小學生、實際課堂。** 動作品質的判定沒有科學效度的證據；規則測試通過不等於判定是準的。
 - **任何實機**（見第 9 節）。戶外陽光、投影布幕、3 公尺外看不看得清楚。
-- GitHub 上的 CI 瀏覽器工作（要推送後才會跑）。
+- Linux 版 WebKit 上要畫面的 2 項相機測試（CI 略過，第 7 節）；Linux 上 WebKit 瀏覽器的真鏡頭。
 - 真的 Cloudflare 部署、HTTPS 下的標頭。
 - 真的 Excel、Numbers、LibreOffice；真的報讀軟體。
 - 第三方滲透測試。
 
 ## 12. 需要專案擁有者決定的
 
-1. **推送與部署 v0.4.0 到 GitHub Pages**（正式網址不變）。推送後 CI 的瀏覽器工作才會第一次跑。
+1. 推送與部署 v0.4.0 到 GitHub Pages：**2026-12-09 擁有者同意，已完成**（正式網址不變；結果在第 7 節）。
 2. **Cloudflare Pages**：用自己的帳號登入、連結儲存庫，先當測試部署；確認沒問題再決定要不要換正式網址（步驟在 [DEPLOYMENT](docs/DEPLOYMENT.md)）。
 3. **保留測試集**：要有開發時沒看過的影片（最好是課堂、固定鏡頭、取得同意），才能算出不是開發集的數字。
 4. 用上課的平板照 [FIELD-TEST](docs/FIELD-TEST.md) 的 A 表走一次。
+5. Dependabot 提醒 #1（`experiments/movenet`）：保留實驗資料夾並讓提醒開著，或刪掉這個實驗（第 10 節第 11 項）。
