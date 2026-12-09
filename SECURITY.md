@@ -26,15 +26,20 @@ PE MOTION 是純前端網頁，沒有後端、沒有帳號、沒有資料庫。�
 | 惡意或壞掉的規則檔 | 白名單結構、大小、深度、數量、數值範圍；不能蓋掉內建規則；安全門檻不能用匯入放寬 | `registry.test.ts`，含 400 次隨機竄改 |
 | 相機、麥克風沒關掉 | 串流先放區域變數，確認要求還有效才採用；停止、離開、切走 2 分鐘都會關 | `camera.test.ts`、`micLifecycle.test.ts`、`security.spec.ts` |
 | 資料被送出去 | CSP 只准連自己的網站；背景執行緒繼承同一份 CSP；語音只用本機的 | [docs/NETWORK.md](docs/NETWORK.md) 用瀏覽器底層紀錄量實際連線 |
-| 模型、程式被換掉或混到別版 | 模型與 WASM 固定版本，使用前核對完整 SHA-256；進入點有 SRI；離線快取整包核對後才切換 | `offline.spec.ts` 實際竄改模型、做出壞掉的更新 |
+| 模型、程式被換掉或混到別版 | 模型與 WASM 固定版本，使用前核對完整 SHA-256；進入點有 SRI；離線快取整包核對後才切換；**快取命中時每次交出前也核對**，被改過的刪掉重抓；模型網址帶 `?sha256=` 指名內容；下載被轉到網站外面就不收 | `offline.spec.ts` 實際竄改模型、做出壞掉的更新；`sw.spec.ts` 竄改快取內容與標頭、多分頁更新、多版本並存、轉址 |
+| 離線時安全政策跟著消失 | Service Worker 交出的回應補上和主機同一份安全標頭（`deploy/headers.json` 產生），離線、快取、主機三種情況一致 | `sw.spec.ts`「安全標頭和主機設定同一份」 |
 | 套件有漏洞或被植入 | 版本寫死、安裝時不執行套件腳本、`npm audit`、Dependabot、[SBOM](docs/security/sbom.cdx.json) | `npm run security`；[持續整合](.github/workflows/security.yml)每次推送與每週一再跑一次 |
+| 上面這些在別台電腦也成立 | 持續整合另有瀏覽器工作：Ubuntu 上的 Chrome 與 WebKit 跑不需要影片的瀏覽器測試，截圖保留 14 天 | 本機模擬（不放影片）：123 項通過、113 項略過、0 失敗。**v0.4.0 推送前還沒在 GitHub 上真的跑過** |
 
 ## 已知限制（防不了、或還沒做）
 
-- **GitHub Pages 不能設定 HTTP 標頭。** 所以 `frame-ancestors`、`X-Content-Type-Options`、`Permissions-Policy` **目前沒有生效**。別的網站可以用 iframe 包住這個網頁；程式發現被包住時不會啟動，但這只是減輕。要真的擋，得換到能設標頭的主機：[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+- **GitHub Pages 不能設定 HTTP 標頭。** 所以第一次開啟（Service Worker 還沒接手）時，`frame-ancestors`、`X-Content-Type-Options`、`Permissions-Policy` **沒有生效**。Service Worker 接手後從快取交出的回應會補上，但不能取代主機的標頭。別的網站可以用 iframe 包住這個網頁；程式發現被包住時不會啟動，但這只是減輕。
+- **Cloudflare Pages 的設定已經寫好、在本機照 Cloudflare 的規則模擬過（`npm run build:cloudflare`、`e2e/headers.spec.ts`），但還沒有部署。** 部署要專案擁有者登入 Cloudflare；正式網址要不要換也由擁有者決定。步驟、舊網址退場、資料不自動搬移的作法見 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 - **同一個網域的其他專案。** `yentzuhsun-hue.github.io` 底下的所有專案共用瀏覽器儲存空間與相機授權。同網域的另一個網頁如果有問題，讀得到這裡的班級名單。解法是用獨立網域。
 - **主機或 GitHub 帳號被入侵。** 能改網站內容的人就能改任何防護，SHA-256 也會一起被改。請替 GitHub 帳號開兩步驟驗證。
 - **裝置本身不安全**：瀏覽器外掛、惡意軟體、別人能用的共用電腦、螢幕錄影，網頁管不到。
 - **匯出的檔案**：存到下載資料夾之後，系統管不到。
 - **課堂鎖定的 PIN 是防誤觸**，不是身分驗證。會用開發者工具的人解得開。
-- 自動測試只在 macOS 的 Chrome 與 Playwright WebKit 跑過。沒有請第三方做滲透測試。
+- 自動測試只在 macOS 的 Chrome 與 Playwright WebKit 跑過（加上還沒實際執行的 CI 瀏覽器工作）。**模擬的手機尺寸不是實機。** 沒有請第三方做滲透測試。
+- **CodeQL 有 6 項開著的提醒**，第四階段逐項重看過，判斷都是誤報或風險已處理（理由在 [AUDIT.md](AUDIT.md) 第 4 節）。**沒有為了讓數字變少而關掉它們**；要關也要由專案擁有者在 GitHub 上按，並附上同樣的理由。
+- 顯示卡驅動造成的當機網頁無法根除，只能停下、保留紀錄、限制重試次數、改用輕量模式或不開相機的老師觀察記錄。

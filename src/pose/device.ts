@@ -68,6 +68,15 @@ export function chooseDelegate(pref: EnginePref, d: DeviceRecord, now = Date.now
   return { delegate: 'GPU', light: false, why: '自動' };
 }
 
+/** 同一次開啟網頁裡，顯示卡出問題的次數。超過上限就不再自動恢復（不無限重試、不自動重新整理） */
+export class GpuEpisodes {
+  private n = 0;
+  constructor(private readonly max: number) {}
+  /** 記一次新的「顯示卡出問題」；回傳還可不可以自動恢復 */
+  next(): boolean { this.n++; return this.n <= this.max; }
+  get count(): number { return this.n; }
+}
+
 export interface Capability {
   webgl2: boolean;
   /** 顯示卡名稱（只在畫面上顯示）；拿不到時為 null */

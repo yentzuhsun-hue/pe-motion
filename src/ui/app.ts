@@ -9,7 +9,7 @@ import { Starter, WebAudioBeeper } from '../coach/starter';
 import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
 import { autoModel, PoseTracker, type ModelVariant, type PoseOutput } from '../pose/landmarker';
-import { chooseDelegate, forgetDevice, LIGHT_MAX_FPS, readDevice } from '../pose/device';
+import { chooseDelegate, forgetDevice, GpuEpisodes, LIGHT_MAX_FPS, readDevice } from '../pose/device';
 import { Calibrator, placementHint, type Calibration, type CalibStatus } from '../pose/calibration';
 import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
@@ -1365,7 +1365,7 @@ export class App {
   private lastRecoverAt = -Infinity;
   private recoverTries = 0;
   /** 這次開啟網頁以來，顯示卡出問題幾次（每次＝從被收走到恢復或放棄） */
-  private gpuEpisodes = 0;
+  private gpuEpisodes = new GpuEpisodes(CONFIG.perf.maxGpuEpisodes);
   /** 從什麼時候開始在等顯示卡恢復；null = 正常 */
   private recoverFrom: number | null = null;
   /** 顯示卡資源被瀏覽器收走、或推論出錯：重新載入模型 */
@@ -1377,8 +1377,7 @@ export class App {
     this.lastRecoverAt = now;
     if (this.recoverFrom === null) {
       // 新的一次「顯示卡出問題」。同一次開啟網頁出問題超過上限就不再自動重試：不無限重試、不自動重新整理
-      this.gpuEpisodes++;
-      if (this.gpuEpisodes > CONFIG.perf.maxGpuEpisodes) {
+      if (!this.gpuEpisodes.next()) {
         this.camera.stop();
         this.tracker.close();
         this.fail(Object.assign(new Error('顯示卡一直出問題'), { name: 'GpuUnstableError' }));
@@ -1610,7 +1609,7 @@ export class App {
     const slow = this.tooSlow(performance.now());
     const waiting = this.tracker.contextLost && this.recoverFrom !== null && st !== 'off' && st !== 'error';
     $('slow').classList.toggle('hidden', !slow && !waiting);
-    if (waiting) $('slow').textContent = '給老師：瀏覽器暫停了顯示卡，約 2 分鐘內會自己恢復。按瀏覽器的重新整理會比較快，紀錄會保留';
+    if (waiting) $('slow').textContent = '給老師：瀏覽器暫停了顯示卡，約 2 分鐘內會自己恢復。按瀏覽器的重新整理有時比較快（實測 1 秒到 108 秒都有），紀錄會保留';
     else if (slow) $('slow').textContent = '這台裝置太慢，快的動作可能會漏掉';
 
     // 教師面板：每秒更新 8 次就夠，不必每一幀重畫（降級時 2 次）

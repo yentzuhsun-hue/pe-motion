@@ -1,6 +1,6 @@
 # 第三方軟體與授權
 
-> 由 `npm run sbom` 產生（PE MOTION 0.3.1）。機器可讀的完整清單：[sbom.cdx.json](sbom.cdx.json)（CycloneDX 1.5）。
+> 由 `npm run sbom` 產生（PE MOTION 0.4.0）。機器可讀的完整清單：[sbom.cdx.json](sbom.cdx.json)（CycloneDX 1.5）。
 
 ## 會交付到使用者瀏覽器的
 

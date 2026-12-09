@@ -24,8 +24,9 @@ for (const [name, engine] of LIST) test(`模擬 ${name}`, async ({ browser, base
 });
 
 test('模型下載不到（沒有網路、伺服器錯誤）：說明原因，網路好了可以再試', async ({ page, baseURL }) => {
+  // 模型網址帶 ?sha256=（第四階段），萬用字元 **/models/*.task 對不到，要用正規表示式連查詢字串一起擋
   test.skip(!hasVideo(CAM), '沒有測試影片'); let down = true;
-  await page.route('**/models/*.task', (r) => (down ? r.abort() : r.continue())); await fakeCamera(page, V(CAM), baseURL!); await page.goto(baseURL!);
+  await page.route(/\/models\/[^/?]+\.task(\?|$)/, (r) => (down ? r.abort() : r.continue())); await fakeCamera(page, V(CAM), baseURL!); await page.goto(baseURL!);
   await page.click('#btn-primary'); await expect(page.locator('#align-title')).toHaveText('分析用的檔案下載不到', { timeout: 30_000 });
   down = false; await page.click('#btn-primary'); await waitState(page, 'align');
 });
