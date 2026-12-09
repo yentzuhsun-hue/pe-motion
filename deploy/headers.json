@@ -1,7 +1,7 @@
 {
   "//": "建議的 HTTP 標頭。GitHub Pages 不能設定標頭，這份目前沒有在正式網站生效；給支援自訂標頭的主機用（見 docs/DEPLOYMENT.md）。e2e/headers.spec.ts 用這份設定實際開伺服器測過整個流程。",
   "Content-Security-Policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types pe-html pe-url; upgrade-insecure-requests",
-  "Permissions-Policy": "camera=(self), microphone=(self), autoplay=(self), accelerometer=(), ambient-light-sensor=(), bluetooth=(), browsing-topics=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()",
+  "Permissions-Policy": "camera=(self), microphone=(self), autoplay=(self), accelerometer=(), bluetooth=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",

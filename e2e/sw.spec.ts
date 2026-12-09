@@ -34,7 +34,7 @@ test.afterEach(async () => { await site.close().catch(() => {}); });
 
 test('快取裡的程式檔被改過：交出去之前發現、刪掉、重新下載正確的；網頁照常', async ({ page }) => {
   await page.goto(site.url); await controlled(page);
-  const js = await page.evaluate(() => [...document.scripts].map((s) => s.src).find((u) => /assets\/index-[^/]+\.js$/.test(u))!);
+  const js = await page.evaluate(() => [...document.scripts].map((s) => s.src).find((u) => /assets\/(index|main)-[^/]+\.js$/.test(u))!);
   const good = sha(readFileSync(`dist/${js.slice(site.url.length)}`));
   await page.evaluate(async (u) => { // 模擬同網域的其他程式改寫快取
     for (const n of await caches.keys()) if (n.includes('|app|')) await (await caches.open(n)).put(u, new Response('document.title="被改過"', { headers: { 'content-type': 'text/javascript' } }));
@@ -152,4 +152,18 @@ test('這一版的 Service Worker 本身：清單裡每個檔案都有完整 SHA
   expect(files.length).toBeGreaterThan(5);
   for (const f of files) { expect(f.hash).toMatch(/^[0-9a-f]{64}$/); expect(sha(readFileSync(`dist/${f.url}`)), f.url).toBe(f.hash); }
   expect(JSON.parse(/const HEADERS = (\{.*?\});/.exec(sw)![1])).toEqual(H);
+});
+
+test('下載時被轉址：轉到網站外面的不收（Service Worker 裝不起來、網頁照常）；留在網站裡的照常核對後收下', async ({ page, browser }) => {
+  const site = await new Site().open();
+  site.redirect.set('diag.html', site.url.replace('/proj-a/', '/other/'));
+  await page.goto(site.url);
+  await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return r ? `${!!r.installing}${!!r.waiting}${!!r.active}` : 'none'; }), { timeout: 30_000 }).toMatch(/none|falsefalsefalse/);
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false);
+  await expect(page.locator('#btn-primary')).toBeVisible();
+  // 留在網站範圍裡的轉址（像 Cloudflare 的 /diag.html → /diag）：照常收下
+  site.redirect.set('diag.html', '/proj-a/diag-moved.html'); site.over.set('diag-moved.html', site.read('diag.html'));
+  const ctx = await browser.newContext({ serviceWorkers: 'allow' }), p = await ctx.newPage();
+  await p.goto(site.url); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await ctx.close(); await site.close();
 });

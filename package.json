@@ -8,6 +8,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:cloudflare": "npm run build && node scripts/cloudflare.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",

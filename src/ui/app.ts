@@ -9,7 +9,7 @@ import { Starter, WebAudioBeeper } from '../coach/starter';
 import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
 import { autoModel, PoseTracker, type ModelVariant, type PoseOutput } from '../pose/landmarker';
-import { chooseDelegate, LIGHT_MAX_FPS, readDevice } from '../pose/device';
+import { chooseDelegate, forgetDevice, LIGHT_MAX_FPS, readDevice } from '../pose/device';
 import { Calibrator, placementHint, type Calibration, type CalibStatus } from '../pose/calibration';
 import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
@@ -45,8 +45,8 @@ import { PerfMonitor } from '../perf/monitor';
 import { SubjectGuard } from '../pose/subjectGuard';
 import { ruleKey, ruleVersion } from '../rules/ruleKey';
 import { VERDICT_LABEL } from '../rules/verdict';
-import { VERSION } from '../version';
-import { html, resetHtml, setHtml, type SafeHtml } from './html';
+import { MOVED_TO, VERSION } from '../version';
+import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { forgetSettings, loadSettings, saveSettings, type Mode, type Settings } from './settings';
 import { applyTheme } from './theme/theme';
 import { openSettings } from './settingsDialog';
@@ -197,6 +197,9 @@ export class App {
       if (ICON[name]) setHtml(el, ICON[name]);
     });
     $('version').textContent = VERSION.text;
+    // 搬家提示：只告訴老師新網址，不會自動把班級名單或設定帶過去（不同網址的資料本來就分開）
+    const moved = safeHttps(MOVED_TO);
+    if (moved) { setHtml($('moved'), html`<b>網站搬家了</b>：新網址 <a href="${moved}" rel="noopener noreferrer">${moved}</a>。這個舊網址會再保留一段時間；班級名單、設定、自訂動作<b>不會自動搬過去</b>，需要的請在新網址重新設定。`); $('moved').classList.remove('hidden'); }
     this.clips.onChange = () => { this.analysis.refresh(); this.syncReplayButtons(); };
     this.selectAction(this.settings.actionId, false);
     this.ready = true;
@@ -370,7 +373,7 @@ export class App {
     this.shutdown(); this.tracker.close();
     SessionReport.markCleared();
     this.report.destroy();
-    removeAllCustom(); this.lock.forget();
+    removeAllCustom(); this.lock.forget(); forgetDevice();
     await removeOffline();
     this.frozen = true; // 之後不要再存任何設定
     forgetSettings();

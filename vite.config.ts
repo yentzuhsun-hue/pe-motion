@@ -48,12 +48,21 @@ function offline(): Plugin {
   };
 }
 
+// 搬家提示：建置時設 PE_MOVED_TO=https://新網址/ 才會出現（舊網址過渡期用）。只收 https、不收帳密與奇怪字元
+const movedTo = (() => {
+  const v = process.env.PE_MOVED_TO ?? '';
+  if (!v) return '';
+  const u = new URL(v);
+  if (u.protocol !== 'https:' || u.username || u.password || !/^[\w.:/~%-]+$/.test(u.href)) throw new Error(`PE_MOVED_TO 不是安全的 https 網址：${v}`);
+  return u.href;
+})();
+
 export default defineConfig({
   base: './',
   // 兩個網頁：上課畫面（index.html）、裝置診斷（diag.html）
   build: { rollupOptions: { input: { main: 'index.html', diag: 'diag.html' } } },
   plugins: [offline()],
   worker: { format: 'es' },
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_DATE__: JSON.stringify(now), __BUILD_COMMIT__: JSON.stringify(commit) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_DATE__: JSON.stringify(now), __BUILD_COMMIT__: JSON.stringify(commit), __MOVED_TO__: JSON.stringify(movedTo) },
   test: { include: ['src/**/*.test.ts'] },
 });

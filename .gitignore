@@ -27,3 +27,5 @@ dev/poses/*
 # 瀏覽器測試產物
 node_modules/.e2e-results/
 test-results/
+retire-dist
+dist-moved

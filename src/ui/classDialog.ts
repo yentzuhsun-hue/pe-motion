@@ -85,7 +85,7 @@ export function openClass(dlg: HTMLDialogElement, h: ClassHost): void {
       if (await ask('清除全部學生資料？', '這堂課的紀錄、影像片段、慣用手紀錄和班級名單都會刪掉。其他開著 PE MOTION 的分頁也會一起清。沒有辦法復原。', [{ id: 'ok', label: '全部清除', tone: 'danger' }])) { h.clearStudents(); openClass(dlg, h); }
     });
     $('c-factory').addEventListener('click', async () => {
-      if (await ask('還原成剛安裝？', '學生資料、班級名單、所有設定、自訂規則、離線檔案都會刪掉，頁面會重新整理。沒有辦法復原。', [{ id: 'ok', label: '全部刪除', tone: 'danger' }])) { dlg.close(); await h.factoryReset(); }
+      if (await ask('還原成剛安裝？', '學生資料、班級名單、所有設定、自訂規則、裝置診斷紀錄、離線檔案都會刪掉，頁面會重新整理。沒有辦法復原。', [{ id: 'ok', label: '全部刪除', tone: 'danger' }])) { dlg.close(); await h.factoryReset(); }
     });
     $('c-end').addEventListener('click', () => { dlg.close(); void h.endClass(); });
   }

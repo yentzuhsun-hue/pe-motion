@@ -33,7 +33,7 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 | C. 學校自己的伺服器 | 看網域 | 可以 | 看學校 | 用 `deploy/nginx.conf` |
 | D. 只用本機版 | 有（`localhost`） | — | 免費 | 每台電腦各自啟動 |
 
-**我的建議是 B。** 一次解決標頭與隔離，網址改成 `pe-motion.pages.dev` 這一類，原網址放一頁轉址說明。
+**我的建議是 B。** 一次解決標頭與隔離，網址改成 `pe-motion.pages.dev` 這一類，原網址放一頁轉址說明。第四階段已經把 Cloudflare Pages 的設定、本機測試與搬家流程做好（見下一節），還沒部署。
 
 搬家注意：
 
@@ -43,11 +43,83 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 **正式網址沒有更動。** 要不要搬、搬去哪裡由你決定。
 
+## Cloudflare Pages（第四階段：設定與本機測試完成，**還沒部署**）
+
+真的部署需要專案擁有者用自己的 Cloudflare 帳號登入、連結 GitHub 儲存庫，這一步我沒有做（不能代為登入）。
+**正式網址沒有更動**：Cloudflare 的 `*.pages.dev` 網址先當測試部署，確認沒問題、擁有者同意後才進行下面的「舊網址搬家」。
+
+### 設定
+
+| 項目 | 值 |
+| --- | --- |
+| 原始碼 | 照舊放在 GitHub（`yentzuhsun-hue/pe-motion`），Cloudflare 從 GitHub 拉 |
+| 建置指令 | `npm ci --ignore-scripts && npm run setup:models && npm run build:cloudflare` |
+| 輸出資料夾 | `dist` |
+| 環境變數 | `NODE_VERSION`：至少 22.12（`package.json` 的 engines；本機測試用 26.13.1，CI 用 24）。Cloudflare 建置環境能不能裝這些版本**沒有試過** |
+| 網址路徑（Vite base） | `./`（相對路徑）：同一份 `dist/` 放在網域根目錄（Cloudflare）或子路徑（GitHub Pages `/pe-motion/`）都能用 |
+| Service Worker 範圍 | 跟著網址走：Cloudflare 是 `/`，快取名稱 `pe-motion@/|…`；GitHub Pages 是 `/pe-motion/` |
+| 標頭 | `npm run build:cloudflare` 把 `deploy/_headers` 放進 `dist/`，並先檢查每一個檔案拿到的標頭 |
+
+`npm run build:cloudflare` 會檢查（`scripts/cloudflare.mjs`）：`_headers` 合乎 Cloudflare 的格式與上限（100 條規則、每行 2,000 字）；網頁、程式、模型、WASM、Service Worker 每一個檔案拿到的安全標頭都和 `deploy/headers.json` 一樣；`/assets/*` 長期快取、其餘 `no-cache`；`sw.js` 內建的標頭（離線、從快取打開時補上的）和主機給的同一份。任何一項不對就不輸出。
+
+### Cloudflare 和 GitHub Pages 不同、已經處理的地方
+
+- **網址會去掉 .html**：Cloudflare 會把 `/diag.html` 轉到 `/diag`、`/index.html` 轉到 `/`。Service Worker 原本下載時一律拒絕轉址，會讓離線版裝不起來；現在只接受「轉到同一個網站範圍內」的轉址（內容照樣核對雜湊），轉到網站外面的仍然拒絕；開沒有 `.html` 的網址時也從快取給。
+- **真的能設標頭**：`frame-ancestors 'none'`、`X-Frame-Options`、`nosniff`、`Permissions-Policy`、`Cross-Origin-Opener-Policy` 這些 GitHub Pages 做不到的，在 Cloudflare 會生效。
+- Chrome 158 不認得 Permissions-Policy 裡的 `ambient-light-sensor`、`browsing-topics`，會在主控台報錯，已從清單拿掉（這兩項本來就沒有用到）。
+
+### 本機測過什麼（`e2e/headers.spec.ts` 的 Cloudflare 那一項）
+
+用 `scripts/cfheaders.mjs` 照 Cloudflare 文件的比對規則讀 `deploy/_headers`、模擬去掉 `.html` 的轉址，開本機伺服器：
+
+- 每一種檔案（網頁、程式、CSS、WASM、模型）都拿到完整的安全標頭與正確的快取設定。
+- 上課畫面、裝置診斷頁沒有任何 CSP、Permissions-Policy、Trusted Types 的錯誤；相機、麥克風、全螢幕被允許，定位、螢幕擷取被關掉（只查政策，**不真的開鏡頭**：測試機是有實體鏡頭的 Mac）。
+- Service Worker 從快取給的回應，安全標頭和主機給的完全一樣；斷網後開 `/diag`、`/` 都能用。
+- 模型、WASM、背景執行緒、影片分析在有標頭的主機上照常（同一個檔案的第一項）。
+
+**沒有測過的**：真的 Cloudflare 主機（HTTP/2、壓縮、它自己加的標頭）、HTTPS 下的行為（本機是 http，所以只在測試裡拿掉 `upgrade-insecure-requests`）、Safari／iPad。部署後請跑下面「部署後檢查」。
+
+### 部署步驟（專案擁有者）
+
+1. Cloudflare 主控台 → Workers & Pages → 建立 → Pages → 連結 Git → 選 `yentzuhsun-hue/pe-motion`，正式分支 `main`。
+2. 填上面的建置指令、輸出資料夾、`NODE_VERSION`。
+3. 部署完成後拿到 `https://<專案名稱>.pages.dev/`，先當測試網址。
+4. 部署後檢查：
+
+```bash
+curl -sI https://<專案名稱>.pages.dev/ | grep -iE 'content-security|frame-options|permissions-policy|nosniff|referrer'
+```
+
+```bash
+E2E_URL=https://<專案名稱>.pages.dev/ npx playwright test --project=chrome offline flow analysis devices
+```
+
+**回復**：Cloudflare 主控台的部署紀錄可以「回復到這一次部署」。
+
+## 舊網址搬家（要專案擁有者確認後才做）
+
+**不自動搬移學生識別資料。** 新網址是不同的來源，瀏覽器本來就把資料分開；程式也不會把舊網址的任何資料送到新網址。
+
+| 階段 | 舊網址（GitHub Pages）放什麼 | 怎麼產生 | 使用者看到 |
+| --- | --- | --- | --- |
+| 0. 測試部署 | 照舊 | — | 沒有變化 |
+| 1. 過渡期（至少一個學期） | 照常可用的網站＋搬家提示 | `PE_MOVED_TO=https://<新網址>/ npm run build` | 畫面最下面一行：「網站搬家了：新網址 …。班級名單、設定、自訂動作不會自動搬過去」。只收 https 網址，不是 https 建置就失敗 |
+| 2. 退場 | 搬家說明頁＋會自己解除註冊的 Service Worker | `node scripts/retire.mjs https://<新網址>/`，把 `retire-dist/` 放到 `gh-pages` | 說明頁與新網址連結；舊網址的離線版被移除；「這台裝置在舊網址存的資料」由老師決定要不要清 |
+
+退場版的行為（`deploy/retire/`，`e2e/migrate.spec.ts` 測過）：
+
+- 新的 `sw.js` 沒有攔截任何請求。舊版網頁發現有新版時，和平常更新一樣：沒在上課就自動換、上課中等老師按；換過去時刪掉自己網址的離線快取（`pe-motion@/pe-motion/|` 開頭）並解除註冊，不動同網域別的專案。
+- 說明頁列出這台裝置在舊網址存了幾項資料（只算 `pe-motion.` 開頭的），老師按「清除」、再按「確定清除」才刪；按「先不要」不刪。
+- 舊網址的每一個網頁（含 `diag.html`）和找不到的網址都顯示同一頁。
+- 測試用的「舊版」是現在建置的版本，不是正式網站上的 v0.3.1；兩版送出的換版訊息相同（`{type:'activate'}`），但沒有實際拿 v0.3.1 測過。
+
+**回復**：任何階段都可以把 `gh-pages` 還原成上一個提交。已經被退場版移除的離線版，回復後要重新下載。
+
 ## 標頭設定檔
 
 來源是 [deploy/headers.json](../deploy/headers.json)，`node scripts/headers.mjs` 產生：
 
-- `deploy/_headers`：Cloudflare Pages、Netlify。放進 `dist/` 再部署。
+- `deploy/_headers`：Cloudflare Pages、Netlify。`npm run build:cloudflare` 會檢查後放進 `dist/`。
 - `deploy/nginx.conf`：nginx。
 
 `e2e/headers.spec.ts` 用這份設定實際開伺服器，確認模型、WASM、背景執行緒、影片分析都正常，也確認別的網站嵌入會被瀏覽器拒絕。**那是本機測試，不代表正式網站有這些保護。**

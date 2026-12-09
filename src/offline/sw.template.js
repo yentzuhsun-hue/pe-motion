@@ -51,7 +51,9 @@ function respond(f, buf) {
 /** 下載並核對；不對就略過瀏覽器快取再試一次，還是不對就丟例外 */
 async function fetchVerified(f, hash = f.hash, size = f.size) {
   for (const cache of ['no-cache', 'reload']) {
-    const res = await fetch(abs(f.url), { cache, credentials: 'omit', redirect: 'error' });
+    // 轉址只接受留在這個網站範圍內的（Cloudflare Pages 會把 /diag.html 轉到 /diag）；轉到別處一律不收。內容照樣核對雜湊
+    const res = await fetch(abs(f.url), { cache, credentials: 'omit', redirect: 'follow' });
+    if (res.redirected && !res.url.startsWith(SCOPE.href)) throw new Error(`${f.url} 被轉到網站外面，不下載`);
     if (!res.ok) throw new Error(`${f.url} 下載失敗（${res.status}）`);
     const buf = await res.arrayBuffer();
     if (await matches(buf, hash, size)) return buf;
@@ -129,6 +131,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !url.pathname.startsWith(SCOPE.pathname)) return;
   let f = byUrl.get(url.origin + url.pathname);
   if (url.pathname === SCOPE.pathname) f = byUrl.get(abs('index.html')); // 網站根目錄 = index.html（不論是不是開網頁）
+  // Cloudflare Pages 會把 /diag.html 轉到 /diag（去掉 .html）：開網頁時，沒有副檔名的網址也認得
+  if (!f && e.request.mode === 'navigate' && !/\.[a-z0-9]+$/i.test(url.pathname)) f = byUrl.get(`${url.origin}${url.pathname}.html`);
   if (e.request.mode === 'navigate' && !(f && f.url.endsWith('.html'))) return; // 不是這個網站的網頁（index.html、diag.html）：不攔
   if (!f) return;
   // 指名內容雜湊（模型、WASM）：照指名的核對。格式不對的當成沒指名

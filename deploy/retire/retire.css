@@ -1,0 +1,15 @@
+/* 舊網址退場頁：沿用網站的藍色，不載入任何外部字型 */
+:root { color-scheme: light dark; --bg: #f3f7fc; --text: #10243e; --muted: #4a5d75; --surface: #fff; --line: #c8d6e8; --primary: #1d5fbf; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d1726; --text: #e6eef8; --muted: #a9b8ca; --surface: #15233a; --line: #2a3d5a; --primary: #7fb0ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-size: 28px; margin: 0 0 12px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 16px 0; }
+h2 { font-size: 19px; margin: 0 0 8px; }
+p { margin: 6px 0; }
+.note { color: var(--muted); font-size: 15px; }
+a.go { display: inline-block; margin-top: 8px; padding: 12px 18px; border-radius: 12px; background: var(--primary); color: #fff; font-weight: 800; text-decoration: none; word-break: break-all; }
+@media (prefers-color-scheme: dark) { a.go { color: #0d1726; } }
+button { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 1.5px solid var(--primary); background: transparent; color: var(--text); margin: 6px 8px 0 0; cursor: pointer; }
+button.danger { border-color: #c0392b; }

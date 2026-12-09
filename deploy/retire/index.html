@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests" />
+  <meta name="referrer" content="no-referrer" />
+  <title>PE MOTION 已經搬家</title>
+  <link rel="stylesheet" href="./retire.css" />
+</head>
+<body>
+  <main>
+    <h1>PE MOTION 已經搬家</h1>
+    <p>新網址：</p>
+    <p><a class="go" id="new-url" href="__NEW_URL__" rel="noopener noreferrer">__NEW_URL__</a></p>
+    <p class="note">請把新網址加入書籤。這個舊網址不再提供上課畫面。</p>
+
+    <section aria-labelledby="h-data">
+      <h2 id="h-data">這台裝置在舊網址存的資料</h2>
+      <p id="data-count"></p>
+      <p class="note">這些資料<strong>不會自動搬到新網址</strong>（不同網址的資料本來就分開）。需要的班級名單、設定請在新網址重新設定；自訂動作可以在舊版匯出、新網址匯入。</p>
+      <button id="clear" class="danger" hidden>清除這台裝置在舊網址的資料</button>
+      <div id="confirm" hidden>
+        <p><strong>確定要清除嗎？</strong>清除後沒辦法復原。</p>
+        <button id="yes" class="danger">確定清除</button><button id="no">先不要</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-sw">
+      <h2 id="h-sw">離線版</h2>
+      <p id="sw">正在移除這個舊網址的離線版…</p>
+    </section>
+  </main>
+  <script type="module" src="./retire.js"></script>
+</body>
+</html>

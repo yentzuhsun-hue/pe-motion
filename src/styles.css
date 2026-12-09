@@ -497,6 +497,9 @@ input[type=password] { background: var(--bg); border: 1px solid var(--line-2); b
 h3.gap { margin-top: 18px; }
 .tag.custom { --tone: var(--form); margin-left: 0; } .tag.builtin { --tone: var(--pass); margin-left: 0; }
 .rules { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; } .rules li { display: grid; } .rules .note, .err { overflow-wrap: anywhere; }
+/* 舊網址過渡期的搬家提示：接在畫面最下面，不擋操作 */
+.moved { padding: 8px 14px; background: var(--surface); box-shadow: inset 0 -1.5px 0 var(--info); font-size: 15px; line-height: 1.5; }
+.moved a { color: var(--text); font-weight: 800; word-break: break-all; }
 .update { position: fixed; left: 50%; bottom: calc(12px + var(--sab)); transform: translateX(-50%); z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 8px 28px var(--shadow), inset 0 0 0 1.5px var(--info); font-weight: 700; max-width: 94vw; }
 .framed { margin: auto; max-width: 480px; padding: 24px; display: grid; gap: 14px; text-align: center; } .framed a { text-decoration: none; }
 

@@ -10,12 +10,17 @@ const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javasc
 /** 可以中途換內容的靜態伺服器 */
 export class Site {
   over = new Map<string, Buffer | null>(); hits: string[] = []; server!: Server; url = '';
-  read(p: string): Buffer | null { if (this.over.has(p)) return this.over.get(p)!; try { return readFileSync(join('dist', p)); } catch { return null; } }
+  /** 從哪個資料夾拿檔案（換成 retire-dist = 舊網址換成退場版） */
+  dir = 'dist';
+  /** 這些檔案改成轉址（檔名 → 轉到的網址） */
+  redirect = new Map<string, string>();
+  read(p: string): Buffer | null { if (this.over.has(p)) return this.over.get(p)!; try { return readFileSync(join(this.dir, p)); } catch { return null; } }
   async open(): Promise<this> {
     this.server = createServer((q, r) => {
       const path = decodeURIComponent(new URL(q.url!, 'http://x').pathname);
       if (path === '/other/') { r.writeHead(200, { 'content-type': 'text/html' }).end('<title>別的專案</title>'); return; }
       const p = normalize(path.replace(/^\/proj-a\//, '')).replace(/^\.$/, 'index.html').replace(/^\/+/, '') || 'index.html'; this.hits.push(p);
+      if (path.startsWith('/proj-a/') && this.redirect.has(p)) { r.writeHead(308, { location: this.redirect.get(p)! }).end(); return; }
       const b = path.startsWith('/proj-a/') ? this.read(p) : null;
       if (b) r.writeHead(200, { 'content-type': MIME[extname(p)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(b); else r.writeHead(404).end();
     });
