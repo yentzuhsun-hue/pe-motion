@@ -17,8 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/index-FM3Y4eBN.js" integrity="sha384-u7N3bszustMPdvAAy/vCqna9qnk6h+pLWoLGAKsWVuFk4ww+vNDcrT4WYQ7A6ziZ"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CH_hx7G2.css" integrity="sha384-tJJNQCEsJY+tmXe2wQialme4Ak3Z3UqCFMFVAPbdMZCJd9eduNfyNi8LPY100qvz">
+  <script type="module" crossorigin src="./assets/main-BdXeuRZA.js" integrity="sha384-MUeBvTewyTUCpWTdMNbR5tE8Dq2dxrIq/6hXqWf7GX+KRKeqvOMESm0MP3xcfBo7"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-BnXQFtMC.js" integrity="sha384-3ImXP+iVKntyHybiSUuLPq6ITfURnuUx2Ji53xtRcW3N+JSCmPGB+hfScOrwrdAd">
+  <link rel="stylesheet" crossorigin href="./assets/settings-BC7WKwH7.css" integrity="sha384-2c3JGV7U+JbkenBlxt/u/G/zG45FvZT/652kP6lJbztqsu44Ovr43oIUuF842IYF">
 </head>
 <body data-mode="student" data-state="off">
   <header class="topbar">
@@ -45,6 +46,7 @@
 
     <nav class="tools" aria-label="工具">
       <button id="btn-skeleton" class="tool toggle" title="只看骨架：遮住影像" aria-label="只看骨架" aria-pressed="false"><span data-icon="skeleton"></span></button>
+      <button id="btn-far" class="tool toggle" title="遠距大字：全螢幕、放大次數與提示" aria-label="遠距大字" aria-pressed="false"><span data-icon="expand"></span></button>
       <button id="btn-report" class="tool" title="課後報告" aria-label="課後報告"><span data-icon="report"></span></button>
       <button id="btn-settings" class="tool" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
       <button id="btn-class" class="tool" title="課堂與資料" aria-label="課堂與資料"><span data-icon="lock"></span></button>
@@ -94,6 +96,7 @@
               <button class="btn big" data-hand="right" role="radio" aria-checked="false">右手</button>
               <button class="btn big" data-hand="left" role="radio" aria-checked="false">左手</button>
             </div>
+            <div id="setup" class="setup hidden"></div>
             <div id="align-actions" class="align-actions hidden">
               <button id="btn-retry" class="btn big primary">再試一次</button>
               <button id="btn-use-file" class="btn big">用影片</button>
@@ -125,8 +128,25 @@
         <label class="sel">速度<select id="an-speed"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select></label>
         <label class="sel only-compare">對齊<select id="an-align"><option value="key">關鍵時刻</option><option value="start">開頭</option></select></label>
         <label class="sel">曲線<select id="an-metric"></select></label>
+        <button id="an-more" class="pbtn wide" aria-expanded="false" aria-controls="an-tools">標註與數值</button>
         <button id="an-save" class="pbtn" aria-label="存到這台裝置" title="存到這台裝置"><span data-icon="download"></span></button>
         <button id="an-close" class="pbtn wide">回即時</button>
+      </div>
+      <p id="an-warn" class="an-warn hidden" role="status"></p>
+      <div id="an-tools" class="an-tools hidden">
+        <div class="tr-row">
+          <div class="seg an-tool" role="radiogroup" aria-label="在畫面上量">
+            <button data-tool="line" role="radio" aria-checked="false">量線</button><button data-tool="angle" role="radio" aria-checked="false">量角</button>
+          </div>
+          <button id="an-clear" class="pbtn wide">清除標註</button>
+          <label class="sel">軌跡<select id="an-track"><option value="">不畫</option><option value="wrist">手腕</option><option value="elbow">手肘</option><option value="hip">髖</option><option value="knee">膝</option><option value="ankle">腳踝</option></select></label>
+          <button id="an-ghost" class="pbtn wide only-compare" aria-pressed="false">疊上參考骨架</button>
+          <label class="sel only-compare">逐格／播放<select id="an-target"><option value="both">兩邊一起</option><option value="a">只動參考</option><option value="b">只動這一次</option></select></label>
+          <button id="an-unnudge" class="pbtn wide hidden">回到對齊點</button>
+        </div>
+        <p class="an-note">量線、量角量的是<b>畫面上的 2D 角度</b>：會受拍攝方向影響，不等於關節真實角度。點在關節附近會自動吸附。疊上的參考骨架以髖部對齊、依軀幹長度縮放，只用來看姿勢差異。</p>
+        <p id="an-notes" class="an-notes" aria-live="polite"></p>
+        <div id="an-phase" class="an-phase"></div>
       </div>
       <input id="an-seek" type="range" step="1" aria-label="時間軸" />
       <div class="an-values" id="an-values"></div>
@@ -168,7 +188,8 @@
     </section>
   </main>
 
-  <div id="update" class="update hidden" role="status"><span>有新版本，已經下載核對好。</span><button id="btn-update" class="btn">現在更新</button><button id="btn-update-later" class="btn ghost">先不要</button></div>
+  <aside id="moved" class="moved hidden" aria-label="網站搬家"></aside>
+  <div id="update" class="update hidden" role="status"><span id="update-text">有新版本，已經下載核對好。</span><button id="btn-update" class="btn">現在更新</button><button id="btn-update-later" class="btn ghost">先不要</button></div>
   <div id="live-text" class="sr-only" aria-live="polite"></div>
   <input id="video-file" type="file" accept="video/*" class="hidden" aria-label="選一支影片" tabindex="-1" />
   <footer class="foot"><span id="version"></span></footer>
@@ -179,6 +200,7 @@
   <dialog id="class-dialog" aria-label="課堂與資料"></dialog>
   <dialog id="help-dialog" class="help" aria-label="說明"></dialog>
   <dialog id="demo-dialog" aria-label="老師示範校正結果"></dialog>
+  <dialog id="observe-dialog" aria-label="老師觀察記錄"></dialog>
   <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title"></dialog>
 
 </body>
