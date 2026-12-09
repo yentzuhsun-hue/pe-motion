@@ -1,7 +1,7 @@
 # PE MOTION v0.4.0 可靠性、資安複審與產品成熟化
 
 - 範圍：第四階段要求的 10 項（P0-1～P0-5、P1-6～P1-10）。沒有新增運動項目、沒有加後端、**正式網址沒有改**。
-- 修正前：v0.3.1（`5610db1`）。修正後：**v0.4.0**，專案擁有者同意後在 2026-12-09 推送並部署到正式網址（網站建置自 `c419465`，`gh-pages` 提交 `38127b1`）。之後的 `c9d492b`、`0a13597` 和這次的更新只改測試與文件，網站沒有重新部署。
+- 修正前：v0.3.1（`5610db1`）。修正後：**v0.4.0**，專案擁有者同意後在 2026-12-09 推送並部署到正式網址（網站建置自 `c419465`，`gh-pages` 提交 `38127b1`）。之後的 `c9d492b`、`0a13597`、`7a2fe0e` 只改測試與文件。**v0.4.1**（使用對象改為高中生，第 13 節）在 2026-12-10 經擁有者同意部署（建置自 `0294af3`）。
 - 測試電腦只有一台：MacBook Air（Intel Iris Plus），macOS 15，Chrome 158、Playwright WebKit。**沒有任何實機（手機、平板、Chromebook、Windows）測試。**
 - 前幾輪的紀錄：[docs/AUDIT-v0.3.md](docs/AUDIT-v0.3.md)、[docs/AUDIT-v0.2.md](docs/AUDIT-v0.2.md)。相關文件：[SECURITY](SECURITY.md)、[PRIVACY](PRIVACY.md)、[THREAT_MODEL](THREAT_MODEL.md)、[CHANGELOG](CHANGELOG.md)、[FIELD-TEST](docs/FIELD-TEST.md)、[GPU](docs/GPU.md)、[VALIDATION-v0.4](docs/VALIDATION-v0.4.md)、[DEPLOYMENT](docs/DEPLOYMENT.md)。
 
@@ -212,4 +212,4 @@ GitHub 上開著的 6 項，都在 `5610db1`。逐項看了程式碼，**一項�
 
 **測試**（2026-12-10，本機 Intel MacBook Air）：型別檢查通過；單元測試 42 個檔案、694 項全部通過；瀏覽器測試 Chrome＋WebKit 共 238 項，201 通過、37 略過、0 失敗、0 重試（37.8 分鐘）。另外在瀏覽器實際打開說明頁：限制段落是新文字，整個說明頁沒有「推估、信心、偵測失敗」；設定的班級範例是「101 35」。這些都是模擬瀏覽器，不是實機。
 
-**部署**：還沒有。說明頁文字改了，要擁有者同意才推送、部署。
+**部署**：2026-12-10 擁有者同意後推送並部署到正式網址（網站建置自 `0294af3`，`gh-pages` 提交 `b3da6a9`）。部署後檢查：正式網站的 JS 與 index.html 和本機建置的 SHA-256 相同；在瀏覽器打開正式網址的說明頁，版本是「0.4.1（0294af3）」、限制段落是新文字、沒有「推估、信心、偵測失敗」；`diag.html`、`sw.js` 都回 200；標頭和之前一樣只有 HSTS（GitHub Pages 的限制）。GitHub CI（run 48432440717）兩個工作都通過。
