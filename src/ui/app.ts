@@ -27,6 +27,7 @@ import { checkMetric, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef }
 import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
 import { categoryOf, openPicker } from './picker';
+import { setupSteps } from './setupGuide';
 import { SessionReport, type StudentRecord } from './report';
 import { nextSeat, seatLabel } from './roster';
 import { buildArc, resolveAngleMetric, type AngleArc } from './angleArc';
@@ -235,9 +236,34 @@ export class App {
   /** 相機關著的畫面 */
   private showOff(): void {
     this.state = 'off';
-    this.setAlign('準備上課', '', '架好裝置、學生全身入鏡，再開啟相機。', '');
+    this.setAlign('準備上課', '', '照下面的步驟，對好位就會自動開始。', '');
     $('align-actions').classList.add('hidden');
+    this.renderSetup();
     this.updatePanel();
+  }
+
+  /** 遠距大字：學生站遠或投影時用。全螢幕（瀏覽器不給就只放大）、只留次數與提示、字放大 */
+  private toggleFar(): void { this.setFar(!document.body.classList.contains('far')); }
+  private setFar(on: boolean): void {
+    document.body.classList.toggle('far', on);
+    $('btn-far').setAttribute('aria-pressed', String(on));
+    if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => { /* iPhone Safari 等不支援：只放大字 */ });
+    if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }
+
+  /** 相機關著時的上課步驟（換動作、換學生之後也要更新） */
+  private renderSetup(): void {
+    const el = $('setup'), card = el.closest('.align-card');
+    card?.classList.toggle('idle', this.state === 'off');
+    if (this.state !== 'off') { el.classList.add('hidden'); return; }
+    setHtml(el, setupSteps({ action: this.action, who: this.studentLabel() || '匿名', anonymous: !this.roster() }));
+    el.classList.remove('hidden');
+    el.querySelectorAll<HTMLButtonElement>('[data-setup]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.setup;
+      if (k === 'action') this.openPicker();
+      else if (k === 'student') $<HTMLSelectElement>(this.roster() ? 'seat' : 'klass').focus();
+      else if (k === 'file') $('btn-source').click();
+    }));
   }
 
   /** 每次開啟、停止都加一：等授權、載入模型期間如果被取消或換成別的來源，晚到的結果一律作廢 */
@@ -446,6 +472,7 @@ export class App {
     this.recordingDemo = false;
     this.action = this.actions.find((a) => a.id === id) ?? this.actions[0];
     this.settings.actionId = this.action.id;
+    this.settings.recent = [this.action.id, ...this.settings.recent.filter((x) => x !== this.action.id)].slice(0, 6); // 最近用過
     if (resetCounts) { this.settings.sets = this.action.defaults.sets; this.settings.reps = this.action.defaults.reps; }
     this.checksById = new Map(this.action.checks.map((c) => [c.id, c]));
     this.engine = createEngine(this.action, this.engineOptions());
@@ -798,6 +825,7 @@ export class App {
       resetHtml(seatSel, html`${Array.from({ length: k.size }, (_, i) => html`<option value="${i + 1}">${this.seatText(k.name, i + 1)}</option>`)}`);
       seatSel.value = String(this.seat);
     }
+    this.renderSetup();
   }
 
   /** 座號後面的記號：✓ 這個項目測過、½ 只做到一半 */
@@ -1384,6 +1412,7 @@ export class App {
 
   private setAlign(title: string, hint: string, status: string, cls = '', progress = 0): void {
     $('align').classList.remove('hidden');
+    if (this.state !== 'off') { $('setup').classList.add('hidden'); $('setup').closest('.align-card')?.classList.remove('idle'); }
     $('align-hint').textContent = hint;
     $('align-title').textContent = title;
     const st = $('align-status');
@@ -1623,6 +1652,8 @@ export class App {
     tap('btn-replay', () => this.playLastClip());
     tap('btn-demo-clip', () => { if (this.recordingDemo) { this.recordingDemo = false; this.toAlign(); this.updatePanel(); } else void this.startDemoClip(); });
     tap('btn-action', () => this.openPicker());
+    tap('btn-far', () => this.toggleFar());
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('far')) this.setFar(false); });
     tap('btn-help', () => this.openHelp());
     document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.addEventListener('click', () => { b.blur(); this.setMode(b.dataset.mode as Mode); }));
     document.querySelectorAll<HTMLButtonElement>('#hand button, #align-hand button').forEach((b) => b.addEventListener('click', () => { b.blur(); this.setHand(b.dataset.hand as 'right' | 'left'); }));
@@ -1793,10 +1824,15 @@ export class App {
   private openPicker(): void {
     if (this.blocked()) return;
     this.pauseForDialog();
-    openPicker($<HTMLDialogElement>('picker-dialog'), this.actions, this.action.id, (id) => void (async () => {
+    const st = { recent: this.settings.recent, favorites: this.settings.favorites, teacher: this.settings.mode === 'teacher' };
+    openPicker($<HTMLDialogElement>('picker-dialog'), this.actions, this.action.id, st, (id) => void (async () => {
       if (id !== this.action.id && (await this.settleSet('換動作'))) this.selectAction(id);
       this.updatePanel();
-    })());
+    })(), (id, on) => {
+      // 收藏：最多 12 個，最新收藏的排前面
+      this.settings.favorites = on ? [id, ...this.settings.favorites.filter((x) => x !== id)].slice(0, 12) : this.settings.favorites.filter((x) => x !== id);
+      st.favorites = this.settings.favorites; this.save();
+    });
   }
 
   private async applySettings(s: Settings, actionsChanged: boolean): Promise<void> {

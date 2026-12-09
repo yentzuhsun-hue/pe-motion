@@ -11,6 +11,7 @@ const svg = (s: TemplateStringsArray): SafeHtml =>
 export const ICON = {
   logo: html`<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--pass)"/><path d="M9 22l5-6 4 3 5-8" stroke="var(--pass-ink)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="11" r="2.4" fill="var(--pass-ink)"/></svg>`,
   chevron: svg`<path d="M6 9l6 6 6-6"/>`,
+  expand: svg`<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>`,
   lock: svg`<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`,
   skeleton: svg`<circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M7 9.5l5 1.5 5-1.5M9 21l3-7 3 7"/>`,
   report: svg`<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`,
