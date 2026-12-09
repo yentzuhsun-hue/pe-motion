@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "trial",
   "summary": "前後腳站、手臂像鐘擺往後再往前擺，在腰的高度擊球",
+  "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球有沒有過網、落點。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，擊球手那一側朝向鏡頭，全身入鏡",
   "guide": "tall",
@@ -58,8 +59,8 @@
   "identify": {
     "need": 2,
     "evidence": [
-      {"feature": "backswing", "range": [null, -0.1], "label": "擊球前手往後擺"},
-      {"feature": "follow", "range": [-0.45, null], "label": "擊球後手往前上送"},
+      {"feature": "backswing", "range": [null, -0.1], "label": "揮臂前手往後擺"},
+      {"feature": "follow", "range": [-0.45, null], "label": "揮臂後手往前上送"},
       {"feature": "contact_elbow", "range": [130, null], "label": "手臂大致伸直"},
       {"feature": "stance_d", "range": [0.05, null], "label": "兩腳前後站"}
     ]
@@ -82,7 +83,8 @@
       "cue": "手臂打直，像鐘擺一樣往前擺",
       "praise": "手臂打直揮擊，很好！",
       "severity": "form",
-      "parts": ["dom_elbow", "dom_wrist"]
+      "parts": ["dom_elbow", "dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "high_contact",
@@ -90,10 +92,11 @@
       "feature": "contact_h",
       "range": [null, -0.25],
       "slack": 0.05,
-      "cue": "在腰的高度擊球，手不要先抬起來",
+      "cue": "在腰的高度揮擊，手不要先抬起來",
       "praise": "手在腰的高度揮擊，很好！",
       "severity": "form",
-      "parts": ["dom_wrist", "dom_shoulder"]
+      "parts": ["dom_wrist", "dom_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "no_backswing",
@@ -104,7 +107,8 @@
       "cue": "擊球前手臂先往後擺",
       "praise": "有往後擺再往前揮，很好！",
       "severity": "polish",
-      "parts": ["dom_shoulder", "dom_wrist"]
+      "parts": ["dom_shoulder", "dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "no_follow",
@@ -115,7 +119,8 @@
       "cue": "擊球後手臂順勢往前上方送",
       "praise": "手有往前送，很好！",
       "severity": "polish",
-      "parts": ["dom_elbow", "dom_wrist"]
+      "parts": ["dom_elbow", "dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "feet_square",
@@ -126,7 +131,8 @@
       "cue": "擊球手另一邊的腳在前，前後站開",
       "praise": "前後腳站得很好！",
       "severity": "polish",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [{"feature": "contact_h", "label": "揮最快時手比肩膀高", "unit": "公尺", "digits": 2}]

@@ -1,0 +1,153 @@
+{
+ "at": "2026-12-09T02:21:28.583Z",
+ "rows": [
+  {
+   "video": "kb_goblet_squat.webm",
+   "movenet": {
+    "backend": "wasm",
+    "wasm": {
+     "simd": true,
+     "threads": false
+    },
+    "webgl嘗試次數": 0,
+    "ms": {
+     "load": 122,
+     "first": 183,
+     "p50": 59.6,
+     "p95": 70,
+     "total": 17756
+    },
+    "error": null
+   },
+   "mediapipe": {
+    "ms": {
+     "model": 106,
+     "init": 619,
+     "first": 1182,
+     "p50": 32.5,
+     "p95": 40.8,
+     "total": 16449
+    },
+    "lost": false,
+    "error": null
+   },
+   "膝角差": {
+    "比較數": 179,
+    "中位數": 3.1,
+    "p90": 11.1,
+    "最大": 24.1
+   }
+  },
+  {
+   "video": "kb_racked_squats_side.webm",
+   "movenet": {
+    "backend": "wasm",
+    "wasm": {
+     "simd": true,
+     "threads": false
+    },
+    "webgl嘗試次數": 0,
+    "ms": {
+     "load": 113,
+     "first": 158,
+     "p50": 60.1,
+     "p95": 70.5,
+     "total": 16007
+    },
+    "error": null
+   },
+   "mediapipe": {
+    "ms": {
+     "model": 104,
+     "init": 625,
+     "first": 1064,
+     "p50": 31.7,
+     "p95": 44.5,
+     "total": 15327
+    },
+    "lost": false,
+    "error": null
+   },
+   "膝角差": {
+    "比較數": 85,
+    "中位數": 5.5,
+    "p90": 16.7,
+    "最大": 23.6
+   }
+  },
+  {
+   "video": "squat_demo_side.webm",
+   "movenet": {
+    "backend": "wasm",
+    "wasm": {
+     "simd": true,
+     "threads": false
+    },
+    "webgl嘗試次數": 0,
+    "ms": {
+     "load": 119,
+     "first": 227,
+     "p50": 106.3,
+     "p95": 120,
+     "total": 17276
+    },
+    "error": null
+   },
+   "mediapipe": {
+    "ms": {
+     "model": 103,
+     "init": 629,
+     "first": 1102,
+     "p50": 27.9,
+     "p95": 36.5,
+     "total": 12715
+    },
+    "lost": false,
+    "error": null
+   },
+   "膝角差": {
+    "比較數": 125,
+    "中位數": 11.8,
+    "p90": 33.8,
+    "最大": 68.9
+   }
+  },
+  {
+   "video": "lunge_forward.webm",
+   "movenet": {
+    "backend": "wasm",
+    "wasm": {
+     "simd": true,
+     "threads": false
+    },
+    "webgl嘗試次數": 0,
+    "ms": {
+     "load": 128,
+     "first": 206,
+     "p50": 84.5,
+     "p95": 95.6,
+     "total": 14005
+    },
+    "error": null
+   },
+   "mediapipe": {
+    "ms": {
+     "model": 103,
+     "init": 620,
+     "first": 1097,
+     "p50": 25.6,
+     "p95": 43.9,
+     "total": 10791
+    },
+    "lost": false,
+    "error": null
+   },
+   "膝角差": {
+    "比較數": 180,
+    "中位數": 1.9,
+    "p90": 4.5,
+    "最大": 6.1
+   }
+  }
+ ]
+}

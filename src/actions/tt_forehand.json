@@ -6,6 +6,7 @@
   "category": "桌球",
   "mode": "rep",
   "summary": "轉腰帶臂、手肘微彎、收拍到額頭前",
+  "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球速與落點：骨架的揮臂速度不等於球速。", "球拍角度與旋轉。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，像面對球桌一樣揮拍，全身入鏡",
   "guide": "tall",
@@ -51,10 +52,11 @@
       "metric": "elbow",
       "range": [75, 155],
       "phases": ["swing", "finish"],
-      "cue": "手肘微彎，用轉腰帶動手臂",
+      "cue": "手肘微彎，不要打太直或夾太緊",
       "severity": "form",
       "parts": ["dom_elbow"],
-      "slack": 12
+      "slack": 12,
+      "infoType": "estimated"
     },
     {
       "id": "knees",
@@ -64,7 +66,8 @@
       "cue": "膝蓋微彎，重心放低",
       "severity": "polish",
       "parts": ["left_knee", "right_knee"],
-      "slack": 6
+      "slack": 6,
+      "infoType": "estimated"
     },
     {
       "id": "finish",
@@ -74,7 +77,8 @@
       "cue": "往前上方揮，收拍到額頭前",
       "severity": "polish",
       "parts": ["dom_wrist"],
-      "slack": 0.08
+      "slack": 0.08,
+      "infoType": "estimated"
     }
   ]
 }

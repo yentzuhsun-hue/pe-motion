@@ -6,6 +6,7 @@
   "category": "體能",
   "mode": "rep",
   "summary": "核心穩定的維持型動作",
+  "cannot": ["腹部有沒有出力：系統只看身體是不是一直線。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，頭到腳全部入鏡",
   "guide": "wide",
@@ -35,7 +36,8 @@
       "cue": "收緊腹部，屁股不要往下掉",
       "praise": "身體成一直線了，很好！",
       "severity": "safety",
-      "parts": ["best_hip", "best_shoulder", "best_ankle"]
+      "parts": ["best_hip", "best_shoulder", "best_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "hip_pike",
@@ -47,7 +49,8 @@
       "cue": "屁股放低，身體成一直線",
       "praise": "身體成一直線了，很好！",
       "severity": "form",
-      "parts": ["best_hip"]
+      "parts": ["best_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "head_drop",
@@ -59,7 +62,8 @@
       "cue": "頭跟身體成一直線，眼睛看前面的地板",
       "praise": "頭的位置對了，很好！",
       "severity": "polish",
-      "parts": ["nose", "best_shoulder"]
+      "parts": ["nose", "best_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "elbow_under",
@@ -71,7 +75,8 @@
       "cue": "手肘放在肩膀正下方",
       "praise": "手撐的位置對了，很好！",
       "severity": "polish",
-      "parts": ["best_shoulder", "best_elbow"]
+      "parts": ["best_shoulder", "best_elbow"],
+      "infoType": "estimated"
     }
   ]
 }

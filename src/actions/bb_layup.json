@@ -6,6 +6,7 @@
   "category": "籃球",
   "mode": "trial",
   "summary": "收球後兩步、起跳腳與舉球手不同側、在最高點伸手（只看身體動作）",
+  "cannot": ["球有沒有進。", "「收球」的時間是用兩手靠在一起推測的，不是看球。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "oblique45",
   "viewHint": "斜 45 度對著鏡頭，從收球到落地都要在畫面內",
   "unit": "次",
@@ -68,7 +69,8 @@
       "cue": "收球後只能走兩步，第三步就起跳太晚了",
       "praise": "兩步節奏對了，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "same_hand_foot",
@@ -79,7 +81,8 @@
       "cue": "用出手手的另一隻腳起跳",
       "praise": "起跳腳和舉球手不同側，很好！",
       "severity": "form",
-      "parts": ["dom_wrist", "left_ankle", "right_ankle"]
+      "parts": ["dom_wrist", "left_ankle", "right_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "low_release",
@@ -90,7 +93,8 @@
       "cue": "手臂往上伸直，在最高點出手",
       "praise": "手舉得夠高，很好！",
       "severity": "form",
-      "parts": ["dom_elbow", "dom_wrist"]
+      "parts": ["dom_elbow", "dom_wrist"],
+      "infoType": "measured"
     },
     {
       "id": "stopped",
@@ -101,7 +105,8 @@
       "cue": "起跳時帶著往前的速度出手，不要先停住",
       "praise": "帶著速度起跳，很好！",
       "severity": "polish",
-      "parts": ["mid_hip"]
+      "parts": ["mid_hip"],
+      "infoType": "measured"
     }
   ],
   "reportFields": [

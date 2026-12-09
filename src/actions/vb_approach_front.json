@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "trial",
   "summary": "面向鏡頭助跑：步數、最後兩步節奏、雙腳與肩同寬起跳",
+  "cannot": ["起跳高度以外的扣球結果。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，從遠處往鏡頭方向助跑",
   "unit": "次",
@@ -60,7 +61,8 @@
       "cue": "助跑踏滿三步再起跳",
       "praise": "助跑步數對了，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "last_step_slow",
@@ -71,7 +73,8 @@
       "cue": "最後一步要短而快，後腳快速併上",
       "praise": "最後兩步節奏對了，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "measured"
     },
     {
       "id": "stance_width",
@@ -82,7 +85,8 @@
       "cue": "最後一步雙腳與肩同寬，一起踩地起跳",
       "praise": "起跳腳的寬度對了，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [{"feature": "steps", "label": "助跑步數", "unit": "步", "digits": 0}, {"feature": "tempo", "label": "最後兩步時間比", "unit": "", "digits": 2}],

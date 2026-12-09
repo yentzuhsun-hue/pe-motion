@@ -29,7 +29,7 @@ describe('原始碼裡沒有不安全的寫法', () => {
     expect(c, 'html`` 的陣列不要 join：會變成字串，標籤會被跳脫成文字').not.toMatch(/html`[^`]*`\)+\.join\(/);
     expect(c).not.toMatch(/\beval\s*\(|new Function\s*\(|document\.write|\.srcdoc|setTimeout\(\s*['"`]/);
     if (!/security\/spawn\.ts$/.test(p)) expect(c, '背景執行緒一律用 spawn()').not.toMatch(/new (Shared)?Worker\(/);
-    if (!/(camera|latencyProbe)\.ts$/.test(p)) expect(c, '只有鏡頭與喇叭檢查可以要求裝置').not.toMatch(/getUserMedia|getDisplayMedia/);
+    if (!/(camera|latencyProbe|diag)\.ts$/.test(p)) expect(c, '只有鏡頭、喇叭檢查與裝置診斷頁的短測試可以要求裝置').not.toMatch(/getUserMedia|getDisplayMedia/);
     expect(c).not.toMatch(/\bindexedDB\b|document\.cookie|navigator\.sendBeacon\(|new (WebSocket|EventSource|RTCPeerConnection)\(/);
   });
 });

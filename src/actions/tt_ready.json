@@ -6,12 +6,24 @@
   "category": "桌球",
   "mode": "rep",
   "summary": "屈膝前傾、球拍在身前的接發球站姿",
+  "cannot": ["球拍的位置：模型沒有球拍，只看手的高度。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，像面對球桌一樣站好，全身入鏡",
   "guide": "tall",
   "unit": "秒",
   "defaults": {"sets": 3, "reps": 20},
-  "landmarksRequired": ["left_shoulder", "right_shoulder", "dom_elbow", "dom_wrist", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"],
+  "landmarksRequired": [
+    "left_shoulder",
+    "right_shoulder",
+    "dom_elbow",
+    "dom_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle"
+  ],
   "metrics": {
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
@@ -37,7 +49,8 @@
       "cue": "膝蓋微彎，重心放在前腳掌",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
-      "slack": 8
+      "slack": 8,
+      "infoType": "estimated"
     },
     {
       "id": "stance",
@@ -48,7 +61,8 @@
       "cue": "雙腳比肩稍寬",
       "severity": "form",
       "parts": ["left_ankle", "right_ankle"],
-      "slack": 0.2
+      "slack": 0.2,
+      "infoType": "estimated"
     },
     {
       "id": "elbow",
@@ -59,7 +73,8 @@
       "cue": "持拍手肘彎曲，球拍放在身體前方",
       "severity": "form",
       "parts": ["dom_elbow"],
-      "slack": 15
+      "slack": 15,
+      "infoType": "estimated"
     },
     {
       "id": "lean",
@@ -70,7 +85,8 @@
       "cue": "上身微微前傾",
       "severity": "polish",
       "parts": ["mid_shoulder", "mid_hip"],
-      "slack": 6
+      "slack": 6,
+      "infoType": "estimated"
     },
     {
       "id": "racket",
@@ -81,7 +97,8 @@
       "cue": "球拍舉到腰部以上",
       "severity": "polish",
       "parts": ["dom_wrist"],
-      "slack": 0.08
+      "slack": 0.08,
+      "infoType": "estimated"
     }
   ]
 }

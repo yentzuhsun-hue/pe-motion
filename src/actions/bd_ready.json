@@ -6,6 +6,7 @@
   "category": "羽球",
   "mode": "rep",
   "summary": "屈膝、腳距稍寬、球拍舉在胸前",
+  "cannot": ["球拍的位置：模型沒有球拍，只看手的高度。", "腳跟有沒有離地。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，像在場中央等球一樣站好，全身入鏡",
   "guide": "tall",
@@ -36,7 +37,8 @@
       "cue": "膝蓋微彎，腳跟稍微離地",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
-      "slack": 8
+      "slack": 8,
+      "infoType": "estimated"
     },
     {
       "id": "stance",
@@ -47,7 +49,8 @@
       "cue": "雙腳與肩同寬或稍寬",
       "severity": "form",
       "parts": ["left_ankle", "right_ankle"],
-      "slack": 0.2
+      "slack": 0.2,
+      "infoType": "estimated"
     },
     {
       "id": "racket",
@@ -58,7 +61,8 @@
       "cue": "球拍舉在胸前，隨時準備",
       "severity": "form",
       "parts": ["dom_wrist", "dom_elbow"],
-      "slack": 0.1
+      "slack": 0.1,
+      "infoType": "estimated"
     },
     {
       "id": "lean",
@@ -69,7 +73,8 @@
       "cue": "上身微微前傾",
       "severity": "polish",
       "parts": ["mid_shoulder", "mid_hip"],
-      "slack": 6
+      "slack": 6,
+      "infoType": "estimated"
     }
   ]
 }

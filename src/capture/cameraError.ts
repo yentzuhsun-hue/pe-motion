@@ -23,7 +23,9 @@ export function startHelp(e: unknown): StartHelp {
     case 'IntegrityError':
       return { title: '分析用的檔案不完整', hint: '下載中斷，或網站正在更新。系統沒有使用它。請過幾分鐘重新整理再試。' };
     case 'ModelError':
-      return { title: '畫面分析停住了', hint: '瀏覽器的顯示卡功能停住了。按瀏覽器的重新整理（鍵盤 Ctrl+R 或 ⌘R），上課紀錄會保留。' };
+      return { title: '畫面分析停住了', hint: '瀏覽器的顯示卡功能停住了。按瀏覽器的重新整理（鍵盤 Ctrl+R 或 ⌘R），上課紀錄會保留。常常發生的話，到「設定」→「鏡頭」把「分析方式」改成「輕量」，或用「?」→「裝置診斷」檢查這台裝置。' };
+    case 'GpuUnstableError':
+      return { title: '顯示卡一直停住，已停止自動重試', hint: '上課紀錄會保留。到「設定」→「鏡頭」把「分析方式」改成「輕量」再按「再試一次」；或用「?」→「裝置診斷」檢查這台裝置。也可以先改用「不開相機」的教學方式。' };
     case 'CameraUnsupportedError':
       return { title: '請換瀏覽器打開', hint: '用 Chrome、Edge 或 Safari 打開，網址要是 https 或 localhost。' };
     default:

@@ -31,8 +31,7 @@ function offline(): Plugin {
     },
     closeBundle() {
       // 進入點的程式與樣式加上完整性雜湊（SRI）：部署到一半、快取混到別的版本時，瀏覽器會拒絕執行
-      const page = join(out, 'index.html');
-      writeFileSync(page, readFileSync(page, 'utf8').replace(/<(script|link)\b[^>]*?(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"[^>]*>/g, (tag, _t, u: string) =>
+      for (const page of readdirSync(out).filter((n) => n.endsWith('.html')).map((n) => join(out, n))) writeFileSync(page, readFileSync(page, 'utf8').replace(/<(script|link)\b[^>]*?(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"[^>]*>/g, (tag, _t, u: string) =>
         (tag.includes('integrity=') ? tag : tag.replace(/>$/, ` integrity="sha384-${createHash('sha384').update(readFileSync(join(out, u))).digest('base64')}">`))));
       const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
       const files = walk(out).filter((p) => !/(^|\/)(sw\.js|\.nojekyll|\.DS_Store)$/.test(p) && !p.endsWith('.map')).map((p) => {
@@ -51,6 +50,8 @@ function offline(): Plugin {
 
 export default defineConfig({
   base: './',
+  // 兩個網頁：上課畫面（index.html）、裝置診斷（diag.html）
+  build: { rollupOptions: { input: { main: 'index.html', diag: 'diag.html' } } },
   plugins: [offline()],
   worker: { format: 'es' },
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_DATE__: JSON.stringify(now), __BUILD_COMMIT__: JSON.stringify(commit) },

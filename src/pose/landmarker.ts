@@ -6,6 +6,7 @@ import { CONFIG } from '../config';
 import type { Vec3 } from '../kinematics';
 import { loadVerified } from '../security/assets';
 import { prepareVision } from '../security/vision';
+import { noteFirstInference, noteGpuFailure, SLOW_FIRST_MS, type EngineStage } from './device';
 import { PoseSmoother } from './smoother';
 import type { OneEuroParams } from './oneEuro';
 
@@ -59,6 +60,15 @@ export class PoseTracker {
   /** 同時偵測幾個人（接力 = 2） */
   numPoses = 1;
   delegate: 'GPU' | 'CPU' = 'GPU';
+  /** 現在在哪一段：下載核對模型 → 準備引擎 → 第一次推論 → 分析中（或：被收走、停止） */
+  stage: EngineStage = 'idle';
+  onStage: ((s: EngineStage) => void) | null = null;
+  /** 這次載入各段花的毫秒數（給診斷頁與效能面板） */
+  timings: { model?: number; init?: number; first?: number } = {};
+  /** 每秒最多推論幾次；0 = 不限（輕量模式 15） */
+  maxFps = 0;
+  private lastDetectAt = -Infinity;
+  private setStage(s: EngineStage): void { if (this.stage !== s) { this.stage = s; this.onStage?.(s); } }
 
   constructor(smoothing: OneEuroParams) { this.smoother = new PoseSmoother(smoothing); }
 
@@ -91,17 +101,30 @@ export class PoseTracker {
     return ok;
   }
 
-  async load(variant: ModelVariant, numPoses = this.numPoses): Promise<void> {
+  /** prefer：先試哪一種。GPU 建立失敗會自動改 CPU（CPU 一樣需要 WebGL 送畫面，見 device.ts） */
+  async load(variant: ModelVariant, numPoses = this.numPoses, prefer: 'GPU' | 'CPU' = 'GPU'): Promise<void> {
     const canvases: HTMLCanvasElement[] = [];
     const glCanvas = () => {
       const c = document.createElement('canvas');
       // 只理會現在用的模型；舊模型關掉時的事件不算
-      c.addEventListener('webglcontextlost', () => { if (this.glCanvases.includes(c)) this.contextLost = true; });
+      c.addEventListener('webglcontextlost', () => {
+        if (!this.glCanvases.includes(c)) return;
+        if (!this.contextLost && this.delegate === 'GPU') noteGpuFailure();
+        this.contextLost = true; this.setStage('lost');
+      });
       canvases.push(c);
       return c;
     };
     const seq = ++this.loadSeq;
-    const model = await loadVerified(`models/pose_landmarker_${variant}.task`, base());
+    this.timings = {};
+    let t0 = performance.now();
+    this.setStage('model');
+    let model: Uint8Array<ArrayBuffer>;
+    try { model = await loadVerified(`models/pose_landmarker_${variant}.task`, base()); }
+    catch (e) { this.setStage('failed'); throw e; }
+    this.timings.model = Math.round(performance.now() - t0);
+    t0 = performance.now();
+    this.setStage('init');
     const make = async (delegate: 'GPU' | 'CPU', mode: 'VIDEO' | 'IMAGE' = 'VIDEO', n = numPoses) => PoseLandmarker.createFromOptions(await prepareVision(base()), {
       baseOptions: { modelAssetBuffer: model.slice(), delegate }, // 每次給一份：MediaPipe 會把內容收走
       runningMode: mode,
@@ -109,9 +132,15 @@ export class PoseTracker {
       canvas: glCanvas(),
     });
     let lm: PoseLandmarker;
-    try { lm = await make('GPU'); this.delegate = 'GPU'; }
-    catch (e) { console.warn('GPU 初始化失敗，改用 CPU', e); lm = await make('CPU'); this.delegate = 'CPU'; }
+    try {
+      if (prefer === 'CPU') { lm = await make('CPU'); this.delegate = 'CPU'; }
+      else {
+        try { lm = await make('GPU'); this.delegate = 'GPU'; }
+        catch (e) { console.warn('GPU 初始化失敗，改用 CPU', e); lm = await make('CPU'); this.delegate = 'CPU'; }
+      }
+    } catch (e) { this.setStage('failed'); throw e; }
     if (seq !== this.loadSeq) { lm.close(); return; } // 載入期間已經關掉或換成別的模型
+    this.timings.init = Math.round(performance.now() - t0);
     this.glCanvases = [];
     for (const old of [this.landmarker, this.second]) { try { old?.close(); } catch (e) { console.warn('舊模型關閉時出錯，略過', e); } }
     this.landmarker = null;
@@ -124,7 +153,9 @@ export class PoseTracker {
     this.numPoses = numPoses;
     this.lastVideoTime = -1;
     this.lastTs = -1;
+    this.lastDetectAt = -Infinity;
     this.smoother.reset();
+    this.setStage('first');
   }
 
   /**
@@ -134,16 +165,29 @@ export class PoseTracker {
   detect(video: HTMLVideoElement, nowMs: number): PoseOutput | null | 'same' {
     if (!this.landmarker || video.readyState < 2) return 'same';
     if (video.currentTime === this.lastVideoTime) return 'same';
+    // 輕量模式：每秒最多推論 maxFps 次，其他幀略過（規則照樣用最近一次的結果）
+    if (this.maxFps > 0 && nowMs - this.lastDetectAt < 1000 / this.maxFps - 2) return 'same';
     this.lastVideoTime = video.currentTime;
+    this.lastDetectAt = nowMs;
     const ts = Math.max(Math.round(nowMs), this.lastTs + 1);
     this.lastTs = ts;
     let res: PoseLandmarkerResult;
+    const first = this.stage === 'first', t0 = first ? performance.now() : 0;
     try { res = this.landmarker.detectForVideo(video, ts); this.errors = 0; }
     catch (e) {
       // 顯示卡重設後 wasm 的記憶體可能已經壞掉，之後每一幀都會出錯：標記起來重新載入，不要讓例外一直冒出來
-      if (this.errors++ === 0) console.warn('姿態推論出錯，準備重新載入模型', e);
+      if (this.errors++ === 0) { console.warn('姿態推論出錯，準備重新載入模型', e); if (this.delegate === 'GPU') noteGpuFailure(); }
       this.contextLost = true;
+      this.setStage('lost');
       return 'same';
+    }
+    if (first) {
+      // 第一次推論：顯示卡要編譯、上傳很多東西，這一步最容易卡住（開發用的 Intel Mac 就是卡在這裡）
+      const ms = performance.now() - t0;
+      this.timings.first = Math.round(ms);
+      noteFirstInference(ms, this.delegate);
+      if (ms > SLOW_FIRST_MS && this.delegate === 'GPU') noteGpuFailure();
+      this.setStage(this.contextLost ? 'lost' : 'ready');
     }
     const img = res.landmarks[0];
     const world = res.worldLandmarks[0];
@@ -212,6 +256,7 @@ export class PoseTracker {
     this.loadSeq++;
     for (const x of [this.landmarker, this.second]) { try { x?.close(); } catch { /* 已經失效 */ } }
     this.landmarker = null; this.second = null; this.glCanvases = []; this.contextLost = false; this.smoother.reset();
+    this.setStage('idle');
   }
   resetSmoothing(): void { this.smoother.reset(); }
 }

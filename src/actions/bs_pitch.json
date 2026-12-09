@@ -6,6 +6,7 @@
   "category": "棒壘球",
   "mode": "trial",
   "summary": "抬腿、投球手往後拉開、另一邊的腳往前跨、手肘抬到肩膀高度出手、投完手往下揮到另一側",
+  "cannot": ["球速、控球與落點：骨架的揮臂速度不等於球速。", "手肘與肩膀的受力。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，往畫面左邊或右邊投，全身都要入鏡",
   "guide": "tall",
@@ -83,7 +84,8 @@
       "cue": "出手前手肘抬到和肩膀一樣高",
       "praise": "手肘抬得夠高，很好！",
       "severity": "form",
-      "parts": ["dom_elbow", "dom_shoulder"]
+      "parts": ["dom_elbow", "dom_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "short_stride",
@@ -94,7 +96,8 @@
       "cue": "投球手另一邊的腳往目標跨一大步",
       "praise": "跨步跨得很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "no_arm_back",
@@ -105,7 +108,8 @@
       "cue": "出手前先把球往後拉開",
       "praise": "手往後拉開，很好！",
       "severity": "form",
-      "parts": ["dom_wrist", "dom_elbow"]
+      "parts": ["dom_wrist", "dom_elbow"],
+      "infoType": "estimated"
     },
     {
       "id": "no_follow",
@@ -116,7 +120,8 @@
       "cue": "球投出去後，手順勢往下揮到另一邊的腰旁",
       "praise": "投完手有揮下來，很好！",
       "severity": "polish",
-      "parts": ["dom_wrist", "dom_elbow"]
+      "parts": ["dom_wrist", "dom_elbow"],
+      "infoType": "estimated"
     },
     {
       "id": "no_leg_lift",
@@ -127,7 +132,8 @@
       "cue": "投之前前腳膝蓋先抬高到腰的高度",
       "praise": "抬腿抬得很好！",
       "severity": "polish",
-      "parts": ["left_knee", "right_knee"]
+      "parts": ["left_knee", "right_knee"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [

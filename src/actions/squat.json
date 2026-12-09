@@ -6,6 +6,7 @@
   "category": "體能",
   "mode": "rep",
   "summary": "全身入鏡的基本下肢肌力動作",
+  "cannot": ["兩腳實際出力是否平均：左右膝角差只是外觀。", "膝關節受力與完整的膝足對位：膝距比只看兩膝和兩踝的水平距離。", "背（脊椎）是否打直：系統只量上半身整體前傾的角度。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "oblique45",
   "viewHint": "斜 45 度面向鏡頭站，雙腳與肩同寬，全身入鏡",
   "unit": "下",
@@ -71,16 +72,17 @@
   "checks": [
     {
       "id": "knee_valgus",
-      "label": "膝蓋內夾",
+      "label": "膝蓋往內靠",
       "metric": "knee_width",
       "phases": ["descending", "bottom", "ascending"],
       "range": [0.8, null],
       "slack": 0.15,
       "minConfidence": 0.7,
-      "cue": "膝蓋往外推，對準腳尖",
-      "praise": "膝蓋對準腳尖了，很好！",
+      "cue": "膝蓋往外推，朝腳尖方向",
+      "praise": "膝蓋沒有往內靠，很好！",
       "severity": "safety",
-      "parts": ["left_knee", "right_knee"]
+      "parts": ["left_knee", "right_knee"],
+      "infoType": "observe"
     },
     {
       "id": "trunk_lean",
@@ -89,10 +91,11 @@
       "phases": ["descending", "bottom", "ascending"],
       "range": [null, 50],
       "slack": 10,
-      "cue": "胸口抬起來，背打直",
-      "praise": "背打直了，很好！",
+      "cue": "胸口抬起來，上半身不要太往前倒",
+      "praise": "上半身抬起來了，很好！",
       "severity": "form",
-      "parts": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"]
+      "parts": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "depth",
@@ -101,22 +104,24 @@
       "range": [null, 100],
       "slack": 10,
       "cue": "再蹲低一點，大腿接近水平",
-      "praise": "蹲得夠深，很好！",
+      "praise": "蹲到目標深度了，很好！",
       "severity": "form",
-      "parts": ["left_knee", "right_knee", "left_hip", "right_hip"]
+      "parts": ["left_knee", "right_knee", "left_hip", "right_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "asymmetry",
-      "label": "左右不對稱",
+      "label": "左右膝蓋彎曲差很多",
       "metric": "knee_diff",
       "phases": ["bottom", "ascending"],
       "range": [null, 35],
       "slack": 5,
       "minConfidence": 0.8,
-      "cue": "兩腳平均出力，身體不要歪一邊",
-      "praise": "兩腳平均出力了，很好！",
+      "cue": "兩邊膝蓋彎得一樣多，身體不要歪一邊",
+      "praise": "兩邊膝蓋彎得差不多，很好！",
       "severity": "polish",
-      "parts": ["left_knee", "right_knee"]
+      "parts": ["left_knee", "right_knee"],
+      "infoType": "observe"
     }
   ],
   "reportFields": [{"feature": "depth", "label": "最低膝角", "unit": "°", "digits": 0}],

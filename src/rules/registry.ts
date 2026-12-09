@@ -58,12 +58,12 @@ export function safetyProblems(base: ActionDef, def: ActionDef): string[] {
   const out: string[] = [];
   for (const b of base.checks.filter((c) => c.severity === 'safety')) {
     const c = def.checks.find((x) => x.id === b.id);
-    if (!c) { out.push(`少了安全項目「${b.label}」`); continue; }
-    if (c.severity !== 'safety') out.push(`安全項目「${b.label}」被改成不是安全項目`);
+    if (!c) { out.push(`少了優先項目「${b.label}」`); continue; }
+    if (c.severity !== 'safety') out.push(`優先項目「${b.label}」被改成不是優先項目`);
     const lo = b.range[0] !== null && (c.range[0] === null || c.range[0] < b.range[0]), hi = b.range[1] !== null && (c.range[1] === null || c.range[1] > b.range[1]);
-    if (lo || hi) out.push(`安全項目「${b.label}」的門檻比內建寬鬆`);
+    if (lo || hi) out.push(`優先項目「${b.label}」的門檻比內建寬鬆`);
     const same = (k: 'metric' | 'feature' | 'phases' | 'slack' | 'onlyFor') => JSON.stringify(b[k] ?? null) === JSON.stringify(c[k] ?? null);
-    if (!same('metric') || !same('feature') || !same('phases') || !same('slack') || !same('onlyFor') || (c.minConfidence ?? CONFIG.rules.defaultMinConfidence) > (b.minConfidence ?? CONFIG.rules.defaultMinConfidence) || method(base, b) !== method(def, c)) out.push(`安全項目「${b.label}」的量法或檢查時機被改過`);
+    if (!same('metric') || !same('feature') || !same('phases') || !same('slack') || !same('onlyFor') || (c.minConfidence ?? CONFIG.rules.defaultMinConfidence) > (b.minConfidence ?? CONFIG.rules.defaultMinConfidence) || method(base, b) !== method(def, c)) out.push(`優先項目「${b.label}」的量法或檢查時機被改過`);
   }
   return out;
 }
@@ -135,7 +135,7 @@ export async function prepareImport(raw: string, fileName: string): Promise<{ ok
   if (!old && rules.length >= MAX_CUSTOM) return { ok: false, errs: [`自訂規則最多 ${MAX_CUSTOM} 個，請先移除用不到的`] };
   const source: RuleSource = { file: orDefault(text(80), fileName.slice(0, 80), '不明'), importedAt: Date.now(), sha256: await fingerprint(r.def), basedOn: base?.id ?? '' };
   const safety = def.checks.filter((c) => c.severity === 'safety').map((c) => c.label);
-  const warnings = [...(safety.length ? [] : ['這個規則沒有任何安全項目，系統不會提醒危險動作。']), ...(r.def.science && r.def.science.validation.level !== 'none' ? ['檔案自己寫的驗證程度不採用，一律標成「沒有驗證」。'] : [])];
+  const warnings = [...(safety.length ? [] : ['這個規則沒有任何優先項目，系統不會先提醒最重要的動作要點。']), ...(r.def.science && r.def.science.validation.level !== 'none' ? ['檔案自己寫的驗證程度不採用，一律標成「沒有驗證」。'] : [])];
   return { ok: true, preview: { rule: { def: normalizeAction(def), source, ...(old ? { prev: { def: old.def, source: old.source } } : {}) }, warnings, replaces: old?.source ?? null, safety } };
 }
 

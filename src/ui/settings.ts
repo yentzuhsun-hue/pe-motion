@@ -6,6 +6,7 @@ import type { Range } from '../rules/engine';
 import { arr, bool, ident, IDENT, isReserved, match, nullable, num, obj, one, orDefault, parseJson, run, text, tuple, type Check } from '../security/guard';
 import { parseRoster, ROSTER_MAX_SIZE, rosterText, type ClassRoster } from './roster';
 import type { ThemeName } from './theme/theme';
+import type { EnginePref } from '../pose/device';
 
 /** student = 學生練習；teacher = 教師分析；compare = 動作比較 */
 export type Mode = 'student' | 'teacher' | 'compare';
@@ -20,6 +21,12 @@ export interface Settings {
   mirror: boolean;
   cameraId: string;
   model: 'auto' | 'lite' | 'full';
+  /** 推論方式：auto = 顯示卡，這台裝置最近顯示卡出過問題就改輕量；gpu = 一律顯示卡；light = 輕量（CPU 推論、每秒最多 15 次） */
+  engine: EnginePref;
+  /** 最近用過的動作（新的在前，最多 6 個） */
+  recent: string[];
+  /** 老師收藏的常用動作（最多 12 個） */
+  favorites: string[];
   formTiming: 'live' | 'setEnd';
   /** 介面主題 */
   theme: ThemeName;
@@ -65,6 +72,9 @@ export const DEFAULT_SETTINGS: Settings = {
   mirror: true,
   cameraId: '',
   model: 'auto',
+  engine: 'auto',
+  recent: [],
+  favorites: [],
   formTiming: 'live',
   hand: 'right',
   theme: 'light',
@@ -108,7 +118,8 @@ export function sanitizeSettings(raw: unknown): Settings {
   return {
     mode: g('mode', one('student', 'teacher', 'compare')), actionId: g('actionId', ident), sets: g('sets', num(1, 20, true)), reps: g('reps', num(1, 300, true)),
     tolerance: g('tolerance', one('beginner', 'normal', 'advanced')), voice: g('voice', bool), mirror: g('mirror', bool), cameraId: g('cameraId', match(/^[A-Za-z0-9+/=_.:{}-]{0,256}$/, '')),
-    model: g('model', one('auto', 'lite', 'full')), formTiming: g('formTiming', one('live', 'setEnd')), theme: g('theme', one('light', 'court', 'contrast', 'outdoor')),
+    model: g('model', one('auto', 'lite', 'full')), engine: g('engine', one('auto', 'gpu', 'light')),
+    recent: [...new Set(orDefault(arr(ident, 20), o.recent, []))].slice(0, 6), favorites: [...new Set(orDefault(arr(ident, 40), o.favorites, []))].slice(0, 12), formTiming: g('formTiming', one('live', 'setEnd')), theme: g('theme', one('light', 'court', 'contrast', 'outdoor')),
     hand: g('hand', one('right', 'left')), skeletonOnly: g('skeletonOnly', bool),
     smoothing: { minCutoff: orDefault(num(0.01, 50), sm.minCutoff, D.smoothing.minCutoff), beta: orDefault(num(0, 10), sm.beta, D.smoothing.beta), dCutoff: orDefault(num(0.01, 50), sm.dCutoff, D.smoothing.dCutoff) },
     minVisibility: g('minVisibility', num(0.1, 0.95)), overrides, disabledChecks, minConfidence: g('minConfidence', num(0.3, 0.95)),

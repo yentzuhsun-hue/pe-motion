@@ -5,7 +5,7 @@ import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { CONFIG } from '../config';
 import type { PerfSnapshot } from '../perf/monitor';
 import type { EngineEvent, FrameResult, Range, RepOutcome } from '../rules/engine';
-import { SEVERITY_LABEL, VALIDATION_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
+import { INFO_LABEL, INFO_NOTE, infoTypeOf, SEVERITY_LABEL, VALIDATION_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { REASON_LABEL, VERDICT_LABEL } from '../rules/verdict';
 import { ICON } from './icons';
 import { SOURCE_LABEL } from './report';
@@ -127,11 +127,14 @@ export class TeacherPanel {
 /** 規則依據（教學要點、量測、文獻、限制、驗證程度） */
 export function rulesHtml(a: ActionDef): SafeHtml {
   const s = a.science;
-  if (!s) return html`<p class="note">這個動作還沒有整理規則依據，門檻是教學慣例的初值，請以老師觀察為準。</p>`;
+  const kinds = html`<h5>每一項回饋是哪一種資訊</h5><ul>${a.checks.map((c) => { const t = infoTypeOf(c); return html`<li><b>${c.label}</b>：<span class="tag info-${t}">${INFO_LABEL[t]}</span></li>`; })}</ul>
+    <p class="note">直接量測：${INFO_NOTE.measured}模型推估：${INFO_NOTE.estimated}教學觀察提示：${INFO_NOTE.observe}無法判定：${INFO_NOTE.undetermined}</p>
+    ${a.cannot?.length ? html`<h5>系統不會判定的事</h5><ul>${a.cannot.map((x) => html`<li>${x}</li>`)}</ul>` : ''}`;
+  if (!s) return html`<p class="note">這個動作還沒有整理規則依據，門檻是教學慣例的初值，請以老師觀察為準。</p>${kinds}`;
   const ul = (xs: string[]) => html`<ul>${xs.map((x) => html`<li>${x}</li>`)}</ul>`;
   const B = { literature: '文獻', teaching: '教學慣例', video: '影片調整' };
   return html`<p class="note"><b>驗證程度：</b>${VALIDATION_LABEL[s.validation.level]}。${s.validation.note}</p>
-    <h5>教學要點</h5>${ul(s.teaching)}<h5>系統量什麼</h5>${ul(s.measures)}
+    <h5>教學要點</h5>${ul(s.teaching)}<h5>系統量什麼</h5>${ul(s.measures)}${kinds}
     <h5>門檻從哪裡來</h5><ul>${s.thresholds.map((t) => html`<li><b>${a.checks.find((c) => c.id === t.check)?.label ?? t.check}</b>（${B[t.basis]}）：${t.note}</li>`)}</ul>
     <h5>限制</h5>${ul(s.limits)}<h5>初學者</h5><p class="note">${s.novice}</p>
     ${s.sources.length ? html`<h5>參考資料</h5><ul>${s.sources.map((x) => { const u = safeHttps(x.url); return html`<li>${u ? html`<a href="${u}" target="_blank" rel="noreferrer noopener">${x.title}</a>` : x.title}</li>`; })}</ul>` : ''}`;

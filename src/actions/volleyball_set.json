@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "rep",
   "summary": "雙手在額頭前上方接球，屈膝後伸臂推出",
+  "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球的方向與落點。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，雙手舉在額頭前上方，全身入鏡",
   "guide": "tall",
@@ -56,7 +57,11 @@
     "startAbove": 0,
     "enterAbove": 0.1,
     "exitBelow": -0.3,
-    "requires": [{"feature": "trunk_max", "range": [null, 40]}, {"feature": "hands_d_mean", "range": [null, 0.6]}, {"feature": "rep_time", "range": [0.25, null]}]
+    "requires": [
+      {"feature": "trunk_max", "range": [null, 40]},
+      {"feature": "hands_d_mean", "range": [null, 0.6]},
+      {"feature": "rep_time", "range": [0.25, null]}
+    ]
   },
   "features": {
     "elbow_max": {"fn": "max", "metric": "elbow", "window": "rep"},
@@ -75,17 +80,19 @@
       "cue": "傳出去時手臂向前上方伸直",
       "severity": "form",
       "parts": ["left_elbow", "right_elbow"],
-      "slack": 10
+      "slack": 10,
+      "infoType": "estimated"
     },
     {
       "id": "legs",
-      "label": "只用手推",
+      "label": "膝蓋沒有彎",
       "feature": "knee_min",
       "range": [null, 160],
-      "cue": "用膝蓋帶動，不是只用手推",
+      "cue": "傳球時膝蓋先彎再往上伸",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
-      "slack": 6
+      "slack": 6,
+      "infoType": "estimated"
     },
     {
       "id": "shape",
@@ -96,7 +103,8 @@
       "cue": "手在額頭前上方先彎肘接球，再伸直推出",
       "severity": "form",
       "parts": ["left_elbow", "right_elbow"],
-      "slack": 10
+      "slack": 10,
+      "infoType": "estimated"
     },
     {
       "id": "level",
@@ -107,7 +115,8 @@
       "cue": "兩手同高，球在額頭正上方",
       "severity": "polish",
       "parts": ["left_wrist", "right_wrist"],
-      "slack": 0.04
+      "slack": 0.04,
+      "infoType": "observe"
     }
   ],
   "science": {

@@ -30,13 +30,13 @@ describe('課後報告', () => {
     const row = csv[1];
     expect(row[head.indexOf('分數（教師參考）')]).toBe('100');
     expect(row[head.indexOf('起跳高度（公分，推估）')]).toBe('32');
-    expect(row[head.indexOf('沒評到的項目（附註）')]).toBe('揮擊時手太低');
+    expect(row[head.indexOf('沒評到的項目（附註）')]).toBe('揮臂最高點手太低');
     expect(csv[3][head.indexOf('類別')]).toBe('殺球');
   });
 
   it('附註：哪幾項因為看不清楚沒評、分類信心度、推估方法', () => {
     const n = rep.notes().join('\n');
-    expect(n).toMatch(/揮擊時手太低：1 \/ 2 次因為看不清楚/);
+    expect(n).toMatch(/揮臂最高點手太低：1 \/ 2 次因為看不清楚/);
     expect(n).toMatch(/殺球 1 次（平均信心度 0\.92）/);
     expect(n).toMatch(/全班平均身高 160 公分，是推估值/);
   });
@@ -116,7 +116,7 @@ describe('重新整理後接續', () => {
     r.persist();
     const b = SessionReport.restore();
     expect(b.students[0]).toMatchObject({ label: '701 1號', sets: [{ no: 1, status: 'saved' }] });
-    expect(b.checkStats().find((x) => x.fails)?.label).toContain('揮擊時手太低');
+    expect(b.checkStats().find((x) => x.fails)?.label).toContain('揮臂最高點手太低');
     expect([...store.values()].join()).not.toMatch(/blob|data:image/);
     b.destroy();
     expect(SessionReport.restore().students).toEqual([]);

@@ -6,6 +6,7 @@
   "category": "籃球",
   "mode": "rep",
   "summary": "屈膝、舉球、伸臂壓腕的完整出手動作",
+  "cannot": ["球有沒有進、出手的球速與弧度。", "手腕下壓（手腕太小，模型抓不穩）。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側身站，投籃手那一側靠近鏡頭，全身入鏡",
   "guide": "tall",
@@ -53,20 +54,22 @@
       "label": "沒有屈膝",
       "feature": "knee_min",
       "range": [null, 155],
-      "cue": "先屈膝，用腳的力量帶動出手",
+      "cue": "先屈膝，再往上出手",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
-      "slack": 8
+      "slack": 8,
+      "infoType": "estimated"
     },
     {
       "id": "arm_extend",
       "label": "手臂沒伸直",
       "feature": "elbow_max",
       "range": [155, null],
-      "cue": "出手手臂要伸直，手腕下壓跟隨",
+      "cue": "出手時手臂往上伸直",
       "severity": "form",
       "parts": ["dom_elbow", "dom_wrist"],
-      "slack": 10
+      "slack": 10,
+      "infoType": "estimated"
     },
     {
       "id": "elbow_high",
@@ -76,7 +79,8 @@
       "cue": "手肘抬到眼睛高度再出手",
       "severity": "polish",
       "parts": ["dom_elbow", "dom_shoulder"],
-      "slack": 0.05
+      "slack": 0.05,
+      "infoType": "estimated"
     },
     {
       "id": "lean",
@@ -87,7 +91,8 @@
       "cue": "身體保持直立，不要後仰或前撲",
       "severity": "form",
       "parts": ["mid_shoulder", "mid_hip"],
-      "slack": 6
+      "slack": 6,
+      "infoType": "estimated"
     }
   ],
   "science": {

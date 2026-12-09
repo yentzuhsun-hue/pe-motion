@@ -6,6 +6,7 @@
   "category": "羽球",
   "mode": "rep",
   "summary": "抬肘引拍、最高點伸直擊球、非持拍手平衡",
+  "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球速與落點：骨架的揮臂速度不等於球速。", "球拍的角度（模型沒有球拍）。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "oblique45",
   "viewHint": "身體側對鏡頭（像側身對網），持拍手在後，全身入鏡",
   "guide": "tall",
@@ -48,13 +49,14 @@
   "checks": [
     {
       "id": "extend",
-      "label": "揮擊時手太低",
+      "label": "揮拍最高點手太低",
       "feature": "elbow_max",
       "range": [155, null],
-      "cue": "擊球點在最高點，手臂伸直",
+      "cue": "揮拍時手臂往上伸直，在最高點揮",
       "severity": "form",
       "parts": ["dom_elbow", "dom_wrist"],
-      "slack": 10
+      "slack": 10,
+      "infoType": "estimated"
     },
     {
       "id": "elbow_up",
@@ -64,7 +66,8 @@
       "cue": "引拍時手肘抬高到肩膀以上",
       "severity": "form",
       "parts": ["dom_elbow", "dom_shoulder"],
-      "slack": 0.06
+      "slack": 0.06,
+      "infoType": "estimated"
     },
     {
       "id": "balance",
@@ -74,7 +77,8 @@
       "cue": "非持拍手舉起來，指向來球幫助平衡",
       "severity": "polish",
       "parts": ["off_wrist", "off_elbow"],
-      "slack": 0.08
+      "slack": 0.08,
+      "infoType": "estimated"
     }
   ],
   "science": {
@@ -87,10 +91,7 @@
     ],
     "sources": [
       {"title": "Applied Sciences 13(22):12488（2023）：新手與熟練者頭頂殺球的運動學比較", "url": "https://mdpi.com/2076-3417/13/22/12488"},
-      {
-        "title": "A Biomechanical Analysis of Clear Strokes in Badminton（奧爾堡大學）",
-        "url": "https://projekter.aau.dk/projekter/files/42678547/ArticleDone.pdf"
-      },
+      {"title": "A Biomechanical Analysis of Clear Strokes in Badminton（奧爾堡大學）", "url": "https://projekter.aau.dk/projekter/files/42678547/ArticleDone.pdf"},
       {
         "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
         "url": "https://preprints.jmir.org/preprint/102399"

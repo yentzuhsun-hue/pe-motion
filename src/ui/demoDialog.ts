@@ -16,7 +16,7 @@ export function openDemoResult(dlg: HTMLDialogElement, action: ActionDef, res: T
     const m = it.measured ? (it.measured[0] === it.measured[1] ? `${num(it.measured[0])}${u}` : `${num(it.measured[0])} – ${num(it.measured[1])}${u}`) : '—';
     const what = it.status === 'widened' ? `放寬為 ${rangeText(it.after!, u)}`
       : it.status === 'off' ? '差太多，這個場地量不準，建議關掉'
-      : it.status === 'safety' ? '安全項目不自動放寬。請確認示範動作，或把鏡頭改到建議的角度再示範一次'
+      : it.status === 'safety' ? '優先項目不自動放寬。請確認示範動作，或把鏡頭改到建議的角度再示範一次'
       : it.status === 'unseen' ? `${it.seen} / ${it.applicable} 次看得清楚，不動（上課時看不清楚會自動跳過）`
       : '示範通過，不用改';
     return html`<tr><td><b>${it.label}</b></td><td>${m}</td><td>${rangeText(it.before, u)}</td><td class="tune-${it.status}">${what}</td></tr>`;

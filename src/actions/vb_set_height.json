@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "trial",
   "summary": "自己往上舉球：量出手點與球的最高點",
+  "cannot": ["舉球的準確度（球的落點）。", "球的高度靠球體偵測；畫面看不到球時不評。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，鏡頭放遠一點、頭上留空間，球的最高點也要在畫面內",
   "unit": "次",
@@ -41,7 +42,8 @@
       "cue": "舉球再高一點，手指往上推送",
       "praise": "舉球高度夠了，很好！",
       "severity": "form",
-      "parts": ["left_wrist", "right_wrist"]
+      "parts": ["left_wrist", "right_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "low_release",
@@ -52,7 +54,8 @@
       "cue": "在額頭前上方觸球，手肘往上推",
       "praise": "出手點在額頭上方，很好！",
       "severity": "polish",
-      "parts": ["left_wrist", "right_wrist", "left_elbow", "right_elbow"]
+      "parts": ["left_wrist", "right_wrist", "left_elbow", "right_elbow"],
+      "infoType": "measured"
     }
   ],
   "announce": {"feature": "set_height", "label": "球比出手點高", "unit": "個身高", "digits": 1},

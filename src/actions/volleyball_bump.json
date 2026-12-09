@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "rep",
   "summary": "雙臂伸直併攏、用腳往上送球",
+  "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球的方向與落點。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "oblique45",
   "viewHint": "斜 45 度面向鏡頭，雙手併攏做出平台，全身入鏡",
   "guide": "tall",
@@ -79,7 +80,8 @@
       "cue": "手臂打直，用前臂擊球",
       "severity": "form",
       "parts": ["left_elbow", "right_elbow"],
-      "slack": 10
+      "slack": 10,
+      "infoType": "estimated"
     },
     {
       "id": "overswing",
@@ -89,17 +91,19 @@
       "cue": "手不要揮過肩膀，用腳往上送",
       "severity": "form",
       "parts": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist"],
-      "slack": 10
+      "slack": 10,
+      "infoType": "estimated"
     },
     {
       "id": "legs",
-      "label": "沒用到腳",
+      "label": "膝蓋沒有彎",
       "feature": "knee_min",
       "range": [null, 150],
       "cue": "膝蓋彎曲，重心放低再往上送",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
-      "slack": 8
+      "slack": 8,
+      "infoType": "estimated"
     },
     {
       "id": "platform",
@@ -110,7 +114,8 @@
       "cue": "雙手併攏，做出平台",
       "severity": "polish",
       "parts": ["left_wrist", "right_wrist"],
-      "slack": 0.15
+      "slack": 0.15,
+      "infoType": "observe"
     }
   ],
   "science": {

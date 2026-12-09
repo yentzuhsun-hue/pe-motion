@@ -18,7 +18,23 @@ export const SCHEMA_VERSION = 2;
 
 export type Severity = 'safety' | 'form' | 'polish';
 export const SEVERITY_RANK: Record<Severity, number> = { safety: 0, form: 1, polish: 2 };
-export const SEVERITY_LABEL: Record<Severity, string> = { safety: '安全', form: '動作', polish: '細節' };
+/** safety 的顯示名稱是「優先」：先提醒的項目。系統不從動作外觀判斷受傷風險，所以不叫「安全」 */
+export const SEVERITY_LABEL: Record<Severity, string> = { safety: '優先', form: '動作', polish: '細節' };
+
+/**
+ * 每一項回饋是哪一種資訊（第四階段 P0-4）。第四種「無法判定」不是固定的類型：看不清楚、不確定是不是這個動作時，任何一項都會變成無法判定。
+ * measured = 直接量測：骨架點在畫面上的位置、先後、次數、時間直接算出（例：手有沒有高過頭、反應時間），不需要推深度；仍受骨架點準不準影響。
+ * estimated = 模型推估：要推第三維或物理量（3D 關節角度、角速度、距離、球的位置），單一鏡頭的誤差可能不小。
+ * observe = 教學觀察提示：用外觀當代理指標，只提醒老師去看，不能確認真正的狀態（例：膝距比不等於膝足對位，左右膝角差不等於出力）。
+ */
+export type InfoType = 'measured' | 'estimated' | 'observe';
+export const INFO_LABEL: Record<InfoType, string> = { measured: '直接量測', estimated: '模型推估', observe: '教學觀察提示' };
+export const INFO_NOTE: Record<InfoType | 'undetermined', string> = {
+  measured: '骨架點在畫面上的位置、先後、次數或時間直接算出，不需要推深度；骨架點本身仍可能有誤差。',
+  estimated: '單一鏡頭推估的 3D 角度、速度、距離或球的位置，誤差可能不小，門檻附近請以老師觀察為準。',
+  observe: '外觀的代理指標，只是提醒老師去看，不能確認真正的狀態（例如出力、關節受力、受傷風險）。',
+  undetermined: '看不清楚、或不能確定是不是這個動作時，這一項不評，不代表做錯。',
+};
 
 export type SpeedAxis = 'any' | 'h' | 'up';
 
@@ -194,6 +210,8 @@ export interface CheckDef {
   minConfidence?: number;
   /** trial 有 classify 時：只在這些類別檢查（例：["smash"]），其他類別不檢查也不計分 */
   onlyFor?: string[];
+  /** 資訊類型（見 InfoType）。內建動作每一項都要寫；匯入的規則沒寫時一律當成「教學觀察提示」 */
+  infoType?: InfoType;
 }
 
 export const CATEGORIES = ['體能', '籃球', '排球', '桌球', '羽球', '田徑', '棒壘球'] as const;
@@ -263,6 +281,8 @@ export interface ActionDef {
   /** 覆寫全域的寬鬆度倍率（見 CONFIG.rules.toleranceFactor） */
   tolerance?: Partial<Record<ToleranceLevel, number>>;
   defaults: { sets: number; reps: number };
+  /** 這個動作系統看不到、不會判定的事（例：球有沒有打到、球速、出力、受傷風險）。給老師看，學生畫面不顯示 */
+  cannot?: string[];
   /** 次數單位：「下」或「秒」 */
   unit: string;
 }
@@ -575,3 +595,6 @@ export function validateAction(raw: unknown): string[] {
   for (const [m] of a.display ?? []) if (!has(m)) errs.push(`display 用了不存在的 metric ${m}`);
   return errs;
 }
+
+/** 一項回饋的資訊類型。沒寫的（匯入的規則）保守當成「教學觀察提示」 */
+export const infoTypeOf = (c: Pick<CheckDef, 'infoType'>): InfoType => c.infoType ?? 'observe';

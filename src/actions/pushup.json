@@ -6,6 +6,7 @@
   "category": "體能",
   "mode": "rep",
   "summary": "身體成一直線的上肢推撐",
+  "cannot": ["手臂與核心出力。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，頭到腳全部入鏡",
   "guide": "wide",
@@ -75,7 +76,8 @@
       "cue": "收緊腹部，屁股不要往下掉",
       "praise": "身體成一直線了，很好！",
       "severity": "safety",
-      "parts": ["best_hip", "best_shoulder", "best_ankle"]
+      "parts": ["best_hip", "best_shoulder", "best_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "hip_pike",
@@ -87,7 +89,8 @@
       "cue": "屁股放低，身體成一直線",
       "praise": "身體成一直線了，很好！",
       "severity": "form",
-      "parts": ["best_hip"]
+      "parts": ["best_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "depth",
@@ -98,7 +101,8 @@
       "cue": "胸口再往下一點，手肘彎到 90 度",
       "praise": "下得夠深，很好！",
       "severity": "form",
-      "parts": ["best_elbow", "best_shoulder"]
+      "parts": ["best_elbow", "best_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "head_drop",
@@ -110,7 +114,8 @@
       "cue": "頭跟身體成一直線，眼睛看前面的地板",
       "praise": "頭的位置對了，很好！",
       "severity": "polish",
-      "parts": ["nose", "best_shoulder"]
+      "parts": ["nose", "best_shoulder"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [{"feature": "depth", "label": "最低肘角", "unit": "°", "digits": 0}],

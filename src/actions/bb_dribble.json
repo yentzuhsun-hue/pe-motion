@@ -6,6 +6,7 @@
   "category": "籃球",
   "mode": "rep",
   "summary": "原地運球：低運球、重心放低、抬頭、另一手護球（看得到球時用球的高度）",
+  "cannot": ["球是否在控制中：看不到球時改用拍球的手的高度。", "眼睛看哪裡：只看頭的高低。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
   "viewHint": "正面對著鏡頭，全身入鏡，原地運球",
   "unit": "下",
@@ -44,7 +45,8 @@
       "cue": "運球低一點，不要超過腰",
       "praise": "運球高度剛好，很好！",
       "severity": "form",
-      "parts": ["dom_wrist", "dom_elbow"]
+      "parts": ["dom_wrist", "dom_elbow"],
+      "infoType": "estimated"
     },
     {
       "id": "upright",
@@ -55,29 +57,32 @@
       "cue": "膝蓋微彎，重心放低",
       "praise": "重心放低了，很好！",
       "severity": "form",
-      "parts": ["left_knee", "right_knee"]
+      "parts": ["left_knee", "right_knee"],
+      "infoType": "estimated"
     },
     {
       "id": "head_down",
-      "label": "低頭看球",
+      "label": "頭太低",
       "metric": "head",
       "range": [-0.06, null],
       "slack": 0.02,
-      "cue": "抬頭看前方，不要盯著球",
-      "praise": "抬頭運球，很好！",
+      "cue": "頭抬起來，看前方",
+      "praise": "頭抬起來了，很好！",
       "severity": "polish",
-      "parts": ["nose"]
+      "parts": ["nose"],
+      "infoType": "observe"
     },
     {
       "id": "no_guard",
-      "label": "另一手沒護球",
+      "label": "另一手沒抬起",
       "metric": "off_h",
       "range": [-0.12, null],
       "slack": 0.05,
-      "cue": "另一隻手抬到腰的高度護球",
-      "praise": "有用另一手護球，很好！",
+      "cue": "另一隻手抬到腰的高度",
+      "praise": "另一手抬到腰的高度了，很好！",
       "severity": "polish",
-      "parts": ["off_wrist", "off_elbow"]
+      "parts": ["off_wrist", "off_elbow"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [{"feature": "beat", "label": "每下運球", "unit": "秒", "digits": 2}]

@@ -70,7 +70,7 @@ export const actionShape = obj({
   landmarksRequired: arr(point, 33), metrics: rec(IDENT, metric, 60),
   display: arr(tuple<[string, string, string, number?, number?]>([ident, text(20, 1), unit, val, val], 3), 8),
   checks: arr(obj({ id: ident, label, range, cue: text(40, 1), severity: one('safety', 'form', 'polish'), parts: arr(point, 33) }, {
-    metric: ident, feature: ident, phases: arr(ident, 12), praise: text(40, 1), slack: num(0, 100_000), weight: num(0, 100), minConfidence: num(0, 1), onlyFor: arr(ident, 8),
+    metric: ident, feature: ident, phases: arr(ident, 12), praise: text(40, 1), slack: num(0, 100_000), weight: num(0, 100), minConfidence: num(0, 1), onlyFor: arr(ident, 8), infoType: one('measured', 'estimated', 'observe'),
   }), 24, 1),
   defaults: obj({ sets: num(1, 20, true), reps: num(1, 300, true) }), unit: one('下', '次', '秒', '球'),
 }, {
@@ -86,7 +86,7 @@ export const actionShape = obj({
     sources: arr(obj({ title: text(300, 1), url }), 20), limits: arr(note, 20), novice: note, validation: obj({ level: one('none', 'limited', 'videos', 'class'), note }),
   }),
   classify: obj({ rules: arr(obj({ class: ident, when: arr(fq, 8, 1) }), 8, 1), default: ident }, { labels: rec(IDENT, label, 8) }),
-  reportFields: arr(measure, 16), announce: measure,
+  reportFields: arr(measure, 16), announce: measure, cannot: arr(note, 20),
   needs: obj({}, { calibration: bool, startSignal: bool, objects: arr(one('ball'), 1), minFps: num(1, 60) }),
   tolerance: obj({}, { beginner: num(0.1, 10), normal: num(0.1, 10), advanced: num(0.1, 10) }),
 }) as unknown as Check<ActionDef>;

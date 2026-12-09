@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "trial",
   "summary": "拋球到擊球手前上方、手肘抬高拉弓、手臂伸直在最高點擊球",
+  "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球有沒有過網、落點。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，擊球手那一側朝向鏡頭，全身和頭上都要入鏡",
   "guide": "tall",
@@ -69,14 +70,15 @@
   "checks": [
     {
       "id": "low_contact",
-      "label": "揮擊時手太低",
+      "label": "揮擊點手太低",
       "feature": "contact_top",
       "range": [0.1, null],
       "slack": 0.05,
-      "cue": "手臂伸直，在頭的前上方擊球",
+      "cue": "手臂伸直，在頭的前上方揮擊",
       "praise": "手舉得夠高，很好！",
       "severity": "form",
-      "parts": ["dom_elbow", "dom_wrist"]
+      "parts": ["dom_elbow", "dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "behind",
@@ -84,10 +86,11 @@
       "feature": "contact_front",
       "range": [-0.05, null],
       "slack": 0.05,
-      "cue": "球拋在擊球手的前上方，在身體前面擊球",
+      "cue": "在身體前面揮擊，不要等手到頭的後面",
       "praise": "在身體前面揮擊，很好！",
       "severity": "form",
-      "parts": ["dom_wrist", "dom_shoulder"]
+      "parts": ["dom_wrist", "dom_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "low_elbow",
@@ -98,7 +101,8 @@
       "cue": "擊球前手肘抬到肩膀以上，像拉弓一樣",
       "praise": "手肘抬高拉弓，很好！",
       "severity": "form",
-      "parts": ["dom_elbow", "dom_shoulder"]
+      "parts": ["dom_elbow", "dom_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "low_toss",
@@ -109,7 +113,8 @@
       "cue": "另一隻手把球拋到擊球手前上方，拋穩再打",
       "praise": "拋球手有抬起來，很好！",
       "severity": "polish",
-      "parts": ["off_wrist", "off_elbow"]
+      "parts": ["off_wrist", "off_elbow"],
+      "infoType": "estimated"
     },
     {
       "id": "feet_square",
@@ -120,7 +125,8 @@
       "cue": "擊球手另一邊的腳在前，前後站開",
       "praise": "前後腳站得很好！",
       "severity": "polish",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [

@@ -6,6 +6,7 @@
   "category": "田徑",
   "mode": "trial",
   "summary": "各就位、預備、聽嗶聲出發：反應時間、前傾出發、雙手同時離地",
+  "cannot": ["腳有沒有踩穩起跑架。", "實際起跑速度。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，起跑線在畫面一側，出發後前三步都要在畫面內",
   "unit": "次",
@@ -70,7 +71,8 @@
       "cue": "等聽到嗶聲再出發",
       "praise": "聽到聲音才出發，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "measured"
     },
     {
       "id": "marks_front_knee",
@@ -81,7 +83,8 @@
       "cue": "各就位時前腳膝蓋彎成直角",
       "praise": "各就位姿勢對了，很好！",
       "severity": "polish",
-      "parts": ["left_knee", "right_knee"]
+      "parts": ["left_knee", "right_knee"],
+      "infoType": "estimated"
     },
     {
       "id": "marks_rear_knee",
@@ -92,7 +95,8 @@
       "cue": "後腳膝蓋貼近地面、彎約 120 度",
       "praise": "後腳位置對了，很好！",
       "severity": "polish",
-      "parts": ["left_knee", "right_knee"]
+      "parts": ["left_knee", "right_knee"],
+      "infoType": "estimated"
     },
     {
       "id": "shoulders_back",
@@ -103,7 +107,8 @@
       "cue": "預備時肩膀往前，略超過雙手",
       "praise": "重心往前了，很好！",
       "severity": "form",
-      "parts": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist"]
+      "parts": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "hips_low",
@@ -114,7 +119,8 @@
       "cue": "預備時臀部抬高，略高於肩膀",
       "praise": "預備姿勢對了，很好！",
       "severity": "form",
-      "parts": ["left_hip", "right_hip"]
+      "parts": ["left_hip", "right_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "early_upright",
@@ -125,7 +131,8 @@
       "cue": "出發後身體保持前傾，不要一下就站直",
       "praise": "前傾出發，很好！",
       "severity": "form",
-      "parts": ["mid_shoulder", "mid_hip"]
+      "parts": ["mid_shoulder", "mid_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "head_up",
@@ -136,7 +143,8 @@
       "cue": "眼睛看前下方，頭跟著身體，不要猛抬頭",
       "praise": "頭的位置穩住了，很好！",
       "severity": "polish",
-      "parts": ["nose"]
+      "parts": ["nose"],
+      "infoType": "measured"
     },
     {
       "id": "hands_async",
@@ -147,7 +155,8 @@
       "cue": "兩手同時推離地面",
       "praise": "兩手同時離地，很好！",
       "severity": "polish",
-      "parts": ["left_wrist", "right_wrist"]
+      "parts": ["left_wrist", "right_wrist"],
+      "infoType": "measured"
     },
     {
       "id": "big_first_step",
@@ -158,7 +167,8 @@
       "cue": "第一步小步快頻，不要跨太大",
       "praise": "第一步步幅剛好，很好！",
       "severity": "polish",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "measured"
     }
   ],
   "announce": {"feature": "reaction", "label": "反應", "unit": "秒", "digits": 2},

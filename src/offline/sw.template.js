@@ -129,10 +129,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !url.pathname.startsWith(SCOPE.pathname)) return;
   let f = byUrl.get(url.origin + url.pathname);
   if (url.pathname === SCOPE.pathname) f = byUrl.get(abs('index.html')); // 網站根目錄 = index.html（不論是不是開網頁）
-  if (e.request.mode === 'navigate') {
-    if (url.pathname !== SCOPE.pathname && url.pathname !== `${SCOPE.pathname}index.html`) return; // 不是這個網頁：不攔
-    f = byUrl.get(abs('index.html'));
-  }
+  if (e.request.mode === 'navigate' && !(f && f.url.endsWith('.html'))) return; // 不是這個網站的網頁（index.html、diag.html）：不攔
   if (!f) return;
   // 指名內容雜湊（模型、WASM）：照指名的核對。格式不對的當成沒指名
   const want = url.searchParams.get('sha256');

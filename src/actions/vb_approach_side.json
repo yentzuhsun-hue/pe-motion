@@ -6,6 +6,7 @@
   "category": "排球",
   "mode": "trial",
   "summary": "三步助跑：倒數第二步跨大、最後一步短而快、雙腳併攏起跳",
+  "cannot": ["起跳高度以外的扣球結果。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "side",
   "viewHint": "側面對著鏡頭，整段助跑都要在畫面內（鏡頭放遠一點）",
   "unit": "次",
@@ -66,7 +67,8 @@
       "cue": "助跑踏滿三步再起跳",
       "praise": "助跑步數對了，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     },
     {
       "id": "last_step_slow",
@@ -77,7 +79,8 @@
       "cue": "最後一步要短而快，後腳快速併上",
       "praise": "最後兩步節奏對了，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "measured"
     },
     {
       "id": "short_penult",
@@ -88,7 +91,8 @@
       "cue": "倒數第二步跨大一點，把速度帶起來",
       "praise": "倒數第二步跨得夠大，很好！",
       "severity": "polish",
-      "parts": ["left_ankle", "right_ankle", "best_hip"]
+      "parts": ["left_ankle", "right_ankle", "best_hip"],
+      "infoType": "measured"
     },
     {
       "id": "feet_apart",
@@ -99,7 +103,8 @@
       "cue": "最後一步把後腳併上來，雙腳一起起跳",
       "praise": "雙腳一起起跳，很好！",
       "severity": "form",
-      "parts": ["left_ankle", "right_ankle"]
+      "parts": ["left_ankle", "right_ankle"],
+      "infoType": "estimated"
     }
   ],
   "reportFields": [

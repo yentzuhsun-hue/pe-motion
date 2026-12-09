@@ -1,0 +1,721 @@
+{
+ "at": "2026-12-09T02:11:04.720Z",
+ "summary": {
+  "GPU": {
+   "次數": 15,
+   "完成": 13,
+   "contextLost": 0,
+   "出錯或逾時": 2,
+   "第一次推論超過3秒": 0,
+   "顯示卡重啟報告": 0,
+   "中位數毫秒": {
+    "建立": 623,
+    "第一次推論": 1113,
+    "之後每幀p50": 32.2,
+    "之後每幀p95": 41.2
+   }
+  },
+  "CPU": {
+   "次數": 15,
+   "完成": 12,
+   "contextLost": 0,
+   "出錯或逾時": 3,
+   "第一次推論超過3秒": 0,
+   "顯示卡重啟報告": 0,
+   "中位數毫秒": {
+    "建立": 620,
+    "第一次推論": 397,
+    "之後每幀p50": 46.2,
+    "之後每幀p95": 58.5
+   }
+  },
+  "膝角差GPU對CPU": {
+   "幀數x2": 120,
+   "中位數": 0.55,
+   "p95": 4.25,
+   "最大": 9.47
+  },
+  "擋掉WebGL": [
+   {
+    "delegate": "GPU",
+    "卡在": "init",
+    "錯誤": "INTERNAL: Service \"kGpuService\", required by node mediapipe_tasks_vision_pose_landmarker_poselandmarkergraph__mediapipe_tasks_vision_pose_detector_posedetectorgraph__mediapipe_tasks_core_inferencesubgraph__inferencecalculator__mediapipe_tasks_vision_pose_landmarker_poselandmarkergraph__mediapipe_tas"
+   },
+   {
+    "delegate": "CPU",
+    "卡在": "first",
+    "錯誤": "Cannot read properties of undefined (reading 'activeTexture')"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "i": 0,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 253,
+    "init": 816,
+    "first": 1289,
+    "p50": 34.4,
+    "p95": 40.1,
+    "total": 12434
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 0,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 106,
+    "init": 644,
+    "first": 398,
+    "p50": 46.6,
+    "p95": 56.2,
+    "total": 10450
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 1,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 97,
+    "init": 723,
+    "first": 1130,
+    "p50": 33.9,
+    "p95": 40.4,
+    "total": 10807
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 1,
+   "delegate": "CPU",
+   "block": false,
+   "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
+   "gpuRestart": 0
+  },
+  {
+   "i": 2,
+   "delegate": "GPU",
+   "block": false,
+   "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
+   "gpuRestart": 0
+  },
+  {
+   "i": 2,
+   "delegate": "CPU",
+   "block": false,
+   "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
+   "gpuRestart": 0
+  },
+  {
+   "i": 3,
+   "delegate": "GPU",
+   "block": false,
+   "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
+   "gpuRestart": 0
+  },
+  {
+   "i": 3,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 106,
+    "init": 717,
+    "first": 402,
+    "p50": 48.6,
+    "p95": 58.5,
+    "total": 11171
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 4,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 142,
+    "init": 824,
+    "first": 1381,
+    "p50": 31.9,
+    "p95": 40.3,
+    "total": 11137
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 4,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 148,
+    "init": 688,
+    "first": 559,
+    "p50": 48.9,
+    "p95": 58.6,
+    "total": 11073
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 5,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 108,
+    "init": 664,
+    "first": 1151,
+    "p50": 33.5,
+    "p95": 42.1,
+    "total": 10977
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 5,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 106,
+    "init": 620,
+    "first": 384,
+    "p50": 49.9,
+    "p95": 73.2,
+    "total": 11141
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 6,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 106,
+    "init": 623,
+    "first": 1113,
+    "p50": 31.8,
+    "p95": 44.5,
+    "total": 10376
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 6,
+   "delegate": "CPU",
+   "block": false,
+   "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation.",
+   "gpuRestart": 0
+  },
+  {
+   "i": 7,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 91,
+    "init": 693,
+    "first": 1092,
+    "p50": 31.7,
+    "p95": 40.8,
+    "total": 12001
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 7,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 100,
+    "init": 689,
+    "first": 423,
+    "p50": 51.9,
+    "p95": 65.9,
+    "total": 11729
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 8,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 112,
+    "init": 726,
+    "first": 1307,
+    "p50": 30.3,
+    "p95": 42.2,
+    "total": 10454
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 8,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 90,
+    "init": 621,
+    "first": 409,
+    "p50": 46.1,
+    "p95": 58.3,
+    "total": 10405
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 9,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 88,
+    "init": 585,
+    "first": 1017,
+    "p50": 33.4,
+    "p95": 43.9,
+    "total": 9976
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 9,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 89,
+    "init": 586,
+    "first": 381,
+    "p50": 45.1,
+    "p95": 53,
+    "total": 9967
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 10,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 89,
+    "init": 568,
+    "first": 1023,
+    "p50": 30.2,
+    "p95": 38.2,
+    "total": 10109
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 10,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 86,
+    "init": 568,
+    "first": 376,
+    "p50": 44.2,
+    "p95": 51.2,
+    "total": 9614
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 11,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 95,
+    "init": 597,
+    "first": 1186,
+    "p50": 27.3,
+    "p95": 36.8,
+    "total": 10246
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 11,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 91,
+    "init": 609,
+    "first": 384,
+    "p50": 46.2,
+    "p95": 54.2,
+    "total": 9979
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 12,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 103,
+    "init": 590,
+    "first": 1086,
+    "p50": 32.2,
+    "p95": 46.5,
+    "total": 10324
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 12,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 82,
+    "init": 553,
+    "first": 370,
+    "p50": 46,
+    "p95": 58.4,
+    "total": 10038
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 13,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 82,
+    "init": 572,
+    "first": 994,
+    "p50": 34.7,
+    "p95": 41.5,
+    "total": 10438
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 13,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 83,
+    "init": 550,
+    "first": 397,
+    "p50": 44.1,
+    "p95": 72,
+    "total": 10030
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 14,
+   "delegate": "GPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 83,
+    "init": 554,
+    "first": 990,
+    "p50": 32.9,
+    "p95": 41.2,
+    "total": 10207
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "i": 14,
+   "delegate": "CPU",
+   "block": false,
+   "model": "lite",
+   "env": {
+    "webgl2": true,
+    "renderer": "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics, Unspecified Version)",
+    "maxTexture": 16384
+   },
+   "stage": "done",
+   "ms": {
+    "model": 82,
+    "init": 541,
+    "first": 357,
+    "p50": 45.6,
+    "p95": 59.8,
+    "total": 10109
+   },
+   "lost": false,
+   "error": null,
+   "detected": 60,
+   "gpuRestart": 0
+  },
+  {
+   "delegate": "GPU",
+   "block": true,
+   "model": "lite",
+   "env": {
+    "webgl2": false
+   },
+   "stage": "init",
+   "ms": {
+    "model": 70,
+    "total": 592
+   },
+   "lost": false,
+   "error": "INTERNAL: Service \"kGpuService\", required by node mediapipe_tasks_vision_pose_landmarker_poselandmarkergraph__mediapipe_tasks_vision_pose_detector_posedetectorgraph__mediapipe_tasks_core_inferencesubgraph__inferencecalculator__mediapipe_tasks_vision_pose_landmarker_poselandmarkergraph__mediapipe_tas",
+   "gpuRestart": 0
+  },
+  {
+   "delegate": "CPU",
+   "block": true,
+   "model": "lite",
+   "env": {
+    "webgl2": false
+   },
+   "stage": "first",
+   "ms": {
+    "model": 78,
+    "init": 541,
+    "total": 755
+   },
+   "lost": false,
+   "error": "Cannot read properties of undefined (reading 'activeTexture')",
+   "gpuRestart": 0
+  }
+ ]
+}

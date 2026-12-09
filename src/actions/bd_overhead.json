@@ -6,6 +6,13 @@
   "category": "羽球",
   "mode": "trial",
   "summary": "頭頂揮拍：依揮拍速度分出殺球或切球；看手的高度、轉肩、非持拍手、收拍（沒有看球）",
+  "cannot": [
+    "球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。",
+    "球速與落點：骨架的揮臂速度不等於球速。",
+    "球拍的角度（模型沒有球拍）。",
+    "切球和殺球的分類是用揮臂速度推測的，沒有驗證過。",
+    "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"
+  ],
   "view": "side",
   "viewHint": "側面對著鏡頭，持拍手那一側朝向鏡頭",
   "unit": "次",
@@ -63,30 +70,36 @@
     "hit_top": {"fn": "max", "metric": "hit_m", "window": ["swing-200ms", "settle"]},
     "trunk_max": {"fn": "max", "metric": "trunk", "window": ["swing-300ms", "settle"]}
   },
-  "classify": {"rules": [{"class": "smash", "when": [{"feature": "fa_peak", "range": [900, null]}]}], "default": "drop", "labels": {"smash": "殺球", "drop": "切球"}},
+  "classify": {
+    "rules": [{"class": "smash", "when": [{"feature": "fa_peak", "range": [900, null]}]}],
+    "default": "drop",
+    "labels": {"smash": "殺球", "drop": "切球"}
+  },
   "display": [["contact_h", "手腕高於鼻子", "個身高", -0.3, 0.5], ["wrist_speed", "手腕速度", "m/s", 0, 15]],
   "checks": [
     {
       "id": "low_contact",
-      "label": "揮擊時手太低",
+      "label": "揮拍最高點手太低",
       "feature": "contact_top",
       "range": [0.2, null],
       "slack": 0.05,
-      "cue": "手臂伸直，在頭的前上方擊球",
+      "cue": "手臂伸直，在頭的前上方揮拍",
       "praise": "手舉得夠高，很好！",
       "severity": "form",
-      "parts": ["dom_elbow", "dom_wrist"]
+      "parts": ["dom_elbow", "dom_wrist"],
+      "infoType": "measured"
     },
     {
       "id": "behind",
-      "label": "手揮到頭的後面",
+      "label": "揮拍點在頭的後面",
       "feature": "contact_front",
       "range": [0, null],
       "slack": 0.05,
-      "cue": "擊球點在身體前面，不要讓球飛過頭",
+      "cue": "在身體前面揮拍，不要等到頭的後面",
       "praise": "在身體前面揮擊，很好！",
       "severity": "form",
-      "parts": ["dom_wrist", "dom_shoulder"]
+      "parts": ["dom_wrist", "dom_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "no_rotation",
@@ -95,9 +108,10 @@
       "range": [25, null],
       "slack": 8,
       "cue": "側身準備，揮拍時肩膀先轉過來",
-      "praise": "有轉肩帶動，很好！",
+      "praise": "肩膀有轉過來，很好！",
       "severity": "form",
-      "parts": ["left_shoulder", "right_shoulder"]
+      "parts": ["left_shoulder", "right_shoulder"],
+      "infoType": "estimated"
     },
     {
       "id": "no_point",
@@ -108,7 +122,8 @@
       "cue": "另一隻手抬起來指向來球",
       "praise": "非持拍手抬起來了，很好！",
       "severity": "polish",
-      "parts": ["off_wrist", "off_elbow"]
+      "parts": ["off_wrist", "off_elbow"],
+      "infoType": "estimated"
     },
     {
       "id": "no_recover",
@@ -119,31 +134,34 @@
       "cue": "擊完收拍回到身前，準備下一球",
       "praise": "有收拍，很好！",
       "severity": "polish",
-      "parts": ["dom_wrist"]
+      "parts": ["dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "smash_soft",
-      "label": "殺球甩臂太慢",
+      "label": "殺球揮臂慢",
       "feature": "fa_peak",
       "range": [1500, null],
       "slack": 200,
-      "cue": "殺球手臂甩快一點，手腕往下壓",
-      "praise": "殺球甩得夠快，很好！",
+      "cue": "殺球時手臂揮快一點",
+      "praise": "殺球揮臂夠快，很好！",
       "severity": "polish",
       "parts": ["dom_elbow", "dom_wrist"],
-      "onlyFor": ["smash"]
+      "onlyFor": ["smash"],
+      "infoType": "estimated"
     },
     {
       "id": "drop_tells",
-      "label": "切球動作太早露餡",
+      "label": "切球準備和殺球不同",
       "feature": "prep_rot_vs_smash",
       "range": [-15, null],
       "slack": 5,
-      "cue": "切球前的準備動作要和殺球一樣，最後才放慢",
-      "praise": "切球偽裝得很好！",
+      "cue": "切球前的準備動作做得和殺球一樣，最後才放慢",
+      "praise": "切球和殺球的準備動作很像，很好！",
       "severity": "form",
       "parts": ["left_shoulder", "right_shoulder"],
-      "onlyFor": ["drop"]
+      "onlyFor": ["drop"],
+      "infoType": "observe"
     }
   ],
   "reportFields": [
@@ -164,10 +182,7 @@
     ],
     "sources": [
       {"title": "Applied Sciences 13(22):12488（2023）：新手與熟練者頭頂殺球的運動學比較", "url": "https://mdpi.com/2076-3417/13/22/12488"},
-      {
-        "title": "A Biomechanical Analysis of Clear Strokes in Badminton（奧爾堡大學）",
-        "url": "https://projekter.aau.dk/projekter/files/42678547/ArticleDone.pdf"
-      }
+      {"title": "A Biomechanical Analysis of Clear Strokes in Badminton（奧爾堡大學）", "url": "https://projekter.aau.dk/projekter/files/42678547/ArticleDone.pdf"}
     ],
     "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "殺球與切球是用手臂速度猜的，不是看球路，信心低時請以老師觀察為準。", "每秒分析少於 20 張時，揮拍常落在兩張之間，會漏掉或量低。", "其他快速揮手的動作可能被當成揮拍，見 AUDIT.md。"],
     "novice": "建議先用「高遠球揮拍」，能穩定高點揮擊後再用這個。",

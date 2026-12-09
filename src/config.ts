@@ -64,6 +64,8 @@ export const CONFIG = {
     degradeCooldownMs: 4000,
     /** 顯示卡被瀏覽器收走後，等多久還拿不回來才放棄（Chrome 的封鎖約 2 分鐘） */
     recoverGiveUpMs: 150_000,
+    /** 同一次開啟網頁，顯示卡出問題超過幾次就不再自動重試（改請老師換輕量模式或重新整理） */
+    maxGpuEpisodes: 2,
     /** 鏡頭多久沒有新畫面就當作凍住，重新開啟；連續幾次都沒有畫面就請使用者處理 */
     cameraStallMs: 3000,
     cameraRestartMax: 3,

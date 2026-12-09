@@ -8,6 +8,7 @@
   "numPoses": 2,
   "roles": {"names": ["passer", "receiver"], "assign": "nearFirst"},
   "summary": "下壓式交接棒：接棒者不回頭、手伸直穩住、不減速",
+  "cannot": ["棒子有沒有交到、有沒有掉棒。", "實際跑速：只看畫面上人的大小變化。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "rearOblique",
   "viewHint": "鏡頭放在兩人斜後方，傳棒和接棒的人都要在畫面內",
   "unit": "次",
@@ -53,7 +54,8 @@
       "cue": "接棒時不要回頭看，手往後伸穩、相信傳棒的人",
       "praise": "沒有回頭，很好！",
       "severity": "form",
-      "parts": ["receiver:nose"]
+      "parts": ["receiver:nose"],
+      "infoType": "observe"
     },
     {
       "id": "reach",
@@ -64,7 +66,8 @@
       "cue": "接棒手臂往後伸直",
       "praise": "接棒手伸直了，很好！",
       "severity": "form",
-      "parts": ["receiver:dom_shoulder", "receiver:dom_elbow", "receiver:dom_wrist"]
+      "parts": ["receiver:dom_shoulder", "receiver:dom_elbow", "receiver:dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "steady",
@@ -75,7 +78,8 @@
       "cue": "接棒的手固定住，不要晃",
       "praise": "手很穩，很好！",
       "severity": "polish",
-      "parts": ["receiver:dom_wrist"]
+      "parts": ["receiver:dom_wrist"],
+      "infoType": "measured"
     },
     {
       "id": "hand_pos",
@@ -86,7 +90,8 @@
       "cue": "下壓式：手抬到肩膀高度，掌心朝上",
       "praise": "接棒手的位置對了，很好！",
       "severity": "polish",
-      "parts": ["receiver:dom_wrist"]
+      "parts": ["receiver:dom_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "pass_extend",
@@ -97,7 +102,8 @@
       "cue": "傳棒的人手臂往前伸直送出",
       "praise": "傳棒手送得很遠，很好！",
       "severity": "polish",
-      "parts": ["passer:left_wrist", "passer:right_wrist"]
+      "parts": ["passer:left_wrist", "passer:right_wrist"],
+      "infoType": "estimated"
     },
     {
       "id": "decel",
@@ -109,7 +115,8 @@
       "cue": "接棒時不要減速，繼續加速往前跑",
       "praise": "接棒時保持速度，很好！",
       "severity": "form",
-      "parts": ["receiver:mid_hip"]
+      "parts": ["receiver:mid_hip"],
+      "infoType": "estimated"
     },
     {
       "id": "too_close",
@@ -120,8 +127,12 @@
       "cue": "兩人太近了，接棒的人早一點起跑",
       "praise": "交接距離剛好，很好！",
       "severity": "form",
-      "parts": ["receiver:mid_hip", "passer:mid_hip"]
+      "parts": ["receiver:mid_hip", "passer:mid_hip"],
+      "infoType": "measured"
     }
   ],
-  "reportFields": [{"feature": "look_back", "label": "回頭（鼻子可見度最大值）", "unit": "", "digits": 2}, {"feature": "keep_speed", "label": "交接前後速度比", "unit": "", "digits": 2}]
+  "reportFields": [
+    {"feature": "look_back", "label": "回頭（鼻子可見度最大值）", "unit": "", "digits": 2},
+    {"feature": "keep_speed", "label": "交接前後速度比", "unit": "", "digits": 2}
+  ]
 }

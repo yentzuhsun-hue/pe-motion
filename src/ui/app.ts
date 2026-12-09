@@ -9,6 +9,7 @@ import { Starter, WebAudioBeeper } from '../coach/starter';
 import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
 import { autoModel, PoseTracker, type ModelVariant, type PoseOutput } from '../pose/landmarker';
+import { chooseDelegate, LIGHT_MAX_FPS, readDevice } from '../pose/device';
 import { Calibrator, placementHint, type Calibration, type CalibStatus } from '../pose/calibration';
 import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
@@ -269,7 +270,11 @@ export class App {
       this.camera.onEnded = () => { if (!this.camera.isFile && this.state !== 'off') this.fail(Object.assign(new Error('鏡頭中斷'), { name: 'NotReadableError' })); };
       if (!this.tracker.loaded || this.tracker.contextLost || this.tracker.numPoses !== (this.action.numPoses ?? 1)) {
         this.setAlign('載入姿態模型中…', '', '第一次需要下載，之後會比較快');
-        await this.tracker.load(this.pickModel(), this.action.numPoses ?? 1);
+        this.tracker.onStage = (st) => {
+          if (st === 'init') this.setAlign('準備分析引擎…', '', this.tracker.maxFps ? '輕量模式：用 CPU 分析，每秒較少張' : '');
+          else if (st === 'first') this.setAlign('第一次分析畫面…', '', '這一步最久，慢的裝置可能要 10 秒以上；畫面停住是正常的');
+        };
+        await this.loadPose(this.pickModel(), this.action.numPoses ?? 1);
         if (stale()) return;
         this.perf.infer.reset(); this.warmup = 15;
       }
@@ -416,6 +421,16 @@ export class App {
     this.analysis.reset();
   }
 
+  /** 這次為什麼用這種推論方式（給效能面板與診斷頁） */
+  private engineWhy = '';
+  /** 依設定與這台裝置的顯示卡紀錄選推論方式，再載入模型。輕量 = CPU 推論、每秒最多 15 次 */
+  private async loadPose(variant: ModelVariant, n: number = this.action.numPoses ?? 1): Promise<void> {
+    const c = chooseDelegate(this.settings.engine, readDevice());
+    this.tracker.maxFps = c.light ? LIGHT_MAX_FPS : 0;
+    this.engineWhy = c.why;
+    await this.tracker.load(variant, n, c.delegate);
+  }
+
   private pickModel(): ModelVariant {
     if (this.degradeLevel >= 1) return 'lite';
     return this.settings.model === 'auto' ? autoModel() : this.settings.model;
@@ -463,7 +478,7 @@ export class App {
   }
 
   /** 目前的規則指紋：換了寬鬆度、門檻、開關就會不同 */
-  private ruleInfo() { return { version: ruleVersion(this.action), key: ruleKey(this.action, this.engineOptions(), this.tracker.loaded ? this.tracker.variant : this.pickModel()), tolerance: this.settings.tolerance }; }
+  private ruleInfo() { return { version: ruleVersion(this.action), key: ruleKey(this.action, this.engineOptions(), `${this.tracker.loaded ? this.tracker.variant : this.pickModel()}${this.tracker.loaded && this.tracker.delegate === 'CPU' ? '+cpu' : ''}`), tolerance: this.settings.tolerance }; }
 
   /** 需要球的動作才載入球體偵測（背景執行緒） */
   private async ensureBall(): Promise<void> {
@@ -487,7 +502,7 @@ export class App {
     const n = this.action.numPoses ?? 1;
     if (this.tracker.numPoses === n || !this.tracker.loaded || this.state === 'loading') return;
     this.busy = true;
-    try { await this.tracker.load(this.tracker.variant, n); log.info(`同時偵測 ${n} 人`); }
+    try { await this.loadPose(this.tracker.variant, n); log.info(`同時偵測 ${n} 人`); }
     catch (e) { console.error(e); }
     finally { this.busy = false; }
   }
@@ -1262,7 +1277,10 @@ export class App {
     this.frameTimes.push(now);
     while (this.frameTimes.length && now - this.frameTimes[0] > 1000) this.frameTimes.shift();
     if (!this.warmup) this.perf.infer.push(inferMs);
-    const modes = [this.tracker.variant, this.tracker.delegate, this.camera.resolution];
+    const t = this.tracker.timings;
+    const modes = [this.tracker.variant, this.tracker.maxFps ? `輕量（CPU，每秒最多 ${this.tracker.maxFps} 次）` : this.tracker.delegate, this.camera.resolution];
+    if (t.first !== undefined) modes.push(`載入 ${t.model ?? '—'}＋${t.init ?? '—'}＋首次 ${t.first} 毫秒`);
+    if (this.engineWhy && this.engineWhy !== '自動') modes.push(this.engineWhy);
     if (this.camera.captureFps) modes.unshift(`擷取 ${this.camera.captureFps}`);
     if (this.degradeLevel >= 3) modes.push('面板與重播減量');
     this.modelText = `${modes.join('・')}${this.degradeLevel ? `・降級第 ${this.degradeLevel} 級` : ''}`;
@@ -1282,6 +1300,8 @@ export class App {
 
   private lastRecoverAt = -Infinity;
   private recoverTries = 0;
+  /** 這次開啟網頁以來，顯示卡出問題幾次（每次＝從被收走到恢復或放棄） */
+  private gpuEpisodes = 0;
   /** 從什麼時候開始在等顯示卡恢復；null = 正常 */
   private recoverFrom: number | null = null;
   /** 顯示卡資源被瀏覽器收走、或推論出錯：重新載入模型 */
@@ -1291,6 +1311,16 @@ export class App {
     // 只有瀏覽器的重新整理或等時間過才會恢復。所以要等超過 2 分鐘才放棄，等的時候告訴使用者。
     if (now - this.lastRecoverAt < Math.min(10_000, 1500 * (1 + this.recoverTries))) return;
     this.lastRecoverAt = now;
+    if (this.recoverFrom === null) {
+      // 新的一次「顯示卡出問題」。同一次開啟網頁出問題超過上限就不再自動重試：不無限重試、不自動重新整理
+      this.gpuEpisodes++;
+      if (this.gpuEpisodes > CONFIG.perf.maxGpuEpisodes) {
+        this.camera.stop();
+        this.tracker.close();
+        this.fail(Object.assign(new Error('顯示卡一直出問題'), { name: 'GpuUnstableError' }));
+        return;
+      }
+    }
     this.recoverFrom ??= now;
     if (this.camera.isFile) this.camera.video.pause(); // 影片等模型回來再繼續，不漏掉中間的動作
     if (now - this.recoverFrom > CONFIG.perf.recoverGiveUpMs) {
@@ -1309,7 +1339,7 @@ export class App {
     }
     this.busy = true;
     try {
-      await this.tracker.load(this.tracker.variant);
+      await this.loadPose(this.tracker.variant, this.tracker.numPoses);
       if (this.ballDet) { try { this.ballDet.close(); } catch { /* 已經失效 */ } this.ballDet = null; await this.ensureBall(); }
       this.metricComp.reset();
       log.info('顯示卡資源被收走，已重新載入模型', { 花費毫秒: Math.round(performance.now() - now) });
@@ -1329,7 +1359,7 @@ export class App {
     if (this.degradeLevel === 2 && !(await this.camera.setLongSide(CONFIG.perf.lowResLongSide))) this.degradeLevel = 3; // 影片檔或鏡頭不肯改：跳到第 3 級
     if (this.degradeLevel === 1) {
       this.busy = true;
-      try { await this.tracker.load('lite'); } finally { this.busy = false; }
+      try { await this.loadPose('lite', this.tracker.numPoses); } finally { this.busy = false; }
       this.report.noteModelSwitch();
     }
     console.info('效能降級至第', this.degradeLevel, '級');
@@ -1801,8 +1831,8 @@ export class App {
     this.busy = true;
     try {
       if (prev.cameraId !== s.cameraId && this.state !== 'off' && !this.camera.isFile) await this.camera.start(this.width, this.height, s.cameraId || undefined);
-      if (prev.model !== s.model && this.tracker.loaded) {
-        this.degradeLevel = 0; await this.tracker.load(this.pickModel()); this.warmup = 15; this.workMs = 0;
+      if ((prev.model !== s.model || prev.engine !== s.engine) && this.tracker.loaded) {
+        this.degradeLevel = 0; await this.loadPose(this.pickModel(), this.tracker.numPoses); this.warmup = 15; this.workMs = 0;
       }
     } catch (e) { this.fail(e); }
     finally { this.busy = false; }

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant-TW" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!-- 和主頁同一份 CSP：只連回自己的網站。這一頁的檢查都在這台裝置上做，不上傳 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types pe-html pe-url" />
+  <meta name="referrer" content="no-referrer" />
+  <title>PE MOTION 裝置診斷</title>
+  <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/src/ui/theme/tokens.css" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/diag/diag.css" />
+</head>
+<body class="diag">
+  <main id="diag" class="diag-main" aria-live="polite"></main>
+  <script type="module" src="/src/diag/diag.ts"></script>
+</body>
+</html>
