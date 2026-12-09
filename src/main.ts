@@ -11,5 +11,5 @@ else {
   // 只在開發伺服器：讓 console 能檢查畫面狀態（正式版不會有這行）
   if (import.meta.env.DEV) (globalThis as unknown as { __app: App }).__app = app;
   void app.init();
-  void registerOffline(() => app.idle, (apply) => app.offerUpdate(apply));
+  void registerOffline({ idle: () => app.idle, offer: (apply) => app.offerUpdate(apply), blocked: () => app.updateBlocked(), stale: () => app.staleTab() });
 }

@@ -26,8 +26,10 @@ async function get(url: string, cache: RequestCache): Promise<ArrayBuffer> {
 export async function loadVerified(path: string, base: string): Promise<Uint8Array<ArrayBuffer>> {
   const f = FILES.get(path);
   if (!f) throw new IntegrityError(`${path} 不在清單裡`);
+  // 網址帶內容雜湊：Service Worker 照這個雜湊核對；舊版網頁遇到新版 Service Worker 時也不會拿到別版的模型。主機會忽略這個參數
+  const url = new URL(path, base); url.searchParams.set('sha256', f.sha256);
   for (const cache of ['default', 'reload'] as const) {
-    const buf = await get(new URL(path, base).href, cache);
+    const buf = await get(url.href, cache);
     if (buf.byteLength === f.bytes && (await sha256Hex(buf)) === f.sha256) return new Uint8Array(buf);
   }
   throw new IntegrityError(`${path} 內容不符，沒有使用`);

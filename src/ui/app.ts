@@ -211,8 +211,20 @@ export class App {
   get idle(): boolean { return this.state === 'off' && this.report.empty && !document.querySelector('dialog[open]'); }
   /** 有新版本，但已經在上課：讓老師決定。紀錄會保留（同一個分頁） */
   offerUpdate(apply: () => void): void {
-    $('update').classList.remove('hidden');
+    this.updateNote('有新版本，已經下載核對好。', true);
     $('btn-update').onclick = () => { $('update').classList.add('hidden'); void (async () => { if (await this.settleSet('更新')) { this.shutdown(); this.showOff(); apply(); } })(); };
+    $('btn-update-later').onclick = () => $('update').classList.add('hidden');
+  }
+  private updateNote(msg: string, button: boolean): void {
+    $('update-text').textContent = msg;
+    $('btn-update').classList.toggle('hidden', !button);
+    $('update').classList.remove('hidden');
+  }
+  /** 老師按了更新，但另一個分頁正在上課 */
+  updateBlocked(): void { this.updateNote('另一個分頁正在上課，那邊結束後再更新。', true); }
+  /** 別的分頁已經換成新版：這個分頁繼續用，下課後重新整理 */
+  staleTab(): void {
+    this.updateNote('別的分頁已經換成新版。這個分頁可以繼續用，下課後請重新整理。', false);
     $('btn-update-later').onclick = () => $('update').classList.add('hidden');
   }
 

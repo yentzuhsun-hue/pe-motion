@@ -1,12 +1,19 @@
-// 負責：離線快取。建置時由 vite.config.ts 把清單（每個檔案的完整 SHA-256 與大小）寫進來，輸出成 dist/sw.js。
+// 負責：離線快取。建置時由 vite.config.ts 把清單（每個檔案的完整 SHA-256 與大小）和安全標頭寫進來，輸出成 dist/sw.js。
 // 原則：
-// - 只回應清單裡的檔案，而且內容一定核對過完整 SHA-256。清單以外的東西（學生影像、報告、其他專案）永遠不進快取。
+// - 只回應清單裡的檔案，而且「每一次」交出去之前都核對完整 SHA-256，包括從快取拿的（v0.3 以前快取命中就直接交出去）。
+//   為什麼：Cache Storage 是整個網域共用的。GitHub Pages 上同一個帳號的其他專案、或任何能在這個網域執行程式的人，
+//   都能改寫這裡的快取。唯一不會被改的是這支 sw.js 本身（瀏覽器更新它時不經過快取），所以雜湊清單寫在這裡。
+// - 快取裡的內容核對不過：當場刪掉、重新下載並核對；重新下載也不對（或沒有網路）就回錯誤，絕不交出未核對的內容。
+// - 回應的標頭由這裡重新組：內容型別＋和主機設定（deploy/headers.json）同一份安全標頭。
+//   所以從快取、離線開啟時，安全政策和從主機直接拿的一樣；GitHub Pages 不能設標頭，第二次開啟起也會有這些標頭。
 // - 同一版的 HTML、程式、模型綁在一起：網頁一律由「目前這一版的快取」提供，不會舊 HTML 配新程式。
+// - 模型與 WASM 可以用「?sha256=內容雜湊」指名要哪一個版本：舊版網頁遇到新版 Service Worker 時，不會拿到別版的模型。
 // - 新版要把所有小檔都下載並核對成功才裝得起來；任何一個失敗，舊版繼續用（安全回復）。裝好之後也要等網頁同意才切換。
 // - 快取名稱帶專案名稱與路徑。GitHub Pages 同一個網域下有別的專案時，互不影響，也不會清到別人的。
 // 不負責：任何畫面與學生資料。
 const BUILD = '__BUILD__';
 const FILES = __FILES__; // [{ url, hash（64 位十六進位）, size }]
+const HEADERS = __HEADERS__; // deploy/headers.json（不含說明）
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = `pe-motion@${SCOPE.pathname}|`;
 const APP = `${PREFIX}app|${BUILD}`; // 這一版的小檔
@@ -14,35 +21,89 @@ const BIG = `${PREFIX}big`; // 模型與 WASM：鍵帶內容雜湊，不同版�
 const isBig = (f) => f.size > 1_000_000;
 const abs = (u) => new URL(u, SCOPE).href;
 const byUrl = new Map(FILES.map((f) => [abs(f.url), f]));
-const key = (f) => (isBig(f) ? `${abs(f.url)}?sha256=${f.hash}` : abs(f.url));
-const cacheOf = (f) => caches.open(isBig(f) ? BIG : APP);
+const keyOf = (f, hash = f.hash) => (isBig(f) ? `${abs(f.url)}?sha256=${hash}` : abs(f.url));
+const nameOf = (f) => (isBig(f) ? BIG : APP);
+const cacheOf = (f) => caches.open(nameOf(f));
+/** 只讀的時候用：caches.open 會順手建立空的快取，「全部刪除」之後查狀態就會把名稱建回來 */
+const existing = async (f) => ((await caches.has(nameOf(f))) ? caches.open(nameOf(f)) : null);
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm', json: 'application/json', svg: 'image/svg+xml' };
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/** 「全部刪除」之後：這個 Service Worker 剩下的時間不再寫入任何快取（別的分頁正在下載也一樣），只直接從網路核對後交出 */
+let removed = false;
+/** 給測試與診斷頁看：這個 Service Worker 啟動後，在快取裡發現幾個被改過的檔案 */
+let purged = 0;
 
 async function sha(buf) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-/** 自己組回應：標頭只留需要的，不沿用伺服器給的 */
-const respond = (f, buf) => new Response(buf, { headers: { 'content-type': TYPES[f.url.split('.').pop()] ?? 'application/octet-stream', 'content-length': String(buf.byteLength), 'x-content-type-options': 'nosniff' } });
+const matches = async (buf, hash, size) => (size === undefined || buf.byteLength === size) && (await sha(buf)) === hash;
+
+/** 自己組回應：內容型別、長度、安全標頭。不沿用快取或伺服器給的標頭（快取裡的可能被改過；伺服器的各家不同） */
+function respond(f, buf) {
+  const h = new Headers(HEADERS);
+  h.set('content-type', TYPES[f.url.split('.').pop()] ?? 'application/octet-stream');
+  h.set('content-length', String(buf.byteLength));
+  h.set('x-content-type-options', 'nosniff');
+  return new Response(buf, { headers: h });
+}
 
 /** 下載並核對；不對就略過瀏覽器快取再試一次，還是不對就丟例外 */
-async function fetchVerified(f) {
+async function fetchVerified(f, hash = f.hash, size = f.size) {
   for (const cache of ['no-cache', 'reload']) {
     const res = await fetch(abs(f.url), { cache, credentials: 'omit', redirect: 'error' });
     if (!res.ok) throw new Error(`${f.url} 下載失敗（${res.status}）`);
     const buf = await res.arrayBuffer();
-    if (buf.byteLength === f.size && (await sha(buf)) === f.hash) return buf;
+    if (await matches(buf, hash, size)) return buf;
   }
   throw Object.assign(new Error(`${f.url} 內容不符（網站可能剛更新，請幾分鐘後再試）`), { mismatch: true });
 }
-async function save(f, buf) { await (await cacheOf(f)).put(key(f), respond(f, buf)); }
-/** 快取裡有沒有、內容對不對。壞掉的當場刪掉 */
-async function intact(f) {
-  const c = await cacheOf(f), hit = await c.match(key(f));
-  if (!hit) return false;
-  const ok = (await sha(await hit.arrayBuffer())) === f.hash;
-  if (!ok) await c.delete(key(f));
-  return ok;
+async function save(f, buf) { if (!removed) await (await cacheOf(f)).put(keyOf(f), respond(f, buf)); }
+
+/** 快取裡存的回應應該有的標頭（和 respond() 組出來的一樣）。標頭被改過的也算壞掉 */
+function headersOk(hit, f) {
+  if (hit.headers.get('content-type') !== (TYPES[f.url.split('.').pop()] ?? 'application/octet-stream')) return false;
+  for (const [k, v] of Object.entries(HEADERS)) if (hit.headers.get(k) !== v) return false;
+  return true;
 }
+
+/**
+ * 從快取拿，並核對內容與標頭。被改過的當場刪掉，回 null（呼叫的人會重新下載）。
+ * 用複本核對，交出去的是快取原本的回應：瀏覽器可以直接從快取送給網頁，不用在 Service Worker 裡再複製一次。
+ */
+async function cached(f, hash = f.hash, size = f.size) {
+  const c = await existing(f), k = keyOf(f, hash), hit = await c?.match(k);
+  if (!c || !hit) return null;
+  if (headersOk(hit, f) && (await matches(await hit.clone().arrayBuffer(), hash, size))) return hit;
+  purged++;
+  await c.delete(k);
+  return null;
+}
+
+/**
+ * 交出一個檔案（Response）：快取（核對過）→ 網路（核對過，順便補進快取）。
+ * 同一個檔案同時有好幾個請求（例：兩個分頁同時載入模型）時只核對、只下載一次，各拿一份複本。
+ * 核對結果不留到下一個請求：快取隨時可能被別的程式改掉，所以每次都重算（每次開模型才會用到一次，不是每一幀）。
+ */
+const inflight = new Map();
+async function verified(f, hash = f.hash) {
+  const k = keyOf(f, hash);
+  if (!inflight.has(k)) {
+    const size = hash === f.hash ? f.size : undefined; // 別版的模型只知道雜湊
+    const p = (async () => {
+      const hit = await cached(f, hash, size);
+      if (hit) return hit;
+      const buf = await fetchVerified(f, hash, size);
+      if (hash === f.hash) await save(f, buf).catch(() => {}); // 空間不足：這次照用，只是不能離線。別版的不存
+      return respond(f, buf);
+    })().finally(() => inflight.delete(k));
+    inflight.set(k, p);
+  }
+  return (await inflight.get(k)).clone();
+}
+
+/** 快取裡有沒有、內容對不對（給「能不能離線」用）。壞掉的當場刪掉 */
+const intact = async (f) => { const r = await cached(f); await r?.body?.cancel(); return r !== null; };
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -55,7 +116,7 @@ self.addEventListener('activate', (e) => {
     for (const n of await caches.keys()) if (n.startsWith(PREFIX) && n !== APP && n !== BIG) await caches.delete(n);
     // v0.2 用的舊名稱（沒有帶路徑）。只刪自己用過的這兩種
     for (const n of await caches.keys()) if (/^pe-app-[0-9a-f]{10}$/.test(n) || n === 'pe-big') await caches.delete(n);
-    const keep = new Set(FILES.filter(isBig).map(key)), big = await caches.open(BIG);
+    const keep = new Set(FILES.filter(isBig).map((f) => keyOf(f))), big = await caches.open(BIG);
     for (const r of await big.keys()) if (!keep.has(r.url)) await big.delete(r);
     await self.clients.claim();
   })());
@@ -67,23 +128,23 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== SCOPE.origin) { e.respondWith(Response.error()); return; }
   if (e.request.method !== 'GET' || !url.pathname.startsWith(SCOPE.pathname)) return;
   let f = byUrl.get(url.origin + url.pathname);
+  if (url.pathname === SCOPE.pathname) f = byUrl.get(abs('index.html')); // 網站根目錄 = index.html（不論是不是開網頁）
   if (e.request.mode === 'navigate') {
     if (url.pathname !== SCOPE.pathname && url.pathname !== `${SCOPE.pathname}index.html`) return; // 不是這個網頁：不攔
     f = byUrl.get(abs('index.html'));
   }
   if (!f) return;
+  // 指名內容雜湊（模型、WASM）：照指名的核對。格式不對的當成沒指名
+  const want = url.searchParams.get('sha256');
+  const hash = isBig(f) && want && HEX64.test(want) ? want : f.hash;
   e.respondWith((async () => {
-    const hit = await (await cacheOf(f)).match(key(f));
-    if (hit) return hit;
-    try {
-      const buf = await fetchVerified(f); // 先核對才交出去
-      await save(f, buf).catch(() => {}); // 空間不足：這次照用，只是不能離線
-      return respond(f, buf);
-    } catch (err) { return err.mismatch ? new Response(null, { status: 409 }) : Response.error(); } // 409：內容不對，網頁會說明「檔案不完整」
+    try { return await verified(f, hash); }
+    catch (err) { return err.mismatch ? new Response(null, { status: 409, headers: HEADERS }) : Response.error(); } // 409：內容不對，網頁會說明「檔案不完整」
   })());
 });
 
 const ACTIONS = new Set(['status', 'download', 'activate', 'remove']);
+let downloading = null; // 兩個分頁同時按「下載」：共用同一次下載
 self.addEventListener('message', (e) => {
   // 只理會自己這個網頁送來、格式正確的訊息
   const src = e.source, port = e.ports[0], d = e.data;
@@ -96,14 +157,17 @@ self.addEventListener('message', (e) => {
     const status = async () => {
       const miss = [];
       for (const f of FILES) if (!(await intact(f))) miss.push(f);
-      return { build: BUILD, files: FILES.length, missing: miss.length, totalBytes: FILES.reduce((s, f) => s + f.size, 0), missingBytes: miss.reduce((s, f) => s + f.size, 0), list: miss };
+      return { build: BUILD, files: FILES.length, missing: miss.length, totalBytes: FILES.reduce((s, f) => s + f.size, 0), missingBytes: miss.reduce((s, f) => s + f.size, 0), purged, list: miss };
     };
     try {
-      if (d.type === 'remove') for (const n of await caches.keys()) if (n.startsWith(PREFIX)) await caches.delete(n);
-      if (d.type === 'download') {
-        const { list, missingBytes } = await status();
-        let done = 0;
-        for (const f of list) { await save(f, await fetchVerified(f)); done += f.size; port.postMessage({ type: 'progress', done, total: missingBytes }); }
+      if (d.type === 'remove') { removed = true; for (const n of await caches.keys()) if (n.startsWith(PREFIX)) await caches.delete(n); }
+      if (d.type === 'download' && !removed) {
+        downloading ??= (async () => {
+          const { list, missingBytes } = await status();
+          let done = 0;
+          for (const f of list) { await save(f, await fetchVerified(f)); done += f.size; port.postMessage({ type: 'progress', done, total: missingBytes }); }
+        })().finally(() => { downloading = null; });
+        await downloading;
       }
       const { list: _l, ...s } = await status();
       port.postMessage({ type: 'status', ...s });
