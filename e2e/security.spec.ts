@@ -64,7 +64,15 @@ test('匯入規則檔：壞的說明原因；好的先看摘要，另開一個�
 /** 可以控制什麼時候「按允許」的假鏡頭 */
 const gated = (page: Page) => page.addInitScript(() => {
   const w = window as any; w.__asks = []; w.__tracks = [];
-  MediaDevices.prototype.getUserMedia = (c) => new Promise((ok, no) => w.__asks.push({ c: JSON.parse(JSON.stringify(c ?? {})), allow: () => { const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; const g = cv.getContext('2d')!; setInterval(() => { g.fillStyle = `hsl(${Date.now() % 360} 50% 50%)`; g.fillRect(0, 0, 320, 240); }, 40); const s = cv.captureStream(25); w.__tracks.push(s.getVideoTracks()[0]); ok(s); }, deny: () => no(new DOMException('x', 'NotAllowedError')) }));
+  MediaDevices.prototype.getUserMedia = (c) => new Promise((ok, no) => w.__asks.push({ c: JSON.parse(JSON.stringify(c ?? {})), allow: () => {
+    // 假鏡頭：會變色的畫布。在 CI 的 Linux 版 WebKit 上，原本沒放進網頁的畫布一格畫面都沒送出（app 報「鏡頭沒有畫面」）；
+    // 改成放進網頁（幾乎看不見），每畫一次也明確要一格。
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; cv.style.cssText = 'position:fixed;left:0;top:0;width:32px;height:24px;opacity:0.01;pointer-events:none';
+    document.documentElement.appendChild(cv);
+    const g = cv.getContext('2d')!, s = cv.captureStream(25), t = s.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
+    const draw = () => { g.fillStyle = `hsl(${Date.now() % 360} 50% 50%)`; g.fillRect(0, 0, 320, 240); t.requestFrame?.(); }; draw(); setInterval(draw, 40);
+    w.__tracks.push(t); ok(s);
+  }, deny: () => no(new DOMException('x', 'NotAllowedError')) }));
 });
 const tracks = (page: Page) => page.evaluate(() => (window as any).__tracks.map((t: MediaStreamTrack) => t.readyState));
 const asks = (page: Page) => page.evaluate(() => (window as any).__asks.map((a: any) => a.c));

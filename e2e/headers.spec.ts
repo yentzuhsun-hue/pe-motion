@@ -64,7 +64,10 @@ test('Cloudflare 的 _headers：每種檔案都拿到安全標頭；離線快取
       expect(headersFor(rules, new URL(res.url).pathname)['content-security-policy'], f).toBe(H['Content-Security-Policy']); // 檔案本身寫的是完整的
       expect(res.headers.get('cache-control'), f).toBe(f.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
     }
-    const bad: string[] = []; page.on('console', (m) => { if (/Content Security Policy|Permissions.policy|Trusted Type/i.test(m.text())) bad.push(m.text().slice(0, 200)); });
+    // CI 的 Linux 版 Chrome 沒有藍牙與系統分享，看到這兩個名稱會報「不認得」：是那台瀏覽器沒有這功能（本來就用不到），不是違反政策。
+    // 只放過這兩個名稱；其他不認得的名稱（例如打錯字）照樣算失敗。
+    const platformOnly = /Unrecognized feature: '(bluetooth|web-share)'/;
+    const bad: string[] = []; page.on('console', (m) => { const t = m.text(); if (/Content Security Policy|Permissions.policy|Trusted Type/i.test(t) && !platformOnly.test(t)) bad.push(t.slice(0, 200)); });
     await page.goto(cf.url); await expect(page.locator('#btn-primary')).toBeVisible();
     // 相機、麥克風：只查 Permissions-Policy 允不允許，不真的打開裝置（測試機是有實體鏡頭的 Mac，打開會跳系統權限視窗）
     expect(await page.evaluate(() => { const p = (document as any).featurePolicy ?? (document as any).permissionsPolicy; return ['camera', 'microphone', 'fullscreen', 'geolocation', 'display-capture'].map((f) => p.allowsFeature(f)); })).toEqual([true, true, true, false, false]);
