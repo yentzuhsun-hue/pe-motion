@@ -1,5 +1,7 @@
 # 持續整合：每次推送、每個合併請求、每週一各跑一次。只有讀取權限，不使用任何秘密。
-# 不跑瀏覽器端對端測試：要用到不放進版本庫的測試影片和顯示卡，只在本機跑（見 docs/DEPLOYMENT.md）。
+# check：套件、簽章、模型雜湊、型別、單元測試、建置、秘密掃描。
+# browser：不需要真人影片與顯示卡的瀏覽器測試（Chrome、WebKit）。需要影片的會自動略過（影片不進版本庫），只在本機跑（見 docs/DEPLOYMENT.md）。
+#          這是模擬瀏覽器與假鏡頭，不等於實機驗證。
 # 動作都用完整 SHA 固定版本，Dependabot 會開合併請求來更新。
 name: security
 on:
@@ -25,3 +27,22 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/scan-secrets.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run setup:models # 核對 SHA-256
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit # Chrome 用主機上已安裝的
+      # XSS 與被污染的資料、規則檔匯入、CSV 公式、相機開關競態（假鏡頭）、多分頁清除、離線完整性與竄改、多版本更新、
+      # 安全標頭（含 Cloudflare _headers）、舊網址搬家、動作選單與上課步驟、12 種尺寸的靜態畫面
+      - run: npx playwright test --project=chrome --project=webkit
+        env: { E2E_SHOTS: e2e-shots }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: screenshots, path: e2e-shots, retention-days: 14, if-no-files-found: warn }

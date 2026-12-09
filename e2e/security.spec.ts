@@ -148,10 +148,24 @@ test.describe('學生資料', () => {
     const [, sum] = await get('全班摘要'); expect(sum).not.toMatch(/701|HYPERLINK|學生 0/);
     const [, full] = await get('完整報告'); expect(full).toContain('"701",5,'); expect(full).toContain(`"'=HYPERLINK(""http://x"")"`);
   });
-  test('班級、座號、暱稱不會出現在網址、網頁標題、歷史紀錄或任何請求裡', async ({ page, baseURL }) => {
-    const urls: string[] = []; page.context().on('request', (r) => urls.push(decodeURIComponent(r.url()) + (r.postData() ?? '')));
-    await seed(page, { settings: { classes: [{ name: '機密班', size: 9 }], currentClass: '機密班' } }); await page.goto(baseURL!); await page.selectOption('#seat', '7'); await page.selectOption('#klass', ''); await page.fill('#student', '機密暱稱'); await page.locator('#student').blur(); await page.waitForTimeout(500);
-    expect([page.url(), await page.title(), ...urls].join('\n')).not.toContain('機密'); expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(2);
+  test('班級、座號、暱稱不會出現在網址、網頁標題、歷史紀錄或任何請求裡（網址、標頭、內容、WebSocket；原文與常見編碼都查）', async ({ page, baseURL }) => {
+    const reqs: { url: string; headers: string; body: Buffer | null }[] = [], ws: string[] = [];
+    page.context().on('request', (r) => reqs.push({ url: r.url(), headers: JSON.stringify(r.headers()), body: r.postDataBuffer() }));
+    page.on('websocket', (w) => { ws.push(w.url()); w.on('framesent', (f) => ws.push(String(f.payload))); });
+    await seed(page, { settings: { classes: [{ name: '機密班', size: 9 }], currentClass: '機密班' } }); await page.goto(baseURL!); await page.selectOption('#seat', '7');
+    // 讓識別資料真的被用到：不開相機的老師觀察記錄（有班級座號、有暱稱各一筆）、課後報告、設定儲存
+    await page.click('#setup [data-setup=observe]'); await page.click('#o-bad'); await page.click('#o-close');
+    await page.selectOption('#klass', ''); await page.fill('#student', '機密暱稱'); await page.locator('#student').blur();
+    await page.click('#setup [data-setup=observe]'); await page.click('#o-ok'); await page.click('#o-close');
+    await page.fill('#student', 'zq7xk9secret'); await page.locator('#student').blur();
+    await page.click('#btn-report'); await expect(page.locator('#report-dialog')).toContainText('老師觀察'); await page.keyboard.press('Escape');
+    await page.click('#btn-settings'); await page.click('#s-save'); await page.waitForTimeout(500);
+    const dec = (u: string) => { try { return decodeURIComponent(u); } catch { return u; } };
+    const forms = (x: string) => { const u = Buffer.from(x, 'utf8'); return [x, encodeURIComponent(x), encodeURIComponent(x).toLowerCase(), u.toString('base64'), u.toString('base64url'), u.toString('hex'), [...x].map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''), Buffer.from(x, 'utf16le').toString('base64')]; };
+    const hay = [page.url(), await page.title(), ...ws, ...reqs.flatMap((r) => [r.url, dec(r.url), r.headers, r.body?.toString('utf8') ?? '', r.body?.toString('latin1') ?? ''])].join('\n');
+    for (const id of ['機密班', '機密暱稱', 'zq7xk9secret']) for (const f of forms(id)) expect(hay, `${id} 的編碼 ${f}`).not.toContain(f);
+    expect(reqs.filter((r) => !/^(blob|data):/.test(r.url) && new URL(r.url).origin !== new URL(baseURL!).origin).map((r) => r.url), '連到別的網站').toEqual([]);
+    expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(2);
   });
 });
 

@@ -32,6 +32,11 @@ describe('驗證資料清單', () => {
     for (const c of D.clips) { expect(splitOf.get(c.group) ?? c.split, c.group).toBe(c.split); splitOf.set(c.group, c.split); }
     for (const p of [...D.positives, ...D.negativeSegments]) expect(Object.keys(D.annotators)).toContain(p.annotator);
   });
+  it('只用真人影片：每支都在 dev/videos/SOURCES.md 登記來源；不引用合成骨架（合成骨架只在規則單元測試裡，不算進驗證報告）', () => {
+    const src = readFileSync('dev/videos/SOURCES.md', 'utf8');
+    for (const c of D.clips) expect(src, c.file).toContain(c.file);
+    expect(JSON.stringify(D)).not.toMatch(/synth|合成|模擬/i);
+  });
   it('目前沒有獨立的驗證集與保留測試集：照實記錄，不假裝有', () => {
     expect(D.clips.filter((c) => c.split !== 'dev')).toEqual([]);
     expect(D.missing.splits).toEqual(['validation', 'heldout', 'beginner']);
@@ -50,7 +55,7 @@ describe.skipIf(!have)('指標（開發集）', () => {
         clips.push(p.file); groups.add(D.clips.find((x) => x.file === p.file)!.group);
         let e = '';
         if (p.reps) { const m = matchEvents(ts, p.reps.map(([from, to]) => ({ from, to }))); evt = add(evt, m); lat.push(...m.latency); e = `，逐下對到 ${m.tp}／${p.reps.length}${m.fp ? `，多 ${m.fp} 次（${m.unmatched.map((t) => t.toFixed(1)).join('、')} 秒）` : ''}`; }
-        detail.push(`${p.file}：人工 ${p.count}、系統 ${c.recognized}（品質無法判定 ${c.undetermined}）${e}`);
+        detail.push(`${p.file}：標註 ${p.count}、系統 ${c.recognized}（品質無法判定 ${c.undetermined}）${e}`);
       }
       for (const s of D.negativeSegments.filter((x) => x.action === id)) {
         const n = inSegment(repTimes(run(s.file, id)), s); segFp += n; s.categories.forEach((k) => negCats.add(k));
@@ -115,7 +120,7 @@ ${allCats.map((k) => `| ${k} | ${covered.has(k) ? '有（見上表）' : '**沒�
 
 ## 穩定度（同一支影片換抽幀，不是獨立樣本）
 
-| 影片 | 動作 | 每幾幀取一幀 | 人工 | 系統 |
+| 影片 | 動作 | 每幾幀取一幀 | 標註 | 系統 |
 | --- | --- | --- | --- | --- |
 ${stability.map((s) => `| ${s.file} | ${act(s.action).name} | ${s.every} | ${s.truth} | ${s.system} |`).join('\n')}
 

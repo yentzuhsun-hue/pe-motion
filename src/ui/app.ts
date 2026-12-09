@@ -28,6 +28,7 @@ import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
 import { categoryOf, openPicker } from './picker';
 import { setupSteps } from './setupGuide';
+import { openObserve } from './observeDialog';
 import { SessionReport, type StudentRecord } from './report';
 import { nextSeat, seatLabel } from './roster';
 import { buildArc, resolveAngleMetric, type AngleArc } from './angleArc';
@@ -266,7 +267,33 @@ export class App {
       if (k === 'action') this.openPicker();
       else if (k === 'student') $<HTMLSelectElement>(this.roster() ? 'seat' : 'klass').focus();
       else if (k === 'file') $('btn-source').click();
+      else if (k === 'observe') this.openObserve();
     }));
+  }
+
+  /** 老師觀察記錄（不開相機）：每次打開是這位同學的新的一組，紀錄標成老師觀察 */
+  private openObserve(): void {
+    if (this.blocked() || this.state !== 'off') return;
+    const action = this.action, label = this.studentLabel() || '匿名', who = this.who(), target = this.settings.reps;
+    let rec: StudentRecord | null = null;
+    const SET = 1;
+    const mine = () => rec?.reps.filter((r) => r.set === SET) ?? [];
+    openObserve($<HTMLDialogElement>('observe-dialog'), {
+      action, who: label, target,
+      add: (verdict, failed) => {
+        if (!rec) { rec = this.report.begin(label, action, who, { source: 'observe' }); this.report.startSet(rec, SET, target); }
+        rec.reps.push({ t: Date.now(), set: SET, n: mine().length + 1, partial: false, failed, kind: 'recognized', verdict });
+        this.report.persist();
+      },
+      undo: () => { if (rec) { rec.reps.pop(); this.report.persist(); } },
+      counts: () => { const xs = mine(); return { n: xs.length, achieved: xs.filter((r) => r.verdict === 'achieved').length, improve: xs.filter((r) => r.verdict === 'improve').length }; },
+      close: () => {
+        if (!rec) return;
+        if (mine().length) this.report.closeSet(rec, SET, mine().length >= target ? 'complete' : 'ended'); else this.report.discardSet(rec, SET);
+        this.report.persist();
+        this.renderWho();
+      },
+    });
   }
 
   /** 每次開啟、停止都加一：等授權、載入模型期間如果被取消或換成別的來源，晚到的結果一律作廢 */
@@ -369,7 +396,7 @@ export class App {
   private async endClass(): Promise<void> {
     if (!(await this.settleSet('結束課堂'))) return;
     if (!this.report.empty) {
-      const a = await ask('結束課堂？', `這堂課有 ${this.report.totals().students} 位、${this.report.totals().attempts} 次嘗試。結束後紀錄就刪掉了。`, [{ id: 'report', label: '先看報告、匯出', tone: 'primary' }, { id: 'end', label: '結束並清除', tone: 'danger' }]);
+      const a = await ask('結束課堂？', `這堂課有 ${this.report.allTotals().students} 位、${this.report.allTotals().attempts} 次紀錄。結束後紀錄就刪掉了。`, [{ id: 'report', label: '先看報告、匯出', tone: 'primary' }, { id: 'end', label: '結束並清除', tone: 'danger' }]);
       if (!a) return;
       if (a === 'report') { this.openReport(); return; }
     }

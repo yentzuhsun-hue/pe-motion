@@ -123,3 +123,44 @@ describe('重新整理後接續', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('老師觀察記錄（不開相機）', () => {
+  it('和系統判定分開：不算進合計與檢查項目達成率；另有自己的合計；CSV 標「判定方式」；摘要另列一段；重新整理後還在', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    const r = new SessionReport(), A = spike as unknown as ActionDef;
+    const sys = r.begin('701 1號', A, { klass: '701', seat: 1 });
+    sys.reps.push({ t: 0, set: 1, n: 1, partial: false, failed: [], verdict: 'achieved' });
+    const obs = r.begin('701 2號', A, { klass: '701', seat: 2 }, { source: 'observe' });
+    r.startSet(obs, 1, 3);
+    obs.reps.push({ t: 1, set: 1, n: 1, partial: false, failed: ['low_contact'], kind: 'recognized', verdict: 'improve' }, { t: 2, set: 1, n: 2, partial: false, failed: [], kind: 'recognized', verdict: 'achieved' });
+    r.closeSet(obs, 1, 'ended');
+    expect(r.totals()).toMatchObject({ students: 1, attempts: 1, achieved: 1, improve: 0 });
+    expect(r.checkStats().every((x) => x.fails === 0)).toBe(true);
+    expect(r.observedTotals()).toMatchObject({ students: 1, attempts: 2, achieved: 1, improve: 1 });
+    expect(r.observedStats()).toEqual([{ label: '起跳扣球・揮臂最高點手太低', fails: 1 }]);
+    expect(r.allTotals()).toEqual({ students: 2, attempts: 3 });
+    const csv = parse(r.toCSV()), col = csv[0].indexOf('判定方式');
+    expect(col).toBeGreaterThan(0);
+    expect(csv.slice(1).map((x) => x[col])).toEqual(['系統', '老師觀察（不開相機）', '老師觀察（不開相機）']);
+    const sum = parse(r.toSummaryCSV()).map((x) => x.join('|')).join('\n');
+    expect(sum).toContain('老師觀察記錄（不開相機，不是系統判定）');
+    expect(sum).toContain('待改善：起跳扣球・揮臂最高點手太低|1');
+    r.persist();
+    const b = SessionReport.restore();
+    expect(b.students.map((s) => s.source)).toEqual([undefined, 'observe']);
+    b.destroy();
+    vi.unstubAllGlobals();
+  });
+  it('儲存資料裡的來源只收 observe，其他值整筆不收', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    const r = new SessionReport(), s = r.begin('甲', spike as unknown as ActionDef, undefined, { source: 'observe' });
+    s.reps.push({ t: 0, set: 1, n: 1, partial: false, failed: [], verdict: 'achieved' });
+    r.persist();
+    const [k, v] = [...store.entries()][0];
+    store.set(k, v.replace('"source":"observe"', '"source":"<img src=x>"'));
+    expect(SessionReport.restore().students).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+});

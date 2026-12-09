@@ -36,5 +36,6 @@ export function setupSteps(s: SetupState): SafeHtml {
     <li><span class="n">4</span><span class="t">開相機，學生全身入鏡、站直不動 3 秒完成對位</span></li>
     <li><span class="n">5</span><span class="t">對好位就自動開始</span></li>
   </ol>${setupDiagram(s.action)}</div>
-  <p class="setup-try">還沒準備好學生？<button class="btn small" data-setup="file">先用一支影片試試</button></p>`;
+  <p class="setup-try">還沒準備好學生？<button class="btn small" data-setup="file">先用一支影片試試</button></p>
+  <p class="setup-try">不開相機也能上課（裝置跑不動、有學生不想入鏡）：<button class="btn small" data-setup="observe">老師觀察記錄</button></p>`;
 }

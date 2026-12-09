@@ -56,7 +56,10 @@ export interface StudentRecord {
   /** 這個動作要在報告列出的量、分類名稱 */
   fields: NonNullable<ActionDef['reportFields']>;
   classLabels: Record<string, string>;
+  /** observe = 老師觀察記錄（不開相機）：次數與結果是老師用眼睛看的，不是系統判定；不算進系統的合計與達成率 */
+  source?: 'observe';
 }
+export const isObserved = (s: StudentRecord): boolean => s.source === 'observe';
 
 const TOL: Record<string, string> = { beginner: '初學', normal: '一般', advanced: '進階' };
 /** coalesce 的來源（feature 名稱）→ 給老師看的名稱 */
@@ -81,7 +84,7 @@ const repShape = obj({ t: T, set: num(1, 99, true), n: num(0, 9999, true), parti
 const studentShape = obj({
   label: text(24, 1), actionId: ident, actionName: text(40), unit: text(12), startedAt: T, reps: arr(repShape, 3000), sets: arr(obj({ no: num(1, 99, true), status: one('running', 'complete', 'ended', 'saved'), target: num(1, 300, true) }), 99),
   fields: arr(obj({ feature: ident, label: text(40), unit: text(12) }, { digits: num(0, 4, true), heightCm: bool }), 16), classLabels: rec(IDENT, text(40), 8),
-}, { hand: one('right', 'left'), rule: obj({ version: text(24), key: match(/^[0-9A-Z]{6}$/, '指紋格式錯誤'), tolerance: one('beginner', 'normal', 'advanced') }), klass: text(12, 1), seat: num(1, 99, true) }) as unknown as Check<StudentRecord>;
+}, { hand: one('right', 'left'), rule: obj({ version: text(24), key: match(/^[0-9A-Z]{6}$/, '指紋格式錯誤'), tolerance: one('beginner', 'normal', 'advanced') }), klass: text(12, 1), seat: num(1, 99, true), source: one('observe') }) as unknown as Check<StudentRecord>;
 
 const store = (f: () => void): void => { try { f(); } catch { /* 無痕視窗或空間不足：不影響上課 */ } };
 
@@ -143,7 +146,7 @@ export class SessionReport {
   classHeightCm = 160;
   private checkLabels = new Map<string, string>();
 
-  begin(label: string, action: ActionDef, who?: { klass: string; seat: number }, extra: { hand?: 'right' | 'left'; rule?: RuleInfo } = {}): StudentRecord {
+  begin(label: string, action: ActionDef, who?: { klass: string; seat: number }, extra: { hand?: 'right' | 'left'; rule?: RuleInfo; source?: 'observe' } = {}): StudentRecord {
     action.checks.forEach((c) => this.checkLabels.set(`${action.id}:${c.id}`, c.label));
     const s: StudentRecord = {
       label, ...who, actionId: action.id, actionName: action.name, unit: action.unit, startedAt: Date.now(), reps: [],
@@ -216,7 +219,7 @@ export class SessionReport {
   checkStats(): CheckStat[] {
     const map = new Map<string, CheckStat>();
     for (const s of this.students) for (const [key, label] of this.checkLabels) {
-      if (!key.startsWith(`${s.actionId}:`)) continue;
+      if (!key.startsWith(`${s.actionId}:`) || isObserved(s)) continue; // 老師觀察的另外算（observedStats）
       const id = key.split(':')[1];
       const st = map.get(key) ?? { id: key, label: `${s.actionName}・${label}`, attempts: 0, fails: 0, passRate: 1 };
       // 無法確認是不是這個動作的不列入（那次的數值不代表這個動作做得好不好）
@@ -242,12 +245,33 @@ export class SessionReport {
     };
   }
 
+  /** 系統判定的合計（老師觀察的不算進來，見 observedTotals） */
   totals(): ReturnType<SessionReport['counts']> & { students: number; minutes: number } {
+    const sys = this.students.filter((s) => !isObserved(s));
     return {
-      ...this.counts(this.students.flatMap((s) => s.reps)),
-      students: new Set(this.students.filter((s) => s.reps.length).map((s) => s.label)).size,
+      ...this.counts(sys.flatMap((s) => s.reps)),
+      students: new Set(sys.filter((s) => s.reps.length).map((s) => s.label)).size,
       minutes: Math.round((Date.now() - this.startedAt) / 60000),
     };
+  }
+
+  /** 全部紀錄（系統判定＋老師觀察）的人數與次數：刪除、匯出前提醒用 */
+  allTotals(): { students: number; attempts: number } {
+    const xs = this.students.filter((s) => s.reps.length);
+    return { students: new Set(xs.map((s) => s.label)).size, attempts: xs.reduce((n, s) => n + s.reps.length, 0) };
+  }
+
+  /** 老師觀察記錄（不開相機）的合計；沒有就是 null */
+  observedTotals(): (ReturnType<SessionReport['counts']> & { students: number }) | null {
+    const obs = this.students.filter(isObserved);
+    if (!obs.some((s) => s.reps.length)) return null;
+    return { ...this.counts(obs.flatMap((s) => s.reps)), students: new Set(obs.filter((s) => s.reps.length).map((s) => s.label)).size };
+  }
+  /** 老師觀察時勾的待改善項目（次數） */
+  observedStats(): { label: string; fails: number }[] {
+    const m = new Map<string, number>();
+    for (const s of this.students.filter(isObserved)) for (const r of s.reps) for (const id of r.failed) { const k = `${s.actionName}・${this.checkLabel(s.actionId, id)}`; m.set(k, (m.get(k) ?? 0) + 1); }
+    return [...m].map(([label, fails]) => ({ label, fails })).sort((a, b) => b.fails - a.fails);
   }
 
   /** 平均判定覆蓋率（只算有效辨識的次數） */
@@ -384,14 +408,14 @@ export class SessionReport {
     // 所有動作出現過的量，各自一欄
     const fieldCols: { aid: string; f: StudentRecord['fields'][number] }[] = [];
     for (const s of this.students) for (const f of s.fields) if (!fieldCols.some((c) => c.aid === s.actionId && c.f.feature === f.feature)) fieldCols.push({ aid: s.actionId, f });
-    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
+    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '判定方式', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
     for (const c of fieldCols) { head.push(`${c.f.label}${c.f.unit ? `（${c.f.unit}）` : ''}`); if (c.f.heightCm) head.push(`${c.f.label}（公分，推估）`); }
     const rows: Cell[][] = [head];
     for (const s of this.anon ? this.students : this.sortedStudents()) for (const r of s.reps) {
       const row: Cell[] = [
         ...(this.anon ? [s.label] : [s.klass ?? '', s.seat !== undefined ? numCell(s.seat) : s.label]), s.actionName, numCell(r.set), SET_STATUS_LABEL[s.sets.find((x) => x.no === r.set)?.status ?? 'running'], r.partial ? '' : numCell(r.n),
         this.anon ? numCell(Math.max(0, Math.floor((r.t - this.startedAt) / 60_000))) : new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
-        r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], r.reason ? REASON_LABEL[r.reason] : '',
+        r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], isObserved(s) ? '老師觀察（不開相機）' : '系統', r.reason ? REASON_LABEL[r.reason] : '',
         r.failed.map((id) => this.checkLabel(s.actionId, id)).join('、'),
         pctCell(r.coverage), numCell(r.score),
         r.cls ? s.classLabels[r.cls] ?? r.cls : '', numCell(r.classConf, 2),
@@ -416,8 +440,16 @@ export class SessionReport {
       ['項目', '數量'], ['學生人數', numCell(t.students)], ['嘗試次數', numCell(t.attempts)], ['有效辨識', numCell(t.recognized)], ['已達成', numCell(t.achieved)], ['待改善', numCell(t.improve)], ['無法判定', numCell(t.undetermined)],
       [], ['檢查項目', '看得清楚的次數', '待改善次數', '達成率'],
       ...this.checkStats().map((s): Cell[] => [s.label, numCell(s.attempts), numCell(s.fails), pctCell(s.passRate)]),
+      ...this.observedSummaryRows(),
       [], ['說明', '僅供學習參考，不是評分依據。'], ['程式版本', VERSION.text],
     ]);
+  }
+  /** 摘要裡老師觀察的那一段：和系統判定分開列 */
+  private observedSummaryRows(): Cell[][] {
+    const o = this.observedTotals();
+    if (!o) return [];
+    return [[], ['老師觀察記錄（不開相機，不是系統判定）', ''], ['學生人數', numCell(o.students)], ['記錄次數', numCell(o.attempts)], ['做到了', numCell(o.achieved)], ['待改善', numCell(o.improve)],
+      ...this.observedStats().map((s): Cell[] => [`待改善：${s.label}`, numCell(s.fails)])];
   }
 
   /** 把報告畫成一張 PNG（不含任何影像）。顏色取自目前主題。 */

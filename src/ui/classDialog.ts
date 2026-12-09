@@ -43,7 +43,7 @@ function unlockView(dlg: HTMLDialogElement, h: ClassHost): void {
 export function openClass(dlg: HTMLDialogElement, h: ClassHost): void {
   if (h.lock.on) unlockView(dlg, h);
   else {
-    const t = h.report.totals(), exp = h.report.expiresAt(), s = h.settings, custom = loadCustom();
+    const t = h.report.allTotals(), exp = h.report.expiresAt(), s = h.settings, custom = loadCustom();
     resetHtml(dlg, html`
     <div class="dlg-head"><h2>課堂與資料</h2><button id="c-close" class="btn ghost icon-only" aria-label="關閉"><span data-icon>${ICON.close}</span></button></div>
     <div class="dlg-body">

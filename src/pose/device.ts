@@ -114,7 +114,7 @@ export function capability(): Capability {
 
 export function warningsFor(c: Pick<Capability, 'webgl2' | 'renderer' | 'software' | 'wasmSimd' | 'cores'>, d: DeviceRecord, now = Date.now()): string[] {
   const w: string[] = [];
-  if (!c.webgl2) w.push('這個瀏覽器拿不到 WebGL2：姿態分析無法執行。這一版 MediaPipe 連 CPU 模式也需要 WebGL，所以沒有可用的備援，請改用「不開相機」的教學方式，或換瀏覽器／裝置。');
+  if (!c.webgl2) w.push('這個瀏覽器拿不到 WebGL2：姿態分析無法執行。這一版 MediaPipe 連 CPU 模式也需要 WebGL，所以沒有可用的備援，請改用不開相機的「老師觀察記錄」（相機關著的畫面最下面），或換瀏覽器／裝置。');
   if (c.software) w.push('顯示卡是軟體模擬的，分析會很慢（實測每秒約 1 張），不建議上課使用。');
   if (c.renderer && /intel/i.test(c.renderer) && /iris|uhd|hd graphics/i.test(c.renderer)) w.push('Intel 內顯：開發用的 Intel Mac（Iris Plus）在第一次分析時，顯示卡偶爾會逾時、瀏覽器暫停約 2 分鐘。如果遇到，請到「設定」改用輕量模式。');
   if (!c.wasmSimd) w.push('瀏覽器不支援 WebAssembly SIMD，分析可能很慢。');

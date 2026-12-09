@@ -570,7 +570,7 @@ h3.gap { margin-top: 18px; }
 @media (max-width: 480px) { #btn-far { display: none; } }
 
 /* 第四階段：遠距大字（全螢幕、次數與提示放大，給站遠的學生或投影） */
-body.far .count .big span { font-size: clamp(96px, 22vh, 260px); }
+body.far .count .big span { font-size: clamp(96px, 19vh, 220px); }
 body.far .count .big small { font-size: clamp(24px, 4vh, 48px); }
 body.far .cue { font-size: clamp(32px, 6vw, 96px); max-width: 98%; }
 body.far .topbar .tools .tool:not(#btn-far), body.far .topbar #mode { display: none; }
@@ -589,3 +589,15 @@ body.far .topbar .tools .tool:not(#btn-far), body.far .topbar #mode { display: n
 .an-phase-t td { font-weight: 800; white-space: nowrap; }
 body.annotating #ref-canvas, body.annotating #clip-canvas { cursor: crosshair; touch-action: none; }
 @media (max-width: 700px), (max-height: 520px) { .an-tools { max-height: 40vh; overflow-y: auto; } .an-note { font-size: 12px; } }
+
+/* 第四階段：老師觀察記錄（不開相機） */
+.o-who { margin: 0; font-size: 17px; }
+.o-count { margin: 0; font-size: 22px; font-weight: 800; }
+.o-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.o-acts .btn.big { flex: 1 1 200px; min-height: 64px; font-size: 22px; }
+.o-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.o-checks .chip { min-height: 44px; padding: 6px 14px; border-radius: 22px; border: 1.5px solid var(--line-2); background: var(--surface); font-weight: 700; font-size: 15px; }
+.o-checks .chip[aria-pressed="true"] { border-color: var(--form); color: var(--form); box-shadow: inset 0 0 0 1.5px var(--form); }
+.o-cues { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.observed-box { border-left: 4px solid var(--info); }
+tr.observed td { background: color-mix(in srgb, var(--info) 6%, transparent); }

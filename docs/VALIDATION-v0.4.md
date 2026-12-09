@@ -45,7 +45,7 @@
 
 **過肩投球**
 
-- bsb_ryu_480p.webm：人工 2、系統 2（品質無法判定 2）
+- bsb_ryu_480p.webm：標註 2、系統 2（品質無法判定 2）
 
 **弓箭步**
 
@@ -53,17 +53,17 @@
 
 **伏地挺身**
 
-- pushups_interval.webm：人工 5、系統 5（品質無法判定 0），逐下對到 5／5
+- pushups_interval.webm：標註 5、系統 5（品質無法判定 0），逐下對到 5／5
 - vb_nepal_360p_part.webm（多人、走動）被算成 1 次，其中 1 次「已達成」
 
 **深蹲**
 
-- kb_goblet_squat.webm：人工 2、系統 2（品質無法判定 0），逐下對到 2／2
-- kb_racked_squat.webm：人工 5、系統 5（品質無法判定 5），逐下對到 5／5
-- kb_racked_squats_side.webm：人工 5、系統 5（品質無法判定 5），逐下對到 5／5
-- squat_demo_side.webm：人工 2、系統 2（品質無法判定 2），逐下對到 2／2
-- cdc_half_squat.webm：人工 2、系統 2（品質無法判定 0）
-- squat_frontal_raise.webm：人工 6、系統 7（品質無法判定 6）
+- kb_goblet_squat.webm：標註 2、系統 2（品質無法判定 0），逐下對到 2／2
+- kb_racked_squat.webm：標註 5、系統 5（品質無法判定 5），逐下對到 5／5
+- kb_racked_squats_side.webm：標註 5、系統 5（品質無法判定 5），逐下對到 5／5
+- squat_demo_side.webm：標註 2、系統 2（品質無法判定 2），逐下對到 2／2
+- cdc_half_squat.webm：標註 2、系統 2（品質無法判定 0）
+- squat_frontal_raise.webm：標註 6、系統 7（品質無法判定 6）
 - squat_frontal_raise.webm 9.6–10.8 秒（甩壺鈴）被算成 1 下
 - bb_dribbling.webm（運球、走動、多人）被算成 2 次
 
@@ -93,7 +93,7 @@
 
 ## 穩定度（同一支影片換抽幀，不是獨立樣本）
 
-| 影片 | 動作 | 每幾幀取一幀 | 人工 | 系統 |
+| 影片 | 動作 | 每幾幀取一幀 | 標註 | 系統 |
 | --- | --- | --- | --- | --- |
 | kb_goblet_squat.webm | 深蹲 | 2 | 2 | 2 |
 | kb_goblet_squat.webm | 深蹲 | 3 | 2 | 2 |

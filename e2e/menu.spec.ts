@@ -1,5 +1,6 @@
 // 驗收（第四階段 P1-6、P1-7）：動作選單依驗證程度分區、實驗中清楚標示、卡片列出拍攝角度／看不看球／每秒張數／回饋／不判定的事；
-// 收藏與最近用過；相機關著時的上課步驟與站位圖；遠距大字。全部不用鏡頭。
+// 收藏與最近用過；相機關著時的上課步驟與站位圖；遠距大字；不開相機的老師觀察記錄（P1-10）。全部不用鏡頭。
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './helpers';
 
 test('動作選單：依驗證程度分區，實驗中的動作有標記；卡片資訊齊全；學生模式不出現「推估」', async ({ page }) => {
@@ -71,4 +72,35 @@ test('遠距大字：全螢幕、次數放大、其他工具收起來；再按�
   await expect(page.locator('#btn-settings')).toBeHidden();
   await page.click('#btn-far');
   await expect(page.locator('#btn-settings')).toBeVisible();
+});
+
+test('老師觀察記錄（不開相機）：不要求相機；記錄進報告標成老師觀察、不算進系統合計；對話框通過自動無障礙檢查', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __gum: number }; w.__gum = 0;
+    if (window.MediaDevices) MediaDevices.prototype.getUserMedia = async () => { w.__gum++; throw new DOMException('不該要求相機', 'NotAllowedError'); };
+  });
+  await page.goto('./');
+  await page.click('#setup [data-setup=observe]');
+  const dlg = page.locator('#observe-dialog');
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('深蹲');
+  await expect(dlg.locator('#o-count')).toHaveText('還沒有記錄');
+  await dlg.locator('[data-check]').first().click();
+  await expect(dlg.locator('[data-check]').first()).toHaveAttribute('aria-pressed', 'true');
+  await dlg.locator('#o-bad').click();
+  await expect(dlg.locator('[data-check]').first()).toHaveAttribute('aria-pressed', 'false'); // 記完就清掉勾選
+  await dlg.locator('#o-ok').click(); await dlg.locator('#o-ok').click();
+  await expect(dlg.locator('#o-count')).toHaveText('已記錄 3 下：做到了 2、待改善 1');
+  await dlg.locator('#o-undo').click();
+  await expect(dlg.locator('#o-count')).toHaveText('已記錄 2 下：做到了 1、待改善 1');
+  const v = (await new AxeBuilder({ page }).include('#observe-dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((x) => x.id);
+  expect(v).toEqual([]);
+  await page.screenshot({ path: 'docs/audit/observe-1280.jpg', type: 'jpeg', quality: 72 });
+  await dlg.locator('#o-close').click();
+  await page.click('#btn-report');
+  const rd = page.locator('#report-dialog');
+  await expect(rd.locator('.observed-box')).toContainText('1 位、2 下（做到了 1、待改善 1）');
+  await expect(rd.locator('.stat').nth(1)).toContainText('0'); // 系統判定的嘗試次數不含老師觀察
+  await expect(rd.locator('tr.observed .tag')).toHaveText('老師觀察');
+  expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum), '要求了相機').toBe(0);
 });

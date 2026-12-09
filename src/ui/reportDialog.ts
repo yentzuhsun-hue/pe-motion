@@ -5,14 +5,14 @@ import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { ICON } from './icons';
 import { palette } from './theme/theme';
 import { ask } from './ask';
-import { download, SET_STATUS_LABEL, type SessionReport } from './report';
+import { download, isObserved, SET_STATUS_LABEL, type SessionReport } from './report';
 import type { ClassRoster } from './roster';
 
 const pctClass = (p: number) => (p >= 0.8 ? 'hi' : p >= 0.5 ? 'mid' : 'lo');
 
 /** 匯出前先選內容：含班級座號的要多看一次提醒；預設建議匿名 */
 async function exportFlow(report: SessionReport, rosters: ClassRoster[]): Promise<void> {
-  const few = report.totals().students < 5;
+  const few = report.allTotals().students < 5;
   const kind = await ask('匯出哪一種？', [
     '匿名報告：每位學生用隨機代號，沒有班級、座號、慣用手、時刻。給教學研究、自己存檔用。',
     `全班摘要：只有合計，沒有個別學生。適合分享${few ? '（這次不到 5 位，從合計還是可能猜得出是誰）' : ''}。`,
@@ -34,6 +34,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
   const stats = report.checkStats();
   const top = report.topProblems();
   const tot = report.totals();
+  const obsTot = report.observedTotals(), obsStats = report.observedStats();
   const notes = report.notes();
   const missing = report.missing(rosters);
 
@@ -48,10 +49,11 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     const avg = report.avgScore(s), cov = report.avgCoverage(s);
     const meas = s.fields.map((f) => html`<div class="note">${f.label}：${report.fmtMeasure(f, report.avgMeasure(s, f.feature))}</div>`);
     const sets = s.sets.map((x) => `第 ${x.no} 組${x.status === 'complete' ? '' : `（${SET_STATUS_LABEL[x.status]}）`}`).join('、');
-    return html`<tr><td><b>${s.label}</b>${s.hand ? html`<div class="note">${s.hand === 'left' ? '左手' : '右手'}</div>` : ''}</td><td>${s.actionName}<div class="note">${sets}</div>${meas}</td>
+    const obs = isObserved(s);
+    return html`<tr${obs ? html` class="observed"` : ''}><td><b>${s.label}</b>${s.hand ? html`<div class="note">${s.hand === 'left' ? '左手' : '右手'}</div>` : ''}</td><td>${s.actionName}${obs ? html`<span class="tag info-observe">老師觀察</span>` : ''}<div class="note">${sets}</div>${meas}</td>
       <td>${c.attempts}</td><td>${c.recognized}</td><td class="hi pct">${c.achieved}</td><td class="mid pct">${c.improve}</td><td class="pct">${c.undetermined}</td>
       <td>${worst ? report.checkLabel(s.actionId, worst[0]) : '—'}</td>
-      <td class="pct">${avg ?? '—'}<div class="note">覆蓋 ${cov === null ? '—' : `${Math.round(cov * 100)}%`}<br>${s.rule?.key ?? ''}${mixed.has(s.actionName) ? ' ⚠' : ''}</div></td></tr>`;
+      <td class="pct">${obs ? html`—<div class="note">不開相機，系統沒有判定</div>` : html`${avg ?? '—'}<div class="note">覆蓋 ${cov === null ? '—' : `${Math.round(cov * 100)}%`}<br>${s.rule?.key ?? ''}${mixed.has(s.actionName) ? ' ⚠' : ''}</div>`}</td></tr>`;
   });
 
   resetHtml(dlg, html`
@@ -70,6 +72,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
       <div class="stat"><b>${tot.undetermined}</b><span>○ 無法判定</span></div>
     </div>
     <p class="note">只以班級座號或暱稱標示，不含任何影像。僅供學習參考，不是評分依據。有效辨識 = 確認是這個動作；無法判定 = 看不清楚或不能確認，不代表做錯。</p>
+    ${obsTot ? html`<p class="box observed-box"><b>老師觀察記錄（不開相機）</b>：${obsTot.students} 位、${obsTot.attempts} 下（做到了 ${obsTot.achieved}、待改善 ${obsTot.improve}）。這是老師用眼睛看的，<b>不算進上面的系統判定</b>，也不和系統結果比較。${obsStats.length ? `常見待改善：${obsStats.slice(0, 3).map((x) => `${x.label} ${x.fails} 次`).join('、')}。` : ''}</p>` : ''}
     ${mixed.size ? html`<p class="warn-box">⚠ ${[...mixed].join('、')}這堂課用過不同的規則設定（寬鬆度、校正或檢查項目不同）。指紋不同的分數與達成比例不能直接比較。</p>` : ''}
 
     ${missing.length ? html`<section class="box"><h3>還沒測到的座號（依項目）</h3>${missing.map((m) => html`<p><b>${m.klass}・${m.actionName}</b>　${m.seats.length ? `${m.text}（${m.seats.length} 人）` : '全班都測過了'}${m.partial ? html`<span class="note">　只做到一半：${m.partial}</span>` : ''}</p>`)}</section>` : ''}

@@ -20,7 +20,8 @@ export { expect };
 
 export const VIEWPORTS = VP as ['phone' | 'tablet' | 'desktop', number, number][];
 export const V = (n: string) => `dev/videos/${n}`;
-export const hasVideo = (n: string) => existsSync(V(n));
+/** E2E_NO_VIDEOS=1：假裝沒有測試影片（在本機模擬 CI：影片不進版本庫，CI 上本來就沒有） */
+export const hasVideo = (n: string) => !process.env.E2E_NO_VIDEOS && existsSync(V(n));
 export const fakeCamera = fake as (page: Page, file: string, base: string, o?: { deny?: number; canvas?: boolean }) => Promise<void>;
 
 /** 截圖放哪：Chrome 的進版本庫（AUDIT.md 引用），WebKit 的只留在本機 */

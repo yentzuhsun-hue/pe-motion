@@ -25,7 +25,7 @@ export function startHelp(e: unknown): StartHelp {
     case 'ModelError':
       return { title: '畫面分析停住了', hint: '瀏覽器的顯示卡功能停住了。按瀏覽器的重新整理（鍵盤 Ctrl+R 或 ⌘R），上課紀錄會保留。常常發生的話，到「設定」→「鏡頭」把「分析方式」改成「輕量」，或用「?」→「裝置診斷」檢查這台裝置。' };
     case 'GpuUnstableError':
-      return { title: '顯示卡一直停住，已停止自動重試', hint: '上課紀錄會保留。到「設定」→「鏡頭」把「分析方式」改成「輕量」再按「再試一次」；或用「?」→「裝置診斷」檢查這台裝置。也可以先改用「不開相機」的教學方式。' };
+      return { title: '顯示卡一直停住，已停止自動重試', hint: '上課紀錄會保留。到「設定」→「鏡頭」把「分析方式」改成「輕量」再按「再試一次」；或用「?」→「裝置診斷」檢查這台裝置。也可以先改用不開相機的「老師觀察記錄」（相機關著的畫面最下面）。' };
     case 'CameraUnsupportedError':
       return { title: '請換瀏覽器打開', hint: '用 Chrome、Edge 或 Safari 打開，網址要是 https 或 localhost。' };
     default:
