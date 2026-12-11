@@ -13,7 +13,11 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('message', (e) => {
-  if (e.source && 'url' in e.source && !String(e.source.url).startsWith(SCOPE.href)) return;
+  // 和正式版的 Service Worker（src/offline/sw.template.js）同一套檢查：來源網域要相同，而且一定要是這個網址底下的網頁送來的。
+  // 以前只在有 source 時才比對網址，沒有 source 的訊息會被放行（CodeQL #21）。
+  if (e.origin && e.origin !== SCOPE.origin) return;
+  const src = e.source;
+  if (!src || typeof src.url !== 'string' || !src.url.startsWith(SCOPE.href)) return;
   const d = e.data;
   if (d && typeof d === 'object' && d.type === 'activate') { self.skipWaiting(); return; }
   // 舊版問離線狀態或要下載：回答已經搬家，不再提供離線檔案

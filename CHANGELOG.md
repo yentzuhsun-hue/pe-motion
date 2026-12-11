@@ -2,6 +2,11 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/)。規則版本另外記在每個動作檔的 `ruleVersion`。
 
+## 未發布
+
+- 舊網址退場用的 Service Worker（`deploy/retire/sw.js`）：收到訊息時一定要比對來源網域和網址，和正式版一樣（CodeQL #21）。正式網站沒有用到這個檔案，不用重新部署。
+- AUDIT 第 4 節補上 v0.4.0 推送後新出現的 3 項 CodeQL 提醒（#19～#21）。
+
 ## 0.4.1（2026-12-10）使用對象改為高中生
 
 只改文字、範例與文件；動作、門檻、量法、規則指紋都沒有改。逐項在 [AUDIT.md](AUDIT.md) 第 13 節。
