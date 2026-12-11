@@ -8,6 +8,7 @@
 - 目前版本與建置日期：右上角「?」最下面
 - 這一版修了什麼、測試結果、還沒驗證的事：**[AUDIT.md](AUDIT.md)**；版本紀錄：[CHANGELOG.md](CHANGELOG.md)
 - 學生資料怎麼處理：**[PRIVACY.md](PRIVACY.md)**；安全與漏洞回報：[SECURITY.md](SECURITY.md)；威脅分析：[THREAT_MODEL.md](THREAT_MODEL.md)
+- 給 Codex 等 AI 審查用的專區：[codex-review/](codex-review/README.md)（審查說明、報告範本、處理狀態）
 - **沒有任何高中生、實際課堂、手機平板真機的測試。** 上課前請照 [docs/FIELD-TEST.md](docs/FIELD-TEST.md) 做一次
 
 ## 要不要網路

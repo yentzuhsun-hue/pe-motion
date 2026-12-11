@@ -4,7 +4,8 @@
 // 影片：dev/videos 的公開影片（不進版本庫）當作假鏡頭。沒有這些影片時，需要真人畫面的測試會自動略過。
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// 本機測試伺服器的埠；同一台電腦有別的測試在跑時用 E2E_PORT 換一個（codex-review/README.md）
+const PORT = Number(process.env.E2E_PORT) || 4173;
 export default defineConfig({
   testDir: 'e2e',
   testMatch: /.*\.spec\.ts/,
