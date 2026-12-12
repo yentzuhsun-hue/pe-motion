@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-BNiVXF2I.js" integrity="sha384-HLYFEh2Hu3aJMFyqUbGaADHZX6pxBgy7U8zR55MaaDMwR/7ylpZa6UOLabm1kzLn"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-6pG4MI9w.js" integrity="sha384-KRlOR2yQqVpHAIBgP3VjJ22J7U9tWlHboKj4cCv9PeeKpz+98/HJW9vDaV61P1H7">
-  <link rel="stylesheet" crossorigin href="./assets/settings-BC7WKwH7.css" integrity="sha384-2c3JGV7U+JbkenBlxt/u/G/zG45FvZT/652kP6lJbztqsu44Ovr43oIUuF842IYF">
+  <script type="module" crossorigin src="./assets/main-DY04ctg_.js" integrity="sha384-RL4XY9JQWZFMqwvH1jWTxWxUvMUCSMrtB7GA9aToHpnpct2LJaRr7u27pZZ7w/3E"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-Ch76PmVQ.js" integrity="sha384-B/sn1MXMD4nmT349VkhfYi7Q4dPL83b2XHITZFFjJDgNFm15vv3s96X/zHlPdNlJ">
+  <link rel="stylesheet" crossorigin href="./assets/settings-BHv88o99.css" integrity="sha384-My8kTJ0WyKUF1WD7zlzOrbvo2SD3Ln2weFcOXLRCXOdAGVBDex0J50gE8UfgFeeU">
 </head>
 <body data-mode="student" data-state="off">
   <header class="topbar">
@@ -45,12 +45,12 @@
     </div>
 
     <nav class="tools" aria-label="工具">
-      <button id="btn-skeleton" class="tool toggle" title="只看骨架：遮住影像" aria-label="只看骨架" aria-pressed="false"><span data-icon="skeleton"></span></button>
-      <button id="btn-far" class="tool toggle" title="遠距大字：全螢幕、放大次數與提示" aria-label="遠距大字" aria-pressed="false"><span data-icon="expand"></span></button>
-      <button id="btn-report" class="tool" title="課後報告" aria-label="課後報告"><span data-icon="report"></span></button>
-      <button id="btn-settings" class="tool" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
-      <button id="btn-class" class="tool" title="課堂與資料" aria-label="課堂與資料"><span data-icon="lock"></span></button>
-      <button id="btn-help" class="tool" title="說明" aria-label="說明"><span data-icon="help"></span></button>
+      <button id="btn-skeleton" class="tool toggle" data-short="骨架" title="只看骨架：遮住影像" aria-label="只看骨架" aria-pressed="false"><span data-icon="skeleton"></span></button>
+      <button id="btn-far" class="tool toggle" data-short="大字" title="遠距大字：全螢幕、放大次數與提示" aria-label="遠距大字" aria-pressed="false"><span data-icon="expand"></span></button>
+      <button id="btn-report" class="tool" data-short="報告" title="課後報告" aria-label="課後報告"><span data-icon="report"></span></button>
+      <button id="btn-settings" class="tool" data-short="設定" title="設定" aria-label="設定"><span data-icon="settings"></span></button>
+      <button id="btn-class" class="tool" data-short="課堂" title="課堂與資料" aria-label="課堂與資料"><span data-icon="lock"></span></button>
+      <button id="btn-help" class="tool" data-short="說明" title="說明" aria-label="說明"><span data-icon="help"></span></button>
     </nav>
   </header>
 
@@ -175,7 +175,9 @@
         <div class="hud-bar"><i id="reps-bar"></i></div>
       </div>
       <button id="btn-primary" class="primary-btn">開啟相機</button>
-      <div class="acts">
+      <!-- 手機直放時才出現：其他操作鈕收起來，按這顆才展開（讓影像大一點） -->
+      <button id="btn-more" class="more-btn" aria-expanded="false" aria-controls="acts" aria-label="更多操作"><span data-icon="more"></span><span class="lbl">更多</span></button>
+      <div id="acts" class="acts">
         <button id="btn-end" class="act"><span data-icon="flag"></span><span class="lbl">結束這組</span></button>
         <button id="btn-reset" class="act"><span data-icon="reset"></span><span class="lbl">重設</span></button>
         <button id="btn-next" class="act"><span data-icon="next"></span><span class="lbl">下一位</span></button>
