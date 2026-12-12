@@ -37,6 +37,13 @@ export async function openFile(page: Page, name: string): Promise<void> {
   await page.waitForFunction(() => /按「開始」|先選/.test(document.getElementById('align-status')!.textContent ?? ''), null, { timeout: 60_000 });
 }
 
+/** 手機直放時，其他操作鈕收在「更多」裡；要按它們之前先展開（其他尺寸「更多」不出現，什麼都不做）。回傳有沒有展開 */
+export async function openMore(page: Page): Promise<boolean> {
+  const more = page.locator('#btn-more');
+  if (!(await more.isVisible()) || (await more.getAttribute('aria-expanded')) === 'true') return false;
+  await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'true'); return true;
+}
+
 /** 畫面上看得到、可以按的東西：太小、跑出畫面、被別的東西蓋住的清單 */
 export async function tapProblems(page: Page, root = 'body'): Promise<string[]> {
   return page.evaluate((sel) => {
@@ -69,13 +76,16 @@ export async function tapProblems(page: Page, root = 'body'): Promise<string[]> 
   }, root);
 }
 
-/** 整頁不捲動。唯一的例外（styles.css「手機好用一點」）：手機直放、學生模式、還沒開相機，上課步驟比畫面長，整頁可以往下捲；
- *  這時「開啟相機」要一打開就整顆看得到，捲到最下面也還看得到（操作區黏在畫面底部）。
- *  對位、上課中、暫停、教師、比較、橫放，照舊一律不能捲。 */
+/** 整頁不捲動。例外只有兩種，都在手機直放（styles.css「手機好用一點」）：
+ *  1. 學生模式、還沒開相機：上課步驟比畫面長；
+ *  2. 比較模式：兩個畫面有最低高度，矮的手機（360×600）放不下。
+ *  這時大按鈕要一打開就整顆看得到，捲到最下面也還看得到（操作區黏在畫面底部）。
+ *  學生模式的對位、上課中、暫停，教師模式，橫放，照舊一律不能捲。 */
 export async function noOverflow(page: Page): Promise<void> {
   const o = await page.evaluate(() => {
     const x = document.documentElement.scrollWidth - innerWidth, y = document.documentElement.scrollHeight - innerHeight;
-    const idle = matchMedia('(max-width: 600px) and (orientation: portrait)').matches && document.body.dataset.mode === 'student' && document.body.dataset.state === 'off';
+    const { mode, state } = document.body.dataset;
+    const idle = matchMedia('(max-width: 600px) and (orientation: portrait)').matches && ((mode === 'student' && state === 'off') || mode === 'compare');
     if (!idle || y <= 0) return { x, y, idle: false, top: true, bottom: true };
     const se = document.scrollingElement!, keep = se.scrollTop, b = document.getElementById('btn-primary')!;
     const seen = () => { const r = b.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
@@ -86,6 +96,6 @@ export async function noOverflow(page: Page): Promise<void> {
   });
   expect(o.x, '水平捲動').toBeLessThanOrEqual(0);
   if (!o.idle) { expect(o.y, '整頁垂直捲動').toBeLessThanOrEqual(0); return; }
-  expect(o.top, '手機直放、還沒開相機：一打開就要看得到「開啟相機」').toBe(true);
-  expect(o.bottom, '手機直放、還沒開相機：捲到最下面也要看得到「開啟相機」').toBe(true);
+  expect(o.top, '手機直放、整頁可以捲時：一打開就要看得到大按鈕').toBe(true);
+  expect(o.bottom, '手機直放、整頁可以捲時：捲到最下面也要看得到大按鈕').toBe(true);
 }

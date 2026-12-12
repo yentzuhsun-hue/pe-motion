@@ -1,7 +1,7 @@
 // 驗收：12 種 CSS viewport 的版面。每個畫面都檢查：按得到（≥44×44、在畫面內、沒被蓋住）、不捲動、影像沒變形，並存截圖。
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { expect, fakeCamera, hasVideo, noOverflow, openFile, shotDir, tapProblems, test, V, VIEWPORTS, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, noOverflow, openFile, openMore, shotDir, tapProblems, test, V, VIEWPORTS, waitState } from './helpers';
 
 const CAM = 'cdc_half_squat.webm', FILE = 'kb_goblet_squat.webm';
 test.skip(() => !hasVideo(CAM) || !hasVideo(FILE), '沒有測試影片');
@@ -39,6 +39,8 @@ for (const [kind, w, h] of VIEWPORTS) {
     expect(g.cv).toBeCloseTo(g.vv, 2);
     expect(g.fit).toBe('contain');
     expect(g.share * g.w, '影像區至少佔畫面三成').toBeGreaterThan(0.3);
+    // 手機直放：收在「更多」裡的操作鈕展開後也要按得到、不讓整頁捲動；檢查完收回去
+    if (await openMore(page)) { await check('更多展開'); await page.click('#btn-more'); }
 
     await page.click('#btn-primary'); // 暫停
     await waitState(page, 'paused');

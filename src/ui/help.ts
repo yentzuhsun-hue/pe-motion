@@ -11,6 +11,7 @@ export interface HelpOptions { handed: boolean }
 export function openHelp(dlg: HTMLDialogElement, o: HelpOptions): void {
   const rows: [string, string, string][] = [
     ['大按鈕', '開啟相機、開始、暫停、繼續、下一組', '空白'],
+    ['更多', '手機直放時，下面這些按鈕收在這裡，按一下展開、再按收起', ''],
     ['結束這組', '提早結束，保留已經做的次數', 'E'],
     ['重設', '這一組重做（做過幾下時要按兩次）', 'R'],
     ['下一位', '換同學；做到一半會先問要不要保留', 'N'],

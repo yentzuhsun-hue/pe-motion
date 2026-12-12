@@ -20,7 +20,11 @@ test.describe('自動無障礙檢查（主畫面與每個對話框）', () => {
 const reach = (page: Page, ids: string[]) => page.evaluate((list) => {
   const out: string[] = [];
   for (const id of list) {
-    const el = document.getElementById(id)!; if (!el.checkVisibility({ visibilityProperty: true })) { out.push(`${id} 看不到`); continue; }
+    const el = document.getElementById(id)!;
+    // 手機直放時其他操作鈕收在「更多」裡：按一下「更多」就出現的，算按得到（下面照樣檢查捲不捲得到、有沒有被蓋住）
+    const more = document.getElementById('btn-more')!;
+    if (!el.checkVisibility() && el.closest('.acts') && more.checkVisibility() && more.getAttribute('aria-expanded') === 'false') more.click();
+    if (!el.checkVisibility({ visibilityProperty: true })) { out.push(`${id} 看不到`); continue; }
     el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${id} 捲不到`); else if (!top || (!el.contains(top) && !top.contains(el))) out.push(`${id} 被 ${top?.id || top?.className} 蓋住`);
     if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible') out.push(`${id} 字被裁掉`);

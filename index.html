@@ -174,7 +174,9 @@
         <div class="hud-bar"><i id="reps-bar"></i></div>
       </div>
       <button id="btn-primary" class="primary-btn">開啟相機</button>
-      <div class="acts">
+      <!-- 手機直放時才出現：其他操作鈕收起來，按這顆才展開（讓影像大一點） -->
+      <button id="btn-more" class="more-btn" aria-expanded="false" aria-controls="acts" aria-label="更多操作"><span data-icon="more"></span><span class="lbl">更多</span></button>
+      <div id="acts" class="acts">
         <button id="btn-end" class="act"><span data-icon="flag"></span><span class="lbl">結束這組</span></button>
         <button id="btn-reset" class="act"><span data-icon="reset"></span><span class="lbl">重設</span></button>
         <button id="btn-next" class="act"><span data-icon="next"></span><span class="lbl">下一位</span></button>

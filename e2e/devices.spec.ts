@@ -1,7 +1,7 @@
 // 驗收：用 Playwright 的裝置設定（螢幕大小、像素密度、觸控、使用者代理字串）走主要流程。
 // 重要：這是「模擬」，不是實機。真的 iPhone、iPad、Android 還沒有測過（docs/FIELD-TEST.md）。
 import { devices } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, noOverflow, test, text, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, noOverflow, openMore, test, text, V, waitState } from './helpers';
 
 const CAM = 'cdc_half_squat.webm';
 const LIST: [string, 'webkit' | 'chromium'][] = [['iPhone 15', 'webkit'], ['iPhone 15 landscape', 'webkit'], ['iPad Pro 11', 'webkit'], ['iPad Pro 11 landscape', 'webkit'], ['Pixel 7', 'chromium'], ['Pixel 7 landscape', 'chromium'], ['Galaxy Tab S9', 'chromium']];
@@ -19,7 +19,7 @@ for (const [name, engine] of LIST) test(`模擬 ${name}`, async ({ browser, base
     if (await page.evaluate(() => document.body.dataset.state) === 'align') { await page.waitForFunction(() => { const b = document.getElementById('btn-primary') as HTMLButtonElement; return !b.disabled && /開始/.test(b.textContent!); }, null, { timeout: 30_000 }); await page.tap('#btn-primary', { timeout: 1000 }); }
     await waitState(page, 'running', 1500);
   }).toPass({ timeout: 90_000 });
-  await page.tap('#btn-camera'); if (await page.locator('#ask-dialog[open]').isVisible()) await page.locator('#ask-dialog button').first().tap(); await waitState(page, 'off');
+  await openMore(page); await page.tap('#btn-camera'); // 手機直放時「停止相機」收在「更多」裡 if (await page.locator('#ask-dialog[open]').isVisible()) await page.locator('#ask-dialog button').first().tap(); await waitState(page, 'off');
   expect(await page.evaluate(() => (window as any).__stream.getVideoTracks()[0].readyState)).toBe('ended'); expect(errs).toEqual([]); await ctx.close();
 });
 

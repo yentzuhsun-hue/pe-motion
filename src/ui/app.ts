@@ -1683,6 +1683,13 @@ export class App {
     tap('btn-class', () => this.openClass());
     tap('btn-delay', () => this.toggleDelay());
     tap('btn-replay', () => this.playLastClip());
+    // 手機直放：其他操作鈕預設收起來（styles.css「手機好用一點」），按「更多」展開、再按收起
+    tap('btn-more', () => {
+      const more = $('btn-more'), open = more.closest('.bar')!.classList.toggle('acts-open');
+      more.setAttribute('aria-expanded', String(open));
+      more.setAttribute('aria-label', open ? '收起操作' : '更多操作');
+      more.querySelector('.lbl')!.textContent = open ? '收起' : '更多';
+    });
     tap('btn-demo-clip', () => { if (this.recordingDemo) { this.recordingDemo = false; this.toAlign(); this.updatePanel(); } else void this.startDemoClip(); });
     tap('btn-action', () => this.openPicker());
     tap('btn-far', () => this.toggleFar());

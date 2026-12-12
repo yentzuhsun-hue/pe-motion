@@ -609,19 +609,37 @@ tr.observed td { background: color-mix(in srgb, var(--info) 6%, transparent); }
   .tool::after { content: attr(data-short); font-size: 10px; font-weight: 700; line-height: 1; }
   .tool [data-icon] { width: 20px; height: 20px; }
 }
+/* 「更多」只在手機直放時出現 */
+.more-btn { display: none; }
 @media (max-width: 600px) and (orientation: portrait) {
+  /* 下方操作區縮成兩行：計數一行、主按鈕＋「更多」一行；其他操作鈕收進「更多」（實機回饋：操作區太大，影像太小）。
+     比較模式的「錄示範」是主要流程，收起來時也留著 */
+  .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 6px 8px; }
+  .bar > .count, .bar > .acts { grid-column: 1 / -1; }
+  .bar:not(.acts-open) > .acts { display: none; }
+  body[data-mode="compare"] .bar:not(.acts-open) > .acts { display: grid; }
+  body[data-mode="compare"] .bar:not(.acts-open) > .acts > .act:not(.only-compare) { display: none; }
+  .more-btn { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 60px; min-height: 52px; padding: 2px 6px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-size: 11px; font-weight: 700; }
+  .more-btn [data-icon] { width: 22px; height: 22px; }
+  .more-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+  .count { gap: 10px; padding-bottom: 6px; }
+  .count-side { gap: 4px; } .hud-sub { font-size: 13px; }
+  /* 三格結果只留圖示和數字（和手機橫放一樣），才排得進一行；字還在，讀螢幕軟體照舊讀「已達成 0」 */
+  .count-side .vchip { font-size: 0; gap: 4px; padding: 2px 9px 2px 3px; } .count-side .vchip b { font-size: 17px; } .count-side .vchip i { width: 20px; height: 20px; }
   /* 操作鈕排成一行：以前四個一行排兩行，操作區佔掉畫面將近一半，影像只剩一小塊 */
   .acts { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); gap: 2px; } /* 360 寬時 7 顆、間距 4px 只剩 43px，不到 44 */
   .act { min-height: 50px; padding: 3px 2px; font-size: 11px; gap: 2px; }
   .act [data-icon] { width: 20px; height: 20px; }
   .primary-btn { min-height: 52px; }
-  .count .big span { font-size: 52px; }
+  .count .big span { font-size: 44px; }
   /* 還沒開相機時：上課步驟不再關在影像框裡自己捲（手機上看不出還有下面的按鈕），整頁一起捲；
      操作區黏在畫面最下面，「開啟相機」一直看得到 */
   body[data-mode="student"][data-state="off"] .layout { flex: 1 0 auto; grid-template-rows: auto auto auto; }
   body[data-mode="student"][data-state="off"] .stage > .center.top { position: relative; inset: auto; grid-template-rows: auto; }
   body[data-mode="student"][data-state="off"] .align-card.idle { max-height: none; overflow: visible; }
   body[data-mode="student"][data-state="off"] .bar { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -10px 24px var(--shadow); }
+  /* 比較模式：兩個畫面有最低高度，矮的手機（360×600 實測多 75px）放不下會整頁捲；操作區一樣黏在最下面，「開始」不會被捲出畫面 */
+  body[data-mode="compare"] .bar { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -10px 24px var(--shadow); }
 }
 /* 手機橫放（上課時的擺法）：暫停鈕不要撐滿整欄，下面的操作鈕改三個一排、字放大 */
 @media (max-height: 520px) and (orientation: landscape) {
