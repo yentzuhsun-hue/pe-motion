@@ -2,7 +2,9 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/)。規則版本另外記在每個動作檔的 `ruleVersion`。
 
-## 未發布
+## 0.4.2（2026-12-12）手機操作區縮小、Cloudflare 測試部署
+
+動作、門檻、量法、規則指紋都沒有改（`src/actions`、`src/rules`、`src/kinematics` 最後一次修改仍是 v0.4.1 的 `0294af3`）。逐項在 [AUDIT.md](AUDIT.md) 第 15 節。
 
 - 舊網址退場用的 Service Worker（`deploy/retire/sw.js`）：收到訊息時一定要比對來源網域和網址，和正式版一樣（CodeQL #21）。正式網站沒有用到這個檔案，不用重新部署。
 - AUDIT 第 4 節補上 v0.4.0 推送後新出現的 3 項 CodeQL 提醒（#19～#21）。
