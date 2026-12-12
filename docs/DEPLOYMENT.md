@@ -4,6 +4,8 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
+**部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
+
 **GitHub Pages 不能自訂 HTTP 標頭。** 這造成以下限制，程式沒有辦法補回來：
 
 | 想要的 | 目前 | 說明 |
@@ -43,9 +45,9 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 **正式網址沒有更動。** 要不要搬、搬去哪裡由你決定。
 
-## Cloudflare Pages（第四階段：設定與本機測試完成，**還沒部署**）
+## Cloudflare Pages（2026-12-12 測試部署：https://pe-motion.pages.dev/）
 
-真的部署需要專案擁有者用自己的 Cloudflare 帳號登入、連結 GitHub 儲存庫，這一步我沒有做（不能代為登入）。
+2026-12-12：專案擁有者自己登入 Cloudflare、在 GitHub 授權（只給 `pe-motion` 這一個儲存庫），之後由 AI 助手填設定、按部署、做部署後檢查。結果在下面「測試部署紀錄」。
 **正式網址沒有更動**：Cloudflare 的 `*.pages.dev` 網址先當測試部署，確認沒問題、擁有者同意後才進行下面的「舊網址搬家」。
 
 ### 設定
@@ -55,7 +57,7 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 | 原始碼 | 照舊放在 GitHub（`yentzuhsun-hue/pe-motion`），Cloudflare 從 GitHub 拉 |
 | 建置指令 | `npm ci --ignore-scripts && npm run setup:models && npm run build:cloudflare` |
 | 輸出資料夾 | `dist` |
-| 環境變數 | `NODE_VERSION`：至少 22.12（`package.json` 的 engines；本機測試用 26.13.1，CI 用 24）。Cloudflare 建置環境能不能裝這些版本**沒有試過** |
+| 環境變數 | `NODE_VERSION`：至少 22.12（`package.json` 的 engines；本機測試用 26.13.1，CI 用 24）。Cloudflare 上設 `24`，實際裝的是 24.22.1（建置紀錄 2026-12-12） |
 | 網址路徑（Vite base） | `./`（相對路徑）：同一份 `dist/` 放在網域根目錄（Cloudflare）或子路徑（GitHub Pages `/pe-motion/`）都能用 |
 | Service Worker 範圍 | 跟著網址走：Cloudflare 是 `/`，快取名稱 `pe-motion@/|…`；GitHub Pages 是 `/pe-motion/` |
 | 標頭 | `npm run build:cloudflare` 把 `deploy/_headers` 放進 `dist/`，並先檢查每一個檔案拿到的標頭 |
@@ -66,6 +68,7 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 - **網址會去掉 .html**：Cloudflare 會把 `/diag.html` 轉到 `/diag`、`/index.html` 轉到 `/`。Service Worker 原本下載時一律拒絕轉址，會讓離線版裝不起來；現在只接受「轉到同一個網站範圍內」的轉址（內容照樣核對雜湊），轉到網站外面的仍然拒絕；開沒有 `.html` 的網址時也從快取給。
 - **真的能設標頭**：`frame-ancestors 'none'`、`X-Frame-Options`、`nosniff`、`Permissions-Policy`、`Cross-Origin-Opener-Policy` 這些 GitHub Pages 做不到的，在 Cloudflare 會生效。
+- **不存在的網址回首頁（狀態 200）**：Cloudflare Pages 找不到 `404.html` 時，把網站當單頁應用，任何不存在的網址都回 `index.html`。2026-12-12 在真的主機上量到：`/models/nope.task`、`/assets/no-such.js` 都回 200、`text/html`（GitHub Pages 回 404）。模型、WASM、離線快取本來就核對完整 SHA-256，拿到網頁不會被當成模型用；但錯誤訊息會變成「檔案不對」而不是「下載不到」。`npm run build:cloudflare` 現在會放一個 `dist/404.html`（沒有程式、只有回首頁連結），推送之後要在真的主機上再確認一次回 404。
 - Chrome 158 不認得 Permissions-Policy 裡的 `ambient-light-sensor`、`browsing-topics`，會在主控台報錯，已從清單拿掉（這兩項本來就沒有用到）。
 
 ### 本機測過什麼（`e2e/headers.spec.ts` 的 Cloudflare 那一項）
@@ -77,11 +80,35 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 - Service Worker 從快取給的回應，安全標頭和主機給的完全一樣；斷網後開 `/diag`、`/` 都能用。
 - 模型、WASM、背景執行緒、影片分析在有標頭的主機上照常（同一個檔案的第一項）。
 
-**沒有測過的**：真的 Cloudflare 主機（HTTP/2、壓縮、它自己加的標頭）、HTTPS 下的行為（本機是 http，所以只在測試裡拿掉 `upgrade-insecure-requests`）、Safari／iPad。部署後請跑下面「部署後檢查」。
+**本機沒辦法測的**：真的 Cloudflare 主機（HTTP/2、壓縮、它自己加的標頭）、HTTPS 下的行為（本機是 http，所以只在測試裡拿掉 `upgrade-insecure-requests`）、Safari／iPad。前兩項在 2026-12-12 的測試部署補測了（下一節）；Safari／iPad 實機還沒有。
 
-### 部署步驟（專案擁有者）
+### 測試部署紀錄（2026-12-12，https://pe-motion.pages.dev/）
 
-1. Cloudflare 主控台 → Workers & Pages → 建立 → Pages → 連結 Git → 選 `yentzuhsun-hue/pe-motion`，正式分支 `main`。
+部署的是 GitHub 上的 `main`：`282a77f`（v0.4.1，和正式網址同一份程式）。這一節的數字都是**真的 Cloudflare 主機**量的，不是本機模擬。
+
+| 項目 | 結果 | 怎麼量的 |
+| --- | --- | --- |
+| 建置 | 通過：Node 24.22.1；四個模型與 WASM 的 SHA-256 相符；`tsc`、`vite build` 通過；`_headers` 2 條規則、19 個檔案的標頭檢查通過；上傳 21 個檔案（建置約 13 秒、部署 8 秒） | Cloudflare 的建置紀錄 |
+| 安全標頭 | 首頁、診斷頁、`sw.js`、圖示、三個模型、WASM、錄音 worklet、網頁引用的 5 個 JS／CSS，共 14 個路徑：CSP（含 `frame-ancestors 'none'`）、Permissions-Policy、`X-Frame-Options: DENY`、`nosniff`、Referrer-Policy、COOP、CORP、HSTS **和 `deploy/headers.json` 逐字相同**；快取：`assets/` 是 `immutable`，其他 `no-cache` | 逐一抓標頭比對（HTTP/2、HTTPS） |
+| 檔案內容 | 姿態模型（lite）與 WASM 的 SHA-256 和本機 `public/` 相同 | 下載後算雜湊 |
+| `.html` 轉址 | `/diag.html` → 308 → `/diag`，和本機模擬一樣 | `curl` |
+| 瀏覽器測試 | `offline flow analysis devices`：**20 通過、0 失敗**、11 略過（只在本機跑、或只在 WebKit 跑的項目）；離線、上課流程、影片分析、7 種模擬裝置裡的 Chrome 那幾種 | `E2E_URL=https://pe-motion.pages.dev/ npx playwright test --project=chrome offline flow analysis devices` |
+| 內建瀏覽器打開 | 顯示 v0.4.1（`282a77f`），沒有 CSP 錯誤。主控台另有兩則：`web-share` 不認得（已知的平台差異，見 `e2e/headers.spec.ts`）、Service Worker 註冊失敗（那個內建瀏覽器本身不支援，Cloudflare 自己的主控台也一樣；真的 Chrome 的離線測試有通過） | 沒有開鏡頭 |
+| 費用 | 免費方案；建立過程沒有要求付款資料 | Cloudflare 主控台 |
+
+**真的主機才看得到的差別**（本機模擬沒有）：
+
+1. **不存在的網址回首頁、狀態 200**：見上面「Cloudflare 和 GitHub Pages 不同」。已加 `404.html`，**推送之後要再量一次** `/models/nope.task` 是不是回 404。
+2. **Cloudflare 自己加的標頭**：
+   - `access-control-allow-origin: *`：別的網站可以用 CORS 下載這些檔案。內容本來就是公開的網站檔案，沒有學生資料。
+   - `report-to`、`nel`（Network Error Logging）：瀏覽器在**連線失敗**時，會把網址、錯誤種類送到 `a.nel.cloudflare.com`（`success_fraction` 是 0，成功的連線不回報）。影像與座標從來不在網址裡，所以不包含學生資料；但這是 GitHub Pages 沒有的一個對外連線（對象是主機商自己）。要不要試著在 `_headers` 拿掉（`! NEL`、`! Report-To`），要擁有者決定，拿掉之後也要在真的主機上確認。
+   - `alt-svc: h3`：支援 HTTP/3。
+
+**還沒測的**：Safari／iPad、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）、WebKit 對真的 Cloudflare 主機。
+
+### 部署步驟（2026-12-12 已做過一次，留著給重建或換帳號用）
+
+1. Cloudflare 主控台 → Workers & Pages → 建立 → Pages → 連結 Git → 選 `yentzuhsun-hue/pe-motion`，正式分支 `main`。GitHub 授權時選「Only select repositories」，只勾 `pe-motion`。
 2. 填上面的建置指令、輸出資料夾、`NODE_VERSION`。
 3. 部署完成後拿到 `https://<專案名稱>.pages.dev/`，先當測試網址。
 4. 部署後檢查：
@@ -95,6 +122,8 @@ E2E_URL=https://<專案名稱>.pages.dev/ npx playwright test --project=chrome o
 ```
 
 **回復**：Cloudflare 主控台的部署紀錄可以「回復到這一次部署」。
+
+**連結之後會自動部署**：之後每次推送到 `main`，Cloudflare 都會自己重新建置、更新 `pe-motion.pages.dev`；推送到其他分支會產生預覽網址。所以「推送到 `main`」同時就是「更新 Cloudflare 測試網址」（GitHub Pages 的正式網址照舊要另外部署 `gh-pages`）。
 
 ## 舊網址搬家（要專案擁有者確認後才做）
 

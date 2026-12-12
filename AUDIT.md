@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | P0-1 | 顯示卡當機與降級、裝置診斷頁、不無限重試 | **部分完成**：網頁端能做的都做了；驅動層的當機無法從網頁根除；MediaPipe 沒有不用 WebGL 的退路 | `dff4bde` | 第 2 節；[docs/GPU.md](docs/GPU.md)；`src/pose/device.test.ts`、`e2e/diag.spec.ts` |
 | P0-2 | Service Worker 安全 | **完成** | `b9f8641` | 第 3 節；`e2e/sw.spec.ts`（修正前 8 項失敗，修正後 10 項通過） |
-| P0-3 | Cloudflare Pages 獨立來源、標頭、搬家與解除註冊 | **部分完成**：設定、本機模擬、退場版都做好；**沒有部署**（要擁有者登入 Cloudflare），正式網址沒動 | `25de98b` | 第 3 節；`e2e/headers.spec.ts`、`e2e/migrate.spec.ts`；[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| P0-3 | Cloudflare Pages 獨立來源、標頭、搬家與解除註冊 | **部分完成**：設定、本機模擬、退場版都做好；2026-12-12 測試部署到 `pe-motion.pages.dev`，真的主機上標頭全部相符、瀏覽器測試 20 項通過；**正式網址沒動**，搬家要擁有者決定 | `25de98b` | 第 3 節；`e2e/headers.spec.ts`、`e2e/migrate.spec.ts`；[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | P0-4 | 回饋文字稽核、資訊類型、不說過頭 | **完成**（文字層面）；門檻對不對要真人資料 | `dff4bde` | 第 5 節；`src/rules/feedbackText.test.ts` |
 | P0-5 | 驗證重整：分割、負樣本、無法確認、P/R/F1、MAE、誤算、延遲 | **部分完成**：架構與開發集結果有了；保留測試集 7 支成人公開影片跑過一次（第 14 節，伏地挺身兩支不是側拍）；**驗證集、初學者資料還是空的** | `7b07b40`、`3873f84` | 第 6 節；[docs/VALIDATION-v0.4.md](docs/VALIDATION-v0.4.md) |
 | P1-6 | 動作選單依運動與成熟度分類、卡片資訊、實驗中標記 | **完成** | `75686f7` | `e2e/menu.spec.ts`；截圖第 8 節 |
@@ -72,14 +72,17 @@
 
 `curl -sI https://yentzuhsun-hue.github.io/pe-motion/`（2026-12-09）只有 `server: GitHub.com`、`strict-transport-security: max-age=31556952`、`cache-control: max-age=600`。**沒有 CSP 標頭、`frame-ancestors`、`X-Frame-Options`、`X-Content-Type-Options`、`Permissions-Policy`。** CSP 用 `<meta>` 寫在網頁裡（對網頁與背景執行緒有效），其餘 GitHub Pages 做不到。這是**限制，不是已解決**。部署 v0.4.0 之後再查 `/`、`/sw.js`、`/diag.html`，結果一樣。
 
-### 標頭：Cloudflare Pages（還沒部署）
+### 標頭：Cloudflare Pages（2026-12-12 測試部署）
 
 | 項目 | 結果 | 依據 |
 | --- | --- | --- |
 | `_headers` 格式與上限、每種檔案拿到的標頭、`sw.js` 內建標頭一致 | 建置時檢查，不對就不輸出 | `npm run build:cloudflare`（`scripts/cloudflare.mjs`）：2 條規則，19 個檔案的標頭都對（2026-12-09） |
 | 本機照 Cloudflare 規則模擬：每種檔案都有完整安全標頭；上課畫面、診斷頁沒有違反政策；iframe 被瀏覽器拒絕 | 通過 | `e2e/headers.spec.ts` 4 項 |
 | 舊網址退場版：解除 Service Worker、刪自己的快取；學生資料**不自動搬移**、不送到新網址，老師確認後才清 | 通過 | `e2e/migrate.spec.ts` 2 項 |
-| 真的 Cloudflare 主機、HTTPS、HTTP/2、Safari | **沒測** | 要擁有者登入部署後跑 [DEPLOYMENT](docs/DEPLOYMENT.md) 的「部署後檢查」 |
+| 真的 Cloudflare 主機（HTTPS、HTTP/2）：14 個路徑的安全標頭和快取設定與 `deploy/headers.json` 逐字相同；模型與 WASM 的雜湊和本機相同 | 通過 | 2026-12-12 實測，[DEPLOYMENT](docs/DEPLOYMENT.md)「測試部署紀錄」 |
+| 真的 Cloudflare 主機上的瀏覽器測試（離線、上課流程、影片分析、模擬裝置；Chrome） | 20 通過、0 失敗、11 略過 | 同上 |
+| 真的主機才看得到：不存在的網址回首頁、狀態 200；Cloudflare 自己加 `access-control-allow-origin: *` 和連線失敗回報（NEL） | 已記錄；404 已修（推送後再量），NEL 要擁有者決定 | 同上 |
+| Safari／iPad、WebKit 對真的主機、學校網路 | **沒測** | |
 
 ## 4. CodeQL 提醒複查（P1-9）
 
@@ -174,7 +177,7 @@ v0.4.0 推送到 GitHub 後，CodeQL 第一次掃到第四階段的新檔案，�
 
 ## 10. 潛在風險（知道，還沒完全解決）
 
-1. **正式網站沒有防嵌入與權限標頭**（GitHub Pages 做不到）。Cloudflare 設定已備好，部署要擁有者決定。
+1. **正式網站沒有防嵌入與權限標頭**（GitHub Pages 做不到）。Cloudflare 測試網址（`pe-motion.pages.dev`）上這些標頭都有生效；正式網址要不要換由擁有者決定。
 2. **同網域的其他專案讀得到這個網站的瀏覽器儲存空間**（班級名單、課堂紀錄）。要搬到獨立網域才能解決。
 3. **顯示卡驅動造成的當機無法根除**；沒有 WebGL 的裝置沒有分析退路，只能用老師觀察記錄。
 4. **驗證幾乎只有開發集**；保留測試集只有 7 支成人公開影片（第 14 節），伏地挺身在不是側面拍的影片上大多不計次。非目標動作的誤算還在（低手傳球、深蹲、伏地挺身、投籃、弓箭步、上手傳球，在別的動作的影片裡各被算出 1–3 次）。像「雙手放在身體前面抬起被當成低手傳球」「快速揮手被當成揮拍」這類誤認，之前的數字見 [docs/AUDIT-v0.2.md](docs/AUDIT-v0.2.md) 第 5 節。
@@ -192,14 +195,14 @@ v0.4.0 推送到 GitHub 後，CodeQL 第一次掃到第四階段的新檔案，�
 - **任何高中生、實際課堂。** 動作品質的判定沒有科學效度的證據；規則測試通過不等於判定是準的。
 - **任何實機**（見第 9 節）。戶外陽光、投影布幕、3 公尺外看不看得清楚。
 - Linux 版 WebKit 上要畫面的 2 項相機測試（CI 略過，第 7 節）；Linux 上 WebKit 瀏覽器的真鏡頭。
-- 真的 Cloudflare 部署、HTTPS 下的標頭。
+- Cloudflare 測試網址上的 Safari／iPad、學校網路（真的主機與 HTTPS 標頭在 2026-12-12 測過，第 3 節）。
 - 真的 Excel、Numbers、LibreOffice；真的報讀軟體。
 - 第三方滲透測試。
 
 ## 12. 需要專案擁有者決定的
 
 1. 推送與部署 v0.4.0 到 GitHub Pages：**2026-12-09 擁有者同意，已完成**（正式網址不變；結果在第 7 節）。
-2. **Cloudflare Pages**：用自己的帳號登入、連結儲存庫，先當測試部署；確認沒問題再決定要不要換正式網址（步驟在 [DEPLOYMENT](docs/DEPLOYMENT.md)）。
+2. **Cloudflare Pages**：2026-12-12 擁有者登入並只授權 `pe-motion` 儲存庫，**測試部署完成**（`pe-motion.pages.dev`，第 3 節）。還要決定：(a) 要不要把正式網址換過去（步驟在 [DEPLOYMENT](docs/DEPLOYMENT.md)「舊網址搬家」）；(b) 要不要試著拿掉 Cloudflare 加的連線失敗回報（NEL）。
 3. **保留測試集**：2026-12-12 擁有者同意下載 7 支公開影片，已跑完（第 14 節）。都是成人、不是課堂；**還需要高中生在課堂的固定鏡頭影片**（取得同意）才算得出有意義的數字。
 4. 用上課的平板照 [FIELD-TEST](docs/FIELD-TEST.md) 的 A 表走一次。
 5. Dependabot 提醒 #1（`experiments/movenet`）：**2026-12-12 交由 Claude 處理，已移除這個實驗**（第 10 節第 11 項）。

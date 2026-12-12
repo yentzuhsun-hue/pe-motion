@@ -1,6 +1,6 @@
 # 威脅模型
 
-範圍：PE MOTION v0.4 網頁版（目前在 GitHub Pages；Cloudflare Pages 的設定已備好、還沒部署）與本機版。方法：畫資料流、標信任邊界，每個邊界用 STRIDE 問一遍。最後更新 2026-12-10（使用對象改為高中生）。
+範圍：PE MOTION v0.4 網頁版（正式網址在 GitHub Pages；2026-12-12 起有 Cloudflare Pages 測試網址 `pe-motion.pages.dev`）與本機版。方法：畫資料流、標信任邊界，每個邊界用 STRIDE 問一遍。最後更新 2026-12-10（使用對象改為高中生）。
 
 ## 要保護什麼
 
@@ -24,7 +24,7 @@
                                       │    └─使用者按匯出─▶ CSV／PNG／影片 ───────────────────────▶ 下載資料夾（系統管不到）
  ─────────────────────────────────────┤                                                             │
  GitHub Pages（HTML、JS、模型、WASM）─┼▶ SRI／SHA-256 核對 ─▶ Service Worker 快取（只有程式）─────────┼─ Cache Storage
- Cloudflare Pages（準備中，_headers）─┤   （命中快取也核對雜湊；下載被轉到網站外面就不收）
+ Cloudflare Pages（測試網址，_headers）┤   （命中快取也核對雜湊；下載被轉到網站外面就不收）
  npm 套件、Google 模型 ─開發者的電腦──┼▶ 版本寫死、核對、建置 ─▶ GitHub                               │
 ```
 
@@ -56,7 +56,7 @@
 | T7 | 前一位學生的影像留到下一位 | 換人的唯一流程、片段清空、顯示卡貼圖用空白蓋掉 | 作業系統的記憶體置換檔、螢幕錄影 |
 | T8 | 清掉的紀錄又冒出來 | 舊物件作廢、清除時間戳、其他分頁同步清 | 已經匯出的檔案；瀏覽器設定檔備份 |
 | T9 | 資料被送到外面 | CSP `connect-src 'self'`、Worker 繼承、語音只用本機 | 瀏覽器外掛；CSP 本身的實作漏洞 |
-| T10 | 被 iframe 包住騙點 | 程式偵測到就不啟動；Service Worker 接手後，從快取交出的回應補上 `frame-ancestors`；Cloudflare Pages 的 `_headers` 已備好 | **正式網站還在 GitHub Pages，第一次開啟時沒有 `frame-ancestors`**；Cloudflare 設定只在本機模擬過，還沒部署 |
+| T10 | 被 iframe 包住騙點 | 程式偵測到就不啟動；Service Worker 接手後，從快取交出的回應補上 `frame-ancestors`；Cloudflare Pages 的 `_headers` 已備好 | **正式網站還在 GitHub Pages，第一次開啟時沒有 `frame-ancestors`**；Cloudflare 測試網址上 `frame-ancestors`、`X-Frame-Options` 都有生效（2026-12-12 實測），正式網址還沒換 |
 | T11 | 同網域其他專案讀資料 | 快取名稱分開、不存姓名、名單會過期；搬到獨立網域的計畫與舊網址退場頁（docs/DEPLOYMENT.md） | **同源就讀得到**，要真的搬到獨立網域才能解決；搬家時不自動搬移學生資料，舊網址的資料由老師在退場頁確認後才清 |
 | T12 | 模型或程式被換掉、更新到一半 | 固定版本、SHA-256、SRI、整包核對才切換；快取命中時也核對；下載被轉到網站外面就不收 | 能改整個網站的人可以一起改掉清單 |
 | T13 | 套件被植入 | 版本寫死、不跑安裝腳本、稽核、SBOM、Dependabot | 還沒被發現的漏洞；鎖定檔更新時要人看 |

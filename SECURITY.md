@@ -34,7 +34,7 @@ PE MOTION 是純前端網頁，沒有後端、沒有帳號、沒有資料庫。�
 ## 已知限制（防不了、或還沒做）
 
 - **GitHub Pages 不能設定 HTTP 標頭。** 所以第一次開啟（Service Worker 還沒接手）時，`frame-ancestors`、`X-Content-Type-Options`、`Permissions-Policy` **沒有生效**。Service Worker 接手後從快取交出的回應會補上，但不能取代主機的標頭。別的網站可以用 iframe 包住這個網頁；程式發現被包住時不會啟動，但這只是減輕。
-- **Cloudflare Pages 的設定已經寫好、在本機照 Cloudflare 的規則模擬過（`npm run build:cloudflare`、`e2e/headers.spec.ts`），但還沒有部署。** 部署要專案擁有者登入 Cloudflare；正式網址要不要換也由擁有者決定。步驟、舊網址退場、資料不自動搬移的作法見 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+- **Cloudflare Pages：2026-12-12 測試部署到 https://pe-motion.pages.dev/**（擁有者登入、只授權這個儲存庫）。真的主機上安全標頭全部生效，和 `deploy/headers.json` 逐字相同；Cloudflare 另外會加 `access-control-allow-origin: *` 與連線失敗回報（NEL，送到 `a.nel.cloudflare.com`，不含影像或座標）。**正式網址還是 GitHub Pages**，要不要換由擁有者決定。步驟、舊網址退場、資料不自動搬移的作法見 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 - **同一個網域的其他專案。** `yentzuhsun-hue.github.io` 底下的所有專案共用瀏覽器儲存空間與相機授權。同網域的另一個網頁如果有問題，讀得到這裡的班級名單。解法是用獨立網域。
 - **主機或 GitHub 帳號被入侵。** 能改網站內容的人就能改任何防護，SHA-256 也會一起被改。請替 GitHub 帳號開兩步驟驗證。
 - **裝置本身不安全**：瀏覽器外掛、惡意軟體、別人能用的共用電腦、螢幕錄影，網頁管不到。
