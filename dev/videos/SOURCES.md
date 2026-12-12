@@ -72,6 +72,22 @@
 
 看過但不能用（沒有留檔）：MFNU 兒童動作評估的「丟球」片段（近距離拋接，不是過肩投）、同系列 Pexels 其他 7 段（手套特寫、休息區、跑步、打擊練習）。
 
+## 保留測試集（2026-12-12 下載，開發時沒看過）
+
+專案擁有者 2026-12-12 同意下載。規則凍結在 v0.4.1 之後才第一次打開；先看逐格圖標註、提交，才跑系統，只跑一次（[validation/dataset.json](../../validation/dataset.json) 的 `heldout`）。全部是成人，**不是高中生、不是課堂**。檔名前面的 `ho_` 表示保留測試集。
+
+| 檔名 | 原始頁面 | 授權 | 作者 | 內容 / 鏡頭 | 位元組；SHA-1（Commons 公布值） |
+| --- | --- | --- | --- | --- | --- |
+| ho_wm_back_squat.webm | [Barbell back squat exercise demonstration.webm](https://commons.wikimedia.org/wiki/File:Barbell_back_squat_exercise_demonstration.webm) | CC BY-SA 4.0 | Your Move | 槓鈴背蹲 4 下；斜前方，直式 | 1,107,327；`3a4f9f9d…b982` |
+| ho_wm_acft_hrp.webm | [Army Combat Fitness Test- Hand-Release Push-Up (HRP) (Event 3).webm](https://commons.wikimedia.org/wiki/File:Army_Combat_Fitness_Test-_Hand-Release_Push-Up_(HRP)_(Event_3).webm) | 公眾領域（美國陸軍） | Army Combat Fitness Test | 手放開式伏地挺身；多個鏡頭剪接、有考官與旁人；不符拍攝條件，只記錄 | 24,022,676；`cfb6132d…c851` |
+| ho_pxs_squat_7426039.mp4 | [pexels.com/video/7426039](https://www.pexels.com/video/man-doing-exercise-7426039/)（720p） | Pexels License | — | 徒手深蹲 4 下、雙手前平舉；正側面，戶外 | 3,297,033 |
+| ho_pxs_squat_5319759.mp4 | [pexels.com/video/5319759](https://www.pexels.com/video/side-view-of-a-man-doing-barbell-squats-5319759/)（720p） | Pexels License | Tima Miroshnichenko | 槓鈴深蹲；標題寫側面，實際是斜前方、只有上半身、光線暗；不符拍攝條件 | 4,387,865 |
+| ho_pxs_squat_4820063.mp4 | [pexels.com/video/4820063](https://www.pexels.com/video/a-man-doing-squats-4820063/)（1080p） | Pexels License | — | 逆光剪影、只有上半身；不符拍攝條件 | 5,048,525 |
+| ho_pxs_pushup_5195148.mp4 | [pexels.com/video/5195148](https://www.pexels.com/video/a-man-doing-push-ups-at-home-5195148/)（1080p） | Pexels License | — | 伏地挺身 5 下；斜前方近景，腿的下半段常在畫面外 | 17,900,333 |
+| ho_pxs_pushup_6893310.mp4 | [pexels.com/video/6893310](https://www.pexels.com/video/a-man-doing-push-ups-at-the-gym-6893310/)（720p） | Pexels License | — | 年長者伏地挺身 3 下；斜前方，前 4 秒鏡頭橫移 | 2,445,820 |
+
+挑選時只能看標題與縮圖，下載後才發現兩支深蹲（5319759、4820063）腿不在畫面裡，所以改列為「不符拍攝條件」，只記錄系統怎麼反應，不算進指標。
+
 ## 之後的里程碑會用（尚未下載）
 
 | 里程碑 | 檔案 | 授權 | 備註 |

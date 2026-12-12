@@ -2,7 +2,8 @@
   "//": "第四階段 P0-5 驗證資料清單。影片本身不在版本庫（dev/videos，來源與授權見 dev/videos/SOURCES.md），關鍵點在 dev/poses。split：dev = 規則開發時看過、用過的；validation = 驗證集；heldout = 保留測試集（開發時完全沒看過）；beginner = 初學者或不標準動作。目前所有影片都在開發時看過，所以都是 dev；其他三組是空的，要有新資料才能填。group = 同一個人或同一個來源的影片，算指標時同一組只能在同一個分割裡，避免把同一個人的動作同時拿來調門檻和驗證。",
   "annotators": {
     "dev-count": "開發時看逐格圖數次數（AI 助理，第 1–3 階段）；沒有經過老師或第二位標註者確認",
-    "ai-frames-2026-12-09": "第四階段 AI 助理看 0.2–0.5 秒一格的逐格圖標出每一下的開始與站直（或撐起）的時間，誤差約 ±0.5 秒；沒有經過老師或第二位標註者確認"
+    "ai-frames-2026-12-09": "第四階段 AI 助理看 0.2–0.5 秒一格的逐格圖標出每一下的開始與站直（或撐起）的時間，誤差約 ±0.5 秒；沒有經過老師或第二位標註者確認",
+    "ai-frames-2026-12-12-heldout": "保留測試集：AI 助理在系統跑這些影片之前，看 0.4 秒一格的逐格圖標出每一下的開始與站直（或撐起）的時間，誤差約 ±0.5 秒；沒有經過老師或第二位標註者確認。標註先提交進版本庫，之後才跑系統"
   },
   "clips": [
     { "file": "kb_goblet_squat.webm", "group": "taco-fleur", "split": "dev", "people": 1, "view": "正面略斜", "who": "成人" },
@@ -19,7 +20,14 @@
     { "file": "lunge_forward.webm", "group": "mthiyane", "split": "dev", "people": 1, "view": "側面", "who": "成人" },
     { "file": "bd_school_2009.webm", "group": "h3lla3x", "split": "dev", "people": "多人", "view": "斜側面", "who": "學生" },
     { "file": "pxs_bd_8053487.mp4", "group": "pexels-bd", "split": "dev", "people": 2, "view": "正面", "who": "成人" },
-    { "file": "vb_nepal_360p_part.webm", "group": "nepal-vb", "split": "dev", "people": "多人", "view": "遠景", "who": "成人選手" }
+    { "file": "vb_nepal_360p_part.webm", "group": "nepal-vb", "split": "dev", "people": "多人", "view": "遠景", "who": "成人選手" },
+    { "file": "ho_wm_back_squat.webm", "group": "ho-yourmove", "split": "heldout", "people": 1, "view": "斜前方，直式", "who": "成人" },
+    { "file": "ho_pxs_squat_7426039.mp4", "group": "ho-pexels-7426039", "split": "heldout", "people": 1, "view": "正側面，戶外", "who": "成人" },
+    { "file": "ho_pxs_squat_5319759.mp4", "group": "ho-pexels-5319759", "split": "heldout", "people": 1, "view": "斜前方，只有上半身，光線暗", "who": "成人" },
+    { "file": "ho_pxs_squat_4820063.mp4", "group": "ho-pexels-4820063", "split": "heldout", "people": 1, "view": "逆光剪影，只有上半身", "who": "成人" },
+    { "file": "ho_pxs_pushup_5195148.mp4", "group": "ho-pexels-5195148", "split": "heldout", "people": 1, "view": "斜前方近景，腿的下半段常在畫面外", "who": "成人" },
+    { "file": "ho_pxs_pushup_6893310.mp4", "group": "ho-pexels-6893310", "split": "heldout", "people": 1, "view": "斜前方，前 4 秒鏡頭橫移", "who": "成人（年長）" },
+    { "file": "ho_wm_acft_hrp.webm", "group": "ho-us-army", "split": "heldout", "people": "多人", "view": "剪接：側面遠景（有考官與旁人）與正面近景輪流", "who": "成人" }
   ],
   "positives": [
     { "file": "kb_goblet_squat.webm", "action": "squat", "count": 2, "reps": [[8.0, 13.5], [15.5, 21.0]], "annotator": "ai-frames-2026-12-09" },
@@ -29,7 +37,11 @@
     { "file": "cdc_half_squat.webm", "action": "squat", "count": 2, "annotator": "dev-count", "note": "第 3 次被影片剪接切斷，不算；有特寫鏡頭，沒有逐下時間" },
     { "file": "squat_frontal_raise.webm", "action": "squat", "count": 6, "annotator": "dev-count", "note": "深蹲加前平舉；9.6–10.8 秒甩壺鈴不是深蹲；沒有逐下時間" },
     { "file": "pushups_interval.webm", "action": "pushup", "count": 5, "reps": [[6.0, 8.0], [13.5, 16.0], [21.5, 24.0], [29.5, 32.5], [37.5, 40.0]], "annotator": "ai-frames-2026-12-09" },
-    { "file": "bsb_ryu_480p.webm", "action": "bs_pitch", "count": 2, "hand": "left", "annotator": "dev-count" }
+    { "file": "bsb_ryu_480p.webm", "action": "bs_pitch", "count": 2, "hand": "left", "annotator": "dev-count" },
+    { "file": "ho_wm_back_squat.webm", "action": "squat", "count": 4, "reps": [[0.4, 2.8], [4.0, 6.4], [7.6, 10.0], [11.2, 13.6]], "annotator": "ai-frames-2026-12-12-heldout" },
+    { "file": "ho_pxs_squat_7426039.mp4", "action": "squat", "count": 4, "reps": [[0.0, 2.8], [3.0, 4.8], [5.4, 7.2], [7.4, 9.2]], "annotator": "ai-frames-2026-12-12-heldout", "note": "影片一開始已經在往下蹲，沒有先站定；雙手往前平舉" },
+    { "file": "ho_pxs_pushup_5195148.mp4", "action": "pushup", "count": 5, "reps": [[2.6, 4.8], [6.6, 9.2], [11.8, 14.4], [16.2, 19.6], [20.2, 22.8]], "annotator": "ai-frames-2026-12-12-heldout", "note": "23 秒後跪起來站起，不算" },
+    { "file": "ho_pxs_pushup_6893310.mp4", "action": "pushup", "count": 3, "reps": [[2.4, 4.4], [5.6, 7.6], [10.0, 11.6]], "annotator": "ai-frames-2026-12-12-heldout", "note": "0–0.8 秒是從最低點撐起來，往下的那一半在影片開始前，不算一下" }
   ],
   "negativeSegments": [
     { "file": "kb_goblet_squat.webm", "action": "squat", "from": 0, "to": 2.8, "categories": ["彎腰", "撿東西"], "what": "彎腰撿起壺鈴", "annotator": "ai-frames-2026-12-09" },
@@ -49,10 +61,23 @@
     { "file": "pushups_interval.webm", "categories": ["非目標的另一種動作"], "actions": ["squat", "volleyball_set"] },
     { "file": "bd_school_2009.webm", "categories": ["揮拍", "多人"], "actions": ["squat", "pushup", "volleyball_set", "basketball_shot"] },
     { "file": "pxs_bd_8053487.mp4", "categories": ["揮拍", "多人"], "actions": ["squat", "volleyball_set", "basketball_shot"] },
-    { "file": "vb_nepal_360p_part.webm", "categories": ["多人", "走動"], "actions": ["squat", "pushup"] }
+    { "file": "vb_nepal_360p_part.webm", "categories": ["多人", "走動"], "actions": ["squat", "pushup"] },
+    { "file": "ho_wm_back_squat.webm", "categories": ["非目標的另一種動作"], "actions": ["pushup", "lunge", "volleyball_bump", "volleyball_set", "basketball_shot", "bs_pitch", "bd_overhead", "vb_spike_jump"] },
+    { "file": "ho_pxs_squat_7426039.mp4", "categories": ["非目標的另一種動作"], "actions": ["pushup", "lunge", "volleyball_bump", "volleyball_set", "basketball_shot", "bs_pitch", "bd_overhead", "vb_spike_jump"], "note": "雙手往前平舉的深蹲，手的位置像低手傳球" },
+    { "file": "ho_pxs_pushup_5195148.mp4", "categories": ["非目標的另一種動作"], "actions": ["squat", "lunge", "volleyball_bump", "volleyball_set"] },
+    { "file": "ho_pxs_pushup_6893310.mp4", "categories": ["非目標的另一種動作"], "actions": ["squat", "lunge", "volleyball_bump", "volleyball_set"] }
   ],
+  "heldout": {
+    "//": "保留測試集：2026-12-12 專案擁有者同意下載的 7 支公開影片，開發時沒看過。規則凍結在 v0.4.1（src/actions、src/rules、src/kinematics 最後一次修改是 0294af3，只改文字）。先看逐格圖標註並提交，才第一次跑系統；看到結果之後不改規則、不改標註。只跑一次。",
+    "rulesFrozenAt": "0294af3",
+    "outOfSpec": [
+      { "file": "ho_pxs_squat_5319759.mp4", "action": "squat", "why": "只有上半身入鏡、光線暗；照使用說明不該這樣拍", "expect": "不數出「已達成」" },
+      { "file": "ho_pxs_squat_4820063.mp4", "action": "squat", "why": "逆光剪影、只有上半身入鏡；照使用說明不該這樣拍", "expect": "不數出「已達成」" },
+      { "file": "ho_wm_acft_hrp.webm", "action": "pushup", "why": "剪接成不同鏡頭、畫面裡有考官與旁人、手放開式伏地挺身（胸口貼地後雙手離地）；次數沒辦法照課堂的方式標", "expect": "只記錄結果，不設預期" }
+    ]
+  },
   "missing": {
     "categories": ["撿球（只有撿壺鈴）", "初學者、不標準動作", "高中生在課堂的固定鏡頭影片"],
-    "splits": ["validation", "heldout", "beginner"]
+    "splits": ["validation", "beginner"]
   }
 }
