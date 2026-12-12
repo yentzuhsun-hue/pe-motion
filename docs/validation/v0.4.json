@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-09T04:04:59.424Z",
+ "generated": "2026-12-12T02:52:53.851Z",
  "split": "dev",
  "rows": [
   {
@@ -25,6 +25,7 @@
    },
    "mae": null,
    "undeterminedRate": null,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -68,6 +69,7 @@
    },
    "mae": null,
    "undeterminedRate": null,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -105,6 +107,7 @@
    },
    "mae": 0,
    "undeterminedRate": 1,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -145,6 +148,7 @@
    },
    "mae": null,
    "undeterminedRate": null,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -188,6 +192,7 @@
    },
    "mae": 0,
    "undeterminedRate": 0,
+   "unconfirmed": 0,
    "latency": {
     "n": 5,
     "median": 0.3030000000000008,
@@ -232,6 +237,7 @@
    },
    "mae": 0.16666666666666666,
    "undeterminedRate": 0.782608695652174,
+   "unconfirmed": 0,
    "latency": {
     "n": 14,
     "median": -0.11349999999999971,
@@ -277,6 +283,7 @@
    },
    "mae": null,
    "undeterminedRate": null,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -314,6 +321,7 @@
    },
    "mae": null,
    "undeterminedRate": null,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -356,6 +364,7 @@
    },
    "mae": null,
    "undeterminedRate": null,
+   "unconfirmed": 0,
    "latency": {
     "n": 0,
     "median": null,
@@ -446,5 +455,399 @@
    "truth": 5,
    "system": 5
   }
- ]
+ ],
+ "heldout": {
+  "rulesFrozenAt": "0294af3",
+  "rows": [
+   {
+    "id": "basketball_shot",
+    "name": "投籃",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 2,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "bd_overhead",
+    "name": "切球與殺球",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 2,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "bs_pitch",
+    "name": "過肩投球",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 2,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "lunge",
+    "name": "弓箭步",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 4,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "pushup",
+    "name": "伏地挺身",
+    "clips": 2,
+    "groups": 2,
+    "count": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 7,
+     "precision": 1,
+     "recall": 0.125,
+     "f1": 0.2222222222222222
+    },
+    "event": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 7,
+     "precision": 1,
+     "recall": 0.125,
+     "f1": 0.2222222222222222
+    },
+    "mae": 3.5,
+    "undeterminedRate": 0,
+    "unconfirmed": 6,
+    "latency": {
+     "n": 1,
+     "median": -0.24399999999999977,
+     "p90": -0.24399999999999977,
+     "max": -0.24399999999999977
+    },
+    "segmentFp": 0,
+    "negativeRuns": 2,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "squat",
+    "name": "深蹲",
+    "clips": 2,
+    "groups": 2,
+    "count": {
+     "tp": 7,
+     "fp": 0,
+     "fn": 1,
+     "precision": 1,
+     "recall": 0.875,
+     "f1": 0.9333333333333333
+    },
+    "event": {
+     "tp": 7,
+     "fp": 0,
+     "fn": 1,
+     "precision": 1,
+     "recall": 0.875,
+     "f1": 0.9333333333333333
+    },
+    "mae": 0.5,
+    "undeterminedRate": 0.42857142857142855,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 7,
+     "median": -0.16000000000000014,
+     "p90": -0.019799999999999672,
+     "max": 0
+    },
+    "segmentFp": 0,
+    "negativeRuns": 2,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "vb_spike_jump",
+    "name": "起跳扣球",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 2,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "volleyball_bump",
+    "name": "低手傳球",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 4,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   },
+   {
+    "id": "volleyball_set",
+    "name": "上手傳球",
+    "clips": 0,
+    "groups": 0,
+    "count": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "event": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "mae": null,
+    "undeterminedRate": null,
+    "unconfirmed": 0,
+    "latency": {
+     "n": 0,
+     "median": null,
+     "p90": null,
+     "max": null
+    },
+    "segmentFp": 0,
+    "negativeRuns": 4,
+    "negativeFp": 0,
+    "negativeAchieved": 0,
+    "negativeCategories": [
+     "非目標的另一種動作"
+    ]
+   }
+  ],
+  "outOfSpec": [
+   {
+    "file": "ho_pxs_squat_5319759.mp4",
+    "action": "squat",
+    "why": "只有上半身入鏡、光線暗；照使用說明不該這樣拍",
+    "expect": "不數出「已達成」",
+    "name": "深蹲",
+    "seen": 0.9979296066252588,
+    "counts": {
+     "attempts": 0,
+     "recognized": 0,
+     "achieved": 0,
+     "improve": 0,
+     "undetermined": 0
+    }
+   },
+   {
+    "file": "ho_pxs_squat_4820063.mp4",
+    "action": "squat",
+    "why": "逆光剪影、只有上半身入鏡；照使用說明不該這樣拍",
+    "expect": "不數出「已達成」",
+    "name": "深蹲",
+    "seen": 0.9940119760479041,
+    "counts": {
+     "attempts": 0,
+     "recognized": 0,
+     "achieved": 0,
+     "improve": 0,
+     "undetermined": 0
+    }
+   },
+   {
+    "file": "ho_wm_acft_hrp.webm",
+    "action": "pushup",
+    "why": "剪接成不同鏡頭、畫面裡有考官與旁人、手放開式伏地挺身（胸口貼地後雙手離地）；次數沒辦法照課堂的方式標",
+    "expect": "只記錄結果，不設預期",
+    "name": "伏地挺身",
+    "seen": 1,
+    "counts": {
+     "attempts": 1,
+     "recognized": 1,
+     "achieved": 1,
+     "improve": 0,
+     "undetermined": 0
+    }
+   }
+  ]
+ }
 }

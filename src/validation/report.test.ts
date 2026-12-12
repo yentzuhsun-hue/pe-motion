@@ -27,6 +27,13 @@ const used = [...D.positives, ...D.negatives, ...D.negativeSegments];
 const have = used.filter(inSplit('dev')).every((x) => hasDump(x.file));
 // 保留測試集的關鍵點檔還沒產生時（標註先提交、之後才跑系統），只跳過保留測試集那一節
 const haveHeldout = [...used.filter(inSplit('heldout')), ...D.heldout.outOfSpec].every((x) => hasDump(x.file));
+/** 引擎的 undetermined 也包含「無法確認是不是這個動作」的嘗試（verdict.ts 的 judge）。報告裡分開：
+ *  品質無法判定 = 有算次數、但品質判斷不了的那幾下；無法確認 = 不算次數的嘗試 */
+const split3 = (c: { attempts: number; recognized: number; undetermined: number }) => {
+  const unconfirmed = c.attempts - c.recognized, undetermined = c.undetermined - unconfirmed;
+  if (undetermined < 0) throw new Error('計數不一致：無法確認的嘗試應該都是 undetermined');
+  return { unconfirmed, undetermined };
+};
 const pct = (x: number | null) => (x === null ? '—' : `${(x * 100).toFixed(0)}%`);
 const sec = (x: number | null) => (x === null ? '—' : `${x.toFixed(2)} 秒`);
 
@@ -59,15 +66,15 @@ function rowsFor(split: Clip['split']) {
   const pos = D.positives.filter(inSplit(split)), segs = D.negativeSegments.filter(inSplit(split)), negs = D.negatives.filter(inSplit(split));
   const actions = [...new Set([...pos.map((p) => p.action), ...negs.flatMap((n) => n.actions)])].sort();
   const rows = actions.map((id) => {
-      let cnt: Counts = ZERO, evt: Counts = ZERO, segFp = 0, negFp = 0, negAchieved = 0, negRuns = 0, und = 0, rec = 0;
+      let cnt: Counts = ZERO, evt: Counts = ZERO, segFp = 0, negFp = 0, negAchieved = 0, negRuns = 0, und = 0, rec = 0, unc = 0;
       const lat: number[] = [], maePairs: [number, number][] = [], clips: string[] = [], groups = new Set<string>(), negCats = new Set<string>(), detail: string[] = [];
       for (const p of pos.filter((x) => x.action === id)) {
         const r = run(p.file, id, p.hand ? { hand: p.hand } : {}), c = r.last!.counts, ts = repTimes(r);
-        cnt = add(cnt, countLevel(c.recognized, p.count)); maePairs.push([c.recognized, p.count]); und += c.undetermined; rec += c.recognized;
+        cnt = add(cnt, countLevel(c.recognized, p.count)); maePairs.push([c.recognized, p.count]); const u = split3(c); und += u.undetermined; unc += u.unconfirmed; rec += c.recognized;
         clips.push(p.file); groups.add(clipOf.get(p.file)!.group);
         let e = '';
         if (p.reps) { const m = matchEvents(ts, p.reps.map(([from, to]) => ({ from, to }))); evt = add(evt, m); lat.push(...m.latency); e = `，逐下對到 ${m.tp}／${p.reps.length}${m.fp ? `，多 ${m.fp} 次（${m.unmatched.map((t) => t.toFixed(1)).join('、')} 秒）` : ''}`; }
-        detail.push(`${p.file}：標註 ${p.count}、系統 ${c.recognized}（品質無法判定 ${c.undetermined}）${e}`);
+        detail.push(`${p.file}：標註 ${p.count}、系統 ${c.recognized}（品質無法判定 ${u.undetermined}${u.unconfirmed ? `；另有 ${u.unconfirmed} 次無法確認是不是這個動作，不算數` : ''}）${e}`);
       }
       for (const s of segs.filter((x) => x.action === id)) {
         const n = inSegment(repTimes(run(s.file, id)), s); segFp += n; s.categories.forEach((k) => negCats.add(k));
@@ -77,7 +84,7 @@ function rowsFor(split: Clip['split']) {
         const c = run(n.file, id).last!.counts; negRuns++; negFp += c.recognized; negAchieved += c.achieved; n.categories.forEach((k) => negCats.add(k));
         if (c.recognized) detail.push(`${n.file}（${n.categories.join('、')}）被算成 ${c.recognized} 次${c.achieved ? `，其中 ${c.achieved} 次「已達成」` : ''}`);
       }
-      return { id, name: act(id).name, clips: clips.length, groups: groups.size, count: { ...cnt, ...prf(cnt) }, event: { ...evt, ...prf(evt) }, mae: mae(maePairs), undeterminedRate: rec ? und / rec : null,
+      return { id, name: act(id).name, clips: clips.length, groups: groups.size, count: { ...cnt, ...prf(cnt) }, event: { ...evt, ...prf(evt) }, mae: mae(maePairs), undeterminedRate: rec ? und / rec : null, unconfirmed: unc,
         latency: { n: lat.length, median: quantile(lat, 0.5), p90: quantile(lat, 0.9), max: lat.length ? Math.max(...lat) : null }, segmentFp: segFp, negativeRuns: negRuns, negativeFp: negFp, negativeAchieved: negAchieved, negativeCategories: [...negCats].sort(), detail };
   });
   // 基本檢查：寫出來的數字和逐支影片加總一致
@@ -85,9 +92,9 @@ function rowsFor(split: Clip['split']) {
   return rows;
 }
 type Row = ReturnType<typeof rowsFor>[number];
-const table = (rows: Row[]) => `| 動作 | 有標註的影片（來源組） | 次數 P / R / F1 | 逐下 P / R / F1 | 次數 MAE | 品質無法判定 | 非目標片段誤算 | 非目標影片誤算（跑幾支） | 誤判成「已達成」 | 回饋延遲 中位數 / p90 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-${rows.map((r) => `| ${r.name} | ${r.clips ? `${r.clips}（${r.groups}）` : '沒有'} | ${r.clips ? `${pct(r.count.precision)} / ${pct(r.count.recall)} / ${pct(r.count.f1)}` : '—'} | ${r.event.tp + r.event.fn ? `${pct(r.event.precision)} / ${pct(r.event.recall)} / ${pct(r.event.f1)}` : '—'} | ${r.mae === null ? '—' : r.mae.toFixed(2)} | ${pct(r.undeterminedRate)} | ${r.segmentFp} | ${r.negativeFp}（${r.negativeRuns}） | ${r.negativeAchieved} | ${r.latency.n ? `${sec(r.latency.median)} / ${sec(r.latency.p90)}（${r.latency.n} 下）` : '—'} |`).join('\n')}`;
+const table = (rows: Row[]) => `| 動作 | 有標註的影片（來源組） | 次數 P / R / F1 | 逐下 P / R / F1 | 次數 MAE | 品質無法判定（有算的那幾下） | 無法確認（不算數） | 非目標片段誤算 | 非目標影片誤算（跑幾支） | 誤判成「已達成」 | 回饋延遲 中位數 / p90 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+${rows.map((r) => `| ${r.name} | ${r.clips ? `${r.clips}（${r.groups}）` : '沒有'} | ${r.clips ? `${pct(r.count.precision)} / ${pct(r.count.recall)} / ${pct(r.count.f1)}` : '—'} | ${r.event.tp + r.event.fn ? `${pct(r.event.precision)} / ${pct(r.event.recall)} / ${pct(r.event.f1)}` : '—'} | ${r.mae === null ? '—' : r.mae.toFixed(2)} | ${pct(r.undeterminedRate)} | ${r.clips ? r.unconfirmed : '—'} | ${r.segmentFp} | ${r.negativeFp}（${r.negativeRuns}） | ${r.negativeAchieved} | ${r.latency.n ? `${sec(r.latency.median)} / ${sec(r.latency.p90)}（${r.latency.n} 下）` : '—'} |`).join('\n')}`;
 const details = (rows: Row[]) => rows.filter((r) => r.detail.length).map((r) => `**${r.name}**\n\n${r.detail.map((d) => `- ${d}`).join('\n')}`).join('\n\n');
 
 describe.skipIf(!have)('指標', () => {
@@ -146,7 +153,7 @@ ${D.heldout['//']}
 
 | 影片 | 拍攝方式 |
 | --- | --- |
-${D.clips.filter((c) => c.split === 'heldout').map((c) => `| ${c.file} | ${c.view}（${c.who}，${c.people} 人） |`).join('\n')}
+${D.clips.filter((c) => c.split === 'heldout').map((c) => `| ${c.file} | ${c.view}（${c.who}，${typeof c.people === "number" ? `${c.people} 人` : c.people}） |`).join('\n')}
 
 ${table(ho)}
 
@@ -156,9 +163,9 @@ ${details(ho)}
 
 ### 不符拍攝條件的影片（只記錄，不算進指標）
 
-| 影片 | 用哪個動作跑 | 為什麼不符 | 事先寫下的預期 | 看得到人的幀 | 系統數到 | 已達成 | 待改善 | 品質無法判定 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-${oos.map((o) => `| ${o.file} | ${o.name} | ${o.why} | ${o.expect} | ${pct(o.seen)} | ${o.counts.recognized} | ${o.counts.achieved} | ${o.counts.improve} | ${o.counts.undetermined} |`).join('\n')}
+| 影片 | 用哪個動作跑 | 為什麼不符 | 事先寫下的預期 | 看得到人的幀 | 系統數到 | 已達成 | 待改善 | 品質無法判定 | 無法確認（不算數） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+${oos.map((o) => `| ${o.file} | ${o.name} | ${o.why} | ${o.expect} | ${pct(o.seen)} | ${o.counts.recognized} | ${o.counts.achieved} | ${o.counts.improve} | ${split3(o.counts).undetermined} | ${split3(o.counts).unconfirmed} |`).join('\n')}
 ` : '## 保留測試集\n\n關鍵點檔還沒產生，這一節沒有結果。'}
 
 ## 非目標動作的涵蓋（開發集）

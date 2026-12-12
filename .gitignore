@@ -29,6 +29,8 @@ dev/poses/*
 !dev/poses/bd_school_2009.webm.json.gz
 !dev/poses/pxs_bd_8053487.mp4.json.gz
 !dev/poses/vb_nepal_360p_part.webm.json.gz
+# 保留測試集（2026-12-12，validation/dataset.json 的 heldout）：只有關鍵點，沒有影像
+!dev/poses/ho_*.json.gz
 # 瀏覽器測試產物
 node_modules/.e2e-results/
 test-results/
