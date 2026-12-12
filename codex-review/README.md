@@ -79,7 +79,7 @@ E2E_PORT=4273 npx playwright test --project=chrome   # 換一個埠，避免和�
 - 課堂鎖定的 PIN 是防誤觸，**不是身分驗證**；會用開發者工具的學生改得掉本機紀錄（THREAT_MODEL T14）。
 - 系統擋不了別人拍螢幕（T21）。
 - CodeQL 之前的 8 項（#8、#11、#13、#15、#17～#20）：判斷是誤報或風險已處理，2026-12-12 已附理由關閉，理由在 AUDIT 第 4 節。要重報請附新的證據。
-- Dependabot 提醒 #1（`glob`）：來自 MoveNet 實驗，2026-12-12 已把 `experiments/movenet` 移除（結論在 [docs/GPU.md](../docs/GPU.md)）。
+- Dependabot 提醒 #1（`glob`）：來自 MoveNet 實驗，2026-12-12 已把 `experiments/movenet` 移除（結論在 [docs/GPU.md](../docs/GPU.md)），推送後 GitHub 自動標成已修正。
 - MediaPipe 1.3.0：評估後先不升級，PR #2 已附理由關閉（[docs/MEDIAPIPE-1.3.0.md](../docs/MEDIAPIPE-1.3.0.md)）。
 - Intel Mac 上偶爾顯示卡當掉（[docs/GPU.md](../docs/GPU.md)）；CI 的 Linux 版 WebKit 略過 2 項要畫面的相機測試。
 - 沒有任何高中生、實際課堂、實機的測試；門檻多半是教學慣例的初值；驗證只有開發集。

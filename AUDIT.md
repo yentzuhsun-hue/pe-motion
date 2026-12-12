@@ -80,9 +80,9 @@
 | 本機照 Cloudflare 規則模擬：每種檔案都有完整安全標頭；上課畫面、診斷頁沒有違反政策；iframe 被瀏覽器拒絕 | 通過 | `e2e/headers.spec.ts` 4 項 |
 | 舊網址退場版：解除 Service Worker、刪自己的快取；學生資料**不自動搬移**、不送到新網址，老師確認後才清 | 通過 | `e2e/migrate.spec.ts` 2 項 |
 | 真的 Cloudflare 主機（HTTPS、HTTP/2）：14 個路徑的安全標頭和快取設定與 `deploy/headers.json` 逐字相同；模型與 WASM 的雜湊和本機相同 | 通過 | 2026-12-12 實測，[DEPLOYMENT](docs/DEPLOYMENT.md)「測試部署紀錄」 |
-| 真的 Cloudflare 主機上的瀏覽器測試（離線、上課流程、影片分析、模擬裝置；Chrome） | 20 通過、0 失敗、11 略過 | 同上 |
-| 真的主機才看得到：不存在的網址回首頁、狀態 200；Cloudflare 自己加 `access-control-allow-origin: *` 和連線失敗回報（NEL） | 已記錄；404 已修（推送後再量），NEL 要擁有者決定 | 同上 |
-| Safari／iPad、WebKit 對真的主機、學校網路 | **沒測** | |
+| 真的 Cloudflare 主機上的瀏覽器測試（離線、上課流程、影片分析、模擬裝置） | Chrome 20 通過（v0.4.1 與推送後各一次）；WebKit 14 通過（推送後）；都是 0 失敗 | 同上 |
+| 真的主機才看得到：不存在的網址回首頁、狀態 200；Cloudflare 自己加 `access-control-allow-origin: *` 和連線失敗回報（NEL） | 已記錄；404 已修，推送後（`021a29c`）實測回 404；NEL 要擁有者決定 | 同上 |
+| 真的 Safari／iPad、真的手機、學校網路 | **沒測** | |
 
 ## 4. CodeQL 提醒複查（P1-9）
 
@@ -187,7 +187,7 @@ v0.4.0 推送到 GitHub 後，CodeQL 第一次掃到第四階段的新檔案，�
 8. GitHub 帳號或主機被入侵時，所有防護都可以一起被改。請開兩步驟驗證。
 9. 匿名報告在人數很少時仍可能猜得出是誰。
 10. 課堂鎖定的 PIN 是防誤觸，不是身分驗證。
-11. **Dependabot 提醒 #1（中度，推送後出現）**：`experiments/movenet/package-lock.json` 裡的 `glob` 7.2.3（GHSA-c6wh-w8c3-cv3g：路徑含大括號時，`ignore` 樣式會失效）。來源是 MoveNet 可行性實驗：`@tensorflow-models/pose-detection` → `rimraf` 3 → `glob` 7。**這個資料夾不進網站、不進 `dist/`**，實驗程式也沒有呼叫 `rimraf`。修正版是 `glob` 14，但 `rimraf` 3 只接受 7 版，Dependabot 自己試著更新也失敗了（2026-12-09）。所以沒有處理，也沒有關閉提醒。網站本身 `npm audit` 0 個漏洞。**2026-12-12 處理**：擁有者交由 Claude 決定，把 `experiments/movenet` 從目前的版本移除。結論已寫在 [docs/GPU.md](docs/GPU.md)，程式保留在提交 `282a77f`。
+11. **Dependabot 提醒 #1（中度，推送後出現）**：`experiments/movenet/package-lock.json` 裡的 `glob` 7.2.3（GHSA-c6wh-w8c3-cv3g：路徑含大括號時，`ignore` 樣式會失效）。來源是 MoveNet 可行性實驗：`@tensorflow-models/pose-detection` → `rimraf` 3 → `glob` 7。**這個資料夾不進網站、不進 `dist/`**，實驗程式也沒有呼叫 `rimraf`。修正版是 `glob` 14，但 `rimraf` 3 只接受 7 版，Dependabot 自己試著更新也失敗了（2026-12-09）。所以沒有處理，也沒有關閉提醒。網站本身 `npm audit` 0 個漏洞。**2026-12-12 處理**：擁有者交由 Claude 決定，把 `experiments/movenet` 從目前的版本移除。結論已寫在 [docs/GPU.md](docs/GPU.md)，程式保留在提交 `282a77f`。推送後 GitHub 重新掃描，提醒 #1 自動標成「已修正」（fixed）。
 12. CI 的 Linux 版 WebKit 放不出畫布做的假鏡頭（第 7 節）。真的鏡頭在 Linux 上的 WebKit 瀏覽器（例如 GNOME Web）能不能用，**沒有驗證**。
 
 ## 11. 還沒驗證的

@@ -68,7 +68,7 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 - **網址會去掉 .html**：Cloudflare 會把 `/diag.html` 轉到 `/diag`、`/index.html` 轉到 `/`。Service Worker 原本下載時一律拒絕轉址，會讓離線版裝不起來；現在只接受「轉到同一個網站範圍內」的轉址（內容照樣核對雜湊），轉到網站外面的仍然拒絕；開沒有 `.html` 的網址時也從快取給。
 - **真的能設標頭**：`frame-ancestors 'none'`、`X-Frame-Options`、`nosniff`、`Permissions-Policy`、`Cross-Origin-Opener-Policy` 這些 GitHub Pages 做不到的，在 Cloudflare 會生效。
-- **不存在的網址回首頁（狀態 200）**：Cloudflare Pages 找不到 `404.html` 時，把網站當單頁應用，任何不存在的網址都回 `index.html`。2026-12-12 在真的主機上量到：`/models/nope.task`、`/assets/no-such.js` 都回 200、`text/html`（GitHub Pages 回 404）。模型、WASM、離線快取本來就核對完整 SHA-256，拿到網頁不會被當成模型用；但錯誤訊息會變成「檔案不對」而不是「下載不到」。`npm run build:cloudflare` 現在會放一個 `dist/404.html`（沒有程式、只有回首頁連結），推送之後要在真的主機上再確認一次回 404。
+- **不存在的網址回首頁（狀態 200）**：Cloudflare Pages 找不到 `404.html` 時，把網站當單頁應用，任何不存在的網址都回 `index.html`。2026-12-12 在真的主機上量到：`/models/nope.task`、`/assets/no-such.js` 都回 200、`text/html`（GitHub Pages 回 404）。模型、WASM、離線快取本來就核對完整 SHA-256，拿到網頁不會被當成模型用；但錯誤訊息會變成「檔案不對」而不是「下載不到」。`npm run build:cloudflare` 現在會放一個 `dist/404.html`（沒有程式、只有回首頁連結）。推送後（`021a29c`）在真的主機上量過：`/models/nope.task`、`/assets/no-such.js`、`/no-such-page` 都回 **404**，404 頁一樣帶完整安全標頭。
 - Chrome 158 不認得 Permissions-Policy 裡的 `ambient-light-sensor`、`browsing-topics`，會在主控台報錯，已從清單拿掉（這兩項本來就沒有用到）。
 
 ### 本機測過什麼（`e2e/headers.spec.ts` 的 Cloudflare 那一項）
@@ -95,16 +95,17 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 | 瀏覽器測試 | `offline flow analysis devices`：**20 通過、0 失敗**、11 略過（只在本機跑、或只在 WebKit 跑的項目）；離線、上課流程、影片分析、7 種模擬裝置裡的 Chrome 那幾種 | `E2E_URL=https://pe-motion.pages.dev/ npx playwright test --project=chrome offline flow analysis devices` |
 | 內建瀏覽器打開 | 顯示 v0.4.1（`282a77f`），沒有 CSP 錯誤。主控台另有兩則：`web-share` 不認得（已知的平台差異，見 `e2e/headers.spec.ts`）、Service Worker 註冊失敗（那個內建瀏覽器本身不支援，Cloudflare 自己的主控台也一樣；真的 Chrome 的離線測試有通過） | 沒有開鏡頭 |
 | 費用 | 免費方案；建立過程沒有要求付款資料 | Cloudflare 主控台 |
+| 第二次部署（推送 `021a29c` 後自動建置：手機介面、404 頁） | 標頭 14 個路徑仍逐字相同；不存在的網址回 404；瀏覽器測試 Chrome **20 通過**（同上四組）、WebKit **14 通過**（`devices flow`：模擬 iPhone 15、iPad Pro 11 直放與橫放、上課流程），都是 0 失敗；375×812 打開看到新的手機版面 | 同上；`E2E_URL=… npx playwright test --project=webkit devices flow` |
 
 **真的主機才看得到的差別**（本機模擬沒有）：
 
-1. **不存在的網址回首頁、狀態 200**：見上面「Cloudflare 和 GitHub Pages 不同」。已加 `404.html`，**推送之後要再量一次** `/models/nope.task` 是不是回 404。
+1. **不存在的網址回首頁、狀態 200**：見上面「Cloudflare 和 GitHub Pages 不同」。已加 `404.html`；推送後（`021a29c`）實測不存在的網址都回 404。
 2. **Cloudflare 自己加的標頭**：
    - `access-control-allow-origin: *`：別的網站可以用 CORS 下載這些檔案。內容本來就是公開的網站檔案，沒有學生資料。
    - `report-to`、`nel`（Network Error Logging）：瀏覽器在**連線失敗**時，會把網址、錯誤種類送到 `a.nel.cloudflare.com`（`success_fraction` 是 0，成功的連線不回報）。影像與座標從來不在網址裡，所以不包含學生資料；但這是 GitHub Pages 沒有的一個對外連線（對象是主機商自己）。要不要試著在 `_headers` 拿掉（`! NEL`、`! Report-To`），要擁有者決定，拿掉之後也要在真的主機上確認。
    - `alt-svc: h3`：支援 HTTP/3。
 
-**還沒測的**：Safari／iPad、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）、WebKit 對真的 Cloudflare 主機。
+**還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
 
 ### 部署步驟（2026-12-12 已做過一次，留著給重建或換帳號用）
 

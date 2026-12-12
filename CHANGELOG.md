@@ -13,7 +13,7 @@
 - 移除 MoveNet 可行性實驗（`experiments/movenet`）：結論在 docs/GPU.md，程式保留在提交 `282a77f`；它的舊套件帶著 Dependabot 提醒 #1。
 - 保留測試集：7 支開發時沒看過的公開影片（擁有者同意下載），先標註並提交（`1bf92ad`）才第一次跑系統，只跑一次，結果和開發集分開寫在 VALIDATION-v0.4。深蹲 8 下數到 7 下；伏地挺身（兩支都不是側面拍）8 下數到 1 下，其餘是「無法確認」不算數。逐項在 AUDIT 第 14 節。
 - 驗證報告：「品質無法判定」不再把「無法確認」（不算數）的嘗試算進去，另外一欄列出；開發集的數字不變。
-- Cloudflare Pages 測試部署：https://pe-motion.pages.dev/（擁有者登入並只授權 `pe-motion` 儲存庫）。正式網址沒有更動。之後推送到 `main` 會自動更新這個測試網址。部署後檢查結果在 DEPLOYMENT 的「測試部署紀錄」。
+- Cloudflare Pages 測試部署：https://pe-motion.pages.dev/（擁有者登入並只授權 `pe-motion` 儲存庫）。正式網址沒有更動。之後推送到 `main` 會自動更新這個測試網址。部署後檢查結果在 DEPLOYMENT 的「測試部署紀錄」。推送 `021a29c` 後自動重新部署：不存在的網址回 404，Chrome 20 項、WebKit 14 項通過。
 - `npm run build:cloudflare` 多放一個 `404.html`：真的 Cloudflare 主機在沒有它時，不存在的網址一律回首頁、狀態 200（實測）。`scripts/scan-secrets.mjs` 的建置產物清單也加上它。部署到 GitHub Pages 照舊用 `npm run build`。
 - 手機比較好用：
   - 觸控裝置的工具列圖示下面加上兩個字的名稱（骨架、大字、報告、設定、課堂、說明）；手機沒有滑鼠提示，以前只看得到圖示。
