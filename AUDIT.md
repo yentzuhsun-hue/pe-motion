@@ -20,7 +20,7 @@
 | P0-2 | Service Worker 安全 | **完成** | `b9f8641` | 第 3 節；`e2e/sw.spec.ts`（修正前 8 項失敗，修正後 10 項通過） |
 | P0-3 | Cloudflare Pages 獨立來源、標頭、搬家與解除註冊 | **部分完成**：設定、本機模擬、退場版都做好；**沒有部署**（要擁有者登入 Cloudflare），正式網址沒動 | `25de98b` | 第 3 節；`e2e/headers.spec.ts`、`e2e/migrate.spec.ts`；[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | P0-4 | 回饋文字稽核、資訊類型、不說過頭 | **完成**（文字層面）；門檻對不對要真人資料 | `dff4bde` | 第 5 節；`src/rules/feedbackText.test.ts` |
-| P0-5 | 驗證重整：分割、負樣本、無法確認、P/R/F1、MAE、誤算、延遲 | **部分完成**：架構與開發集結果有了；**驗證集、保留測試集、初學者資料都是空的** | `7b07b40`、`3873f84` | 第 6 節；[docs/VALIDATION-v0.4.md](docs/VALIDATION-v0.4.md) |
+| P0-5 | 驗證重整：分割、負樣本、無法確認、P/R/F1、MAE、誤算、延遲 | **部分完成**：架構與開發集結果有了；保留測試集 7 支成人公開影片跑過一次（第 14 節，伏地挺身兩支不是側拍）；**驗證集、初學者資料還是空的** | `7b07b40`、`3873f84` | 第 6 節；[docs/VALIDATION-v0.4.md](docs/VALIDATION-v0.4.md) |
 | P1-6 | 動作選單依運動與成熟度分類、卡片資訊、實驗中標記 | **完成** | `75686f7` | `e2e/menu.spec.ts`；截圖第 8 節 |
 | P1-7 | 老師快速流程、站位圖、遠距大字、手機與平板、放大 200% | **完成**（模擬尺寸）；戶外與投影要實地看 | `75686f7` | `e2e/menu.spec.ts`、`e2e/static.spec.ts`（12 種尺寸）、`e2e/a11y.spec.ts` |
 | P1-8 | 比較工具：對齊、逐格、量角量線、軌跡、疊骨架、同階段數值、條件不同不並列 | **完成** | `0243622` | `src/ui/compareTools.test.ts`、`e2e/compare.spec.ts`（含手機直向） |
