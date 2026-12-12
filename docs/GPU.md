@@ -51,12 +51,12 @@ macOS 每次顯示卡被系統重啟，會在 `/Library/Logs/DiagnosticReports/`
 
 目的：找一條**真的不用 WebGL** 的路，評估能不能當最後的退路。**不取代現有引擎，不進正式網站。**
 
-- 程式：`experiments/movenet/`（`bench.js`、`run.mjs`），套件版本固定在 `package.json`（tfjs-core / converter / backend-wasm 4.22.0）。
+- 程式：原本在 `experiments/movenet/`（`bench.js`、`run.mjs`），套件版本固定在 `package.json`（tfjs-core / converter / backend-wasm 4.22.0）。**2026-12-12 從目前的版本移除**：結論是不採用，而它的舊套件帶著一則 Dependabot 安全提醒（`glob` 7，修正版和它的套件不相容）。程式保留在提交 `282a77f`，要重跑時先 `git checkout 282a77f -- experiments/movenet`，再在那個資料夾 `npm ci`。
 - 模型：MoveNet SinglePose Lightning v4（TF Hub `google/tfjs-model/movenet/singlepose/lightning/4`，轉址到 Kaggle 儲存）。模型檔不放進版本庫（`.gitignore`），雜湊：
   - `model.json` 168,013 B，sha256 `c65a3447…`
   - `group1-shard1of2.bin` 4,194,304 B，sha256 `b42c3232…`
   - `group1-shard2of2.bin` 455,912 B，sha256 `8253ab96…`
-- 跑法：開 `npm run dev`（5174），`node experiments/movenet/run.mjs docs/gpu/movenet-2026-12-09.json`。MoveNet 那一頁用 `addInitScript` 擋掉 WebGL／WebGPU，並記錄嘗試次數；MediaPipe 用顯示卡模式跑同樣的 90 張。
+- 跑法（取回程式之後）：開 `npm run dev`（5174），`node experiments/movenet/run.mjs docs/gpu/movenet-2026-12-09.json`。MoveNet 那一頁用 `addInitScript` 擋掉 WebGL／WebGPU，並記錄嘗試次數；MediaPipe 用顯示卡模式跑同樣的 90 張。
 - 比的是**兩個模型算出的 2D 膝角差多少（一致性）**，不是準確度：兩邊都沒有和動作捕捉的真實角度比過。只比 MoveNet 分數 ≥ 0.3 且 MediaPipe 看得清楚 ≥ 0.5 的點。
 
 | 影片 | MoveNet WebGL 嘗試 | MoveNet 每張 p50 / p95 | MediaPipe 顯示卡 每張 p50 | 膝角差 中位數 / p90 / 最大（度） | 比較數 |
