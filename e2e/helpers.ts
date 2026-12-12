@@ -53,16 +53,39 @@ export async function tapProblems(page: Page, root = 'body'): Promise<string[]> 
       let p = el.parentElement, scrolled = false;
       while (p && p !== document.body) { const o = getComputedStyle(p); if (/(auto|scroll)/.test(o.overflowY + o.overflowX)) { const q = p.getBoundingClientRect(); if (r.bottom > q.bottom + 1 || r.top < q.top - 1 || r.right > q.right + 1 || r.left < q.left - 1) scrolled = true; } p = p.parentElement; }
       if (scrolled) continue;
-      if (r.left < -0.5 || r.top < -0.5 || r.right > vw + 0.5 || r.bottom > vh + 0.5) { out.push(`超出畫面 ${name}`); continue; }
-      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      if (top && !el.contains(top) && !top.contains(el)) out.push(`被蓋住 ${name}（上面是 ${top.id || top.className}）`);
+      const outside = (q: DOMRect) => q.left < -0.5 || q.top < -0.5 || q.right > vw + 0.5 || q.bottom > vh + 0.5;
+      const coveredBy = (q: DOMRect) => { const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return top && !el.contains(top) && !top.contains(el) ? top : null; };
+      let q = r;
+      // 整頁可以上下捲（手機直向還沒開相機時）：在畫面外、或被黏在下面的操作區蓋住的，捲到畫面中間再看一次；捲過去還是看不到或被蓋住才算問題。
+      // 左右超出不在這裡放過（整頁不該左右捲，noOverflow 另外檢查）。
+      // body 的 overflow 會轉給整個視窗，所以捲的是 document.scrollingElement，不是 body（body.scrollTop 一直是 0）
+      const se = document.scrollingElement!, pageScrolls = se.scrollHeight > innerHeight + 1;
+      if (pageScrolls && q.left >= -0.5 && q.right <= vw + 0.5 && (outside(q) || coveredBy(q))) { const y = se.scrollTop; el.scrollIntoView({ block: 'center' }); q = el.getBoundingClientRect(); const c = coveredBy(q), o = outside(q); se.scrollTop = y; if (o) { out.push(`捲動後仍超出畫面 ${name}`); continue; } if (c) out.push(`捲動後仍被蓋住 ${name}（上面是 ${c.id || c.className}）`); continue; }
+      if (outside(q)) { out.push(`超出畫面 ${name}`); continue; }
+      const top = coveredBy(q);
+      if (top) out.push(`被蓋住 ${name}（上面是 ${top.id || top.className}）`);
     }
     return out;
   }, root);
 }
 
+/** 整頁不捲動。唯一的例外（styles.css「手機好用一點」）：手機直放、學生模式、還沒開相機，上課步驟比畫面長，整頁可以往下捲；
+ *  這時「開啟相機」要一打開就整顆看得到，捲到最下面也還看得到（操作區黏在畫面底部）。
+ *  對位、上課中、暫停、教師、比較、橫放，照舊一律不能捲。 */
 export async function noOverflow(page: Page): Promise<void> {
-  const o = await page.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight }));
+  const o = await page.evaluate(() => {
+    const x = document.documentElement.scrollWidth - innerWidth, y = document.documentElement.scrollHeight - innerHeight;
+    const idle = matchMedia('(max-width: 600px) and (orientation: portrait)').matches && document.body.dataset.mode === 'student' && document.body.dataset.state === 'off';
+    if (!idle || y <= 0) return { x, y, idle: false, top: true, bottom: true };
+    const se = document.scrollingElement!, keep = se.scrollTop, b = document.getElementById('btn-primary')!;
+    const seen = () => { const r = b.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
+    se.scrollTop = 0; const top = seen();
+    se.scrollTop = se.scrollHeight; const bottom = seen();
+    se.scrollTop = keep;
+    return { x, y, idle: true, top, bottom };
+  });
   expect(o.x, '水平捲動').toBeLessThanOrEqual(0);
-  expect(o.y, '整頁垂直捲動').toBeLessThanOrEqual(0);
+  if (!o.idle) { expect(o.y, '整頁垂直捲動').toBeLessThanOrEqual(0); return; }
+  expect(o.top, '手機直放、還沒開相機：一打開就要看得到「開啟相機」').toBe(true);
+  expect(o.bottom, '手機直放、還沒開相機：捲到最下面也要看得到「開啟相機」').toBe(true);
 }

@@ -601,3 +601,33 @@ body.annotating #ref-canvas, body.annotating #clip-canvas { cursor: crosshair; t
 .o-cues { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
 .observed-box { border-left: 4px solid var(--info); }
 tr.observed td { background: color-mix(in srgb, var(--info) 6%, transparent); }
+
+/* ─────────── 手機好用一點（2026-12-12） ─────────── */
+/* 觸控裝置沒有滑鼠提示：工具列的圖示下面加兩個字的名稱（字都在按鈕的無障礙名稱裡，讀螢幕軟體照舊讀完整名稱） */
+@media (hover: none), (max-width: 600px) {
+  .tool { grid-template-rows: auto auto; align-content: center; gap: 2px; }
+  .tool::after { content: attr(data-short); font-size: 10px; font-weight: 700; line-height: 1; }
+  .tool [data-icon] { width: 20px; height: 20px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  /* 操作鈕排成一行：以前四個一行排兩行，操作區佔掉畫面將近一半，影像只剩一小塊 */
+  .acts { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); gap: 2px; } /* 360 寬時 7 顆、間距 4px 只剩 43px，不到 44 */
+  .act { min-height: 50px; padding: 3px 2px; font-size: 11px; gap: 2px; }
+  .act [data-icon] { width: 20px; height: 20px; }
+  .primary-btn { min-height: 52px; }
+  .count .big span { font-size: 52px; }
+  /* 還沒開相機時：上課步驟不再關在影像框裡自己捲（手機上看不出還有下面的按鈕），整頁一起捲；
+     操作區黏在畫面最下面，「開啟相機」一直看得到 */
+  body[data-mode="student"][data-state="off"] .layout { flex: 1 0 auto; grid-template-rows: auto auto auto; }
+  body[data-mode="student"][data-state="off"] .stage > .center.top { position: relative; inset: auto; grid-template-rows: auto; }
+  body[data-mode="student"][data-state="off"] .align-card.idle { max-height: none; overflow: visible; }
+  body[data-mode="student"][data-state="off"] .bar { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -10px 24px var(--shadow); }
+}
+/* 手機橫放（上課時的擺法）：暫停鈕不要撐滿整欄，下面的操作鈕改三個一排、字放大 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .bar { grid-template-rows: auto minmax(56px, 1fr) auto; }
+  .primary-btn { max-height: 96px; }
+  .acts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .act { min-height: 50px; font-size: 12px; gap: 2px; padding: 2px 4px; }
+  .act [data-icon] { width: 20px; height: 20px; }
+}

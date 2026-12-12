@@ -1,7 +1,7 @@
 // 驗收：用 Playwright 的裝置設定（螢幕大小、像素密度、觸控、使用者代理字串）走主要流程。
 // 重要：這是「模擬」，不是實機。真的 iPhone、iPad、Android 還沒有測過（docs/FIELD-TEST.md）。
 import { devices } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, test, text, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, noOverflow, test, text, V, waitState } from './helpers';
 
 const CAM = 'cdc_half_squat.webm';
 const LIST: [string, 'webkit' | 'chromium'][] = [['iPhone 15', 'webkit'], ['iPhone 15 landscape', 'webkit'], ['iPad Pro 11', 'webkit'], ['iPad Pro 11 landscape', 'webkit'], ['Pixel 7', 'chromium'], ['Pixel 7 landscape', 'chromium'], ['Galaxy Tab S9', 'chromium']];
@@ -9,7 +9,7 @@ for (const [name, engine] of LIST) test(`模擬 ${name}`, async ({ browser, base
   test.skip(browser.browserType().name() !== engine || !devices[name] || !hasVideo(CAM), '不是這個瀏覽器引擎');
   const { defaultBrowserType: _d, ...dev } = devices[name], ctx = await browser.newContext({ ...dev, serviceWorkers: 'block' }), page = await ctx.newPage(), errs: string[] = []; page.on('pageerror', (e) => errs.push(String(e)));
   await fakeCamera(page, V(CAM), baseURL!, { deny: 1 }); await page.goto(baseURL!);
-  expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
+  await noOverflow(page); // 整頁不捲動；手機直放還沒開相機時的例外與檢查見 helpers.ts
   await page.tap('#btn-primary'); await waitState(page, 'error'); expect(await text(page, 'align-title')).toBe('請允許使用鏡頭');
   await page.tap('#btn-primary'); await waitState(page, 'align'); await page.waitForFunction(() => /開始/.test(document.getElementById('btn-primary')!.textContent!), null, { timeout: 60_000 });
   for (const b of ['#btn-settings', '#btn-class', '#btn-report', '#btn-help']) { await page.tap(b); const d = page.locator('dialog[open]'); await d.waitFor({ timeout: 15_000 }); expect(await d.evaluate((e) => e.scrollWidth - e.clientWidth), b).toBeLessThanOrEqual(1); await page.keyboard.press('Escape'); }
