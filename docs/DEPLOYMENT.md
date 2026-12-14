@@ -110,7 +110,7 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 ### v0.5.0 介面改版：只到測試網址（2026-12-13）
 
 - **正式網址停在 v0.4.2**：GitHub Pages 的 `gh-pages` 提交 `2e05d02`（由 `main` 的 `f875fae` 建置）。v0.5.0 不動 `gh-pages`；要切換正式網址，專案擁有者確認後才做。
-- **測試網址**：v0.5.0 推送到 `main` 後，Cloudflare 會自動更新 `https://pe-motion.pages.dev/`。推送要擁有者同意。
+- **測試網址**：v0.5.0 推送到 `main` 後，Cloudflare 會自動更新 `https://pe-motion.pages.dev/`。推送要擁有者同意。2026-12-14 已推送（`86b8883`），測試網址是 v0.5.0；部署後檢查的結果在 [AUDIT.md](../AUDIT.md) 第 16 節。
 - **回到 v0.4.2**：
   - 正式網址：什麼都不用做，本來就是 v0.4.2。
   - 測試網址：Cloudflare 主控台的部署紀錄選 `f875fae` 那一次「回復到這一次部署」，或在 `main` 用 `git revert` 撤銷 v0.5.0 的提交再推送。
