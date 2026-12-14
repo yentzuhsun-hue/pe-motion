@@ -160,7 +160,7 @@ test('下載時被轉址：轉到網站外面的不收（Service Worker 裝不�
   await page.goto(site.url);
   await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return r ? `${!!r.installing}${!!r.waiting}${!!r.active}` : 'none'; }), { timeout: 30_000 }).toMatch(/none|falsefalsefalse/);
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false);
-  await expect(page.locator('#btn-primary')).toBeVisible();
+  await expect(page.locator('#go-live')).toBeVisible();
   // 留在網站範圍裡的轉址（像 Cloudflare 的 /diag.html → /diag）：照常收下
   site.redirect.set('diag.html', '/proj-a/diag-moved.html'); site.over.set('diag-moved.html', site.read('diag.html'));
   const ctx = await browser.newContext({ serviceWorkers: 'allow' }), p = await ctx.newPage();

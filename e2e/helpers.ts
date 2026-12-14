@@ -32,16 +32,75 @@ export const text = (page: Page, id: string) => page.evaluate((i) => document.ge
 
 /** 用影片檔走到「準備好了」（用到慣用手的動作會停在先選哪隻手） */
 export async function openFile(page: Page, name: string): Promise<void> {
+  // 和使用者一樣從練習設定頁選影片（首頁沒有直接開影片的路）；已經在即時分析就是換一支影片
+  const at = await screen(page);
+  if (at !== 'setup' && at !== 'live') await toSetup(page);
   await page.setInputFiles('#video-file', V(name));
   await waitState(page, 'align');
   await page.waitForFunction(() => /按「開始」|先選/.test(document.getElementById('align-status')!.textContent ?? ''), null, { timeout: 60_000 });
 }
 
-/** 手機直放時，其他操作鈕收在「更多」裡；要按它們之前先展開（其他尺寸「更多」不出現，什麼都不做）。回傳有沒有展開 */
-export async function openMore(page: Page): Promise<boolean> {
-  const more = page.locator('#btn-more');
-  if (!(await more.isVisible()) || (await more.getAttribute('aria-expanded')) === 'true') return false;
-  await more.click(); await expect(more).toHaveAttribute('aria-expanded', 'true'); return true;
+// ───── v0.5 的畫面：首頁 → 練習設定 → 即時分析；課堂紀錄、設定在下方導覽（即時分析時沒有導覽） ─────
+export const screen = (page: Page) => page.evaluate(() => document.body.dataset.screen);
+const waitScreen = (page: Page, s: string) => page.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 15_000 });
+
+/** 離開即時分析（左上角返回 = 停止相機）；做到一半會先問，這裡選「保留這一組」 */
+export async function leaveLive(page: Page): Promise<void> {
+  if ((await screen(page)) !== 'live') return;
+  await page.click('#btn-live-back');
+  const ask = page.locator('#ask-dialog[open]');
+  await page.waitForFunction(() => document.body.dataset.screen !== 'live' || !!document.querySelector('#ask-dialog[open]'), null, { timeout: 15_000 });
+  if (await ask.isVisible()) await ask.getByRole('button', { name: '保留這一組' }).click();
+  await page.waitForFunction(() => document.body.dataset.screen !== 'live', null, { timeout: 15_000 });
+}
+
+/** 回首頁（從即時分析先停相機） */
+export async function toHome(page: Page): Promise<void> {
+  await leaveLive(page);
+  if ((await screen(page)) === 'home') return;
+  await page.evaluate(() => { for (let i = 0; i < 6 && document.body.dataset.screen !== 'home'; i++) document.querySelector<HTMLElement>(`[data-screen="${document.body.dataset.screen}"] [data-back], dialog.page[open] .back, #nav-home`)?.click(); });
+  if ((await screen(page)) !== 'home') await page.click('#nav-home');
+  await waitScreen(page, 'home');
+}
+
+/** 到練習設定頁：從首頁按入口（預設「即時分析」）；已經在設定頁就不動 */
+export async function toSetup(page: Page, entry: '#go-live' | '#go-file' | '#go-compare' = '#go-live'): Promise<void> {
+  if ((await screen(page)) === 'setup') return;
+  await toHome(page);
+  await page.click(entry);
+  await waitScreen(page, 'setup');
+}
+
+/** 開相機：首頁 → 即時分析 → 開啟相機（三下以內） */
+export async function openCamera(page: Page): Promise<void> {
+  await toSetup(page);
+  await page.click('#btn-open');
+  await waitScreen(page, 'live');
+}
+
+/** 選畫面模式（學生練習／教師數據／動作比較）：在練習設定頁的「其他選項」裡 */
+export async function setMode(page: Page, m: 'student' | 'teacher' | 'compare'): Promise<void> {
+  await toSetup(page);
+  const more = page.locator('details.more-settings');
+  if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click();
+  await page.click(`#mode [data-mode=${m}]`);
+  await page.waitForFunction((x) => document.body.dataset.mode === x, m);
+}
+
+/** 到導覽列的頁面（課堂紀錄、設定）或首頁右上角的課堂與資料；即時分析時先停相機 */
+export async function openPage(page: Page, btn: '#btn-report' | '#btn-settings' | '#btn-class' | '#btn-help'): Promise<void> {
+  if (btn === '#btn-help') { await page.click(btn); return; }
+  await toHome(page);
+  await page.click(btn);
+  await page.locator(`${{ '#btn-report': '#report-dialog', '#btn-settings': '#settings-dialog', '#btn-class': '#class-dialog' }[btn]}[open]`).waitFor();
+}
+
+/** 選動作：練習設定頁的「換動作」→ 點那張卡片（回到練習設定） */
+export async function pickAction(page: Page, id: string): Promise<void> {
+  await toSetup(page);
+  await page.click('#btn-action');
+  await page.locator(`#picker-dialog .a-card[data-id=${id}]`).click();
+  await waitScreen(page, 'setup');
 }
 
 /** 畫面上看得到、可以按的東西：太小、跑出畫面、被別的東西蓋住的清單 */
@@ -76,26 +135,23 @@ export async function tapProblems(page: Page, root = 'body'): Promise<string[]> 
   }, root);
 }
 
-/** 整頁不捲動。例外只有兩種，都在手機直放（styles.css「手機好用一點」）：
- *  1. 學生模式、還沒開相機：上課步驟比畫面長；
- *  2. 比較模式：兩個畫面有最低高度，矮的手機（360×600）放不下。
- *  這時大按鈕要一打開就整顆看得到，捲到最下面也還看得到（操作區黏在畫面底部）。
- *  學生模式的對位、上課中、暫停，教師模式，橫放，照舊一律不能捲。 */
+/** 整頁不左右捲。即時分析（相機開著）整個畫面固定、不能上下捲；
+ *  其他畫面（首頁、練習設定、選動作、紀錄、設定）是一般的頁面，可以上下捲，但主要按鈕一打開就看得到、捲到底也看得到。 */
 export async function noOverflow(page: Page): Promise<void> {
   const o = await page.evaluate(() => {
     const x = document.documentElement.scrollWidth - innerWidth, y = document.documentElement.scrollHeight - innerHeight;
-    const { mode, state } = document.body.dataset;
-    const idle = matchMedia('(max-width: 600px) and (orientation: portrait)').matches && ((mode === 'student' && state === 'off') || mode === 'compare');
-    if (!idle || y <= 0) return { x, y, idle: false, top: true, bottom: true };
-    const se = document.scrollingElement!, keep = se.scrollTop, b = document.getElementById('btn-primary')!;
+    const sc = document.body.dataset.screen;
+    const main = sc === 'home' ? 'go-live' : sc === 'setup' ? 'btn-open' : null;
+    if (sc === 'live' || !main || y <= 0) return { x, y, sc, top: true, bottom: true };
+    const se = document.scrollingElement!, keep = se.scrollTop, b = document.getElementById(main)!;
     const seen = () => { const r = b.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
     se.scrollTop = 0; const top = seen();
-    se.scrollTop = se.scrollHeight; const bottom = seen();
+    se.scrollTop = se.scrollHeight; const bottom = sc === 'setup' ? seen() : true; // 首頁的大入口在最上面，捲下去看不到沒關係
     se.scrollTop = keep;
-    return { x, y, idle: true, top, bottom };
+    return { x, y, sc, top, bottom };
   });
   expect(o.x, '水平捲動').toBeLessThanOrEqual(0);
-  if (!o.idle) { expect(o.y, '整頁垂直捲動').toBeLessThanOrEqual(0); return; }
-  expect(o.top, '手機直放、整頁可以捲時：一打開就要看得到大按鈕').toBe(true);
-  expect(o.bottom, '手機直放、整頁可以捲時：捲到最下面也要看得到大按鈕').toBe(true);
+  if (o.sc === 'live') { expect(o.y, '即時分析整頁垂直捲動').toBeLessThanOrEqual(0); return; }
+  expect(o.top, `${o.sc}：一打開就要看得到主要按鈕`).toBe(true);
+  expect(o.bottom, `${o.sc}：捲到最下面也要看得到主要按鈕`).toBe(true);
 }

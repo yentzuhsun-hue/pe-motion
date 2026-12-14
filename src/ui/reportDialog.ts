@@ -7,6 +7,7 @@ import { palette } from './theme/theme';
 import { ask } from './ask';
 import { download, isObserved, SET_STATUS_LABEL, type SessionReport } from './report';
 import type { ClassRoster } from './roster';
+import { present } from './nav';
 
 const pctClass = (p: number) => (p >= 0.8 ? 'hi' : p >= 0.5 ? 'mid' : 'lo');
 
@@ -115,5 +116,5 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     const a = await ask('清空這堂課的所有紀錄？', `${tot.students} 位學生、${tot.attempts} 次嘗試會全部刪掉，沒有辦法復原。需要留存的話，先匯出 CSV。`, [{ id: 'clear', label: '全部清空', tone: 'danger' }]);
     if (a) { onClear(); dlg.close(); }
   });
-  dlg.showModal();
+  present(dlg);
 }

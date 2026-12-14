@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { expect, hasVideo, openFile, test } from './helpers';
+import { expect, hasVideo, openFile, pickAction, test } from './helpers';
 // @ts-expect-error 純 JS 模組，沒有型別
 import { headersFor, parseHeaders } from '../scripts/cfheaders.mjs';
 
@@ -33,8 +33,8 @@ test('有標頭的主機：模型、WASM、背景執行緒、影片分析照常�
   const bad: string[] = []; page.on('console', (m) => { if (/Content Security Policy|Permissions policy violation/i.test(m.text()) && !/odml\.pa\.googleapis/.test(m.text())) bad.push(m.text().slice(0, 200)); });
   await page.goto(a.url);
   expect(await page.evaluate(() => { const p = (document as any).featurePolicy ?? (document as any).permissionsPolicy; return ['camera', 'microphone', 'geolocation', 'usb', 'payment', 'display-capture'].map((f) => p.allowsFeature(f)); })).toEqual([true, true, false, false, false, false]);
-  await page.click('#btn-action'); await page.locator('.a-card[data-id=bb_dribble]').click();
-  if (hasVideo('kb_goblet_squat.webm')) { await openFile(page, 'kb_goblet_squat.webm'); await page.click('#mode [data-mode=teacher]'); await page.locator('#detail summary', { hasText: '效能' }).click(); await page.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf')!.textContent!), null, { timeout: 60_000 }); }
+  await pickAction(page, 'bb_dribble');
+  if (hasVideo('kb_goblet_squat.webm')) { await openFile(page, 'kb_goblet_squat.webm'); await page.click('#btn-detail'); await page.locator('#detail summary', { hasText: '效能' }).click(); await page.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf')!.textContent!), null, { timeout: 60_000 }); }
   expect(bad).toEqual([]);
 });
 test('有標頭的主機：別的網站用 iframe 嵌入，瀏覽器直接拒絕', async ({ page }) => {
@@ -68,7 +68,7 @@ test('Cloudflare 的 _headers：每種檔案都拿到安全標頭；離線快取
     // 只放過這兩個名稱；其他不認得的名稱（例如打錯字）照樣算失敗。
     const platformOnly = /Unrecognized feature: '(bluetooth|web-share)'/;
     const bad: string[] = []; page.on('console', (m) => { const t = m.text(); if (/Content Security Policy|Permissions.policy|Trusted Type/i.test(t) && !platformOnly.test(t)) bad.push(t.slice(0, 200)); });
-    await page.goto(cf.url); await expect(page.locator('#btn-primary')).toBeVisible();
+    await page.goto(cf.url); await expect(page.locator('#go-live')).toBeVisible();
     // 相機、麥克風：只查 Permissions-Policy 允不允許，不真的打開裝置（測試機是有實體鏡頭的 Mac，打開會跳系統權限視窗）
     expect(await page.evaluate(() => { const p = (document as any).featurePolicy ?? (document as any).permissionsPolicy; return ['camera', 'microphone', 'fullscreen', 'geolocation', 'display-capture'].map((f) => p.allowsFeature(f)); })).toEqual([true, true, true, false, false]);
     await page.goto(`${cf.url}diag.html`); await expect(page.locator('h1')).toHaveText('PE MOTION 裝置診斷'); await expect(page.locator('#d-record')).not.toBeEmpty();
@@ -82,7 +82,7 @@ test('Cloudflare 的 _headers：每種檔案都拿到安全標頭；離線快取
     // 離線：沒有 .html 的網址（Cloudflare 轉過去的）也由 Service Worker 從快取給
     await ctx.setOffline(true);
     await p.goto(`${url}diag`); await expect(p.locator('h1')).toHaveText('PE MOTION 裝置診斷');
-    await p.goto(url); await expect(p.locator('#btn-primary')).toBeVisible();
+    await p.goto(url); await expect(p.locator('#go-live')).toBeVisible();
     await ctx.close();
   } finally { cf.s.closeAllConnections(); cf.s.close(); }
 });

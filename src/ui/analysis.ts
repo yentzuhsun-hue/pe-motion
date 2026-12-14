@@ -401,21 +401,27 @@ export class Analysis {
 
   /** 角度變化曲線：實線 = 右邊（學生），虛線 = 左邊（參考），直線 = 目前位置，三角 = 關鍵時刻 */
   private drawChart(): void {
+    if (!this.active) return;
+    const tl = this.range();
+    // 不能並列時只畫這一次（右邊）的曲線、只列這一次的數值
+    const blocked = this.blockers.length > 0;
+    const series = [blocked ? null : this.a.clip, this.b.clip].map((c) => (c ? curve({ ...c, keyT: tl.offset(c) } as Clip, this.metric) : []));
+    const d = this.host.action().display.find(([m]) => m === this.metric);
+    // 目前位置的數值：在時間軸下面一直看得到；曲線收在「工具」裡時也照樣更新
+    const unit = d?.[2] ?? '';
+    const val = (s: { t: number; v: number }[]) => { const q = s.reduce<{ t: number; v: number } | null>((b, y) => (!b || Math.abs(y.t - this.pos) < Math.abs(b.t - this.pos) ? y : b), null); return q && Math.abs(q.t - this.pos) < 120 ? `${unit === '°' ? Math.round(q.v) : q.v.toFixed(2)}${unit === '°' ? '°' : ` ${unit}`}` : '—'; };
+    setHtml($('an-values'), html`${d ? html`<span class="an-vname">${d[1]}</span>` : ''}${this.a.clip && !blocked ? html`<span class="ln ref">參考 <b>${val(series[0])}</b></span>` : ''}${this.b.clip ? html`<span class="ln me">這一次 <b>${val(series[1])}</b></span>` : ''}`);
     const cv = $<HTMLCanvasElement>('an-chart');
     const r = cv.getBoundingClientRect();
-    if (!r.width || !this.active) return;
+    if (!r.width) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const g = cv.getContext('2d')!, p = palette(), tl = this.range();
+    const g = cv.getContext('2d')!, p = palette();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const w = r.width, h = r.height, top = 22, bottom = h - 18;
     g.clearRect(0, 0, w, h);
-    // 不能並列時只畫這一次（右邊）的曲線
-    const blocked = this.blockers.length > 0;
-    const series = [blocked ? null : this.a.clip, this.b.clip].map((c) => (c ? curve({ ...c, keyT: tl.offset(c) } as Clip, this.metric) : []));
     const vs = series.flat().map((x) => x.v);
-    const d = this.host.action().display.find(([m]) => m === this.metric);
     g.font = '600 12px system-ui, sans-serif'; g.fillStyle = p.muted;
     if (!vs.length) { g.fillText('這一段看不到這個量', 8, h / 2); return; }
     const band = this.host.band(this.metric);
@@ -444,9 +450,6 @@ export class Analysis {
     // 目前位置與數值
     const x = X(this.pos);
     g.strokeStyle = p.text; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, bottom); g.stroke();
-    const unit = d?.[2] ?? '';
-    const val = (s: { t: number; v: number }[]) => { const q = s.reduce<{ t: number; v: number } | null>((b, y) => (!b || Math.abs(y.t - this.pos) < Math.abs(b.t - this.pos) ? y : b), null); return q && Math.abs(q.t - this.pos) < 120 ? `${unit === '°' ? Math.round(q.v) : q.v.toFixed(2)}${unit === '°' ? '°' : ` ${unit}`}` : '—'; };
-    setHtml($('an-values'), html`${this.a.clip && !blocked ? html`<span class="ln ref">參考 <b>${val(series[0])}</b></span>` : ''}${this.b.clip ? html`<span class="ln me">這一次 <b>${val(series[1])}</b></span>` : ''}`);
     cv.setAttribute('aria-label', `${d?.[1] ?? ''}變化曲線，${this.clipsNow().map((c) => c.label).join('與')}`);
   }
 

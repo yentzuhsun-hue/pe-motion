@@ -24,7 +24,7 @@ test('舊網址換成退場版：自動移除離線版；資料留給老師決�
 
   site.dir = 'retire-dist'; // 主機上的舊網址換成退場版
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.update()));
-  await expect(page.locator('h1')).toHaveText('PE MOTION 已經搬家', { timeout: 30_000 }); // 沒在上課：自己換過去
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PE MOTION 已經搬家', { timeout: 30_000 }); // 沒在上課：自己換過去
   await expect(page.locator('#new-url')).toHaveAttribute('href', NEW);
   await expect(page.locator('#sw')).toHaveText('這個舊網址的離線版已經移除。');
   expect(await page.evaluate(async () => ({ regs: (await navigator.serviceWorker.getRegistrations()).length, caches: (await caches.keys()).filter((n) => n.startsWith('pe-motion@/proj-a/|')) }))).toEqual({ regs: 0, caches: [] });
@@ -42,7 +42,7 @@ test('舊網址換成退場版：自動移除離線版；資料留給老師決�
 
   // 舊網址的其他網頁、找不到的網址也是同一頁
   await page.goto(`${site.url}diag.html`);
-  await expect(page.locator('h1')).toHaveText('PE MOTION 已經搬家');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PE MOTION 已經搬家');
   expect(far).toEqual([]); // 沒有任何東西送到新網址
   await site.close();
 });

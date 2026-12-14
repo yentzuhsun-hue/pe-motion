@@ -7,6 +7,7 @@ import { ICON } from './icons';
 import { PIN_RE, type ClassLock } from './lock';
 import { KEEP_MS, type SessionReport } from './report';
 import { CLASS_KEEP_DAYS, type Settings } from './settings';
+import { present } from './nav';
 
 export interface ClassHost {
   report: SessionReport; settings: Settings; lock: ClassLock;
@@ -89,5 +90,5 @@ export function openClass(dlg: HTMLDialogElement, h: ClassHost): void {
     });
     $('c-end').addEventListener('click', () => { dlg.close(); void h.endClass(); });
   }
-  if (!dlg.open) dlg.showModal();
+  present(dlg);
 }

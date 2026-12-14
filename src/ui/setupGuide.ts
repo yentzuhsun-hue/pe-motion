@@ -1,5 +1,5 @@
-// 負責：相機關著時的「上課步驟」：選動作 → 選學生或匿名 → 架鏡頭（俯視站位圖）→ 開相機對位 → 開始，以及「先用影片試試」。
-// 不負責：任何狀態。按鈕都是轉給上方列既有的按鈕（換動作、選學生、用影片），流程和原本一樣。
+// 負責：練習設定頁的俯視站位圖（鏡頭在哪、學生面向哪、建議距離）。
+// 不負責：任何狀態（練習設定頁的其他欄位在 index.html，由 app.ts 更新）。
 import { html, type SafeHtml } from './html';
 import type { ActionDef } from '../rules/schema';
 
@@ -24,18 +24,4 @@ export function setupDiagram(a: ActionDef): SafeHtml {
     </svg>
     <figcaption><b>站位（從上往下看）</b>學生${FACING_TEXT[a.view]}；鏡頭在前方${wide ? '約 5–7 公尺，移動範圍都要入鏡' : '約 3–4 公尺'}，高度約腰部、橫放。距離是建議值，以全身入鏡為準。</figcaption>
   </figure>`;
-}
-
-export interface SetupState { action: ActionDef; who: string; anonymous: boolean }
-
-export function setupSteps(s: SetupState): SafeHtml {
-  return html`<div class="setup-grid"><ol class="setup-steps">
-    <li><span class="n">1</span><span class="t">動作：<b>${s.action.name}</b></span><button class="btn small" data-setup="action">換動作</button></li>
-    <li><span class="n">2</span><span class="t">學生：<b>${s.who}</b>${s.anonymous ? '（不記名）' : ''}</span><button class="btn small" data-setup="student">${s.anonymous ? '選班級' : '換學生'}</button></li>
-    <li><span class="n">3</span><span class="t">架鏡頭：${s.action.viewHint}</span></li>
-    <li><span class="n">4</span><span class="t">開相機，學生全身入鏡、站直不動 3 秒完成對位</span></li>
-    <li><span class="n">5</span><span class="t">對好位就自動開始</span></li>
-  </ol>${setupDiagram(s.action)}</div>
-  <p class="setup-try">還沒準備好學生？<button class="btn small" data-setup="file">先用一支影片試試</button></p>
-  <p class="setup-try">不開相機也能上課（裝置跑不動、有學生不想入鏡）：<button class="btn small" data-setup="observe">老師觀察記錄</button></p>`;
 }

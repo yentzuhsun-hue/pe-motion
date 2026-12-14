@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { expect, hasVideo, openFile, test, text } from './helpers';
+import { expect, hasVideo, openFile, openPage, test, text, toSetup } from './helpers';
 import { Site } from './site';
 
 test.use({ serviceWorkers: 'allow' });
@@ -29,7 +29,7 @@ test('離線：下載前說還不能離線；下載並核對後，沒有伺服�
   if (site) { const u = site.url.replace('pe.localhost', '127.0.0.1'); await site.close(); await expect(fetch(u)).rejects.toThrow(); }
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('#btn-primary')).toBeVisible();
+  await expect(page.locator('#go-live')).toBeVisible();
   expect(await text(page, 'btn-primary')).toBe('開啟相機');
   await page.click('#btn-help');
   await expect(panel).toContainText('這台裝置可以離線使用', { timeout: 30_000 });
@@ -78,7 +78,7 @@ test.describe('更新與完整性', () => {
   });
   test('快取只有清單上的程式檔；學生資料、影片不會進去；同網域別的專案的快取不會被動到', async ({ page }) => {
     await page.goto(new URL('/other/', site.url).href); await page.evaluate(async () => { const c = await caches.open('other-project-v1'); await c.put('/other/data', new Response('別人的')); const d = await caches.open('pe-app-mine'); await d.put('/other/x', new Response('名字像但不是')); });
-    await page.goto(site.url); await controlled(page); await page.selectOption('#klass', ''); await page.fill('#student', '祕密代號'); await page.locator('#student').blur();
+    await page.goto(site.url); await controlled(page); await toSetup(page); await page.selectOption('#klass', ''); await page.fill('#student', '祕密代號'); await page.locator('#student').blur();
     if (hasVideo('kb_goblet_squat.webm')) await openFile(page, 'kb_goblet_squat.webm');
     await page.evaluate(() => fetch('not-in-list.txt?name=secret').catch(() => {}));
     const r = await page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (n) => [n, (await (await caches.open(n)).keys()).map((q) => q.url)]))) as Record<string, string[]>);
@@ -87,7 +87,7 @@ test.describe('更新與完整性', () => {
     for (const [k, us] of Object.entries(r)) if (k.startsWith('pe-motion@')) for (const u of us) expect(ok.has(u), u).toBe(true);
     expect(list.every((f) => /^[0-9a-f]{64}$/.test(f.hash))).toBe(true);
     // 還原成剛安裝：只刪自己的
-    await page.click('#btn-class').catch(() => {}); await page.click('#c-factory'); await page.getByRole('button', { name: '全部刪除' }).last().click();
+    await openPage(page, '#btn-class'); await page.click('#c-factory'); await page.getByRole('button', { name: '全部刪除' }).last().click();
     await expect.poll(() => page.evaluate(() => caches.keys()).catch(() => [] as string[]), { timeout: 20_000 }).toEqual(expect.arrayContaining(['other-project-v1', 'pe-app-mine']));
     // 刪完會自己重新整理：用 poll，重新整理中那一次不算
     await expect.poll(() => page.evaluate(() => Object.entries(localStorage).filter(([k]) => !['pe-motion.clearedAt', 'pe-motion.settings'].includes(k))).catch(() => ['重新整理中']), { timeout: 20_000 }).toEqual([]);

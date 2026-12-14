@@ -1,7 +1,7 @@
 // 驗收（第四階段 P1-8）：比較工具——依動作階段對齊、只動一邊（逐格與播放）、畫面上量角量線（2D）、關節軌跡、疊上參考骨架、
 // 同一階段的數值；規則設定不同的兩段：畫面可以並排，數值不並列。用公開影片當鏡頭，示範與學生是同一支影片的不同下。
 import type { Page } from '@playwright/test';
-import { expect, hasVideo, openFile, tapProblems, test, text, waitState } from './helpers';
+import { expect, hasVideo, openFile, tapProblems, test, text, toSetup, waitState } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
 test.skip(() => !hasVideo(SQUAT), '沒有測試影片');
@@ -10,8 +10,8 @@ test.use({ viewport: { width: 1366, height: 900 } });
 /** 錄一段老師示範、再做一下學生的動作；between = 兩段之間要做的事（例：改設定） */
 async function demoThenStudent(page: Page, baseURL: string, between?: () => Promise<void>) {
   await page.goto(baseURL);
+  await toSetup(page, '#go-compare'); // 首頁的「動作比較」
   await openFile(page, SQUAT);
-  await page.click('#mode [data-mode=compare]');
   await page.click('#btn-demo-clip');
   await page.click('#btn-primary');
   await page.waitForFunction(() => document.querySelectorAll('#ref-pick optgroup[label=老師示範] option').length === 1, null, { timeout: 90_000 });
@@ -101,18 +101,22 @@ test('同一次拍攝：依階段對齊、只動一邊、量角量線、軌跡�
 
 test('規則設定不同的兩段：畫面並排，數值不並列（曲線只畫這一次、同階段表沒有參考欄）', async ({ page, baseURL }) => {
   await demoThenStudent(page, baseURL!, async () => {
-    // 錄好示範後改寬鬆度：之後的片段規則指紋不同
-    await page.click('#btn-settings');
+    // 錄好示範後改寬鬆度：之後的片段規則指紋不同。即時分析中從「工具 → 規則與門檻」打開，設定蓋在上面、不關相機
+    await page.click('#an-more');
+    await page.click('#an-rules');
+    await expect(page.locator('#settings-dialog')).toBeVisible();
+    expect(await page.evaluate(() => document.body.dataset.screen)).toBe('live');
     await page.click('#settings-dialog [role=tab][data-tab=checks]');
     await page.locator('#settings-dialog [data-panel=checks] .seg label', { hasText: '初學' }).first().click();
     await page.click('#s-save');
     await expect(page.locator('#settings-dialog')).not.toBeVisible();
+    expect(await page.evaluate(() => document.body.dataset.screen), '關掉設定回到即時分析').toBe('live');
   });
   await expect(page.locator('#an-warn')).toBeVisible();
   await expect(page.locator('#an-warn')).toContainText('規則或門檻設定不同');
   await page.waitForTimeout(300);
   expect(await text(page, 'an-values')).not.toContain('參考');
-  await page.click('#an-more');
+  if ((await page.getAttribute('#an-more', 'aria-expanded')) !== 'true') await page.click('#an-more'); // 工具可能還開著（改設定時打開的）
   await expect(page.locator('.an-phase-t caption')).toContainText('只列這一次');
   await expect(page.locator('.an-phase-t caption')).toContainText('不並列');
   await expect(page.locator('.an-phase-t tbody tr', { has: page.locator('th', { hasText: '最低點' }) }).locator('td').first()).toHaveText(/^\d+°$/);
@@ -129,5 +133,37 @@ test.describe('手機直向 390×844', () => {
     expect(await tapProblems(page, '#transport')).toEqual([]);
     await expect(page.locator('.an-phase-t')).toBeVisible();
     await page.screenshot({ path: 'docs/audit/compare-tools-390.jpg', type: 'jpeg', quality: 72, fullPage: true });
+  });
+});
+
+test.describe('比較的版面（v0.5）', () => {
+  /** 參考畫面和學生畫面的位置 */
+  const boxes = (page: Page) => page.evaluate(() => {
+    const r = (s: string) => { const b = document.querySelector(s)!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, w: b.width }; };
+    return { ref: r('#ref'), me: r('.stage'), vh: innerHeight };
+  });
+  for (const [w, h, side] of [[1366, 900, true], [1024, 768, true], [844, 390, true], [390, 844, false], [820, 1180, false]] as const) test(`${w}×${h}：${side ? '左右並排' : '上下兩個'}；可以只看一邊，再按一次兩邊一起`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(baseURL!);
+    await toSetup(page, '#go-compare');
+    await openFile(page, SQUAT);
+    const b = await boxes(page);
+    if (side) { expect(b.ref.r).toBeLessThanOrEqual(b.me.l + 1); expect(Math.abs(b.ref.t - b.me.t)).toBeLessThan(2); }
+    else { expect(b.ref.b).toBeLessThanOrEqual(b.me.t + 1); expect(Math.abs(b.ref.l - b.me.l)).toBeLessThan(2); }
+    // 標籤寫明哪一邊是參考、哪一邊是學生
+    await expect(page.locator('#ref .pane-tag')).toHaveText('參考');
+    await expect(page.locator('#clip-tools .pane-tag')).toHaveText('學生');
+    await page.click('#ref .pane-solo');
+    await expect(page.locator('.stage')).toBeHidden();
+    const solo = await boxes(page);
+    expect(solo.ref.h * solo.ref.w, '只看參考：畫面變大').toBeGreaterThan(b.ref.h * b.ref.w * 1.3);
+    await expect(page.locator('#ref .pane-solo')).toHaveAttribute('aria-pressed', 'true');
+    await page.click('#ref .pane-solo');
+    await expect(page.locator('.stage')).toBeVisible();
+    await page.click('#clip-tools .pane-solo');
+    await expect(page.locator('#ref')).toBeHidden();
+    await page.click('#clip-tools .pane-solo');
+    await expect(page.locator('#ref')).toBeVisible();
+    expect(await tapProblems(page, '#live')).toEqual([]);
   });
 });

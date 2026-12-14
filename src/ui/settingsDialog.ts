@@ -20,6 +20,7 @@ import { ICON } from './icons';
 import { download } from './report';
 import { parseRoster, rosterText } from './roster';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
+import { present } from './nav';
 
 
 const day = (t: number) => (t ? new Date(t).toLocaleDateString('zh-TW') : '日期不明');
@@ -331,6 +332,6 @@ export function openSettings(
   };
 
   render();
-  dlg.showModal();
+  present(dlg);
   if (focus === 'classes') q<HTMLTextAreaElement>('#s-classes').focus();
 }

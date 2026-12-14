@@ -107,6 +107,16 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
 
+### v0.5.0 介面改版：只到測試網址（2026-12-13）
+
+- **正式網址停在 v0.4.2**：GitHub Pages 的 `gh-pages` 提交 `2e05d02`（由 `main` 的 `f875fae` 建置）。v0.5.0 不動 `gh-pages`；要切換正式網址，專案擁有者確認後才做。
+- **測試網址**：v0.5.0 推送到 `main` 後，Cloudflare 會自動更新 `https://pe-motion.pages.dev/`。推送要擁有者同意。
+- **回到 v0.4.2**：
+  - 正式網址：什麼都不用做，本來就是 v0.4.2。
+  - 測試網址：Cloudflare 主控台的部署紀錄選 `f875fae` 那一次「回復到這一次部署」，或在 `main` 用 `git revert` 撤銷 v0.5.0 的提交再推送。
+  - 裝置上的離線版：Service Worker 會把回復的版本當成新的一版，整包核對後換過去（和平常升版一樣）。
+- **部署後要測**：標頭（`curl -sI`）、`E2E_URL=https://pe-motion.pages.dev/` 跑 `offline flow analysis devices menu layout`、在真的手機與平板上照 [FIELD-TEST.md](FIELD-TEST.md) 走一次。
+
 ### 部署步驟（2026-12-12 已做過一次，留著給重建或換帳號用）
 
 1. Cloudflare 主控台 → Workers & Pages → 建立 → Pages → 連結 Git → 選 `yentzuhsun-hue/pe-motion`，正式分支 `main`。GitHub 授權時選「Only select repositories」，只勾 `pe-motion`。

@@ -1,5 +1,6 @@
 // 負責：主畫面控制器——串起 capture → pose → rules → coach → 畫面，處理上課流程
-// （對位 → 開始 → 暫停 → 組間休息 → 下一位）、鍵盤操作、效能自動降級、人離開畫面的恢復。
+// （首頁 → 練習設定 → 對位 → 開始 → 暫停 → 結果 → 下一位）、鍵盤操作、效能自動降級、人離開畫面的恢復。
+// 畫面切換與上一頁交給 nav.ts；相機開著時一定在「即時分析」畫面，關掉就回到練習設定。
 // 不負責：任何判斷邏輯或計算（交給 rules/、kinematics/、coach/）。
 
 import { Camera, isSuperseded, type CameraInfo } from '../capture/camera';
@@ -26,8 +27,10 @@ import { listActions, removeAllCustom } from '../rules/registry';
 import { checkMetric, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
-import { categoryOf, openPicker } from './picker';
-import { setupSteps } from './setupGuide';
+import { categoryOf, LEVEL_SHORT, levelOf, openPicker } from './picker';
+import { setupDiagram } from './setupGuide';
+import { Nav, setNav, type Screen } from './nav';
+import { renderHome } from './homePage';
 import { openObserve } from './observeDialog';
 import { SessionReport, type StudentRecord } from './report';
 import { nextSeat, seatLabel } from './roster';
@@ -193,6 +196,16 @@ export class App {
   /** 正在打開畫面來源；主迴圈只啟動一次 */
   /** 第一次設定好動作之後才更新畫面 */
   private ready = false;
+  /** 畫面切換（首頁、練習設定、即時分析…）與瀏覽器的上一頁 */
+  private nav!: Nav;
+  /** 從首頁哪個入口進來：即時分析（相機）、影片分析（選影片）、動作比較 */
+  private intent: 'live' | 'file' | 'compare' = 'live';
+  /** 即時分析用的畫面（學生練習或教師數據）；影片分析、動作比較結束後回到這個 */
+  private liveMode: Mode = 'student';
+  /** 開啟中的哪一步：等相機授權、開影片、載入模型（狀態列顯示不同的字） */
+  private loadPhase: 'permission' | 'file' | 'model' = 'permission';
+  private pillKey = '';
+  private resultKey = '';
   private looping = false;
 
   async init(): Promise<void> {
@@ -206,12 +219,18 @@ export class App {
     const moved = safeHttps(MOVED_TO);
     if (moved) { setHtml($('moved'), html`<b>網站搬家了</b>：新網址 <a href="${moved}" rel="noopener noreferrer">${moved}</a>。這個舊網址會再保留一段時間；班級名單、設定、自訂動作<b>不會自動搬過去</b>，需要的請在新網址重新設定。`); $('moved').classList.remove('hidden'); }
     this.clips.onChange = () => { this.analysis.refresh(); this.syncReplayButtons(); };
+    // 重新整理一律回首頁（nav.ts）：不會停在即時分析，也不會自動開相機
+    this.nav = new Nav({ leave: (f, t) => this.leaveScreen(f, t), entered: (sc, f) => this.enteredScreen(sc, f) });
+    setNav(this.nav);
+    $('nav-home').setAttribute('aria-current', 'page');
     this.selectAction(this.settings.actionId, false);
     this.ready = true;
     this.bindUI();
+    this.liveMode = this.settings.mode === 'compare' ? 'student' : this.settings.mode;
     this.setMode(this.lock.on ? 'student' : this.settings.mode);
     this.syncLock();
     this.showOff();
+    this.renderHomePage();
     // 頁面載入後不自動開相機：要使用者按「開啟相機」才開（隱私，也讓 iPad 允許播放聲音）
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -237,13 +256,85 @@ export class App {
     $('btn-update-later').onclick = () => $('update').classList.add('hidden');
   }
 
-  /** 相機關著的畫面 */
-  private showOff(): void {
+  /** 相機關掉了：回到練習設定（navigate = false：瀏覽器已經在換頁，或頁面正要離開） */
+  private showOff(navigate = true): void {
     this.state = 'off';
-    this.setAlign('準備上課', '', '照下面的步驟，對好位就會自動開始。', '');
+    $('align').classList.add('hidden');
     $('align-actions').classList.add('hidden');
+    this.toggleSheet(false);
+    const who = document.getElementById('who-sheet') as HTMLDialogElement | null;
+    if (who?.open) who.close(); // 換人小視窗跟著關（控制項搬回設定頁）
+    this.setSolo('');
     this.renderSetup();
     this.updatePanel();
+    if (navigate) this.nav?.leaveLive();
+  }
+
+  // ───────────── 畫面切換 ─────────────
+
+  /** 瀏覽器的上一頁：離開即時分析 = 停止相機（做到一半先問；選「回去繼續」就留下） */
+  private async leaveScreen(from: Screen, _to: Screen): Promise<boolean> {
+    if (from !== 'live' || this.state === 'off') return true;
+    if (this.state !== 'loading' && !(await this.settleSet('停止相機'))) return false;
+    this.shutdown();
+    this.showOff(false);
+    return true;
+  }
+
+  private enteredScreen(sc: Screen, _from: Screen): void {
+    document.querySelectorAll<HTMLElement>('[data-nav]').forEach((b) => {
+      const on = b.dataset.nav === sc || (b.dataset.nav === 'records' && sc === 'class');
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    // 用瀏覽器的「下一頁」回到即時分析，但相機已經關了：改到練習設定
+    if (sc === 'live' && this.state === 'off') { this.nav.go('setup', true); return; }
+    if (this.lock.on && (sc === 'records' || sc === 'settings' || sc === 'pick')) { this.nav.home(); return; }
+    if (sc === 'home') this.renderHomePage();
+    if (sc === 'setup') this.renderSetup();
+    // 用上一頁／下一頁回到整頁的畫面：內容重新畫（關掉時已經清掉）
+    const page: Partial<Record<Screen, [string, () => void]>> = {
+      records: ['report-dialog', () => this.openReport()], settings: ['settings-dialog', () => void this.openSettings()],
+      pick: ['picker-dialog', () => this.openPicker()], class: ['class-dialog', () => this.openClass()],
+    };
+    const pg = page[sc];
+    if (pg && !$<HTMLDialogElement>(pg[0]).open) pg[1]();
+    window.scrollTo(0, 0);
+  }
+
+  /** 動作比較只看參考（ref）或學生（me）；'' = 兩個一起 */
+  private setSolo(v: string): void {
+    if (v) document.body.dataset.solo = v; else delete document.body.dataset.solo;
+    document.querySelectorAll<HTMLButtonElement>('.pane-solo').forEach((b) => {
+      const on = b.dataset.solo === v;
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? '兩個畫面一起看' : b.dataset.solo === 'ref' ? '只看參考畫面' : '只看學生畫面');
+    });
+  }
+
+  /** 練習設定頁上方的提示（例如自動停止相機的原因）；null = 收起來 */
+  private setNotice(text: string | null): void {
+    const n = $('setup-notice');
+    n.classList.toggle('hidden', !text);
+    n.querySelector('span:last-child')!.textContent = text ?? '';
+    if (text) setHtml(n.querySelector('[data-icon]')!, ICON.bang);
+  }
+
+  /** 首頁的入口：決定練習設定頁的標題、主要按鈕和畫面模式 */
+  private startIntent(i: 'live' | 'file' | 'compare'): void {
+    if (this.lock.on) i = 'live'; // 鎖定：學生只能做即時練習
+    this.intent = i;
+    if (!this.lock.on) this.setMode(i === 'compare' ? 'compare' : i === 'file' ? 'teacher' : this.liveMode);
+    this.renderSetup();
+  }
+
+  private renderHomePage(): void {
+    renderHome($('home-actions'), { actions: this.actions, favorites: this.settings.favorites, recent: this.settings.recent, currentId: this.action.id },
+      (id) => {
+        this.startIntent('live');
+        if (id !== this.action.id && !this.blocked()) this.selectAction(id);
+        this.nav.go('setup');
+      },
+      () => { this.startIntent('live'); this.nav.go('setup'); this.openPicker(); });
   }
 
   /** 遠距大字：學生站遠或投影時用。全螢幕（瀏覽器不給就只放大）、只留次數與提示、字放大 */
@@ -255,20 +346,34 @@ export class App {
     if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }
 
-  /** 相機關著時的上課步驟（換動作、換學生之後也要更新） */
+  /** 練習設定頁：動作、站位圖、組數次數、語音、主要按鈕（換動作、換學生、改設定之後都要更新） */
   private renderSetup(): void {
-    const el = $('setup'), card = el.closest('.align-card');
-    card?.classList.toggle('idle', this.state === 'off');
-    if (this.state !== 'off') { el.classList.add('hidden'); return; }
-    setHtml(el, setupSteps({ action: this.action, who: this.studentLabel() || '匿名', anonymous: !this.roster() }));
-    el.classList.remove('hidden');
-    el.querySelectorAll<HTMLButtonElement>('[data-setup]').forEach((b) => b.addEventListener('click', () => {
-      const k = b.dataset.setup;
-      if (k === 'action') this.openPicker();
-      else if (k === 'student') $<HTMLSelectElement>(this.roster() ? 'seat' : 'klass').focus();
-      else if (k === 'file') $('btn-source').click();
-      else if (k === 'observe') this.openObserve();
-    }));
+    const a = this.action;
+    $('action-meta').textContent = `${VIEW_LABEL[a.view]}拍・${LEVEL_SHORT[levelOf(a)]}`;
+    setHtml($('setup-fig'), setupDiagram(a));
+    // 上面一行小字（共／每組）、下面數字：窄的手機、放大文字時才放得下
+    $('set-sets').querySelector('b')!.textContent = `${this.settings.sets} 組`;
+    $('set-reps').querySelector('b')!.textContent = `${this.settings.reps} ${a.unit}`;
+    $<HTMLInputElement>('set-voice').checked = this.settings.voice;
+    $('setup-title').textContent = { live: '即時分析', file: '影片分析', compare: '動作比較' }[this.intent];
+    // 影片分析：主要按鈕換成「選影片」，相機變成次要
+    const file = this.intent === 'file';
+    $('btn-open').className = file ? 'btn big' : 'primary-btn';
+    $('btn-source').className = file ? 'primary-btn' : 'btn big';
+    $('btn-source').querySelector('span:last-child')!.textContent = file ? '選一支影片' : '用影片';
+    $('btn-open').querySelector('span:last-child')!.textContent = file ? '改用相機' : '開啟相機';
+    $('btn-open').closest('.cta-row')!.classList.toggle('file-first', file);
+  }
+
+  /** 練習設定頁的組數、次數（和設定頁同樣的範圍） */
+  private stepSetting(k: 'sets' | 'reps', d: number): void {
+    if (this.blocked()) return;
+    const max = k === 'sets' ? 20 : 300;
+    const v = Math.min(max, Math.max(1, this.settings[k] + d));
+    if (v === this.settings[k]) return;
+    this.settings[k] = v;
+    this.save();
+    this.renderSetup();
   }
 
   /** 老師觀察記錄（不開相機）：每次打開是這位同學的新的一組，紀錄標成老師觀察 */
@@ -303,10 +408,13 @@ export class App {
     const seq = ++this.openSeq, stale = () => seq !== this.openSeq;
     this.camSession++;
     this.busy = true;
+    this.loadPhase = file ? 'file' : 'permission';
+    this.setNotice(null);
     this.armed.cancel();
     $('align-actions').classList.add('hidden');
     $('interstitial').classList.add('hidden');
     this.state = 'loading';
+    this.nav.go('live');
     this.releaseImages('student');
     this.pose = null;
     this.lastSeen = -Infinity;
@@ -329,6 +437,7 @@ export class App {
       this.restarts = 0;
       this.camera.onEnded = () => { if (!this.camera.isFile && this.state !== 'off') this.fail(Object.assign(new Error('鏡頭中斷'), { name: 'NotReadableError' })); };
       if (!this.tracker.loaded || this.tracker.contextLost || this.tracker.numPoses !== (this.action.numPoses ?? 1)) {
+        this.loadPhase = 'model';
         this.setAlign('載入姿態模型中…', '', '第一次需要下載，之後會比較快');
         this.tracker.onStage = (st) => {
           if (st === 'init') this.setAlign('準備分析引擎…', '', this.tracker.maxFps ? '輕量模式：用 CPU 分析，每秒較少張' : '');
@@ -460,6 +569,7 @@ export class App {
     $<HTMLSelectElement>('klass').disabled = on;
     $<HTMLButtonElement>('btn-action').disabled = on;
     $('btn-class').setAttribute('aria-label', on ? '課堂已鎖定，按這裡解鎖' : '課堂與資料');
+    if (on) this.toggleSheet(false);
     this.updatePanel();
   }
   private blocked(): boolean {
@@ -517,12 +627,14 @@ export class App {
     chip.style.setProperty('--cat', CATEGORY_COLOR[cat]);
     setHtml($('action-icon'), SPORT_ICON[cat]);
     $('action-name').textContent = this.action.name;
+    $('live-action').textContent = this.action.name;
     setHtml($('align-view'), VIEW_ICON[this.action.view]);
     this.bands.clear();
     this.teacher.reset();
     this.renderWho();
     this.syncHand();
     this.save();
+    if (this.nav?.screen === 'home') this.renderHomePage();
   }
 
   /** trial 動作：各事件相對起跳（開始事件）的毫秒數，只寫進 console */
@@ -572,7 +684,7 @@ export class App {
   private syncHand(): void {
     const used = usesHand(this.action);
     const locked = this.state === 'running' || this.state === 'paused';
-    $('hand').classList.toggle('hidden', !used);
+    $('hand-field').classList.toggle('hidden', !used);
     $('align-hand').classList.toggle('hidden', !used || this.state !== 'align' || this.handOk);
     document.querySelectorAll<HTMLButtonElement>('#hand button, #align-hand button').forEach((b) => {
       b.setAttribute('aria-checked', String(this.handOk && b.dataset.hand === this.settings.hand));
@@ -847,7 +959,9 @@ export class App {
   private renderWho(): void {
     const kSel = $<HTMLSelectElement>('klass'), seatSel = $<HTMLSelectElement>('seat'), input = $<HTMLInputElement>('student');
     const k = this.roster();
-    resetHtml(kSel, html`${this.settings.classes.map((c) => html`<option value="${c.name}">${c.name}</option>`)}<option value="">匿名</option><option value="__add">＋ 新增班級…</option>`);
+    // 練習中（換人小視窗）不放「新增班級」：那要到設定頁，會關掉相機
+    const canAdd = document.body.dataset.screen !== 'live';
+    resetHtml(kSel, html`${this.settings.classes.map((c) => html`<option value="${c.name}">${c.name}</option>`)}<option value="">匿名</option>${canAdd ? html`<option value="__add">＋ 新增班級…</option>` : ''}`);
     kSel.value = k ? k.name : '';
     seatSel.classList.toggle('hidden', !k);
     input.classList.toggle('hidden', !!k);
@@ -857,6 +971,9 @@ export class App {
       resetHtml(seatSel, html`${Array.from({ length: k.size }, (_, i) => html`<option value="${i + 1}">${this.seatText(k.name, i + 1)}</option>`)}`);
       seatSel.value = String(this.seat);
     }
+    const label = this.studentLabel();
+    $('live-who').textContent = label;
+    $('btn-who').setAttribute('aria-label', `換人：目前是 ${label}`);
     this.renderSetup();
   }
 
@@ -1198,8 +1315,6 @@ export class App {
 
   private syncReplayButtons(): void {
     const on = this.settings.replay;
-    $('btn-delay').classList.toggle('hidden', !on || this.camera.isFile);
-    $('btn-replay').classList.toggle('hidden', !on);
     $('btn-delay').setAttribute('aria-pressed', String(on && this.replayPlayer.delayOn));
     $<HTMLButtonElement>('btn-replay').disabled = !this.lastClip;
   }
@@ -1443,8 +1558,7 @@ export class App {
   // ───────────── 畫面 ─────────────
 
   private setAlign(title: string, hint: string, status: string, cls = '', progress = 0): void {
-    $('align').classList.remove('hidden');
-    if (this.state !== 'off') { $('setup').classList.add('hidden'); $('setup').closest('.align-card')?.classList.remove('idle'); }
+    if (this.state !== 'off') $('align').classList.remove('hidden');
     $('align-hint').textContent = hint;
     $('align-title').textContent = title;
     const st = $('align-status');
@@ -1536,8 +1650,7 @@ export class App {
     // 慣用手的問題只在對位時出現：狀態或確認結果一變就更新，不靠各個流程自己記得呼叫
     const hk = `${st}|${this.handOk}|${this.settings.hand}|${this.action.id}`;
     if (hk !== this.handKey) { this.handKey = hk; this.syncHand(); }
-    if (st !== 'align' && st !== 'loading' && st !== 'error' && st !== 'off') $('align').classList.add('hidden');
-    $('off-note').classList.toggle('hidden', st !== 'off');
+    if (st !== 'align' && st !== 'loading' && st !== 'error') $('align').classList.add('hidden');
     const replaying = this.replayPlayer.playingClip;
     $('lost').classList.toggle('hidden', !(this.lost && !replaying && !this.analysis.showingClip && st === 'running'));
 
@@ -1552,17 +1665,25 @@ export class App {
     const reset = $<HTMLButtonElement>('btn-reset');
     reset.disabled = this.lock.on || !allowed('reset', c); // 鎖定時不能刪掉做過的次數
     reset.classList.toggle('armed', armed);
-    reset.querySelector('.lbl')!.textContent = armed ? '再按一次' : '重設';
+    reset.querySelector('.lbl')!.textContent = armed ? '再按一次' : '重來這組';
     $<HTMLButtonElement>('btn-end').disabled = !allowed('endSet', c);
     $<HTMLButtonElement>('btn-next').disabled = !allowed('next', c);
     const live = st !== 'off' && st !== 'loading' && st !== 'error';
-    const cam = $<HTMLButtonElement>('btn-camera');
-    cam.classList.toggle('hidden', !live); // 關著時，大按鈕就是「開啟相機」
-    cam.classList.toggle('on', live);
-    cam.querySelector('.lbl')!.textContent = live ? (this.camera.isFile ? '關閉影片' : '停止相機') : '開啟相機';
-    setHtml(cam.querySelector('[data-icon]')!, live ? ICON.stop : ICON.camera);
+    $('btn-camera').querySelector('.lbl')!.textContent = this.camera.isFile ? '關閉影片' : '停止相機';
     $<HTMLButtonElement>('btn-demo-clip').disabled = !live;
     $('btn-demo-clip').classList.toggle('armed', this.recordingDemo);
+    // 下面那一排永遠是「停止相機｜大按鈕｜下一位」，位置不跟著狀態變（做到一半按下一位會先問）；
+    // 其他操作（結束這組、重來這組、重看…）只在用得到的狀態出現，做的時候那一排收起來，影像才大
+    const vis = (id: string, on: boolean) => $(id).classList.toggle('hidden', !on);
+    vis('btn-camera', live);
+    vis('btn-next', allowed('next', c) && (st === 'align' || st === 'running' || st === 'paused' || st === 'rest' || st === 'done'));
+    vis('btn-end', st === 'paused' && allowed('endSet', c));
+    vis('btn-reset', st === 'paused' && !this.lock.on && allowed('reset', c));
+    vis('btn-replay', this.settings.replay && !!this.lastClip && (st === 'align' || st === 'paused'));
+    vis('btn-delay', this.settings.replay && !this.camera.isFile && (st === 'align' || st === 'paused' || (st === 'running' && this.replayPlayer.delayOn)));
+    vis('btn-demo-clip', this.settings.mode === 'compare' && !this.lock.on && (st === 'align' || this.recordingDemo));
+    $('acts').classList.toggle('hidden', !$('acts').querySelector('.act:not(.hidden)'));
+    this.renderPill(st, c);
 
     // 一個大數字：有效辨識的次數（動作不標準也算一次，做得好不好看旁邊三格）
     const reps = r?.repCount ?? 0;
@@ -1601,10 +1722,9 @@ export class App {
     // 暫停 / 組間休息 / 完成
     if (replaying || this.analysis.showingClip) $('interstitial').classList.add('hidden');
     else if (c.fileEnded) this.showInterstitial('影片播完了', `${reps} ${a.unit}`, '', counts);
-    else if (st === 'paused') this.showInterstitial('暫停', '暫停中', '');
-    else if (st === 'rest') this.showInterstitial(`第 ${this.setNo} 組完成`, '休息一下', this.restMessage, counts);
-    else if (st === 'done') this.showInterstitial('全部完成', '辛苦了！', this.restMessage, counts);
+    else if (st === 'paused') this.showInterstitial('暫停中', `這組 ${reps} ${a.unit}`, '按「繼續」接著數');
     else $('interstitial').classList.add('hidden');
+    this.renderResult(st, reps, counts, !!replaying);
 
     const slow = this.tooSlow(performance.now());
     const waiting = this.tracker.contextLost && this.recoverFrom !== null && st !== 'off' && st !== 'error';
@@ -1615,6 +1735,72 @@ export class App {
     // 教師面板：每秒更新 8 次就夠，不必每一幀重畫（降級時 2 次）
     const now = performance.now();
     if (this.settings.mode === 'teacher' && now - this.lastPanelAt > (this.degradeLevel >= 3 ? 500 : 125)) { this.lastPanelAt = now; this.renderTeacher(now); }
+  }
+
+  /** 上方的狀態：載入、等授權、對位、分析中、暫停、休息、完成、錯誤——文字＋圖示＋顏色，不只靠顏色 */
+  private renderPill(st: State, c: FlowContext): void {
+    const map: Record<State, [string, keyof typeof ICON, string]> = {
+      off: ['相機關著', 'stop', 'idle'],
+      loading: [this.loadPhase === 'permission' ? '等待相機授權' : this.loadPhase === 'file' ? '開啟影片中' : '載入模型中', 'delay', 'wait'],
+      align: [this.recordingDemo ? '錄老師示範' : c.canStart ? '可以開始' : '對位中', 'user', c.canStart ? 'ready' : 'align'],
+      running: ['分析中', 'play', 'live'], paused: ['暫停', 'pause', 'paused'],
+      rest: ['休息', 'check', 'done'], done: ['完成', 'check', 'done'], error: ['沒辦法開始', 'bang', 'error'],
+    };
+    // 顯示卡被瀏覽器收走、正在等恢復：不是「可以開始」
+    const gpuWait = this.tracker.contextLost && this.recoverFrom !== null && st !== 'off' && st !== 'error';
+    const [text, icon, tone] = gpuWait ? ['系統恢復中', 'delay', 'wait'] as [string, keyof typeof ICON, string] : map[st];
+    const key = `${text}|${tone}`;
+    if (key === this.pillKey) return;
+    this.pillKey = key;
+    const pill = $('live-status');
+    pill.className = `status-pill ${tone}`;
+    setHtml(pill.querySelector('i')!, ICON[icon]);
+    pill.querySelector('span')!.textContent = text;
+  }
+
+  /** 練習結果（一組做完、全部做完）：辨識到幾次、三種結果（文字＋圖示＋數字）、一句技術建議。不打百分比分數 */
+  private renderResult(st: State, reps: number, counts: FrameResult['counts'], replaying: boolean): void {
+    const show = (st === 'rest' || st === 'done') && !replaying && !this.analysis.showingClip;
+    $('result').classList.toggle('hidden', !show);
+    $('res-replay').classList.toggle('hidden', !(this.settings.replay && this.lastClip));
+    $('res-detail').classList.toggle('hidden', this.lock.on);
+    if (!show) {
+      // 收起來就清掉（上面有前一位的座號）：換人之後不會留在看不到的地方
+      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); }
+      return;
+    }
+    const who = this.studentLabel();
+    const key = JSON.stringify([st, this.setNo, reps, counts, this.restMessage, who]);
+    if (key === this.resultKey) return;
+    this.resultKey = key;
+    const unit = this.action.unit;
+    $('res-eyebrow').textContent = `${who}・${st === 'done' ? `${this.settings.sets} 組全部完成` : `第 ${this.setNo} 組完成`}`;
+    $('res-title').textContent = `辨識到 ${reps} ${unit}`;
+    const row = (cls: string, icon: SafeHtml, label: string, n: number, note: string) =>
+      html`<li class="${cls}"><i>${icon}</i><span class="rv-text"><b>${label}</b><small>${note}</small></span><em>${n}</em></li>`;
+    setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '這一次的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '這幾次沒辦法判斷，不算對錯')}`);
+    $('res-msg').textContent = this.restMessage;
+    $('res-msg').closest('.res-advice')!.classList.toggle('hidden', !this.restMessage);
+    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}`;
+  }
+
+  /** 教師數據：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */
+  private toggleSheet(open = !document.body.classList.contains('sheet-open')): void {
+    if (open) this.lastPanelAt = 0;
+    // 寬螢幕（和 styles.css 同一個條件）的教師數據固定在右邊：沒有要拉起的面板，Esc 也不用先關它
+    const sheet = open && !matchMedia('(min-width: 1100px) and (min-height: 600px)').matches;
+    document.body.classList.toggle('sheet-open', sheet);
+    $('btn-detail').setAttribute('aria-pressed', String(sheet));
+  }
+
+  /** 結果頁的「詳細分析」：切到教師數據；有這位同學的片段就打開最近一次（逐格、曲線），沒有就打開數據面板 */
+  private showDetail(): void {
+    if (this.blocked()) return;
+    if (this.settings.mode === 'student') this.setMode('teacher');
+    const mine = this.clips.of('student', this.action.id);
+    const last = mine[mine.length - 1];
+    if (last) this.analysis.open(last.id); else this.toggleSheet(true);
+    this.updatePanel();
   }
 
   private renderTeacher(now: number): void {
@@ -1663,6 +1849,9 @@ export class App {
   private setMode(m: Mode): void {
     if (m !== 'student' && this.blocked()) return;
     this.settings.mode = m;
+    if (this.intent === 'live' && m !== 'compare') this.liveMode = m;
+    if (m !== 'teacher') this.toggleSheet(false);
+    if (m !== 'compare') this.setSolo('');
     this.save();
     document.body.dataset.mode = m;
     document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
@@ -1681,21 +1870,53 @@ export class App {
     tap('btn-next', () => void this.dispatch('next'));
     tap('btn-camera', () => { if (this.state === 'off' || this.state === 'error') void this.openSource(); else void this.dispatch('stopCamera'); });
     tap('btn-class', () => this.openClass());
+    tap('btn-unlock', () => this.openClass());
     tap('btn-delay', () => this.toggleDelay());
     tap('btn-replay', () => this.playLastClip());
-    // 手機直放：其他操作鈕預設收起來（styles.css「手機好用一點」），按「更多」展開、再按收起
-    tap('btn-more', () => {
-      const more = $('btn-more'), open = more.closest('.bar')!.classList.toggle('acts-open');
-      more.setAttribute('aria-expanded', String(open));
-      more.setAttribute('aria-label', open ? '收起操作' : '更多操作');
-      more.querySelector('.lbl')!.textContent = open ? '收起' : '更多';
+    tap('res-replay', () => this.playLastClip());
+    tap('res-detail', () => this.showDetail());
+    // 首頁三個入口 → 練習設定（預設值都帶好，再按一下就開相機）
+    tap('go-live', () => { this.startIntent('live'); this.nav.go('setup'); });
+    tap('go-file', () => { this.startIntent('file'); this.nav.go('setup'); });
+    tap('go-compare', () => { this.startIntent('compare'); this.nav.go('setup'); });
+    document.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((b) => b.addEventListener('click', () => this.nav.back()));
+    tap('nav-home', () => this.nav.home());
+    tap('btn-open', () => void this.openSource());
+    tap('btn-observe', () => this.openObserve());
+    // 即時分析左上角：停止相機並回到練習設定（做到一半先問）
+    // 動作比較只看一邊：再按一次兩邊一起
+    document.querySelectorAll<HTMLButtonElement>('.pane-solo').forEach((b) => b.addEventListener('click', () => this.setSolo(document.body.dataset.solo === b.dataset.solo ? '' : b.dataset.solo!)));
+    // 即時分析中調規則與門檻（比較工具、教師數據裡）：設定蓋在上面，不關相機
+    tap('an-rules', () => void this.openSettings());
+    tap('detail-rules', () => void this.openSettings());
+    tap('btn-live-back', () => { if (this.state === 'error' || this.state === 'off') { this.shutdown(); this.showOff(); } else void this.dispatch('stopCamera'); });
+    // 學生練習或動作比較時按「教師數據」：直接切到教師數據並打開面板（一下就到，不用回設定頁）
+    tap('btn-detail', () => {
+      if (this.settings.mode === 'teacher') { this.toggleSheet(); return; }
+      if (this.blocked()) return;
+      this.setMode('teacher'); this.toggleSheet(true);
+    });
+    tap('detail-close', () => this.toggleSheet(false));
+    document.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => this.stepSetting(b.dataset.step as 'sets' | 'reps', Number(b.dataset.d))));
+    $('set-voice').addEventListener('change', () => {
+      if (this.blocked()) { this.renderSetup(); return; }
+      const s = structuredClone(this.settings);
+      s.voice = $<HTMLInputElement>('set-voice').checked;
+      void this.applySettings(s, false);
     });
     tap('btn-demo-clip', () => { if (this.recordingDemo) { this.recordingDemo = false; this.toAlign(); this.updatePanel(); } else void this.startDemoClip(); });
     tap('btn-action', () => this.openPicker());
     tap('btn-far', () => this.toggleFar());
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('far')) this.setFar(false); });
     tap('btn-help', () => this.openHelp());
-    document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.addEventListener('click', () => { b.blur(); this.setMode(b.dataset.mode as Mode); }));
+    document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.addEventListener('click', () => {
+      b.blur();
+      const m = b.dataset.mode as Mode;
+      if (m !== 'student' && this.lock.on) { this.blocked(); return; }
+      this.intent = m === 'compare' ? 'compare' : this.intent === 'compare' ? 'live' : this.intent;
+      this.setMode(m);
+      this.renderSetup();
+    }));
     document.querySelectorAll<HTMLButtonElement>('#hand button, #align-hand button').forEach((b) => b.addEventListener('click', () => { b.blur(); this.setHand(b.dataset.hand as 'right' | 'left'); }));
 
     // 影片檔
@@ -1710,7 +1931,8 @@ export class App {
       if (f && !this.blocked()) void this.openSource(f);
     });
 
-    // 學生：三種改法都走 switchStudent
+    // 學生：三種改法都走 switchStudent；換人小視窗開著、換成功就關掉
+    const whoDone = (ok: boolean) => { const d = $<HTMLDialogElement>('who-sheet'); if (ok && d.open) d.close(); };
     const kSel = $<HTMLSelectElement>('klass'), seatSel = $<HTMLSelectElement>('seat'), input = $<HTMLInputElement>('student');
     kSel.addEventListener('change', () => {
       kSel.blur();
@@ -1722,13 +1944,18 @@ export class App {
         const k = this.roster();
         // 換班：從這個班這個項目第一位還沒測的座號開始
         if (k) this.seat = nextSeat(k.size, 0, this.report.doneSeats(k.name, this.action.id));
-      });
+      }).then(whoDone);
     });
-    seatSel.addEventListener('change', () => { const n = parseInt(seatSel.value, 10) || 1; seatSel.blur(); void this.switchStudent(() => { this.seat = n; }); });
+    seatSel.addEventListener('change', () => { const n = parseInt(seatSel.value, 10) || 1; seatSel.blur(); void this.switchStudent(() => { this.seat = n; }).then(whoDone); });
     input.addEventListener('change', () => {
       const v = input.value.trim().slice(0, 12) || this.nick;
-      if (v !== this.nick) void this.switchStudent(() => { this.nick = v; }); else this.renderWho();
+      if (v !== this.nick) void this.switchStudent(() => { this.nick = v; }).then(whoDone); else this.renderWho();
     });
+    // 練習中換人：同一組控制項搬進小視窗，關掉時搬回設定頁
+    const whoSheet = $<HTMLDialogElement>('who-sheet');
+    $('btn-who').addEventListener('click', () => { $('who-slot').append($('who-group')); this.renderWho(); whoSheet.showModal(); });
+    $('who-done').addEventListener('click', () => whoSheet.close());
+    whoSheet.addEventListener('close', () => { $('who-home').append($('who-group')); this.renderWho(); });
     // 打開下拉前更新記號（剛測完的同學）；只改文字，不重建選項，免得下拉被打斷
     const mark = () => { const k = this.roster(); if (k) for (const o of seatSel.options) o.textContent = this.seatText(k.name, Number(o.value)); };
     seatSel.addEventListener('pointerdown', mark);
@@ -1745,7 +1972,9 @@ export class App {
       hiddenTimer = setTimeout(() => this.autoStop(), CONFIG.privacy.hiddenStopMs);
     });
     // 離開頁面：不管現在是什麼狀態（包含還在等授權），相機、影像、模型全部釋放
-    window.addEventListener('pagehide', () => { this.shutdown(); this.tracker.close(); this.showOff(); });
+    window.addEventListener('pagehide', () => { this.shutdown(); this.tracker.close(); this.showOff(false); });
+    // 從上一頁快取回來（iPhone Safari 常見）：相機已經關了，不要停在即時分析
+    window.addEventListener('pageshow', (e) => { if (e.persisted && this.state === 'off') this.nav.leaveLive(); });
     // 別的分頁按了「清除全部學生資料」：這裡也清掉
     window.addEventListener('storage', (e) => { if (e.key === SessionReport.clearedKey && e.newValue) this.clearStudents(true); });
     setInterval(() => this.sweep(), 60_000);
@@ -1765,12 +1994,19 @@ export class App {
 
     window.addEventListener('keydown', (e) => {
       const tgt = e.target instanceof HTMLElement ? e.target : null;
-      if (tgt?.closest('input, select, textarea, dialog') || document.querySelector('dialog[open]')) {
+      // 整頁的畫面（選動作、課堂紀錄、設定…）是非強制回應的 dialog：Esc 由這裡處理成「回上一頁」
+      const modal = document.querySelector('dialog:modal');
+      if (e.key === 'Escape' && !modal && !(tgt instanceof HTMLInputElement && tgt.value && tgt.type === 'search')) {
+        if (document.body.classList.contains('sheet-open')) { this.toggleSheet(false); return; }
+        if (this.nav.screen !== 'home' && this.nav.screen !== 'live') { e.preventDefault(); this.nav.back(); return; }
+      }
+      if (tgt?.closest('input, select, textarea, dialog') || modal) {
         if (e.key === 'Enter' && tgt?.id === 'student') tgt.blur();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      if (this.nav.screen !== 'live' && k !== 'a' && k !== '?') return;
       // 鍵盤焦點在某個按鈕上時，空白鍵是「按那個按鈕」，不要同時觸發開始
       if (e.code === 'Space') { if (tgt?.closest('button')) return; e.preventDefault(); void this.dispatch('primary'); }
       else if (k === 'r') void this.dispatch('reset');
@@ -1794,7 +2030,9 @@ export class App {
     if (document.visibilityState === 'visible' || this.state === 'off') return;
     if (this.record) { if (unfinished(this.flow())) this.report.closeSet(this.record, this.setNo, 'saved'); this.report.persist(); }
     this.shutdown(); this.freshStudent(); this.showOff();
-    $('align-status').textContent = '離開太久，已自動停止相機。紀錄還在。';
+    const msg = '離開太久，已自動停止相機。紀錄還在。';
+    $('align-status').textContent = msg;
+    this.setNotice(msg); // 回到練習設定頁時看得到為什麼停了
   }
 
   /** 開「只看骨架」：已經留著的影像（延遲、重看、所有片段）立刻丟掉，只留骨架座標 */
@@ -1919,6 +2157,7 @@ export class App {
     if (prev.theme !== s.theme) applyTheme(s.theme);
     this.bands.clear();
     this.syncHand();
+    this.renderSetup();
     this.updatePanel();
   }
 }

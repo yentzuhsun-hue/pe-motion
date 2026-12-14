@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, openFile, state, test, text, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, openCamera, openFile, openPage, state, test, text, toHome, toSetup, V, waitState } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
 test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
@@ -78,42 +78,46 @@ const asks = (page: Page) => page.evaluate(() => (window as any).__asks.map((a: 
 test.describe('相機生命週期', () => {
   test('打開網頁、換設定、看說明都不會要求相機或麥克風', async ({ page, baseURL }) => {
     await gated(page); await page.goto(baseURL!);
-    for (const b of ['#btn-settings', '#btn-report', '#btn-class', '#btn-help', '#btn-action']) { await page.tap(b); await page.locator('dialog[open]').waitFor(); await page.keyboard.press('Escape'); }
+    for (const b of ['#btn-settings', '#btn-report', '#btn-class', '#btn-help'] as const) { await openPage(page, b); await page.locator('dialog[open]').waitFor(); await page.keyboard.press('Escape'); }
+    await toSetup(page); await page.tap('#btn-action'); await page.locator('dialog[open]').waitFor(); await page.keyboard.press('Escape');
+    await page.locator('details.more-settings summary').tap(); // 其他選項也看過
     expect(await asks(page)).toEqual([]);
   });
   test('等授權時按取消，之後才按允許：鏡頭立刻停，畫面停在關閉', async ({ page, baseURL }) => {
-    await gated(page); await page.goto(baseURL!); await page.tap('#btn-primary');
+    await gated(page); await page.goto(baseURL!); await openCamera(page);
     await expect.poll(() => asks(page)).toHaveLength(1); expect((await asks(page))[0].audio).toBe(false); expect(await text(page, 'btn-primary')).toBe('取消');
-    await page.tap('#btn-primary'); expect(await state(page)).toBe('off');
+    await page.tap('#btn-primary'); expect(await state(page)).toBe('off'); expect(await page.evaluate(() => document.body.dataset.screen)).toBe('setup');
     await page.evaluate(() => (window as any).__asks[0].allow()); await page.waitForTimeout(1500);
     expect(await tracks(page)).toEqual(['ended']); expect(await state(page)).toBe('off'); expect(await page.evaluate(() => document.querySelector('video')!.srcObject)).toBeNull();
   });
   test('取消後重開、兩個授權倒過來回來：只留後面那個，停止後全部關掉', async ({ page, baseURL, browserName }) => {
     test.skip(noCanvasStream(browserName), 'Linux 版 WebKit 放不出畫布串流（見 noCanvasStream）');
     await gated(page); await page.goto(baseURL!);
-    await page.tap('#btn-primary'); await page.tap('#btn-primary'); await page.tap('#btn-primary'); await expect.poll(() => asks(page)).toHaveLength(2);
+    await openCamera(page); await page.tap('#btn-primary'); await page.tap('#btn-open'); await expect.poll(() => asks(page)).toHaveLength(2);
     await page.evaluate(() => (window as any).__asks[1].allow()); await waitState(page, 'align'); await page.evaluate(() => (window as any).__asks[0].allow()); await page.waitForTimeout(500);
     expect(await tracks(page)).toEqual(['live', 'ended']); expect(await state(page)).toBe('align');
     await page.tap('#btn-camera'); expect(await tracks(page)).toEqual(['ended', 'ended']); expect(await state(page)).toBe('off');
   });
   test('等授權時改選影片：影片照開，晚到的鏡頭停掉', async ({ page, baseURL }) => {
     test.skip(!hasVideo(SQUAT), '沒有測試影片');
-    await gated(page); await page.goto(baseURL!); await page.tap('#btn-primary'); await expect.poll(() => asks(page)).toHaveLength(1);
+    await gated(page); await page.goto(baseURL!); await openCamera(page); await expect.poll(() => asks(page)).toHaveLength(1);
     await openFile(page, SQUAT); await page.evaluate(() => (window as any).__asks[0].allow()); await page.waitForTimeout(800);
     expect(await tracks(page)).toEqual(['ended']); expect(await state(page)).toBe('align'); expect(await text(page, 'btn-camera')).toBe('關閉影片');
   });
   test('離開頁面時還在等授權：之後允許也不會打開', async ({ page, baseURL }) => {
-    await gated(page); await page.goto(baseURL!); await page.tap('#btn-primary'); await expect.poll(() => asks(page)).toHaveLength(1);
+    await gated(page); await page.goto(baseURL!); await openCamera(page); await expect.poll(() => asks(page)).toHaveLength(1);
     await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pagehide')); (window as any).__asks[0].allow(); }); await page.waitForTimeout(800);
     expect(await tracks(page)).toEqual(['ended']); expect(await state(page)).toBe('off');
   });
   test('切到別的分頁 2 分鐘：自動停相機、清影像，紀錄還在', async ({ page, baseURL }) => {
     test.skip(!hasVideo(SQUAT), '沒有測試影片');
     await page.clock.install(); await fakeCamera(page, V(SQUAT), baseURL!, { canvas: true }); await page.goto(baseURL!);
-    await page.tap('#btn-primary'); await waitState(page, 'align');
+    await openCamera(page); await waitState(page, 'align');
     await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await page.clock.fastForward(60_000); expect(await state(page)).toBe('align'); await page.clock.fastForward(61_000); await expect.poll(() => state(page)).toBe('off');
     expect(await page.evaluate(() => (window as any).__stream.getVideoTracks()[0].readyState)).toBe('ended'); expect(await text(page, 'align-status')).toContain('自動停止');
+    // 回到練習設定頁，看得到為什麼停了
+    expect(await page.evaluate(() => document.body.dataset.screen)).toBe('setup'); await expect(page.locator('#setup-notice')).toContainText('自動停止相機');
   });
 });
 
@@ -144,8 +148,8 @@ test.describe('學生資料', () => {
   });
   test('結束課堂：先提醒匯出；結束後鏡頭、紀錄都沒了', async ({ page, baseURL, browserName }) => {
     test.skip(noCanvasStream(browserName), 'Linux 版 WebKit 放不出畫布串流（見 noCanvasStream）');
-    await gated(page); await seed(page, { session: session() }); await page.goto(baseURL!); await page.tap('#btn-primary'); await expect.poll(() => asks(page)).toHaveLength(1); await page.evaluate(() => (window as any).__asks[0].allow()); await waitState(page, 'align');
-    await page.tap('#btn-class'); await page.tap('#c-end'); await expect(page.locator('#ask-dialog')).toContainText('1 位、2 次'); await page.getByRole('button', { name: '結束並清除' }).tap();
+    await gated(page); await seed(page, { session: session() }); await page.goto(baseURL!); await openCamera(page); await expect.poll(() => asks(page)).toHaveLength(1); await page.evaluate(() => (window as any).__asks[0].allow()); await waitState(page, 'align');
+    await openPage(page, '#btn-class'); await page.tap('#c-end'); await expect(page.locator('#ask-dialog')).toContainText('1 位、2 次'); await page.getByRole('button', { name: '結束並清除' }).tap();
     expect(await state(page)).toBe('off'); expect(await tracks(page)).toEqual(['ended']); expect(await saved(page)).not.toContain('701 5號');
   });
   test('匯出：預設匿名；完整報告要再確認一次；檔案內容符合；檔名沒有識別資訊', async ({ page, baseURL }) => {
@@ -160,20 +164,23 @@ test.describe('學生資料', () => {
     const reqs: { url: string; headers: string; body: Buffer | null }[] = [], ws: string[] = [];
     page.context().on('request', (r) => reqs.push({ url: r.url(), headers: JSON.stringify(r.headers()), body: r.postDataBuffer() }));
     page.on('websocket', (w) => { ws.push(w.url()); w.on('framesent', (f) => ws.push(String(f.payload))); });
-    await seed(page, { settings: { classes: [{ name: '機密班', size: 9 }], currentClass: '機密班' } }); await page.goto(baseURL!); await page.selectOption('#seat', '7');
-    // 讓識別資料真的被用到：不開相機的老師觀察記錄（有班級座號、有暱稱各一筆）、課後報告、設定儲存
-    await page.click('#setup [data-setup=observe]'); await page.click('#o-bad'); await page.click('#o-close');
+    await seed(page, { settings: { classes: [{ name: '機密班', size: 9 }], currentClass: '機密班' } }); await page.goto(baseURL!); await toSetup(page); await page.selectOption('#seat', '7');
+    // 讓識別資料真的被用到：不開相機的老師觀察記錄（有班級座號、有暱稱各一筆）、課後報告、設定儲存；中間來回換畫面（網址會變）
+    await page.locator('details.more-settings summary').click();
+    await page.click('#btn-observe'); await page.click('#o-bad'); await page.click('#o-close');
     await page.selectOption('#klass', ''); await page.fill('#student', '機密暱稱'); await page.locator('#student').blur();
-    await page.click('#setup [data-setup=observe]'); await page.click('#o-ok'); await page.click('#o-close');
+    await page.click('#btn-observe'); await page.click('#o-ok'); await page.click('#o-close');
     await page.fill('#student', 'zq7xk9secret'); await page.locator('#student').blur();
-    await page.click('#btn-report'); await expect(page.locator('#report-dialog')).toContainText('老師觀察'); await page.keyboard.press('Escape');
-    await page.click('#btn-settings'); await page.click('#s-save'); await page.waitForTimeout(500);
+    await openPage(page, '#btn-report'); await expect(page.locator('#report-dialog')).toContainText('老師觀察'); await page.keyboard.press('Escape');
+    await openPage(page, '#btn-settings'); await page.click('#s-save'); await page.waitForTimeout(500);
     const dec = (u: string) => { try { return decodeURIComponent(u); } catch { return u; } };
     const forms = (x: string) => { const u = Buffer.from(x, 'utf8'); return [x, encodeURIComponent(x), encodeURIComponent(x).toLowerCase(), u.toString('base64'), u.toString('base64url'), u.toString('hex'), [...x].map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''), Buffer.from(x, 'utf16le').toString('base64')]; };
     const hay = [page.url(), await page.title(), ...ws, ...reqs.flatMap((r) => [r.url, dec(r.url), r.headers, r.body?.toString('utf8') ?? '', r.body?.toString('latin1') ?? ''])].join('\n');
     for (const id of ['機密班', '機密暱稱', 'zq7xk9secret']) for (const f of forms(id)) expect(hay, `${id} 的編碼 ${f}`).not.toContain(f);
     expect(reqs.filter((r) => !/^(blob|data):/.test(r.url) && new URL(r.url).origin !== new URL(baseURL!).origin).map((r) => r.url), '連到別的網站').toEqual([]);
-    expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(2);
+    // 換畫面只在網址加上 #/setup 這類畫面名稱，不帶任何學生資料（上面已經查過網址與標題）；歷史紀錄不會一直變長
+    expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(4);
+    expect(page.url()).toMatch(/\/(#\/(setup|records|settings|class|pick))?$/);
   });
 });
 
@@ -182,13 +189,19 @@ test('課堂鎖定：學生改不到動作、班級、設定、報告；鍵盤�
   await page.tap('#btn-class'); await page.fill('#c-pin', '48'); await page.tap('#c-lock'); await expect(page.locator('#c-msg')).toContainText('4 到 6'); await page.fill('#c-pin', '4821'); await page.tap('#c-lock');
   const check = async () => {
     await expect.poll(() => page.evaluate(() => [document.body.dataset.locked, document.body.dataset.mode])).toEqual(['true', 'student']);
-    for (const b of ['#mode', '#btn-settings', '#btn-report', '#btn-source', '#btn-reset']) await expect(page.locator(b)).toBeHidden();
-    await expect(page.locator('#btn-action')).toBeDisabled(); await expect(page.locator('#klass')).toBeDisabled(); await expect(page.locator('#seat')).toBeEnabled(); await expect(page.locator('#btn-primary')).toBeEnabled();
+    // 首頁：只剩「即時分析」；沒有導覽列（課堂紀錄、設定）
+    for (const b of ['#go-file', '#go-compare', '#btn-settings', '#btn-report', '#tabbar']) await expect(page.locator(b)).toBeHidden();
+    // 練習設定：沒有模式切換、用影片、老師觀察；動作與班級改不了，座號可以
+    await toSetup(page);
+    for (const b of ['#mode', '#btn-source', '#btn-observe']) await expect(page.locator(b)).toBeHidden();
+    await expect(page.locator('#btn-action')).toBeDisabled(); await expect(page.locator('#klass')).toBeDisabled(); await expect(page.locator('#seat')).toBeEnabled(); await expect(page.locator('#btn-open')).toBeEnabled();
     for (const k of ['a', 'd', 'c']) await page.keyboard.press(k);
     for (const b of ['btn-settings', 'btn-report', 'btn-action', 'btn-source']) await page.evaluate((id) => document.getElementById(id)!.click(), b); // 就算把藏起來的按鈕叫出來按
+    for (const b of ['go-file', 'go-compare']) await page.evaluate((id) => document.getElementById(id)!.click(), b);
     await page.waitForTimeout(300); expect(await page.locator('dialog[open]').count()).toBe(0); expect(await page.evaluate(() => document.body.dataset.mode)).toBe('student');
+    await toHome(page);
   };
   await check(); await shot(page, 'locked'); await page.reload(); await check();
   await page.tap('#btn-class'); await page.fill('#c-pin', '0000'); await page.keyboard.press('Enter'); await expect(page.locator('#c-msg')).toContainText('PIN 不對'); await page.fill('#c-pin', '4821'); await page.keyboard.press('Enter');
-  await expect(page.locator('#c-lock')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#btn-settings')).toBeVisible(); expect(await saved(page)).toContain('701 5號');
+  await expect(page.locator('#c-lock')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#btn-settings')).toBeVisible(); await expect(page.locator('#go-compare')).toBeVisible(); expect(await saved(page)).toContain('701 5號');
 });

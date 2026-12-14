@@ -1,5 +1,5 @@
 // 驗收：老師示範、逐格、時間軸、曲線、兩段對齊比較、鏡像、只看骨架；手機轉向；隱私（沒有任何請求離開自己的網站）。
-import { expect, fakeCamera, hasVideo, openFile, shotDir, test, text, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, openCamera, openFile, pickAction, shotDir, test, text, toSetup, V, waitState } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
 test.skip(() => !hasVideo(SQUAT), '沒有測試影片');
@@ -9,8 +9,8 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   const outside: string[] = [];
   page.context().on('request', (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.origin !== new URL(baseURL!).origin) outside.push(r.url()); });
   await page.goto(baseURL!);
+  await toSetup(page, '#go-compare'); // 首頁的「動作比較」
   await openFile(page, SQUAT);
-  await page.tap('#mode [data-mode=compare]');
   await page.tap('#btn-demo-clip');
   expect(await text(page, 'btn-primary')).toBe('開始示範');
   await page.tap('#btn-primary');
@@ -47,7 +47,8 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   await page.tap('#clip-mirror');
   await page.screenshot({ path: `${shotDir(browserName)}/compare-1180x820.jpg`, type: 'jpeg', quality: 72 });
 
-  await page.tap('#mode [data-mode=teacher]'); await page.waitForTimeout(500);
+  await page.tap('#btn-detail'); await page.waitForTimeout(500); // 比較 → 教師數據：一下
+  expect(await page.evaluate(() => document.body.dataset.mode)).toBe('teacher');
   await page.screenshot({ path: `${shotDir(browserName)}/teacher-clip-1180x820.jpg`, type: 'jpeg', quality: 72 });
 
   // 只看骨架：所有片段的影像立刻丟掉，骨架和曲線還在
@@ -60,7 +61,6 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   // 換同學：學生片段沒了，老師示範還在；關掉影片後全部清掉
   await page.tap('#btn-next');
   if (await page.locator('#ask-dialog').isVisible()) await page.getByRole('button', { name: '保留這一組' }).tap();
-  await page.tap('#mode [data-mode=compare]');
   expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual(['老師示範']);
   await page.tap('#btn-camera');
   await waitState(page, 'off');
@@ -72,10 +72,10 @@ test('需要球的動作：球體偵測在背景執行緒跑，而且不對外�
   const outside: string[] = [];
   page.context().on('request', (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.origin !== new URL(baseURL!).origin) outside.push(r.url()); });
   await page.goto(baseURL!);
-  await page.tap('#btn-action'); await page.locator('.a-card[data-id=bb_dribble]').tap();
+  await pickAction(page, 'bb_dribble');
   await page.setInputFiles('#video-file', V(SQUAT));
   await waitState(page, 'align');
-  await page.tap('#mode [data-mode=teacher]');
+  await page.tap('#btn-detail');
   await page.locator('#detail summary', { hasText: '效能' }).tap();
   await page.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf')!.textContent!.replace(/\s+/g, ' ')), null, { timeout: 60_000 });
   expect(await Promise.all(page.workers().map((w) => w.evaluate(() => (self as unknown as { name: string }).name)))).toContain('ballWorker');
@@ -96,7 +96,7 @@ test('手機轉向：鏡頭畫面的寬高對調後，畫布跟著變、不變�
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(baseURL!);
-  await page.tap('#btn-primary');
+  await openCamera(page);
   await waitState(page, 'align');
   const ratio = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('#canvas')!; return +(c.width / c.height).toFixed(2); });
   await expect.poll(ratio, { timeout: 20_000 }).toBe(0.75);
@@ -110,11 +110,12 @@ test('鏡頭模式也能存成檔案前先說明；取消就不存', async ({ pa
   await fakeCamera(page, V(SQUAT), baseURL!);
   await page.goto(baseURL!);
   await openFile(page, SQUAT);
-  await page.tap('#mode [data-mode=teacher]');
+  await page.tap('#btn-detail');
   await page.tap('#btn-primary');
   await page.waitForFunction(() => document.querySelectorAll('#clip-pick optgroup option').length >= 1, null, { timeout: 90_000 });
   await page.evaluate(() => { const s = document.querySelector<HTMLSelectElement>('#clip-pick')!; s.value = s.querySelector<HTMLOptionElement>('optgroup option')!.value; s.dispatchEvent(new Event('change')); });
   let downloads = 0; page.on('download', () => downloads++);
+  await page.tap('#an-more'); // 存到裝置收在「工具」裡
   await page.tap('#an-save');
   expect(await text(page, 'ask-dialog')).toMatch(/只存在這台裝置，不會上傳/);
   await page.getByRole('button', { name: '不要存' }).tap();

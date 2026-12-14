@@ -1,10 +1,11 @@
-// 負責：動作選單——依運動分類分頁、依驗證程度分區，卡片列出拍攝角度、要不要看球、每秒至少分析幾張、回饋項目、系統不判定的事、驗證程度；
-//       「常用」分頁 = 收藏＋最近用過。還沒用真人影片驗證的動作清楚標「實驗中」。
+// 負責：運動選擇（整頁）——搜尋、依運動分類分頁、依驗證程度分區，卡片列出拍攝角度、要不要看球、每秒至少分析幾張、回饋項目、系統不判定的事、驗證程度；
+//       「常用」分頁 = 收藏＋最近用過。還沒用真人影片驗證的動作清楚標「實驗中」。手機上卡片排成清單（styles.css）。
 // 不負責：套用選擇、存收藏與最近用過（交給 app.ts）。
 
 import { html, resetHtml, type SafeHtml } from './html';
 import { CATEGORIES, infoTypeOf, VALIDATION_LABEL, VIEW_LABEL, type ActionDef, type Category, type ValidationLevel } from '../rules/schema';
 import { CATEGORY_COLOR, ICON, SPORT_ICON } from './icons';
+import { present } from './nav';
 
 export const categoryOf = (a: ActionDef): Category => a.category ?? '體能';
 /** 驗證程度；沒有整理依據的一律當成沒有驗證 */
@@ -12,6 +13,15 @@ export const levelOf = (a: ActionDef): ValidationLevel => a.science?.validation.
 
 type Tab = Category | '全部' | '常用';
 let lastTab: Tab | null = null;
+
+/** 驗證程度的短標籤（卡片右上角）；完整說明在卡片最下面 */
+export const LEVEL_SHORT: Record<ValidationLevel, string> = { class: '課堂驗證過', videos: '比對過次數', limited: '少數影片看過', none: '實驗中' };
+
+/** 搜尋：名稱、分類、摘要、拍攝方向都算；空白分開的每個詞都要找到 */
+export function matches(a: ActionDef, q: string): boolean {
+  const hay = `${a.name} ${categoryOf(a)} ${a.summary ?? ''} ${a.viewHint} ${VIEW_LABEL[a.view]}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
 
 /** 依驗證程度分區（成熟的在前） */
 const SECTIONS: { levels: ValidationLevel[]; title: string; note: string; experimental: boolean }[] = [
@@ -40,6 +50,7 @@ function card(a: ActionDef, currentId: string, fav: boolean, teacher: boolean): 
     <button class="a-card ${a.id === currentId ? 'current' : ''} ${lv === 'none' ? 'experimental' : ''}" data-id="${a.id}" data-css="--c:${CATEGORY_COLOR[c]}" aria-describedby="a-lv-${a.id}">
       <div class="top"><span class="sport">${SPORT_ICON[c]}</span><span class="cat">${c}</span></div>
       <div class="nm">${a.name}${lv === 'none' ? html`<span class="exp-badge">實驗中</span>` : ''}</div>
+      <div class="meta"><span>${VIEW_LABEL[a.view]}拍</span><span class="lv-short lv-${lv}">${LEVEL_SHORT[lv]}</span></div>
       <div class="sm">${a.summary ?? a.viewHint}</div>
       <div class="tags"><span>${VIEW_LABEL[a.view]}拍</span><span>${a.needs?.objects?.includes('ball') ? '要看到球' : '只看身體'}</span>${a.needs?.minFps ? html`<span>每秒至少 ${a.needs.minFps} 張</span>` : ''}<span>${a.unit === '秒' ? '計秒' : '計次'}</span></div>
       <div class="fb">${feedbackLine(a, teacher)}</div>
@@ -57,16 +68,21 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
   // 有收藏才先開「常用」；只有最近用過時照舊開「全部」，不打亂原本的操作習慣
   if (lastTab === null || (lastTab === '常用' && !common().length)) lastTab = st.favorites.some((id) => known.has(id)) ? '常用' : '全部';
 
-  const render = () => {
+  let query = '';
+  const renderBody = () => {
     const tab = lastTab!;
     const fav = new Set(st.favorites);
     let body: SafeHtml;
-    if (tab === '常用') {
+    if (query.trim()) {
+      const xs = actions.filter((a) => matches(a, query));
+      body = xs.length ? html`<h3 class="pk-sec">找到 ${xs.length} 個</h3><div class="grid-cards">${xs.map((a) => card(a, currentId, fav.has(a.id), st.teacher))}</div>`
+        : html`<p class="note">找不到「${query.trim()}」。試試運動名稱（例：籃球）或動作（例：深蹲）。</p>`;
+    } else if (tab === '常用') {
       const byId = new Map(actions.map((a) => [a.id, a]));
       const favs = st.favorites.filter((id) => byId.has(id)), rec = st.recent.filter((id) => byId.has(id) && !fav.has(id));
       body = html`${favs.length ? html`<h3 class="pk-sec">收藏</h3><div class="grid-cards">${favs.map((id) => card(byId.get(id)!, currentId, true, st.teacher))}</div>` : ''}
         ${rec.length ? html`<h3 class="pk-sec">最近用過</h3><div class="grid-cards">${rec.map((id) => card(byId.get(id)!, currentId, false, st.teacher))}</div>` : ''}
-        ${!favs.length && !rec.length ? html`<p class="note">還沒有收藏或最近用過的動作。按卡片右上角的 ☆ 可以收藏。</p>` : ''}`;
+        ${!favs.length && !rec.length ? html`<p class="note">還沒有收藏或最近用過的動作。按卡片右邊的 ☆ 可以收藏。</p>` : ''}`;
     } else {
       const list = actions.filter((a) => tab === '全部' || categoryOf(a) === tab);
       body = html`${SECTIONS.map((s) => {
@@ -74,29 +90,40 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
         return xs.length ? html`<h3 class="pk-sec ${s.experimental ? 'exp' : ''}">${s.title}<span class="pk-note">${s.note}</span></h3><div class="grid-cards">${xs.map((a) => card(a, currentId, fav.has(a.id), st.teacher))}</div>` : '';
       })}`;
     }
-    resetHtml(dlg, html`
-    <div class="dlg-head">
-      <div class="tabs" role="tablist">
-        <button class="tab" role="tab" data-tab="常用" aria-selected="${tab === '常用'}" data-css="--c:var(--info)">★ 常用</button>
-        <button class="tab" role="tab" data-tab="全部" aria-selected="${tab === '全部'}" data-css="--c:var(--text)">全部</button>
-        ${cats.map((c) => html`<button class="tab" role="tab" data-tab="${c}" aria-selected="${tab === c}" data-css="--c:${CATEGORY_COLOR[c]}"><span class="sport">${SPORT_ICON[c]}</span>${c}</button>`)}
-      </div>
-      <button class="btn ghost icon-only" id="pk-close" aria-label="關閉"><span data-icon>${ICON.close}</span></button>
-    </div>
-    <div class="dlg-body">${body}</div>`);
-    dlg.querySelector('#pk-close')!.addEventListener('click', () => dlg.close());
-    dlg.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => { lastTab = b.dataset.tab as Tab; render(); dlg.querySelector<HTMLElement>(`.tab[data-tab="${lastTab}"]`)?.focus(); }));
-    dlg.querySelectorAll<HTMLButtonElement>('.a-card').forEach((b) => b.addEventListener('click', () => { dlg.close(); onPick(b.dataset.id!); }));
-    dlg.querySelectorAll<HTMLButtonElement>('.a-fav').forEach((b) => b.addEventListener('click', () => {
+    const bodyEl = dlg.querySelector<HTMLElement>('.dlg-body')!;
+    resetHtml(bodyEl, body);
+    dlg.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.setAttribute('aria-selected', String(!query.trim() && b.dataset.tab === tab)));
+    bodyEl.querySelectorAll<HTMLButtonElement>('.a-card').forEach((b) => b.addEventListener('click', () => { dlg.close(); onPick(b.dataset.id!); }));
+    bodyEl.querySelectorAll<HTMLButtonElement>('.a-fav').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.fav!, on = !st.favorites.includes(id);
       onFavorite(id, on);
-      render();
+      renderBody();
       dlg.querySelector<HTMLElement>(`.a-fav[data-fav="${id}"]`)?.focus();
     }));
   };
 
+  const render = () => {
+    resetHtml(dlg, html`
+    <div class="dlg-head pk-head">
+      <button class="icon-btn back" id="pk-close" aria-label="返回"><span data-icon>${ICON.back}</span></button>
+      <h2>選動作</h2>
+      <label class="pk-search"><span data-icon>${ICON.search}</span><input id="pk-search" type="search" placeholder="搜尋，例：籃球、深蹲" aria-label="搜尋動作" autocomplete="off" enterkeyhint="search" /></label>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="常用" aria-selected="false" data-css="--c:var(--info)">★ 常用</button>
+        <button class="tab" role="tab" data-tab="全部" aria-selected="false" data-css="--c:var(--text)">全部</button>
+        ${cats.map((c) => html`<button class="tab" role="tab" data-tab="${c}" aria-selected="false" data-css="--c:${CATEGORY_COLOR[c]}"><span class="sport">${SPORT_ICON[c]}</span>${c}</button>`)}
+      </div>
+    </div>
+    <div class="dlg-body"></div>`);
+    dlg.querySelector('#pk-close')!.addEventListener('click', () => dlg.close());
+    const search = dlg.querySelector<HTMLInputElement>('#pk-search')!;
+    search.addEventListener('input', () => { query = search.value.slice(0, 40); renderBody(); });
+    dlg.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => { lastTab = b.dataset.tab as Tab; query = ''; search.value = ''; renderBody(); b.focus(); }));
+    renderBody();
+  };
+
   render();
-  dlg.showModal();
+  present(dlg);
   // 分頁列固定在上方：捲動到聚焦的卡片時要留出它的高度，收藏鈕才不會被蓋住（分頁列換行時高度會變）
   dlg.style.scrollPaddingTop = `${dlg.querySelector<HTMLElement>('.dlg-head')?.offsetHeight ?? 0}px`;
   (dlg.querySelector<HTMLElement>('.a-card.current') ?? dlg.querySelector<HTMLElement>('.a-card'))?.focus();
