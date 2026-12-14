@@ -231,6 +231,27 @@ function evaluate(
       }
       case 'torsoLen': v = torsoImg(frame, minVis); c = v === undefined ? undefined : 1; break;
       case 'yaw': geo(d.points, ([a, b]) => K.yawOf(a, b)); break;
+      case 'frontYaw': geo(d.points, ([a, b]) => K.frontYaw(a, b)); break;
+      case 'twist': geo(d.points, ([a, b, e, f]) => K.twistOf(a, b, e, f)); break;
+      case 'abs': { const x = calc(d.of); v = x === undefined ? undefined : Math.abs(x); c = v === undefined ? undefined : conf[d.of]; break; }
+      case 'detrend': {
+        // 基準 = 最近 ms 毫秒（含這一幀）的中位數；看不到的幀不放進去。人離開畫面（reset）或時間倒退後從頭累積，
+        // 所以剛開始幾幀的基準就是當下的姿勢（差值接近 0，不會一開始就算成轉了一下）。
+        // 偶爾掉幀（顯示卡忙）不清空：基準是好幾秒的中位數，掉幾幀不影響
+        const cur = calc(d.of);
+        let h = hist.get(name) ?? [];
+        if (h.length && t <= h[h.length - 1].t) h = [];
+        if (cur !== undefined) h.push({ t, v: cur });
+        while (h.length && t - h[0].t > d.ms) h.shift();
+        hist.set(name, h);
+        if (cur === undefined || !h.length) break;
+        const sorted = h.map((x) => x.v).sort((x, y) => x - y);
+        let diff = cur - sorted[sorted.length >> 1];
+        if (d.angle) diff = K.wrapHalfTurn(diff);
+        v = d.abs ? Math.abs(diff) : diff;
+        c = conf[d.of];
+        break;
+      }
       case 'forward': {
         const rs = pts([...d.points, 'nose', 'mid_ear']);
         if (!rs) break;

@@ -103,5 +103,5 @@ describe('儲存、還原、污染', () => {
     for (let i = 0; i < MAX_CUSTOM; i++) expect(await put(mut((a) => { a.id = `n${i}`; }))).toEqual([]);
     expect((await errs(mut((a) => { a.id = 'one_more'; }))).join()).toMatch(/最多/);
   });
-  it.each(['', '{', 'null', '5', '[null,1,"x",{}]', '{"rules":{}}', '{"rules":[{"def":{"id":"squat"}}]}', '['.repeat(9999)])('localStorage 被寫成 %j：內建規則照常', (x) => { store.set('pe-motion.customActions', x); expect(listActions()).toHaveLength(25); });
+  it.each(['', '{', 'null', '5', '[null,1,"x",{}]', '{"rules":{}}', '{"rules":[{"def":{"id":"squat"}}]}', '['.repeat(9999)])('localStorage 被寫成 %j：內建規則照常', (x) => { store.set('pe-motion.customActions', x); expect(listActions()).toHaveLength(Object.keys(import.meta.glob('../actions/*.json')).length); });
 });

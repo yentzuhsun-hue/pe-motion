@@ -26,6 +26,8 @@ const metric = variant<unknown>('fn', {
   stanceHeight: obj({ fn: fn('stanceHeight') }), imgX: obj({ fn: fn('imgX'), point }), torsoLen: obj({ fn: fn('torsoLen') }),
   speed: obj({ fn: fn('speed'), point }, { axis: one('any', 'h', 'up') }), elev: obj({ fn: fn('elev'), point }), xpos: obj({ fn: fn('xpos'), point }),
   distance: obj({ fn: fn('distance'), points: pts2 }), forward: obj({ fn: fn('forward'), points: pts2 }), yaw: obj({ fn: fn('yaw'), points: pts2 }),
+  frontYaw: obj({ fn: fn('frontYaw'), points: pts2 }), twist: obj({ fn: fn('twist'), points: pts4 }),
+  detrend: obj({ fn: fn('detrend'), of: ident, ms: num(1000, 20_000) }, { angle: bool, abs: bool }), abs: obj({ fn: fn('abs'), of: ident }),
   angSpeed: obj({ fn: fn('angSpeed'), points: pts2 }), vis: obj({ fn: fn('vis'), point }), imgDist: obj({ fn: fn('imgDist'), points: pts2 }),
   sizeRate: obj({ fn: fn('sizeRate') }, { role: ident }), ballAbove: obj({ fn: fn('ballAbove'), point }),
 });

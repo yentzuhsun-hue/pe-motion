@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "bs_pitch",
   "name": "過肩投球",
   "category": "棒壘球",
@@ -35,7 +35,10 @@
     "leg": {"fn": "median", "of": "leg_raw"},
     "wrist_hip": {"fn": "median", "of": "wrist_hip_raw", "ms": 67},
     "elbow": {"fn": "median", "of": "elbow_raw", "ms": 67},
-    "trunk": {"fn": "median", "of": "trunk_raw", "ms": 67}
+    "trunk": {"fn": "median", "of": "trunk_raw", "ms": 67},
+    "sep_raw": {"fn": "twist", "points": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"]},
+    "sep": {"fn": "median", "of": "sep_raw", "ms": 67},
+    "sep_abs": {"fn": "abs", "of": "sep"}
   },
   "events": {
     "release": {"detector": "crossBelow", "metric": "arm_h", "value": -0.2, "hysteresis": 0.2, "armedWithinMs": 300},
@@ -71,9 +74,10 @@
     "follow": {"fn": "min", "metric": "wrist_hip", "window": ["release", "release+900ms"]},
     "lean": {"fn": "max", "metric": "trunk", "window": ["release", "release+900ms"]},
     "pre_trunk": {"fn": "min", "metric": "trunk", "window": ["release-1200ms", "release-300ms"]},
-    "fwd_after": {"fn": "max", "metric": "front", "window": ["release-100ms", "release+200ms"]}
+    "fwd_after": {"fn": "max", "metric": "front", "window": ["release-100ms", "release+200ms"]},
+    "sep_max": {"fn": "max", "metric": "sep_abs", "window": ["release-700ms", "release-50ms"]}
   },
-  "display": [["elbow", "投球手手肘角", "°"], ["trunk", "軀幹前傾", "°"]],
+  "display": [["elbow", "投球手手肘角", "°"], ["trunk", "軀幹前傾", "°"], ["sep_abs", "肩髖分離", "°", 0, 90]],
   "checks": [
     {
       "id": "low_elbow",
@@ -139,11 +143,11 @@
   "reportFields": [
     {"feature": "elbow_h", "label": "揮臂前手肘比肩膀高", "unit": "公尺", "digits": 2},
     {"feature": "stride_r", "label": "跨步 ÷ 腿長", "unit": "", "digits": 2},
-    {"feature": "lean", "label": "投完軀幹前傾", "unit": "°", "digits": 0}
+    {"feature": "lean", "label": "投完軀幹前傾", "unit": "°", "digits": 0}, {"feature": "sep_max", "label": "出手前最大肩髖分離", "unit": "°", "digits": 0}
   ],
   "science": {
     "teaching": ["抬腿、投球手後拉", "另一邊的腳往目標跨步", "手肘抬到肩膀高度再揮出，手順勢往下"],
-    "measures": ["手臂從肩上揮到肩下的時間與高度", "投球手相對肩膀的前後位置", "跨步距離 ÷ 腿長", "手肘高度、軀幹前傾", "是不是投球：後拉、抬肘、跨步、抬腿、前傾五項裡成立兩項"],
+    "measures": ["手臂從肩上揮到肩下的時間與高度", "投球手相對肩膀的前後位置", "跨步距離 ÷ 腿長", "手肘高度、軀幹前傾", "肩髖分離（只顯示數值，不判定）：出手前 0.7 秒內，肩線和髖線在水平面上的最大夾角（單一鏡頭推估深度）", "是不是投球：後拉、抬肘、跨步、抬腿、前傾五項裡成立兩項"],
     "thresholds": [
       {"check": "low_elbow", "basis": "teaching", "note": "手肘與肩同高的教學要點。"},
       {"check": "short_stride", "basis": "teaching", "note": "跨步的教學要點；0.35 倍腿長是寬鬆初值。"},
@@ -152,7 +156,7 @@
       {"check": "no_leg_lift", "basis": "teaching", "note": "抬腿的教學要點，傳接球時可以關掉。"}
     ],
     "sources": [],
-    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "揮臂時手腕常因殘影看不到。每秒分析少於 20 張會漏掉。", "其他過肩的快速揮臂可能被當成投球。"],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "揮臂時手腕常因殘影看不到。每秒分析少於 20 張會漏掉。", "其他過肩的快速揮臂可能被當成投球。", "肩髖分離只給老師看數值，不算進達成或待改善：側面拍時肩線、髖線都沿著鏡頭深度方向，是單一鏡頭最不準的方向；不動時就會固定偏 12–14 度（實測），沒有和動作捕捉比對過。"],
     "novice": "適合。投完上身沒有前傾仍然算一次。",
     "validation": {"level": "limited", "note": "3 支影片、4 次真實投球都有辨識到，成人選手。這些影片也用來調條件。4 次的品質都因為看得到的項目太少而是「無法判定」。"}
   }

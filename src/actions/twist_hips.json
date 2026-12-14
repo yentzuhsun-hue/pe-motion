@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 2,
+  "ruleVersion": "1.0.0",
+  "id": "twist_hips",
+  "name": "肩髖分離（轉髖）",
+  "category": "體能",
+  "mode": "rep",
+  "summary": "上半身朝前、只轉骨盆，左右輪流：投擲與打擊的基礎",
+  "cannot": ["脊椎各節實際轉了多少：系統只看肩線和髖線。", "核心肌群有沒有出力。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
+  "view": "front",
+  "viewHint": "正面對著鏡頭站，雙腳與肩同寬，雙手交叉放胸前，全身入鏡",
+  "guide": "tall",
+  "unit": "下",
+  "defaults": {"sets": 2, "reps": 10},
+  "landmarksRequired": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"],
+  "metrics": {
+    "sh_face": {"fn": "frontYaw", "points": ["left_shoulder", "right_shoulder"]},
+    "hip_face": {"fn": "frontYaw", "points": ["left_hip", "right_hip"]},
+    "sep_raw": {"fn": "twist", "points": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"]},
+    "sh": {"fn": "median", "of": "sh_face", "ms": 133},
+    "hip": {"fn": "median", "of": "hip_face", "ms": 133},
+    "sep": {"fn": "median", "of": "sep_raw", "ms": 133},
+    "sh_rel": {"fn": "detrend", "of": "sh", "ms": 6000, "angle": true},
+    "sh_turn": {"fn": "abs", "of": "sh_rel"},
+    "hip_rel": {"fn": "detrend", "of": "hip", "ms": 6000, "angle": true},
+    "hip_turn": {"fn": "abs", "of": "hip_rel"},
+    "sep_rel": {"fn": "detrend", "of": "sep", "ms": 6000, "angle": true, "abs": true},
+    "sh_base": {"fn": "absDiff", "of": ["sh", "sh_rel"]},
+    "stance_h": {"fn": "stanceHeight"},
+    "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]},
+    "hip_x_img": {"fn": "imgX", "point": "mid_hip"},
+    "torso_img": {"fn": "torsoLen"}
+  },
+  "phases": [
+    {"id": "center", "label": "正面", "transitions": [{"to": "turning", "metric": "hip_turn", "op": ">", "value": 20}]},
+    {"id": "turning", "label": "轉髖中", "transitions": [{"to": "center", "metric": "hip_turn", "op": "<", "value": 10}]}
+  ],
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "hip_turn",
+    "startAbove": 20,
+    "enterAbove": 30,
+    "exitBelow": 10,
+    "requires": [
+                  {"feature": "stance_min", "range": [0.85, null], "ifUnknown": "reject"},
+                  {"feature": "feet_move", "range": [null, 0.12], "ifUnknown": "reject"},
+                  {"feature": "travel", "range": [null, 0.6]},
+                  {"feature": "facing", "range": [null, 35]},
+                  {"feature": "rep_time", "range": [0.4, 6]}
+                ]
+  },
+  "features": {
+    "sep_peak": {"fn": "max", "metric": "sep_rel", "window": "rep"},
+    "sh_peak": {"fn": "max", "metric": "sh_turn", "window": "rep"},
+    "hip_peak": {"fn": "max", "metric": "hip_turn", "window": "rep"},
+    "stance_min": {"fn": "min", "metric": "stance_h", "window": "rep"},
+    "feet_move": {"fn": "range", "metric": "feet_gap", "window": "rep"},
+    "hip_move": {"fn": "range", "metric": "hip_x_img", "window": "rep"},
+    "torso_mean": {"fn": "mean", "metric": "torso_img", "window": "rep"},
+    "travel": {"fn": "ratio", "a": "hip_move", "b": "torso_mean"},
+    "facing": {"fn": "mean", "metric": "sh_base", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["sh_turn", "肩膀轉動", "°", 0, 90], ["hip_turn", "骨盆轉動", "°", 0, 90], ["sep_rel", "肩髖分離", "°", 0, 90]],
+  "checks": [
+    {
+      "id": "low_sep",
+      "label": "肩髖分離不夠",
+      "feature": "sep_peak",
+      "range": [25, null],
+      "slack": 5,
+      "cue": "肩膀朝前不動，骨盆再多轉一點",
+      "praise": "肩膀和骨盆分開轉，很好！",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"],
+      "infoType": "estimated"
+    },
+    {
+      "id": "shoulders_follow",
+      "label": "肩膀跟著轉",
+      "feature": "sh_peak",
+      "range": [null, 20],
+      "slack": 5,
+      "cue": "胸口朝前，只轉骨盆",
+      "praise": "肩膀留在正面，很好！",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder"],
+      "infoType": "estimated"
+    }
+  ],
+  "reportFields": [{"feature": "sep_peak", "label": "最大肩髖分離", "unit": "°", "digits": 0}, {"feature": "sh_peak", "label": "肩膀轉動", "unit": "°", "digits": 0}],
+  "science": {
+    "teaching": ["雙腳與肩同寬、膝蓋微彎，胸口朝前", "雙手交叉放胸前，肩膀不動，只轉骨盆（肚臍轉向一邊）", "轉到一邊停一下，回到正面，再換另一邊"],
+    "measures": [
+                  "肩膀轉動：左右肩連線在水平面上的方向，和自己最近 6 秒的中位數比。單一鏡頭推估深度，手交叉在胸前時肩線方向會固定偏一個角度，和最近幾秒比可以扣掉這種固定偏差",
+                  "骨盆轉動：左右髖連線，同樣和最近 6 秒比",
+                  "肩髖分離：肩線和髖線在水平面上的夾角，同樣和最近 6 秒比",
+                  "是不是這個動作：站著（髖部高度 ÷ 腿長 ≥ 0.85；看不到腳就無法確認，列為無法判定）、兩腳距離沒有變（≤ 0.12 公尺）、人沒有走動（髖部左右移動 ≤ 0.6 個軀幹長）、大致面向鏡頭（最近 6 秒的肩線方向偏離正面 ≤ 35 度）、一下在 0.4–6 秒之間",
+                  "骨盆相對最近幾秒轉超過 30 度、再回到 10 度以內算 1 下；超過 20 度但沒到 30 度就回來，算一次沒轉到（無法判定）"
+                ],
+    "thresholds": [
+                    {"check": "low_sep", "basis": "teaching", "note": "25 度是教學初值，沒有找到適用高中生的單一數字。站姿只轉骨盆的幅度通常比只轉肩膀小，所以比轉肩版低 5 度。"},
+                    {"check": "shoulders_follow", "basis": "teaching", "note": "20 度是教學初值：正面站著不動時肩線方向會在 ±6 度內跳動（實測），留了餘裕。"}
+                  ],
+    "sources": [
+                {
+                  "title": "Physitrack：Standing twisting exercise（髖部與下半身保持朝前，上半身和肩膀隨手臂轉動）",
+                  "url": "https://www.physitrack.com/en-gb/exercise-library/how-to-perform-the-standing-twisting-exercise"
+                }
+              ],
+    "limits": [
+                "角度是單一鏡頭推估的深度算出來的，沒有和動作捕捉比對過，誤差範圍不知道。實測：正面站著不動時，肩髖分離量到的值在 ±6 度內跳動（5–95 百分位），側面或斜拍時固定偏 12–14 度；手橫過胸前伸展（沒有轉體）時會多出 13–25 度，所以系統只看「和最近幾秒比」的變化量。門檻附近 ±10 度請以老師觀察為準。",
+                "只分得出轉的幅度，不分往左還是往右；左右各轉一次算 2 下。",
+                "整個人轉身（腳也轉、骨盆跟著轉）會被算成 1 下，再判為待改善。",
+                "背對鏡頭或側面拍時看不準，請正面拍。"
+              ],
+    "novice": "可以。轉的幅度依個人活動度，不勉強；腰背不適的學生不要做，或只做小幅度。門檻可在「教學目標」調低。",
+    "validation": {"level": "limited", "note": "只用 1 支公開影片看過（Pexels 7746665：成人，上半身左右轉與手臂伸展，手持拍攝，腳不在畫面裡）。影片裡唯一一次大轉身（2.5–4.1 秒）被當成 1 次嘗試；看不到腳就無法確認是站著不動，所以列為無法判定。量到的值和看影片的印象一致（整個人轉身）：肩髖分離 17 度、肩膀跟著轉 59 度。手臂伸展、繞圈沒有被算成轉體。沒有「肩膀不動、只轉骨盆」的正確示範影片，所以「已達成」這一邊完全沒有驗證過。其他 44 支影片（深蹲、伏地挺身、投球、扣球、運球…）裡，被算成 5 下，都是整個人轉身、判為待改善，沒有一次被說成已達成。沒有高中生影片；角度沒有和動作捕捉比對。"}
+  }
+}

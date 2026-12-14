@@ -41,6 +41,7 @@
 | pxs_spike_6217335.mp4 | [pexels.com/video/6217335](https://www.pexels.com/video/man-spiking-a-volleyball-6217335/) | 攻擊步伐＋扣球（正後方，直式） | 手持 |
 | pxs_spike_6217330.mp4 | [pexels.com/video/6217330](https://www.pexels.com/video/man-spiking-a-volleyball-6217330/) | 舉球（正面，直式） | 手持 |
 | pxs_bd_8053487.mp4 | [pexels.com/video/8053487](https://www.pexels.com/video/teammates-playing-badminton-together-8053487/) | 兩人羽球（正面） | 固定 |
+| pxs_twist_7746665.mp4 | [pexels.com/video/7746665](https://www.pexels.com/video/woman-doing-morning-exercise-7746665/) | 上半身左右轉體與手臂伸展（正面，直式，腳不在畫面裡；2026-12-14 擁有者同意下載，360×640、1.6 MB） | 手持 |
 
 （下載 540p 版本；1080p 的 mp4 關鍵影格很稀，逐幀 seek 一幀要 2–3 秒。）
 

@@ -110,3 +110,33 @@ describe('鏡頭移動、慣用手、很低的幀率', () => {
     for (const id of ['vb_serve_under', 'vb_serve_over', 'basketball_shot', 'bd_clear']) for (const hand of ['left', 'right'] as const) expect(run('bsb_ryu_480p.webm', id, { hand }).last!.counts.achieved, `${id} ${hand}`).toBe(0);
   });
 });
+
+describe('肩髖分離（轉肩／轉髖）', () => {
+  // 唯一一支目標影片：Pexels 7746665，成人上半身左右轉與伸展，手持拍攝，腳不在畫面裡。
+  // 2.5–4.1 秒有一次大轉身（看影片：肩膀幾乎轉到側面、骨盆也明顯跟著轉），其他時間是手臂伸展、繞圈。
+  real('pxs_twist_7746665.mp4')('大轉身算 1 次嘗試；看不到腳無法確認是站著不動，列為無法判定，不說達成', () => {
+    for (const id of ['twist_shoulders', 'twist_hips']) {
+      const r = run('pxs_twist_7746665.mp4', id);
+      expect(r.last!.counts, id).toMatchObject({ attempts: 1, recognized: 0, achieved: 0, undetermined: 1 });
+      const e = r.events.find((x) => x.type === 'partial') as { t: number; features: Record<string, number> } | undefined;
+      expect(e && e.t / 1000 - 1, id).toBeGreaterThan(3.5); expect(e!.t / 1000 - 1, id).toBeLessThan(4.6);
+      // 量到的和看影片的印象一致：分離不到 30 度，骨盆／肩膀都跟著轉了很多（整個人轉身）
+      expect(e!.features.sep_peak, id).toBeLessThan(30);
+      expect(e!.features[id === 'twist_shoulders' ? 'hip_peak' : 'sh_peak'], id).toBeGreaterThan(30);
+    }
+  });
+  it('非目標動作（其他 44 支影片裡有的）：不會被說成「已達成」；被算成一下的都是整個人轉身（待改善）', () => {
+    const files = Object.keys(import.meta.glob('../../dev/poses/*.json.gz', { eager: false })).map((f) => f.split('/').pop()!.replace(/\.json\.gz$/, ''))
+      .filter((f) => !f.includes('rerun') && !f.startsWith('pxs_twist'));
+    expect(files.length).toBeGreaterThan(10);
+    let shoulders = 0, hips = 0;
+    for (const f of files) {
+      if (!hasDump(f)) continue;
+      const a = run(f, 'twist_shoulders').last!.counts, b = run(f, 'twist_hips').last!.counts;
+      expect(a.achieved, f).toBe(0); expect(b.achieved, f).toBe(0);
+      shoulders += a.recognized; hips += b.recognized;
+    }
+    // 2026-12-14 在 44 支影片上：轉肩 3 次、轉髖 5 次，全部是待改善。變多就是辨識條件變鬆了
+    expect(shoulders).toBeLessThanOrEqual(3); expect(hips).toBeLessThanOrEqual(5);
+  }, 120_000);
+});

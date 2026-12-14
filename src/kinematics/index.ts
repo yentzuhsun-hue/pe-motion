@@ -148,6 +148,30 @@ export function yawOf(a: Vec3, b: Vec3): number | undefined {
   return d;
 }
 
+/** 角度差折成 −90 到 90 度（線段不分頭尾，差 180 度等於沒轉） */
+export function wrapHalfTurn(d: number): number {
+  const x = ((d % 180) + 180) % 180;
+  return x > 90 ? x - 180 : x;
+}
+
+/**
+ * a→b 在水平面上偏離「和鏡頭平行」幾度（−90 到 90）：正對或背對鏡頭是 0，轉成側面接近 ±90。
+ * 和 yawOf 同一個方向角，只是把 0／180 的交界移到側面，正面拍時才不會在交界上跳。
+ */
+export function frontYaw(a: Vec3, b: Vec3): number | undefined {
+  const y = yawOf(a, b);
+  return y === undefined ? undefined : wrapHalfTurn(y);
+}
+
+/**
+ * 兩條線段在水平面上的夾角（−90 到 90 度），例：肩線相對髖線轉了多少（肩髖分離）。
+ * 正負只表示往哪一邊轉。深度（z）是單一鏡頭推估的，數值是「模型推估」。
+ */
+export function twistOf(a: Vec3, b: Vec3, c: Vec3, d: Vec3): number | undefined {
+  const top = yawOf(a, b), bottom = yawOf(c, d);
+  return top === undefined || bottom === undefined ? undefined : wrapHalfTurn(top - bottom);
+}
+
 /**
  * 一串 0–180 度的方向角（yawOf）實際轉過的範圍（度）。
  * 相鄰兩個值取 ±90 度內最短的轉法再接起來，所以在 0／180 交界來回跳、或左右點被模型認反（差 180 度）都不算轉動；

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absDiff, angle, angularVelocity, avgOf, axialTurn, distanceRatio, heightAbove, inclineFromVertical, lateralOffset, lineOffset, minOf, speedAlong, velocity, yawOf } from './index';
+import { absDiff, angle, angularVelocity, avgOf, axialTurn, distanceRatio, frontYaw, heightAbove, inclineFromVertical, lateralOffset, lineOffset, minOf, speedAlong, twistOf, velocity, wrapHalfTurn, yawOf } from './index';
 
 const v = (x: number, y: number, z = 0) => ({ x, y, z });
 
@@ -103,4 +103,36 @@ describe('方向角實際轉過的範圍（axialTurn）', () => {
   it('左右點被認反（方向差 180 度）不算轉動', () => { const l = v(0, 0, 0), r = v(1, 0, 0.8); expect(axialTurn([yawOf(l, r)!, yawOf(r, l)!, yawOf(l, r)!])).toBeCloseTo(0); });
   it('轉超過半圈也量得到（投球時骨盆轉 140 度以上）', () => { expect(axialTurn([0, 40, 80, 120, 160, 20])).toBeCloseTo(200); });
   it('沒有資料回傳 undefined', () => { expect(axialTurn([])).toBeUndefined(); });
+});
+
+describe('肩髖分離用的方向角（frontYaw、twistOf）', () => {
+  // 水平面是 x–z；從左肩到右肩的線段。正對鏡頭時線段沿 x 軸
+  const turned = (deg: number, half = 0.2) => { const r = (deg * Math.PI) / 180; return [v(-half * Math.cos(r), 0, -half * Math.sin(r)), v(half * Math.cos(r), 0, half * Math.sin(r))] as const; };
+  it('折成 −90 到 90 度', () => {
+    expect(wrapHalfTurn(0)).toBe(0); expect(wrapHalfTurn(100)).toBeCloseTo(-80); expect(wrapHalfTurn(-100)).toBeCloseTo(80);
+    expect(wrapHalfTurn(180)).toBeCloseTo(0); expect(wrapHalfTurn(270)).toBeCloseTo(90); expect(wrapHalfTurn(-179)).toBeCloseTo(1);
+  });
+  it('正對鏡頭 = 0，往兩邊轉有正負', () => {
+    expect(frontYaw(...turned(0))).toBeCloseTo(0);
+    expect(frontYaw(...turned(40))).toBeCloseTo(40);
+    expect(frontYaw(...turned(-40))).toBeCloseTo(-40);
+  });
+  it('背對鏡頭（左右點對調）也是 0，不會跳到 180', () => {
+    const [l, r] = turned(5);
+    expect(frontYaw(r, l)).toBeCloseTo(5);
+  });
+  it('肩線轉 45 度、髖線轉 10 度 → 分離 35 度；兩條一起轉不算分離', () => {
+    const [ls, rs] = turned(45), [lh, rh] = turned(10, 0.15);
+    expect(twistOf(ls, rs, lh, rh)).toBeCloseTo(35);
+    const [ls2, rs2] = turned(60), [lh2, rh2] = turned(60, 0.15);
+    expect(twistOf(ls2, rs2, lh2, rh2)).toBeCloseTo(0);
+  });
+  it('跨過側面（±90）也取最短的夾角', () => {
+    const [ls, rs] = turned(85), [lh, rh] = turned(-85, 0.15);
+    expect(Math.abs(twistOf(ls, rs, lh, rh)!)).toBeCloseTo(10);
+  });
+  it('只有上下差（俯視看是同一點）時不給值', () => {
+    expect(frontYaw(v(0, 0, 0), v(0, 1, 0))).toBeUndefined();
+    expect(twistOf(v(0, 0, 0), v(0, 1, 0), v(-0.1, 0, 0), v(0.1, 0, 0))).toBeUndefined();
+  });
 });

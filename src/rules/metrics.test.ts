@@ -156,3 +156,48 @@ describe('median：濾掉單幀跳動', () => {
     expect(mc.compute(frame(), 0.5, 5000).values.m).toBeUndefined();
   });
 });
+
+describe('detrend：和最近幾秒的自己比（肩髖分離）', () => {
+  // 肩線轉 deg 度（髖不動）；固定偏差 bias 模擬手交叉在胸前時肩線方向被認偏
+  const shoulders = (deg: number) => {
+    const f = frame(); const r = (deg * Math.PI) / 180;
+    f.world![LANDMARK_INDEX.left_shoulder] = { x: -0.2 * Math.cos(r), y: -0.5, z: -0.2 * Math.sin(r) };
+    f.world![LANDMARK_INDEX.right_shoulder] = { x: 0.2 * Math.cos(r), y: -0.5, z: 0.2 * Math.sin(r) };
+    f.world![LANDMARK_INDEX.left_hip] = { x: -0.15, y: 0, z: 0 }; f.world![LANDMARK_INDEX.right_hip] = { x: 0.15, y: 0, z: 0 };
+    return f;
+  };
+  const defs: Record<string, MetricDef> = {
+    sep: { fn: 'twist', points: ['left_shoulder', 'right_shoulder', 'left_hip', 'right_hip'] },
+    rel: { fn: 'detrend', of: 'sep', ms: 3000, angle: true },
+    turn: { fn: 'abs', of: 'rel' },
+  };
+  it('固定偏 20 度站著不動：差值是 0（扣掉固定偏差）', () => {
+    const mc = new MetricComputer(defs);
+    let last: Record<string, number | undefined> = {};
+    for (let i = 0; i < 60; i++) last = mc.compute(shoulders(20), 0.5, i * 50).values;
+    expect(last.sep).toBeCloseTo(20); expect(last.rel).toBeCloseTo(0); expect(last.turn).toBeCloseTo(0);
+  });
+  it('站穩後轉 40 度：差值約 40；轉回來又接近 0', () => {
+    const mc = new MetricComputer(defs);
+    for (let i = 0; i < 60; i++) mc.compute(shoulders(20), 0.5, i * 50);
+    expect(mc.compute(shoulders(60), 0.5, 3050).values.turn).toBeCloseTo(40);
+    expect(mc.compute(shoulders(-20), 0.5, 3100).values.rel).toBeCloseTo(-40);
+    expect(mc.compute(shoulders(20), 0.5, 3150).values.turn).toBeCloseTo(0);
+  });
+  it('一開始沒有歷史：基準就是當下，不會一開始就算成轉了', () => {
+    const mc = new MetricComputer(defs);
+    expect(mc.compute(shoulders(50), 0.5, 0).values.turn).toBeCloseTo(0);
+  });
+  it('偶爾掉幀不清空基準；reset（人離開）才重來', () => {
+    const mc = new MetricComputer(defs);
+    for (let i = 0; i < 40; i++) mc.compute(shoulders(0), 0.5, i * 50);
+    expect(mc.compute(shoulders(40), 0.5, 2000 + 600).values.turn).toBeCloseTo(40);
+    mc.reset();
+    expect(mc.compute(shoulders(40), 0.5, 3000).values.turn).toBeCloseTo(0);
+  });
+  it('看不到肩膀時不給值', () => {
+    const mc = new MetricComputer(defs);
+    const f = shoulders(30); f.visibility[LANDMARK_INDEX.left_shoulder] = 0.1;
+    expect(mc.compute(f, 0.5, 0).values.turn).toBeUndefined();
+  });
+});

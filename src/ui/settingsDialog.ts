@@ -37,7 +37,7 @@ export function unitOf(a: ActionDef, c: CheckDef): string {
   const shown = a.display.find(([dm]) => dm === m)?.[2];
   if (shown !== undefined) return shown === '°' ? '°' : shown ? ` ${shown}` : '';
   const fn = m ? a.metrics[m]?.fn : undefined;
-  if (fn === 'angle' || fn === 'incline' || fn === 'absDiff') return '°';
+  if (fn === 'angle' || fn === 'incline' || fn === 'absDiff' || fn === 'frontYaw' || fn === 'twist') return '°';
   if (fn === 'vertical') return ' 個身高';
   return '';
 }

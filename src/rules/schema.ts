@@ -59,6 +59,10 @@ export type MetricDef =
   | { fn: 'distance'; points: [string, string] }             // 兩點的三維距離（公尺），例：兩手腕距離 → 雙手持球
   | { fn: 'forward'; points: [string, string] }              // p0 在 p1 前方多少（公尺），「前」= 臉朝的方向（鼻子相對耳朵），適用側面拍攝
   | { fn: 'yaw'; points: [string, string] }                  // p0→p1 線段在水平面上的方向角（度，0–180），例：肩線轉動
+  | { fn: 'frontYaw'; points: [string, string] }             // p0→p1 線段偏離「和鏡頭平行」幾度（−90–90，正對鏡頭 = 0）：正面拍時看肩線、髖線轉了多少
+  | { fn: 'twist'; points: [string, string, string, string] } // p0→p1 和 p2→p3 在水平面上的夾角（−90–90 度），例：肩線相對髖線（肩髖分離）
+  | { fn: 'detrend'; of: string; ms: number; angle?: boolean; abs?: boolean } // 另一個 metric 減去它最近 ms 毫秒的中位數：只看「相對剛才的姿勢」變了多少，固定的偏差（拍攝角度、手的位置）會扣掉。angle = 差值折成 −90–90 度；abs = 取絕對值
+  | { fn: 'abs'; of: string }                                // 另一個 metric 的絕對值
   | { fn: 'angSpeed'; points: [string, string] }             // p0→p1 線段方向每秒轉幾度（不分方向），例：前臂角速度
   | { fn: 'vis'; point: string }                             // 點的 visibility（0–1）。例：從背後拍，接棒者的鼻子看得到 = 回頭
   | { fn: 'imgDist'; points: [string, string] }              // 兩點在畫面上的距離，以 p0 那個人的軀幹長度為單位（多人時不需要身高校正）
@@ -364,7 +368,7 @@ export function metricPoints(m: MetricDef): string[] {
 
 /** metric 參照的其他 metric */
 export function metricRefs(m: MetricDef): string[] {
-  if (m.fn === 'rate' || m.fn === 'median') return [m.of];
+  if (m.fn === 'rate' || m.fn === 'median' || m.fn === 'detrend' || m.fn === 'abs') return [m.of];
   if ('of' in m && Array.isArray(m.of)) return m.of;
   return [];
 }
@@ -454,6 +458,7 @@ export function validateAction(raw: unknown): string[] {
     if (m.fn === 'sizeRate' && m.role !== undefined && !a.roles?.names.includes(m.role)) errs.push(`metric ${name} 的 role ${m.role} 不存在`);
     if (m.fn === 'median' && m.frames !== undefined && (!Number.isInteger(m.frames) || m.frames < 3 || m.frames > 15)) errs.push(`metric ${name} 的 frames 要是 3–15 的整數`);
     if (m.fn === 'median' && m.ms !== undefined && !(m.ms >= 30 && m.ms <= 600)) errs.push(`metric ${name} 的 ms 要在 30–600`);
+    if (m.fn === 'detrend' && !(m.ms >= 1000 && m.ms <= 20000)) errs.push(`metric ${name} 的 ms 要在 1000–20000`);
     if (m.fn === 'speed' && m.axis !== undefined && !['any', 'h', 'up'].includes(m.axis)) errs.push(`metric ${name} 的 axis 必須是 any / h / up`);
   }
   const has = (m: string) => Object.hasOwn(metrics, m);
