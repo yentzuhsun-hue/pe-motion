@@ -38,8 +38,9 @@ const FLOWS = [
     await open(p); await camera(p); await p.click('#btn-primary'); await reps(p, 2); await pause(p);
     const delay = p.locator('#btn-delay'); if (await delay.isVisible()) { await delay.click(); await p.waitForTimeout(2500); await delay.click(); }
     if (await p.isEnabled('#btn-replay')) { await p.click('#btn-replay'); await p.waitForTimeout(4000); }
-    // 寬螢幕的教師數據固定在右邊，沒有切換鈕；比較小的畫面才按一下打開、再收起來
-    const det = p.locator('#btn-detail'); if (await det.isVisible()) { await det.click(); await p.waitForTimeout(800); await det.click(); } else await p.waitForTimeout(800);
+    // 寬螢幕的教師數據固定在右邊，沒有切換鈕；比較小的畫面才按一下打開、再收起來。
+    // 學生練習時按「教師數據」會切到教師數據，寬螢幕上按鈕就收起來了（面板固定在右邊），這時不用再按
+    const det = p.locator('#btn-detail'); if (await det.isVisible()) { await det.click(); await p.waitForTimeout(800); if (await det.isVisible()) await det.click(); } else await p.waitForTimeout(800);
     await p.click('#btn-end'); await st(p, 'rest'); await p.click('#btn-camera'); await st(p, 'off');
   }],
   ['球體辨識（背景執行緒）', async (p) => { await open(p); await file(p, 'bb_dribble'); await p.click('#btn-detail'); await p.locator('#detail summary', { hasText: '效能' }).click(); await p.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf').textContent.replace(/\s+/g, ' ')), null, { timeout: 60000 }); await p.waitForTimeout(6000); }],
