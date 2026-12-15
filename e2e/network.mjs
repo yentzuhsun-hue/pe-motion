@@ -12,27 +12,51 @@ const CANARY = 'ZQXCANARY701'; // 不會自然出現的記號：當成班級與�
 const CAM = resolve('node_modules/.perf/cam.mjpeg'), VIDEO = 'dev/videos/kb_goblet_squat.webm';
 const open = async (p) => { await p.goto(base); await p.waitForTimeout(1500); };
 const st = (p, s, t = 60000) => p.waitForFunction((x) => document.body.dataset.state === x, s, { timeout: t });
-const camera = async (p) => { await p.click('#btn-primary'); await st(p, 'align'); await p.waitForFunction(() => /開始/.test(document.getElementById('btn-primary').textContent), null, { timeout: 60000 }); };
+// v0.5 的畫面：首頁 → 練習設定 → 即時分析；課堂紀錄、設定、課堂與資料是整頁（和 e2e/helpers.ts 同一套走法）
+const scr = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 15000 });
+const toSetup = async (p) => { await p.click('#go-live'); await scr(p, 'setup'); };
+const pick = async (p, id) => { await p.click('#btn-action'); await p.locator(`#picker-dialog .a-card[data-id=${id}]`).click(); await scr(p, 'setup'); };
+const ready = (p) => p.waitForFunction(() => /開始/.test(document.getElementById('btn-primary').textContent), null, { timeout: 60000 });
+const camera = async (p) => { await toSetup(p); await p.click('#btn-open'); await scr(p, 'live'); await st(p, 'align'); await ready(p); };
+const file = async (p, action) => { await toSetup(p); if (action) await pick(p, action); await p.setInputFiles('#video-file', VIDEO); await st(p, 'align'); await p.waitForFunction(() => /按「開始」|先選/.test(document.getElementById('align-status').textContent ?? ''), null, { timeout: 60000 }); };
 const reps = (p, n) => p.waitForFunction((k) => Number(document.getElementById('reps').textContent) >= k, n, { timeout: 90000 });
-const report = async (p) => { await p.click('#btn-report'); for (const k of ['匿名報告', '全班摘要', '完整報告']) for (const f of ['CSV', 'PNG']) { await p.click('#r-export'); await p.getByRole('button', { name: k }).click(); if (k === '完整報告') await p.getByRole('button', { name: '我知道，匯出' }).click(); const d = p.waitForEvent('download'); await p.getByRole('button', { name: f }).click(); await d; } };
+const pause = async (p) => { await p.click('#btn-primary'); await st(p, 'paused'); };
+/** 離開即時分析（左上角返回）；做到一半會先問，選「保留這一組」 */
+const leave = async (p) => { await p.click('#btn-live-back'); await p.waitForFunction(() => document.body.dataset.screen !== 'live' || !!document.querySelector('#ask-dialog[open]'), null, { timeout: 15000 }); const a = p.locator('#ask-dialog[open]'); if (await a.isVisible()) await a.getByRole('button', { name: '保留這一組' }).click(); await p.waitForFunction(() => document.body.dataset.screen !== 'live', null, { timeout: 15000 }); };
+/** 回首頁：和 e2e/helpers.ts 的 toHome 一樣，先按這個畫面自己的返回，最後才用下方導覽 */
+const home = async (p) => {
+  if (await p.evaluate(() => document.body.dataset.screen) === 'home') return;
+  await p.evaluate(() => { for (let i = 0; i < 6 && document.body.dataset.screen !== 'home'; i++) document.querySelector(`[data-screen="${document.body.dataset.screen}"] [data-back], dialog.page[open] .back, #nav-home`)?.click(); });
+  if (await p.evaluate(() => document.body.dataset.screen) !== 'home') await p.click('#nav-home');
+  await scr(p, 'home');
+};
+const dlg = async (p, btn) => { await p.click(btn); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); };
+const report = async (p) => { await p.click('#btn-report'); await p.locator('#report-dialog[open]').waitFor(); for (const k of ['匿名報告', '全班摘要', '完整報告']) for (const f of ['CSV', 'PNG']) { await p.click('#r-export'); await p.getByRole('button', { name: k }).click(); if (k === '完整報告') await p.getByRole('button', { name: '我知道，匯出' }).click(); const d = p.waitForEvent('download'); await p.getByRole('button', { name: f }).click(); await d; } };
 const FLOWS = [
-  ['打開網頁、看說明與設定', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class', '#btn-action']) { await p.click(b); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); } }],
-  ['相機：對位、做 2 下、語音回饋、延遲、重看、教師與比較模式、停止', async (p) => {
-    await open(p); await camera(p); await p.click('#btn-primary'); await reps(p, 2); await p.click('#btn-delay'); await p.waitForTimeout(2500); await p.click('#btn-delay'); await p.click('#btn-replay'); await p.waitForTimeout(4000);
-    await p.click('#mode [data-mode=teacher]'); await p.waitForTimeout(800); await p.click('#mode [data-mode=compare]'); await p.waitForTimeout(800); await p.click('#btn-end').catch(() => {}); await p.click('#btn-camera'); await st(p, 'off');
+  ['打開網頁、看說明、設定、課堂與資料、選動作', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class']) { await dlg(p, b); await home(p); } await toSetup(p); await dlg(p, '#btn-action'); }],
+  ['相機：對位、做 2 下、延遲重播、重看、教師數據、結束這組、停止', async (p) => {
+    await open(p); await camera(p); await p.click('#btn-primary'); await reps(p, 2); await pause(p);
+    const delay = p.locator('#btn-delay'); if (await delay.isVisible()) { await delay.click(); await p.waitForTimeout(2500); await delay.click(); }
+    if (await p.isEnabled('#btn-replay')) { await p.click('#btn-replay'); await p.waitForTimeout(4000); }
+    // 寬螢幕的教師數據固定在右邊，沒有切換鈕；比較小的畫面才按一下打開、再收起來
+    const det = p.locator('#btn-detail'); if (await det.isVisible()) { await det.click(); await p.waitForTimeout(800); await det.click(); } else await p.waitForTimeout(800);
+    await p.click('#btn-end'); await st(p, 'rest'); await p.click('#btn-camera'); await st(p, 'off');
   }],
-  ['球體辨識（背景執行緒）', async (p) => { await open(p); await p.click('#btn-action'); await p.locator('.a-card[data-id=bb_dribble]').click(); await p.click('#btn-primary'); await st(p, 'align'); await p.click('#mode [data-mode=teacher]'); await p.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf').textContent), null, { timeout: 60000 }); await p.waitForTimeout(6000); }],
-  ['麥克風：喇叭延遲檢查', async (p) => { await open(p); await p.click('#btn-settings'); await p.click('[data-tab=camera]'); await p.click('#s-probe'); await p.waitForTimeout(6000); }],
+  ['球體辨識（背景執行緒）', async (p) => { await open(p); await file(p, 'bb_dribble'); await p.click('#btn-detail'); await p.locator('#detail summary', { hasText: '效能' }).click(); await p.waitForFunction(() => /球體推論\s*[1-9]/.test(document.getElementById('t-perf').textContent.replace(/\s+/g, ' ')), null, { timeout: 60000 }); await p.waitForTimeout(6000); }],
+  ['麥克風：喇叭延遲檢查', async (p) => { await open(p); await p.click('#btn-settings'); await p.locator('#settings-dialog[open]').waitFor(); await p.click('[data-tab=camera]'); await p.click('#s-probe'); await p.waitForTimeout(6000); }],
   ['影片匯入、片段分析、存成影片檔', async (p) => {
-    await open(p); await p.setInputFiles('#video-file', VIDEO); await st(p, 'align'); await p.waitForTimeout(4000); await p.click('#mode [data-mode=teacher]'); await p.click('#btn-primary'); await reps(p, 1); await p.waitForFunction(() => document.querySelectorAll('#clip-pick optgroup option').length >= 1, null, { timeout: 60000 });
-    await p.click('#btn-primary'); await p.evaluate(() => { const s = document.querySelector('#clip-pick'); s.value = s.querySelector('optgroup option').value; s.dispatchEvent(new Event('change')); }); await p.click('#an-save'); const d = p.waitForEvent('download', { timeout: 60000 }); await p.locator('#ask-dialog button').first().click(); await d;
+    await open(p); await file(p); await p.click('#btn-detail'); await p.click('#btn-primary'); await p.waitForFunction(() => document.querySelectorAll('#clip-pick optgroup option').length >= 1, null, { timeout: 90000 });
+    await p.evaluate(() => { const s = document.querySelector('#clip-pick'); s.value = s.querySelector('optgroup option').value; s.dispatchEvent(new Event('change')); });
+    await p.click('#an-more'); await p.click('#an-save'); const d = p.waitForEvent('download', { timeout: 60000 }); await p.locator('#ask-dialog button').first().click(); await d;
   }],
-  ['課後報告：三種內容、兩種格式', async (p) => { await open(p); await p.setInputFiles('#video-file', VIDEO); await st(p, 'align'); await p.waitForTimeout(4000); await p.click('#btn-primary'); await reps(p, 1); await p.click('#btn-end'); await report(p); }],
-  ['下載離線版', async (p) => { await open(p); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.click('#btn-help'); const b = p.locator('#off-dl'); if (await b.isVisible({ timeout: 8000 }).catch(() => false)) { await b.click(); await p.waitForFunction(() => /可以離線使用。/.test(document.getElementById('h-offline').textContent), null, { timeout: 200000 }); } else await p.waitForTimeout(3000); }],
+  ['課後報告：三種內容、兩種格式', async (p) => { await open(p); await file(p); await p.click('#btn-primary'); await reps(p, 1); await pause(p); await p.click('#btn-end'); await st(p, 'rest'); await leave(p); await home(p); await report(p); }],
+  ['下載離線版', async (p) => { await open(p); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.click('#btn-help'); const b = p.locator('#off-dl'); if (await b.isVisible({ timeout: 8000 }).catch(() => false)) { await b.click(); await p.waitForFunction(() => /這台裝置可以離線使用/.test(document.getElementById('help-dialog').textContent), null, { timeout: 200000 }); } else await p.waitForTimeout(3000); }],
   ['輸入班級、座號與代號，做 1 下，開報告（記號測試）', async (p) => {
-    await open(p); await p.fill('#student', CANARY); await p.keyboard.press('Tab');
-    await p.selectOption('#klass', '__add'); await p.fill('#s-classes', `${CANARY} 30`); await p.click('#s-save'); await p.waitForTimeout(800);
-    await camera(p); await p.click('#btn-primary'); await reps(p, 1); await p.click('#btn-end').catch(() => {}); await p.click('#btn-report'); await p.waitForTimeout(1500); await p.keyboard.press('Escape');
+    await open(p); await toSetup(p); await p.fill('#student', CANARY); await p.locator('#student').blur();
+    await p.selectOption('#klass', '__add'); await p.locator('#settings-dialog[open]').waitFor(); await p.fill('#s-classes', `${CANARY} 30`); await p.click('#s-save'); await p.waitForTimeout(800);
+    if (await p.evaluate(() => document.body.dataset.screen) !== 'setup') { await home(p); await toSetup(p); }
+    await p.click('#btn-open'); await scr(p, 'live'); await st(p, 'align'); await ready(p); await p.click('#btn-primary'); await reps(p, 1); await pause(p); await p.click('#btn-end'); await st(p, 'rest');
+    await leave(p); await home(p); await p.click('#btn-report'); await p.locator('#report-dialog[open]').waitFor(); await p.waitForTimeout(1500); await p.keyboard.press('Escape');
   }, true],
   ['對照組：一個故意連到 example.com 的空白頁', async (p) => { await p.goto('about:blank'); await p.evaluate(() => fetch('https://example.com/?control', { mode: 'no-cors' }).catch(() => {})); await p.waitForTimeout(2500); }],
 ];
@@ -43,8 +67,8 @@ async function once(name, run, deep) {
   const dir = mkdtempSync(join(tmpdir(), 'pe-net-')), log = join(dir, 'net.json'); let err = '', csp = 0, voice = '';
   const b = await chromium.launch({ channel: 'chrome', args: [`--log-net-log=${log}`, `--net-log-capture-mode=${deep ? 'Everything' : 'IncludeSensitive'}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${CAM}`, '--autoplay-policy=no-user-gesture-required', '--disable-component-update'] });
   const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true }), p = await ctx.newPage();
-  const seen = []; p.on('console', (m) => { if (/Content Security Policy/.test(m.text())) { csp++; const u = /https?:\/\/[^\s'"]+/.exec(m.text()); if (u) seen.push(u[0]); } });
-  try { await run(p); voice = await p.evaluate(() => { const v = speechSynthesis.getVoices().filter((x) => x.lang.startsWith('zh')); return `本機 ${v.filter((x) => x.localService).length}、雲端 ${v.filter((x) => !x.localService).length}`; }).catch(() => ''); } catch (e) { err = String(e).split('\n')[0].slice(0, 160); }
+  const seen = []; let gpu = 0; p.on('console', (m) => { if (/CONTEXT_LOST|顯示卡資源還沒恢復/.test(m.text())) gpu++; if (/Content Security Policy/.test(m.text())) { csp++; const u = /https?:\/\/[^\s'"]+/.exec(m.text()); if (u) seen.push(u[0]); } });
+  try { await run(p); voice = await p.evaluate(() => { const v = speechSynthesis.getVoices().filter((x) => x.lang.startsWith('zh')); return `本機 ${v.filter((x) => x.localService).length}、雲端 ${v.filter((x) => !x.localService).length}`; }).catch(() => ''); } catch (e) { err = String(e).split('\n')[0].slice(0, 160); if (only) console.error(String(e.stack ?? e).split('\n').slice(0, 12).join('\n')); }
   await p.waitForTimeout(6000); // MediaPipe 的使用統計會晚幾秒才送
   await b.close();
   const raw = readFileSync(log, 'utf8'); rmSync(dir, { recursive: true, force: true }); let j; try { j = JSON.parse(raw); } catch { j = JSON.parse(raw.replace(/,\s*$/, '') + ']}'); }
@@ -59,7 +83,7 @@ async function once(name, run, deep) {
   let canary = '';
   if (deep) { let sent = 0, hit = 0; for (const e of j.events) { const q = e.params ?? {}; if ((e.type === T.SSL_SOCKET_BYTES_SENT || e.type === T.SOCKET_BYTES_SENT || e.type === T.UDP_BYTES_SENT) && q.bytes) { const buf = Buffer.from(q.bytes, 'base64'); sent += buf.length; if (buf.includes(CANARY) || buf.includes(Buffer.from(CANARY, 'utf16le'))) hit++; } } canary = `送出 ${sent} 位元組，記號出現 ${hit + (raw.includes(CANARY) ? 1 : 0)} 次`; }
   const outside = [...page.keys()].filter((h) => h !== site), up = [...page.values()].flat().filter((x) => !/^(GET|HEAD) /.test(x));
-  return ({ name, err, outside, requests: [...page.values()].flat().length, paths: [...new Set(page.get(site) ?? [])].length, up, other: [...other], dns: [...dns].filter((h) => h !== new URL(base).hostname), csp, blocked: [...new Set(seen.map((u) => new URL(u).host))], voice, canary });
+  return ({ name, err, outside, requests: [...page.values()].flat().length, paths: [...new Set(page.get(site) ?? [])].length, up, other: [...other], dns: [...dns].filter((h) => h !== new URL(base).hostname), csp, blocked: [...new Set(seen.map((u) => new URL(u).host))], voice, canary, gpu });
 }
 // 這台 Intel Mac 的顯示卡偶爾在第一次推論時當掉（AUDIT.md 第 7 節），流程就走不完：重試一次，兩次的連線都算進去，文件上註明
 const union = (a, b) => [...new Set([...a, ...b])];
@@ -79,7 +103,7 @@ if (out && !only) {
 
 | 流程 | 網頁發出的請求 | 連到自己網站以外 | 有送出內容（非 GET） | 被 CSP 擋下的目的地 |
 | --- | --- | --- | --- | --- |
-${rows.map((r) => `| ${r.name}${r.err ? `（⚠ 沒走完：${r.err}）` : r.retried ? `（第 1 次沒走完：${r.retried}；重試後走完，兩次的連線都列入）` : ''} | ${r.requests} | ${r.outside.length ? `**${r.outside.join('、')}**` : '沒有'} | ${r.up.length ? r.up.join('、') : '沒有'} | ${r.blocked.join('、') || '—'} |`).join('\n')}
+${rows.map((r) => `| ${r.name}${r.err ? `（⚠ 沒走完：${r.err}${r.gpu ? `；這段時間顯示卡當機的訊息 ${r.gpu} 則` : ''}）` : r.retried ? `（第 1 次沒走完：${r.retried}；重試後走完，兩次的連線都列入）` : ''} | ${r.requests} | ${r.outside.length ? `**${r.outside.join('、')}**` : '沒有'} | ${r.up.length ? r.up.join('、') : '沒有'} | ${r.blocked.join('、') || '—'} |`).join('\n')}
 
 **請求的用途與資料類型**：到 \`${site}\` 的都是 GET，拿程式（HTML、JS、CSS、圖示）、姿態與球體模型、WASM。請求裡沒有班級、座號、暱稱、影像、座標（\`e2e/security.spec.ts\` 另外檢查網址與內容）。和任何網站一樣，主機（GitHub）看得到 IP、瀏覽器版本和時間。
 
