@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-DT6Q-8Dl.js" integrity="sha384-4shXZUSJ6lAkTX7UqjznHyCXGu7MuYucruGQd0exL7mtOYZJR5pSssCJk8foyvt2"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-BVL0opKx.js" integrity="sha384-UzEIincJUUt5wNXlQve9e7nmBYK/RLHHLbvacFucBUw77LoLNV00kCENjOgjC/FI">
-  <link rel="stylesheet" crossorigin href="./assets/settings-CW8zQB_S.css" integrity="sha384-TnvYRX2af4ZcgcKUiI3PiVAzkIgbs+8UiEyq5FxNny0VYl23GvwuascIgQ1eV5CK">
+  <script type="module" crossorigin src="./assets/main-U8GtvvVW.js" integrity="sha384-XD8f6GJXCTxpSbmTmK7F5TlHXrCr/m6CqT9v90PeYWgl7/CY2JDyGfFWU5YhWXyQ"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-CnVMBGqC.js" integrity="sha384-koqBXadRwC9bPH8ELwQvZaM/vdQv4VI4y3pEIKcggRXZge8ob22LKR5futHI6zit">
+  <link rel="stylesheet" crossorigin href="./assets/settings-BR5tS-qV.css" integrity="sha384-5kjxiZ4//cXoqDAmTEneKTxAWEZzB06GFmJeRMR4o9l/f4eS+2UGRb8hodNRe0Dc">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -74,6 +74,8 @@
         <span class="ar-text"><b id="action-name">深蹲</b><small id="action-meta"></small></span>
         <span class="ar-go">換動作<span data-icon="chevronR"></span></span>
       </button>
+      <!-- 第一次做：步驟、注意什麼、老師示範 -->
+      <button id="btn-howto" class="howto-row" aria-haspopup="dialog"><span data-icon="help"></span><span>第一次做？先看怎麼做</span><span data-icon="chevronR"></span></button>
       <div id="setup-fig"></div>
 
       <div class="field" id="who-home">
@@ -169,6 +171,7 @@
           <select id="clip-pick" aria-label="要看的片段"></select>
           <button id="clip-mirror" class="pbtn" aria-label="片段左右翻轉" title="左右翻轉" aria-pressed="false"><span data-icon="mirror"></span></button>
           <button class="pbtn pane-solo only-compare" data-solo="me" aria-label="只看學生畫面" title="只看這一邊" aria-pressed="false"><span data-icon="expand"></span></button>
+          <button id="an-close" class="pbtn wide hidden">回即時</button>
         </div>
 
         <!-- 一句提示 -->
@@ -180,6 +183,7 @@
           <div class="card align-card">
             <div id="align-view" class="align-view"></div>
             <div class="align-body">
+              <button id="align-howto" class="howto-chip" aria-haspopup="dialog"><span data-icon="help"></span>怎麼做</button>
               <div id="align-title" class="align-title">準備中</div>
               <div id="align-hint" class="align-hint"></div>
               <div id="align-status" class="align-status" role="status"></div>
@@ -227,20 +231,19 @@
         </section>
       </section>
 
-      <!-- 看片段時的時間軸：播放控制在最前面，標註、曲線、數值按了才展開 -->
+      <!-- 看片段時：這一次的建議、播放控制、時間軸；標註、曲線按「工具」才展開 -->
       <section id="transport" class="transport hidden" aria-label="片段播放">
+        <ul id="an-feedback" class="an-feedback hidden" aria-label="這一次的建議"></ul>
         <div class="tr-row tr-main">
           <button id="an-prev" class="pbtn" aria-label="前一格" title="前一格（←）"><span data-icon="stepBack"></span></button>
           <button id="an-play" class="pbtn wide">播放</button>
           <button id="an-next" class="pbtn" aria-label="後一格" title="後一格（→）"><span data-icon="stepFwd"></span></button>
-          <output id="an-time" class="an-time"></output>
           <label class="sel">速度<select id="an-speed"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select></label>
           <label class="sel only-compare">控制<select id="an-target"><option value="both">兩邊一起</option><option value="a">只動參考</option><option value="b">只動學生</option></select></label>
           <button id="an-more" class="pbtn wide" aria-expanded="false" aria-controls="an-tools">工具</button>
-          <button id="an-close" class="pbtn wide">回即時</button>
         </div>
         <input id="an-seek" type="range" step="1" aria-label="時間軸" />
-        <div class="an-values" id="an-values"></div>
+        <div class="an-meta"><div class="an-values" id="an-values"></div><output id="an-time" class="an-time"></output></div>
         <p id="an-warn" class="an-warn hidden" role="status"></p>
         <div id="an-tools" class="an-tools hidden">
           <div class="tr-row">
@@ -296,7 +299,10 @@
         <button id="btn-reset" class="act"><span data-icon="reset"></span><span class="lbl">重來這組</span></button>
         <button id="btn-replay" class="act" disabled><span data-icon="replay"></span><span class="lbl">重看</span></button>
         <button id="btn-delay" class="act" aria-pressed="false"><span data-icon="delay"></span><span class="lbl">延遲畫面</span></button>
-        <button id="btn-demo-clip" class="act only-compare"><span data-icon="user"></span><span class="lbl">錄示範</span></button>
+        <!-- 對位時：換前後鏡頭、轉成直的或橫的（手機放在腳架上直接按，不用進設定） -->
+        <button id="btn-facing" class="act hidden" aria-label="換成後鏡頭"><span data-icon="flipCam"></span><span class="lbl">前後鏡頭</span></button>
+        <button id="btn-orient" class="act hidden"><span data-icon="rotate"></span><span class="lbl">轉橫的</span></button>
+        <button id="btn-demo-clip" class="act"><span data-icon="user"></span><span class="lbl">錄示範</span></button>
       </div>
       <div class="bar-main">
         <button id="btn-camera" class="side-btn stop"><span data-icon="stop"></span><span class="lbl">停止相機</span></button>
@@ -327,6 +333,7 @@
 
   <dialog id="help-dialog" class="help" aria-label="說明"></dialog>
   <dialog id="demo-dialog" aria-label="老師示範校正結果"></dialog>
+  <dialog id="howto-dialog" class="howto-dialog" aria-labelledby="howto-title"></dialog>
   <dialog id="observe-dialog" aria-label="老師觀察記錄"></dialog>
   <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title"></dialog>
   <!-- 練習中換人：把設定頁的「誰在練習」整組搬進來用，關掉再搬回去（同一組控制項，換人一定先問） -->
