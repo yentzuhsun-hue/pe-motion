@@ -61,10 +61,10 @@ describe('公開影片的關鍵點：腳被裁掉的影片要提醒，全身入�
   // 下面每支都抽幀人工看過（2026-12-15）：前 4 支腳被裁掉，squat_demo_side 腳剛好貼著下緣，kb_goblet_squat 全身入鏡
   const feetShare = (file: string, id: string) => framingIssues(framesOf(file), act(id)).find((x) => x.issue === 'feet')?.share ?? 0;
   it.skipIf(!hasDump('pxs_twist_7746665.mp4'))('腳被裁掉：轉體、半身深蹲、慢動作投球、打擊 → 幾乎每一幀都判成腳在畫面外', () => {
-    expect(feetShare('pxs_twist_7746665.mp4', 'twist_shoulders')).toBeGreaterThan(0.95);
-    expect(feetShare('ho_pxs_squat_5319759.mp4', 'squat')).toBeGreaterThan(0.95);
-    expect(feetShare('bsb_throw_slowmo.webm', 'bs_pitch')).toBeGreaterThan(0.95);
-    expect(feetShare('pxs_bs_5182781.mp4', 'squat')).toBeGreaterThan(0.95);
+    // 有些關鍵點檔沒有放進 git（.gitignore 只放行一部分），GitHub 上只驗有的那幾支
+    for (const [file, id] of [['pxs_twist_7746665.mp4', 'twist_shoulders'], ['ho_pxs_squat_5319759.mp4', 'squat'], ['bsb_throw_slowmo.webm', 'bs_pitch'], ['pxs_bs_5182781.mp4', 'squat']] as const) {
+      if (hasDump(file)) expect(feetShare(file, id), file).toBeGreaterThan(0.95);
+    }
   });
   it.skipIf(!hasDump('squat_demo_side.webm'))('腳貼著下緣的側面深蹲：約一半的幀 → 會提醒', () => {
     expect(feetShare('squat_demo_side.webm', 'squat')).toBeGreaterThan(0.3);
