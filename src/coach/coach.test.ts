@@ -166,7 +166,7 @@ describe('正向回饋', () => {
 describe('學生看得到的字', () => {
   const BANNED = ['推估', '偵測失敗', '辨識失敗', '信心', '可信度', '看不清楚'];
   const ACTIONS = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
-  const SOURCES = import.meta.glob(['./coach.ts', '../ui/app.ts', '../ui/flow.ts', '../ui/analysis.ts', '../ui/clipFeedback.ts', '../ui/framing.ts', '../ui/howTo.ts'], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+  const SOURCES = import.meta.glob(['./coach.ts', '../ui/app.ts', '../ui/flow.ts', '../ui/analysis.ts', '../ui/clipFeedback.ts', '../ui/framing.ts', '../ui/howTo.ts', '../ui/howToPoses.ts'], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 
   it('動作定義裡的提示、稱讚、站位說明不含「推估」「信心」這類字', () => {
     for (const [path, a] of Object.entries(ACTIONS)) {

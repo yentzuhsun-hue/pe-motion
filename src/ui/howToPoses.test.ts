@@ -1,0 +1,124 @@
+// 關鍵姿勢圖：用系統自己的量法（rules/metrics.ts）量圖上的姿勢，數值要在每個動作的目標範圍內。
+// 這只證明「圖和系統的判斷一致」，不證明姿勢是專家認可的標準動作。
+import { describe, expect, it } from 'vitest';
+import { buildFigure, figureSvg, toPoseFrame, type PoseSpec } from './figure';
+import { HOW_TO_POSES, type KeyPose } from './howToPoses';
+import { MetricComputer } from '../rules/metrics';
+import { normalizeAction, type ActionDef, type CheckDef } from '../rules/schema';
+
+const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
+const ACTIONS = Object.values(ALL).map(normalizeAction);
+const byId = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
+const BANNED = ['推估', '偵測失敗', '辨識失敗', '信心', '可信度', '看不清楚'];
+
+/** 靜態的圖量得到的檢查：逐幀的 metric、某一刻的值（valueAt）、整次動作的最小／最大／平均／範圍。其他（次數、時間、速度）看不出來 */
+function howToMeasure(a: ActionDef, c: CheckDef): { metric: string; agg?: 'min' | 'max' | 'mean' | 'range' } | null {
+  if (c.metric) return { metric: c.metric };
+  const f = c.feature ? a.features?.[c.feature] : undefined;
+  if (!f) return null;
+  if (f.fn === 'valueAt') return { metric: f.metric };
+  if (f.fn === 'min' || f.fn === 'max' || f.fn === 'mean' || f.fn === 'range') return { metric: f.metric, agg: f.fn };
+  return null;
+}
+
+const frameOf = (k: KeyPose) => toPoseFrame(((Array.isArray(k.pose) ? k.pose : [k.pose]) as PoseSpec[]).map(buildFigure), k.roles ?? []);
+
+/**
+ * 照順序把每張圖當成連續的畫面跑一遍（30 fps；第一張停 2 秒、之後每張 0.4 秒），取每張圖最後一幀的值。
+ * 和 App 一樣經過 MetricComputer：中位數平滑、「和剛才的自己比」（detrend，轉體用）都照算，只是動作是一格一格的。
+ */
+function series(a: ActionDef, keys: KeyPose[]): Record<string, number | undefined>[] {
+  const mc = new MetricComputer(a.metrics);
+  let t = 0;
+  return keys.map((k, i) => {
+    const frame = frameOf(k);
+    let v: Record<string, number | undefined> = {};
+    for (let j = 0; j < (i === 0 ? 60 : 12); j++, t += 1000 / 30) v = mc.compute(frame, 0.5, t).values;
+    return v;
+  });
+}
+
+/** 量一個檢查：逐幀的每張圖都要在範圍內；彙總的先把列了它的幾張圖合起來（「不要這樣」的圖不算） */
+function measured(a: ActionDef, checkId: string): number[] {
+  const c = a.checks.find((x) => x.id === checkId)!, m = howToMeasure(a, c)!;
+  const keys = HOW_TO_POSES[a.id].filter((k) => !k.wrong), all = series(a, keys);
+  const vs = keys.flatMap((k, i) => (k.verify?.includes(checkId) ? [all[i][m.metric]] : []));
+  if (vs.some((v) => v === undefined)) return [NaN];
+  const n = vs as number[];
+  if (!m.agg) return n;
+  if (m.agg === 'min') return [Math.min(...n)];
+  if (m.agg === 'max') return [Math.max(...n)];
+  if (m.agg === 'mean') return [n.reduce((s, v) => s + v, 0) / n.length];
+  return [Math.max(...n) - Math.min(...n)];
+}
+const inRange = (v: number, [lo, hi]: [number | null, number | null]) => Number.isFinite(v) && (lo === null || v >= lo) && (hi === null || v <= hi);
+
+describe('關鍵姿勢圖', () => {
+  it('只有內建動作；每個動作 1–4 張圖，每張「身體怎麼擺」2–4 行（「不要這樣」1–2 行）、每行不超過 26 字、沒有禁用字', () => {
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) {
+      expect(byId[id], id).toBeDefined();
+      expect(keys.length, id).toBeGreaterThanOrEqual(1);
+      expect(keys.length, id).toBeLessThanOrEqual(4);
+      for (const k of keys) {
+        // 「不要這樣」的圖只寫要怎麼改（1–2 行）
+        expect(k.body.length, `${id} ${k.name}`).toBeGreaterThanOrEqual(k.wrong ? 1 : 2);
+        expect(k.body.length, `${id} ${k.name}`).toBeLessThanOrEqual(k.wrong ? 2 : 4);
+        for (const [part, how] of k.body) {
+          expect((part + how).length, `${id} ${part}${how}`).toBeLessThanOrEqual(26);
+          for (const w of BANNED) expect(part + how + k.name).not.toContain(w);
+        }
+      }
+    }
+  });
+
+  it('列在 verify 的檢查都存在，而且是靜態的圖量得到的', () => {
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) {
+      const a = byId[id];
+      for (const k of keys) for (const c of k.verify ?? []) {
+        const check = a.checks.find((x) => x.id === c);
+        expect(check, `${id}.${c}`).toBeDefined();
+        expect(howToMeasure(a, check!), `${id}.${c} 要看連續動作，圖上量不到`).not.toBeNull();
+      }
+    }
+  });
+
+  it('用系統的量法量圖上的姿勢：每一項都在目標範圍內', () => {
+    const bad: string[] = [];
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) {
+      const a = byId[id];
+      const ids = [...new Set(keys.flatMap((k) => k.verify ?? []))];
+      for (const c of ids) {
+        const range = a.checks.find((x) => x.id === c)!.range;
+        const vs = measured(a, c);
+        if (process.env.HOWTO_REPORT) console.log(`${id}.${c}\t${vs.map((v) => v.toFixed(3)).join(', ')}\t${JSON.stringify(range)}`);
+        if (!vs.every((v) => inRange(v, range))) bad.push(`${id}.${c} = ${vs.map((v) => v.toFixed(3)).join(', ')}，目標 ${JSON.stringify(range)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('「不要這樣」的圖：列在 fails 的檢查，量起來真的沒做到', () => {
+    const bad: string[] = [];
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys.filter((x) => x.wrong)) {
+      const a = byId[id], [v] = series(a, [k]);
+      expect(k.fails?.length, `${id} ${k.name}`).toBeGreaterThan(0);
+      expect(k.verify, `${id} ${k.name}`).toBeUndefined();
+      for (const c of k.fails!) {
+        const check = a.checks.find((x) => x.id === c)!, m = howToMeasure(a, check)!;
+        const x = v[m.metric] ?? NaN;
+        if (process.env.HOWTO_REPORT) console.log(`${id}.${c}（不要這樣）\t${x.toFixed(3)}\t${JSON.stringify(check.range)}`);
+        if (!Number.isFinite(x) || inRange(x, check.range)) bad.push(`${id} ${k.name}：${c} = ${x.toFixed(3)}，應該在 ${JSON.stringify(check.range)} 以外`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('畫得出來：每張圖都是 SVG、沒有算不出來的座標', () => {
+    for (const keys of Object.values(HOW_TO_POSES)) for (const k of keys) {
+      const poses = (Array.isArray(k.pose) ? k.pose : [k.pose]) as PoseSpec[];
+      const svg = figureSvg(poses.map(buildFigure), k.marks, 2.3, k.name).toString();
+      expect(svg).toMatch(/^<svg /);
+      expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+    }
+  });
+});

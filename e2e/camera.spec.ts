@@ -63,6 +63,11 @@ test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄�
   await expect(dlg.locator('h2')).toHaveText('深蹲：怎麼做');
   await expect(dlg.locator('.howto-steps li')).toHaveCount(4);
   await expect(dlg.locator('.howto-points li').first()).toContainText('膝蓋往外推');
+  // 身體怎麼擺：關鍵姿勢圖（站好、最低點、最低點正面），每張都有「部位：怎麼放」
+  await expect(dlg.locator('.pose-card')).toHaveCount(3);
+  await expect(dlg.locator('.pose-card svg.pose-svg').first()).toBeVisible();
+  await expect(dlg.locator('.pose-card').nth(1)).toContainText('膝蓋彎到約 90 度');
+  await expect(dlg.locator('.pose-card .pf-arc-t').first()).toContainText('°');
   await expect(dlg).toContainText('開相機之後');
   await expect(dlg.locator('#howto-record')).toHaveCount(0);
   await dlg.locator('#howto-close').tap();

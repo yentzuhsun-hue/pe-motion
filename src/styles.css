@@ -120,6 +120,34 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .howto-steps { margin: 0; padding-left: 1.6em; display: grid; gap: 8px; font-size: 17px; font-weight: 700; line-height: 1.45; }
 .howto-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 .howto-points .tag { margin: 0 8px 0 0; }
+/* 關鍵姿勢圖（火柴人）：一張圖＋旁邊「身體怎麼擺」；手機上一張一排，寬的對話框兩張一排 */
+.pose-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.pose-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }
+/* 橫的圖（伏地挺身、棒式、起跑）：圖在上、字在下，圖才不會被擠得很小 */
+.pose-card.wide { flex-direction: column; align-items: stretch; }
+.pose-card figure { margin: 0; flex: none; display: grid; justify-items: center; gap: 2px; }
+.pose-card figcaption { font-size: var(--fs-sm); font-weight: 800; color: var(--text); }
+.pose-card.wrong figcaption { color: var(--form); }
+.pose-svg { height: 190px; width: auto; max-width: 170px; overflow: visible; }
+.pose-svg.wide { height: auto; width: 100%; max-width: 360px; max-height: 170px; }
+.pose-svg .pf-ground { stroke: var(--line-2); stroke-width: 0.025; }
+.pose-svg .pf-seg { stroke: var(--text); stroke-width: 0.075; stroke-linecap: round; }
+.pose-svg .pf-thin { stroke-width: 0.035; }
+.pose-svg .pf-far { opacity: 0.35; }
+.pose-svg .pf-hi { stroke: var(--pass); }
+.pose-svg .pf-far.pf-hi { opacity: 0.55; }
+.pose-card.wrong .pose-svg .pf-hi { stroke: var(--form); }
+.pose-svg .pf-head { fill: var(--surface); stroke: var(--text); stroke-width: 0.04; }
+.pose-svg .pf-nose { fill: var(--text); }
+.pose-svg .pf-guide { stroke: var(--muted); stroke-width: 0.02; stroke-dasharray: 0.05 0.04; }
+.pose-svg .pf-arc { fill: none; stroke: var(--pass); stroke-width: 0.03; }
+.pose-svg .pf-arc-t { font-size: 0.16px; font-weight: 800; fill: var(--pass); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--surface-2); stroke-width: 0.04px; }
+.pose-svg .pf-ball { fill: color-mix(in srgb, var(--form) 35%, transparent); stroke: var(--form); stroke-width: 0.025; }
+.pose-svg .pf-prop { stroke: var(--muted); stroke-width: 0.025; stroke-linecap: round; }
+.pose-svg .pf-prop-head { fill: none; stroke: var(--muted); stroke-width: 0.022; }
+.pose-svg .pf-baton { stroke: var(--form); stroke-width: 0.05; stroke-linecap: round; }
+.pose-body { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 15px; line-height: 1.4; }
+.pose-body b { color: var(--pass); margin-right: 4px; }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .field-label { font-size: var(--fs-sm); font-weight: 800; color: var(--muted); }
 .who { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

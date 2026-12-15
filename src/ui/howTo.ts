@@ -1,4 +1,4 @@
-// 負責：「怎麼做」——給完全沒做過的同學：動作步驟、做的時候注意什麼（系統判斷的項目）、手機怎麼放；
+// 負責：「怎麼做」——給完全沒做過的同學：動作步驟、身體怎麼擺（關鍵姿勢圖）、做的時候注意什麼（系統判斷的項目）、手機怎麼放；
 // 有老師示範時可以直接看，沒有時說明怎麼錄。
 // 不負責：錄示範、播放片段（ui/app.ts、ui/analysis.ts）。這裡沒有任何影片：影片有版權，也不能存學生影像。
 //
@@ -6,6 +6,8 @@
 
 import { html, resetHtml, type SafeHtml } from './html';
 import { ICON } from './icons';
+import { buildFigure, figureSvg, isWide, sharedTop } from './figure';
+import { HOW_TO_POSES } from './howToPoses';
 import { setupDiagram } from './setupGuide';
 import { SEVERITY_LABEL, type ActionDef, type Severity } from '../rules/schema';
 
@@ -189,6 +191,23 @@ export function howToPoints(a: ActionDef, disabled: readonly string[] = []): { s
     .flatMap(({ c }) => (seen.has(c.cue) ? [] : (seen.add(c.cue), [{ severity: c.severity, text: c.cue }])));
 }
 
+/**
+ * 身體怎麼擺：每個關鍵時間點一張火柴人圖，旁邊寫每個部位怎麼放。同一個動作的圖用同一個比例。
+ * 圖的姿勢用系統自己的量法量過，符合這個動作的檢查範圍（howToPoses.test.ts）。匯入的自訂動作沒有圖。
+ */
+export function keyPoses(a: ActionDef): SafeHtml | '' {
+  const keys = HOW_TO_POSES[a.id];
+  if (!keys) return '';
+  const sets = keys.map((k) => ({ figs: (Array.isArray(k.pose) ? k.pose : [k.pose]).map(buildFigure), marks: k.marks }));
+  const top = sharedTop(sets);
+  let n = 0;
+  return html`<section><h3>身體怎麼擺</h3>
+    <ul class="pose-list">${keys.map((k, i) => html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
+      <figure>${figureSvg(sets[i].figs, k.marks, top, k.name)}<figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
+      <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`)}</ul>
+    <p class="note">藍色是這張圖要注意的部位；度數是關節的角度（180 度是打直）。</p></section>`;
+}
+
 export interface HowToOptions {
   /** 這個動作已經錄好的老師示範（只在這次開著相機時的記憶體裡） */
   demos: { id: number; label: string }[];
@@ -214,9 +233,10 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
   <div class="dlg-body howto">
     ${demo}
     <section><h3>步驟</h3><ol class="howto-steps">${howToSteps(a).map((s) => html`<li>${s}</li>`)}</ol></section>
+    ${keyPoses(a)}
     ${points.length ? html`<section><h3>做的時候注意（系統會看這幾項）</h3><ul class="howto-points">${points.map((p) => html`<li class="${p.severity}"><span class="tag ${p.severity}">${SEVERITY_LABEL[p.severity]}</span>${p.text}</li>`)}</ul></section>` : ''}
     <section><h3>手機怎麼放</h3><p>${a.viewHint}</p>${setupDiagram(a)}</section>
-    <p class="note">步驟是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。系統裡沒有內建示範影片（影片有版權，也不能存同學的影像）。</p>
+    <p class="note">步驟和示意圖是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。系統裡沒有內建示範影片（影片有版權，也不能存同學的影像）。</p>
   </div>`);
   dlg.querySelector('#howto-close')!.addEventListener('click', () => dlg.close());
   dlg.querySelectorAll<HTMLButtonElement>('[data-watch]').forEach((b) => b.addEventListener('click', () => { dlg.close(); o.onWatch(Number(b.dataset.watch)); }));
