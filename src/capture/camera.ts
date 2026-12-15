@@ -5,6 +5,8 @@
 import { CONFIG } from '../config';
 
 export interface CameraInfo { deviceId: string; label: string }
+/** 前鏡頭（user）、後鏡頭（environment） */
+export type Facing = 'user' | 'environment';
 
 /** 等待期間使用者按了停止、或改開別的來源：不是錯誤，呼叫的人安靜結束就好 */
 const superseded = () => Object.assign(new Error('已經停止或改成別的來源'), { name: 'SupersededError' });
@@ -17,6 +19,10 @@ export class Camera {
   private fileUrl: string | null = null;
   /** 鏡頭自己中斷（拔掉、被其他程式拿走、系統關掉）時通知 */
   onEnded: () => void = () => {};
+  /** 沒有指定哪一台鏡頭時要哪一邊（手機：前或後） */
+  facingPref: Facing = 'user';
+  /** 實際開到的是哪一邊；電腦的鏡頭通常不回報，是 '' */
+  facing: Facing | '' = '';
 
   constructor(video: HTMLVideoElement) { this.video = video; }
 
@@ -44,7 +50,7 @@ export class Camera {
         audio: false, // 一般分析不需要聲音，任何情況都不在這裡要求麥克風
         video: {
           width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: fps },
-          ...(id ? { deviceId: { exact: id } } : { facingMode: 'user' }),
+          ...(id ? { deviceId: { exact: id } } : { facingMode: this.facingPref }),
         },
       });
       if (gen !== this.gen) { release(st); throw superseded(); }
@@ -65,6 +71,7 @@ export class Camera {
     track?.addEventListener?.('ended', () => { if (this.stream === stream) this.onEnded(); });
     const got = track?.getSettings() ?? {};
     this.captureFps = Math.round(got.frameRate ?? 0);
+    this.facing = got.facingMode === 'user' || got.facingMode === 'environment' ? got.facingMode : '';
     console.info(`[capture] 要求 ${width}×${height}@${fps}，實際 ${got.width}×${got.height}@${this.captureFps}`);
     this.video.srcObject = stream;
     this.video.muted = true;

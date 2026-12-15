@@ -3,7 +3,8 @@
 //       開「只看骨架」時，所有片段的影像立刻丟掉，只留骨架座標。
 // 不負責：播放與畫面（analysis.ts）、存成檔案（exportClip.ts，只有老師主動按才會發生）。
 import type { ReplayFrame } from '../capture/replay';
-import type { Verdict } from '../rules/verdict';
+import type { Range } from '../rules/engine';
+import type { UnconfirmedReason, Verdict } from '../rules/verdict';
 
 export interface Mark { t: number; label: string }
 export interface Clip {
@@ -19,6 +20,10 @@ export interface Clip {
   hand: 'right' | 'left';
   verdict: Verdict;
   failed: string[];
+  /** 這一次每項有評到的檢查：通過或沒通過、量到的值、當時用的範圍（重看時說出「哪裡要改、差多少」） */
+  checks?: ClipCheck[];
+  /** 無法判定的原因（沒有確認是這個動作時） */
+  reason?: UnconfirmedReason;
   marks: Mark[];
   /** 對齊用的關鍵時刻（拍攝時間） */
   keyT: number;
@@ -26,6 +31,15 @@ export interface Clip {
   ruleKey: string;
   /** 拍攝條件：不同的片段可以並排看畫面，但數值不並列（compareTools.ts 的 compareBlockers） */
   ctx?: ClipCtx;
+}
+
+export interface ClipCheck {
+  id: string;
+  status: 'pass' | 'fail';
+  /** 量到的值；沒通過時是超過最多的那一端 */
+  value?: number;
+  /** 判定當時的範圍（已套用寬鬆度與老師調整） */
+  range: Range;
 }
 
 export interface ClipCtx {

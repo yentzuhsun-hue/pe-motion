@@ -1,0 +1,80 @@
+// 重看時的建議：用動作定義裡的提示與稱讚，說出哪一項沒做到、差多少；做到的也說；拍攝位置有問題時說手機怎麼放。
+// 這裡測的是文字怎麼組（合成的判定結果），不是動作判定準不準。
+import { describe, expect, it } from 'vitest';
+import { clipFeedback } from './clipFeedback';
+import type { Clip, ClipCheck } from './clips';
+import { normalizeAction, type ActionDef } from '../rules/schema';
+import type { PosePoint } from '../pose/landmarker';
+
+const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
+const act = (id: string) => normalizeAction(ALL[`../actions/${id}.json`]);
+const BANNED = ['推估', '偵測失敗', '辨識失敗', '信心', '可信度', '看不清楚'];
+
+function body(feetY: number): PosePoint[] {
+  const p: PosePoint[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 }));
+  p[0] = { x: 0.5, y: 0.1, z: 0, visibility: 0.9 };
+  for (const i of [27, 28, 29, 30, 31, 32]) p[i] = { x: 0.5, y: feetY, z: 0, visibility: 0.9 };
+  return p;
+}
+const frames = (feetY = 0.9) => Array.from({ length: 20 }, (_, i) => ({ t: i * 33, img: null, pose: body(feetY), highlight: [], tone: 'good' as const }));
+const clip = (o: Partial<Clip> & { checks: ClipCheck[] }): Pick<Clip, 'verdict' | 'checks' | 'reason' | 'frames' | 'keyT'> => ({ verdict: 'improve', frames: frames(), keyT: 300, ...o });
+
+describe('攻擊步伐（正面）重看一次', () => {
+  const a = act('vb_approach_front');
+  it('沒做到的放最前面：名稱、下一次怎麼做、量到多少和目標；做到的只說稱讚和量到多少', () => {
+    const lines = clipFeedback(a, clip({ checks: [
+      { id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] },
+      { id: 'last_step_slow', status: 'fail', value: 1.123, range: [null, 0.9] },
+    ] }));
+    expect(lines).toEqual([
+      { kind: 'fail', tone: 'form', title: '最後一步太慢', text: '最後一步要短而快，後腳快速併上', detail: '這一次 1.12，目標 ≤ 0.9' },
+      { kind: 'pass', tone: 'good', title: '', text: '助跑步數對了，很好！', detail: '這一次 3 步' },
+    ]);
+  });
+  it('兩腳寬度用儀表的單位（個身高）', () => {
+    const [l] = clipFeedback(a, clip({ checks: [{ id: 'stance_width', status: 'fail', value: 0.051, range: [0.05, 0.38] }] }));
+    expect(l.detail).toBe('這一次 0.05 個身高，目標 0.05 – 0.38 個身高');
+  });
+  it('起跳時腳跑出畫面：加一句手機怎麼放（放在做到的項目前面）', () => {
+    const lines = clipFeedback(a, clip({ frames: frames(1.3), checks: [{ id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] }] }));
+    expect(lines.map((l) => l.kind)).toEqual(['framing', 'pass']);
+    expect(lines[0].text).toContain('腳跑出畫面下面');
+  });
+  it('無法判定：說為什麼沒有結果，不列沒做到、也不列做到的項目', () => {
+    const lines = clipFeedback(a, clip({ verdict: 'undetermined', reason: 'small', checks: [{ id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] }] }));
+    expect(lines).toEqual([{ kind: 'none', tone: 'info', title: '這一次沒有結果', text: '動作再做完整一點，系統才會給結果。' }]);
+  });
+  it('有確認是這個動作、但能評的項目太少（沒有原因）→ 說照拍攝方向站、整個人入鏡', () => {
+    expect(clipFeedback(a, clip({ verdict: 'undetermined', checks: [] }))[0].text).toBe('能評的項目太少：正面站、整個人都在畫面裡，再做一次。');
+  });
+  it('做到的項目：沒有單位的比值不寫數字（學生看不懂），有單位的照寫', () => {
+    const lines = clipFeedback(a, clip({ checks: [{ id: 'last_step_slow', status: 'pass', value: 0.8, range: [null, 0.9] }, { id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] }] }));
+    expect(lines.map((l) => l.detail)).toEqual([undefined, '這一次 3 步']);
+  });
+  it('量不到值（舊片段、沒有量到）就不寫數字', () => {
+    const [l] = clipFeedback(a, clip({ checks: [{ id: 'last_step_slow', status: 'fail', range: [null, 0.9] }] }));
+    expect(l.detail).toBeUndefined();
+  });
+  it('優先（安全）項目排在動作項目前面', () => {
+    const sq = act('squat');
+    const safety = sq.checks.find((c) => c.severity === 'safety'), form = sq.checks.find((c) => c.severity === 'form');
+    if (!safety || !form) return;
+    const lines = clipFeedback(sq, clip({ checks: [{ id: form.id, status: 'fail', range: [0, 1] }, { id: safety.id, status: 'fail', range: [0, 1] }] }));
+    expect(lines.map((l) => l.title)).toEqual([safety.label, form.label]);
+  });
+});
+
+describe('學生看得到的字', () => {
+  it('每個動作：全部沒做到、全部做到、無法判定、腳跑出畫面，句子裡都沒有「推估」「信心」這類字', () => {
+    for (const [path, raw] of Object.entries(ALL)) {
+      const a = normalizeAction(raw);
+      const all = (status: 'pass' | 'fail') => a.checks.map((c) => ({ id: c.id, status, value: 1, range: [0, 0.5] as [number, number] }));
+      const out = [
+        ...clipFeedback(a, clip({ checks: all('fail'), frames: frames(1.3) })),
+        ...clipFeedback(a, clip({ verdict: 'achieved', checks: all('pass') })),
+        ...(['small', 'unseen', 'evidence', undefined] as const).flatMap((reason) => clipFeedback(a, clip({ verdict: 'undetermined', checks: [], ...(reason ? { reason } : {}) }))),
+      ];
+      for (const l of out) for (const s of [l.title, l.text, l.detail ?? '']) for (const w of BANNED) if (s.includes(w)) throw new Error(`${path}：「${s}」含有「${w}」`);
+    }
+  });
+});

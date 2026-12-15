@@ -105,6 +105,21 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .ar-go { display: inline-flex; align-items: center; gap: 2px; color: var(--pass); font-size: 15px; font-weight: 800; white-space: nowrap; }
 .ar-go [data-icon] { width: 18px; height: 18px; }
 #btn-action:disabled { opacity: 1; cursor: default; } #btn-action:disabled .ar-go { display: none; }
+/* 第一次做？先看怎麼做（練習設定頁）；對位卡片右上角的「怎麼做」 */
+.howto-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); padding: 8px 14px; border-radius: 14px; border: 1px dashed var(--line-2); background: none; color: var(--pass); font-size: 15px; font-weight: 800; text-align: left; }
+.howto-row > span:nth-child(2) { flex: 1 1 auto; }
+.howto-row [data-icon] { width: 20px; height: 20px; flex: none; }
+.howto-chip { float: right; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); margin: -6px -8px 0 8px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--pass); font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
+.howto-chip [data-icon] { width: 18px; height: 18px; }
+.howto-dialog { width: min(640px, 94vw); }
+.howto { display: grid; gap: var(--sp-3); }
+.howto h3 { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--muted); font-weight: 800; }
+.howto-demo { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--pass) 9%, var(--surface)); }
+.howto-demo p { margin: 0; font-weight: 600; }
+.howto-demo .btn [data-icon] { width: 20px; height: 20px; margin-right: 6px; vertical-align: -4px; }
+.howto-steps { margin: 0; padding-left: 1.6em; display: grid; gap: 8px; font-size: 17px; font-weight: 700; line-height: 1.45; }
+.howto-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
+.howto-points .tag { margin: 0 8px 0 0; }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .field-label { font-size: var(--fs-sm); font-weight: 800; color: var(--muted); }
 .who { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -190,6 +205,15 @@ body[data-mode="compare"][data-solo="ref"] .stage, body[data-mode="compare"][dat
 /* 比較：一直標示哪一邊是參考、哪一邊是學生 */
 .pane-tag { flex: none; display: inline-grid; place-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; background: var(--text); color: var(--bg); }
 .clip-tools .pane-tag { margin-right: auto; }
+/* 選片段那一列、比較時參考畫面的選單：放在影像外面一條，不蓋在影像上（腳、起跳那一刻常常就在畫面最下面） */
+/* 畫布是替換元素：只設 bottom 不會縮，要直接給高度 */
+.stage { --strip: calc(var(--tap) + 12px); }
+.stage.tools-on > canvas { height: calc(100% - var(--strip)); }
+.stage.tools-on > .clip-layer { bottom: var(--strip); }
+.stage.tools-on > .clip-tools { bottom: 6px; }
+.stage.tools-on > .replay-badge, .stage.tools-on > .slow { bottom: calc(var(--strip) + 8px); }
+body[data-mode="compare"] .ref > canvas { top: calc(var(--tap) + 12px); height: calc(100% - var(--tap) - 12px); }
+.pane-head { top: 6px; }
 .pane-empty { display: none; position: absolute; inset: 60px 16px 16px; place-items: center; text-align: center; color: var(--muted); font-weight: 600; }
 .ref.empty .pane-empty { display: grid; }
 body[data-mode="compare"] .stage > .center { bottom: calc(var(--tap) + 16px); grid-template-rows: minmax(0, 1fr); }
@@ -319,12 +343,28 @@ body[data-state="running"] .count, body[data-state="paused"] .count { display: f
 .transport { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line-2); min-width: 0; min-height: 0; overflow: hidden; }
 .transport > * { flex: none; }
 .tr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.an-time { min-width: 5.5em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.an-time { flex: none; margin-left: auto; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.an-meta { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.an-meta .an-values { flex: 1 1 auto; }
 .sel { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
 .sel select { height: var(--tap); border-radius: 12px; padding: 0 8px; font-weight: 700; color: var(--text); max-width: 190px; }
-#an-close { margin-left: auto; }
 #an-seek { width: 100%; height: var(--tap); margin: 0; accent-color: var(--pass); touch-action: pan-y; }
 .an-chart { width: 100%; height: clamp(84px, 14vh, 150px); touch-action: none; cursor: ew-resize; }
+/* 重看一次：哪一項沒做到、下一次怎麼做、量到多少；做到的；手機的位置 */
+.an-feedback { list-style: none; margin: 0; padding: 0 0 6px; display: grid; gap: 4px; max-height: min(24vh, 200px); overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px dashed var(--line); }
+.fb-line { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 15px; line-height: 1.4; --tone: var(--info); }
+.fb-line.safety { --tone: var(--safety); } .fb-line.form { --tone: var(--form); } .fb-line.polish { --tone: var(--polish); } .fb-line.good { --tone: var(--pass); }
+.fb-mk { width: 24px; height: 24px; padding: 3px; border-radius: 8px; background: var(--tone); color: var(--bg); }
+.fb-mk svg { width: 100%; height: 100%; stroke-width: 2.6; }
+.fb-body { min-width: 0; }
+.fb-body b { font-weight: 800; margin-right: .4em; }
+.fb-body b::after { content: "："; }
+.fb-line.fail .fb-body > span { font-weight: 700; }
+.fb-body small { display: block; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.fb-line.pass { font-size: 14px; color: var(--muted); }
+/* 影像旁邊有空白（直拍的片段、橫放的手機）：建議放在影像右邊（不蓋在影像上） */
+.stage.fb-side > .clip-layer { right: calc(var(--fbw) + 8px); }
+.stage.fb-side > .an-feedback { position: absolute; z-index: 2; top: 0; right: 0; bottom: var(--strip); width: calc(var(--fbw) + 8px); max-height: none; align-content: start; gap: 8px; padding: 10px 10px 10px 12px; border: 0; background: var(--stage-bg); }
 .an-values { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 20px; font-size: var(--fs-sm); color: var(--muted); }
 .an-vname { color: var(--text); font-weight: 800; }
 .an-values b { color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; }
@@ -641,11 +681,16 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .count { gap: 10px; padding-bottom: 7px; }
   .count .big span { font-size: 48px; }
   .count-side .vchip { font-size: 0; gap: 4px; padding: 2px 9px 2px 3px; } .count-side .vchip b { font-size: 17px; } .count-side .vchip i { width: 20px; height: 20px; }
-  .tr-main #an-time { min-width: 4.5em; }
+  /* 重看時：下面的次數、暫停時的「結束這組／重來這組」先收起來（即時畫面被片段蓋住，用不到），讓影像和建議有地方放 */
+  body.clip-open .count, body.clip-open .acts { display: none; }
+  /* 播放列排成一行：「速度」兩個字收起來（選單裡就寫著 0.5×） */
+  .tr-main .sel { font-size: 0; gap: 0; } .tr-main .sel select { font-size: var(--fs-sm); }
+  .an-feedback { max-height: 6.4em; }
 }
 
 /* 很窄的手機（320 寬）：動作名稱那一欄只有 90 像素，「可以開始」「系統恢復中」都放不下。
    狀態改到上方第二行，從返回鍵右邊排到最右邊（只有這種寬度多一行） */
+@media (max-width: 380px) { #an-play { font-size: 0; gap: 0; padding: 0; min-width: var(--tap); } }
 @media (max-width: 359px) {
   .live-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-columns: auto; row-gap: 2px; align-items: center; }
   .live-head { display: contents; }
@@ -696,6 +741,13 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .cue { top: 8px; font-size: 22px; padding: 8px 14px 8px 8px; }
   .align-card { padding: 8px 12px; } .align-view, .align-hint { display: none; }
   .transport { padding: 4px 8px; gap: 2px; } .an-chart { height: 48px; }
+  /* 播放鈕和時間軸排在同一行；重看時「結束這組／重來這組」先收起來，影像才夠高 */
+  .transport { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  .transport > * { flex: 1 1 100%; }
+  .transport > .tr-main { flex: 0 1 auto; }
+  .transport > #an-seek { flex: 1 1 160px; width: auto; }
+  .transport > .an-tools { flex: 1 1 100%; }
+  body.clip-open .acts { display: none; }
   .tr-row { flex-wrap: nowrap; overflow-x: auto; }
   .sel { font-size: 0; gap: 0; } .sel select { font-size: var(--fs-sm); max-width: 120px; }
   .result { padding: 10px; } .res-inner { gap: 8px; } .res-verdicts li { min-height: 48px; }
@@ -709,6 +761,8 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 @media (orientation: landscape) {
   body[data-state="align"] .center.top { place-items: start; }
   body[data-state="align"] .align-card { flex-direction: column; align-items: flex-start; gap: 10px; width: max-content; max-width: clamp(170px, 27vw, 330px); padding: 12px 16px; }
+  /* 卡片很窄：「怎麼做」放在最上面自己一行，標題才不會被擠成三行 */
+  body[data-state="align"] .align-card .howto-chip { float: none; margin: -4px 0 6px -4px; }
   body[data-state="align"] .align-view { width: 60px; height: 60px; padding: 8px; }
   body[data-state="align"] .align-title { font-size: clamp(17px, 2vw, 30px); }
   body[data-state="align"] .align-status { font-size: clamp(15px, 1.6vw, 24px); }

@@ -20,6 +20,8 @@ export interface Settings {
   voice: boolean;
   mirror: boolean;
   cameraId: string;
+  /** 沒有指定哪一台鏡頭時用前鏡頭（user）或後鏡頭（environment）；即時畫面的「前後鏡頭」按鈕切換 */
+  facing: 'user' | 'environment';
   model: 'auto' | 'lite' | 'full';
   /** 推論方式：auto = 顯示卡，這台裝置最近顯示卡出過問題就改輕量；gpu = 一律顯示卡；light = 輕量（CPU 推論、每秒最多 15 次） */
   engine: EnginePref;
@@ -71,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   mirror: true,
   cameraId: '',
+  facing: 'user',
   model: 'auto',
   engine: 'auto',
   recent: [],
@@ -117,7 +120,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   const classes = cleanClasses(o.classes), cur = g('currentClass', text(12));
   return {
     mode: g('mode', one('student', 'teacher', 'compare')), actionId: g('actionId', ident), sets: g('sets', num(1, 20, true)), reps: g('reps', num(1, 300, true)),
-    tolerance: g('tolerance', one('beginner', 'normal', 'advanced')), voice: g('voice', bool), mirror: g('mirror', bool), cameraId: g('cameraId', match(/^[A-Za-z0-9+/=_.:{}-]{0,256}$/, '')),
+    tolerance: g('tolerance', one('beginner', 'normal', 'advanced')), voice: g('voice', bool), mirror: g('mirror', bool), cameraId: g('cameraId', match(/^[A-Za-z0-9+/=_.:{}-]{0,256}$/, '')), facing: g('facing', one('user', 'environment')),
     model: g('model', one('auto', 'lite', 'full')), engine: g('engine', one('auto', 'gpu', 'light')),
     recent: [...new Set(orDefault(arr(ident, 20), o.recent, []))].slice(0, 6), favorites: [...new Set(orDefault(arr(ident, 40), o.favorites, []))].slice(0, 12), formTiming: g('formTiming', one('live', 'setEnd')), theme: g('theme', one('light', 'court', 'contrast', 'outdoor')),
     hand: g('hand', one('right', 'left')), skeletonOnly: g('skeletonOnly', bool),

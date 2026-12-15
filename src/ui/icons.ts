@@ -31,6 +31,10 @@ export const ICON = {
   stop: svg`<rect x="6" y="6" width="12" height="12" rx="2"/>`,
   flag: svg`<path d="M5 21V4h12l-2 4 2 4H5"/>`,
   camera: svg`<rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13" r="3.5"/>`,
+  /** 前後鏡頭：相機加上兩個繞圈的箭頭 */
+  flipCam: svg`<rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 7l1.5-3h5L16 7"/><path d="M8.5 12.5a3.5 3.5 0 0 1 6.2-1.8M15.5 13.5a3.5 3.5 0 0 1-6.2 1.8"/><path d="M14.8 9v1.8H13M9.2 17v-1.8H11"/>`,
+  /** 轉向：手機加上轉向的箭頭 */
+  rotate: svg`<rect x="7" y="3" width="10" height="16" rx="2"/><path d="M11 16h2"/><path d="M3 14a8 8 0 0 0 5 6M3 14l-.5 3M3 14l3 .5"/>`,
   mirror: svg`<path d="M12 3v18M8 7L3 17h5zM16 7l5 10h-5z"/>`,
   user: svg`<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>`,
   download: svg`<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>`,

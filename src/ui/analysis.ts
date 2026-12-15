@@ -7,6 +7,7 @@ import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import type { ActionDef } from '../rules/schema';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip } from './clips';
+import { clipFeedback, type FeedbackLine } from './clipFeedback';
 import { angle3, compareBlockers, fmt, ghostPose, lineAngle, phaseRows, snap, toCanvas, trackPoints, type Pt, type TrackJoint } from './compareTools';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_INDEX, SKELETON } from '../pose/landmarks';
@@ -175,6 +176,7 @@ export class Analysis {
   private bId: number | null = null;
   /** 使用者自己按過鏡像就不再自動改 */
   private mirrorTouched = { a: false, b: false };
+  private placeRaf = 0;
 
   constructor(private host: AnalysisHost) {
     $('an-play').addEventListener('click', () => this.toggle());
@@ -210,6 +212,8 @@ export class Analysis {
     chart.addEventListener('pointerdown', (e) => { chart.setPointerCapture(e.pointerId); scrub(e); });
     chart.addEventListener('pointermove', (e) => { if (chart.hasPointerCapture(e.pointerId)) scrub(e); });
     new ResizeObserver(() => this.drawChart()).observe(chart);
+    // 轉向、開關教師數據：重新決定建議放影像旁邊還是下面
+    new ResizeObserver(() => this.placeFeedback()).observe($('clip-tools').parentElement!);
   }
 
   /** 學生畫面（右邊）正在看片段，不是即時 */
@@ -277,11 +281,50 @@ export class Analysis {
     $('ref').classList.toggle('empty', !this.a.clip);
     $('clip-layer').classList.toggle('hidden', !this.b.clip);
     $('transport').classList.toggle('hidden', !this.active);
-    $('clip-tools').classList.toggle('hidden', !(this.b.clip || compare || (this.host.teacher() && all.length > 0)));
+    // 選片段的那一列放在影像下面（不蓋在影像上：腳、起跳的那一刻常常就在畫面最下面）
+    const tools = !!(this.b.clip || compare || (this.host.teacher() && all.length > 0));
+    $('clip-tools').classList.toggle('hidden', !tools);
+    $('clip-tools').parentElement!.classList.toggle('tools-on', tools);
+    $('an-close').classList.toggle('hidden', !this.b.clip);
+    document.body.classList.toggle('clip-open', !!this.b.clip);
+    this.renderFeedback();
     if (!this.active) this.setTool(null);
     this.renderNotes();
     this.render(true);
     this.host.onChange();
+  }
+
+  /** 重看學生的一次：哪一項沒做到、下一次怎麼做、量到多少；做到的項目；手機的位置 */
+  private renderFeedback(): void {
+    const el = $('an-feedback'), c = this.b.clip;
+    const lines = c && c.owner === 'student' ? clipFeedback(this.host.action(), c) : [];
+    el.classList.toggle('hidden', !lines.length);
+    const mark = (l: FeedbackLine) => (l.kind === 'pass' ? ICON.check : l.kind === 'framing' ? ICON.camera : l.kind === 'none' ? ICON.question : l.tone === 'safety' ? ICON.cross : ICON.bang);
+    setHtml(el, html`${lines.map((l) => html`<li class="fb-line ${l.kind} ${l.tone}"><span class="fb-mk" aria-hidden="true">${mark(l)}</span><span class="fb-body">${l.title ? html`<b>${l.title}</b>` : ''}<span>${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}</span></li>`)}`);
+    this.placeFeedback();
+  }
+
+  /**
+   * 影像框比片段寬（例：手機直著拍的片段、橫放的手機）時左右會空出一大塊：建議放到影像旁邊那塊空白，下面的播放區變矮、影像就變大。
+   * 旁邊放不下（寬度不到 150）就放回播放區上面。先預估搬過去之後的寬度再搬，避免來回跳。
+   */
+  private placeFeedback(): void {
+    cancelAnimationFrame(this.placeRaf);
+    this.placeRaf = requestAnimationFrame(() => {
+      const c = this.b.clip, fb = $('an-feedback'), tr = $('transport'), stage = $('clip-tools').parentElement!;
+      const inSide = fb.parentElement === stage, r = stage.getBoundingClientRect();
+      let fbw = 0;
+      if (c && !fb.classList.contains('hidden') && r.width > 0) {
+        const strip = $('clip-tools').offsetHeight + 12;
+        const h = r.height - strip + (inSide ? 0 : fb.offsetHeight + 4);
+        fbw = Math.floor(r.width - (h * c.w) / c.h - 8);
+      }
+      const side = fbw >= (inSide ? 150 : 160);
+      if (side && !inSide) stage.append(fb);
+      if (!side && inSide) tr.prepend(fb);
+      stage.classList.toggle('fb-side', side);
+      if (side) stage.style.setProperty('--fbw', `${fbw}px`);
+    });
   }
 
   private clipsNow(): Clip[] { return [this.a.clip, this.b.clip].filter((c): c is Clip => !!c && c.frames.length > 0); }

@@ -43,7 +43,8 @@ import { openHelp } from './help';
 import { afterPrimary, allowed, ArmedConfirm, primaryButton, unfinished, type Command, type FlowContext, type PrimaryAction, type State } from './flow';
 import { ask } from './ask';
 import { Analysis } from './analysis';
-import { ClipStore, type Clip, type Mark } from './clips';
+import { ClipStore, type Clip, type ClipCheck, type Mark } from './clips';
+import { openHowTo } from './howTo';
 import { exportClip } from './exportClip';
 import { TeacherPanel } from './teacherPanel';
 import { PerfMonitor } from '../perf/monitor';
@@ -144,7 +145,7 @@ export class App {
     action: () => this.action,
     clips: () => ({ student: this.clips.of('student', this.action.id), demo: this.clips.of('demo', this.action.id) }),
     compare: () => this.settings.mode === 'compare',
-    mirrorLive: () => this.settings.mirror && !this.camera.isFile,
+    mirrorLive: () => this.mirrorLive(),
     teacher: () => this.settings.mode === 'teacher',
     onChange: () => { if (this.ready) this.updatePanel(); },
     onSave: (c, m) => void this.saveClip(c, m),
@@ -343,7 +344,105 @@ export class App {
     document.body.classList.toggle('far', on);
     $('btn-far').setAttribute('aria-pressed', String(on));
     if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => { /* iPhone Safari 等不支援：只放大字 */ });
-    if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement && !this.ownFull) void document.exitFullscreen().catch(() => {});
+  }
+
+  /** 開鏡頭都走這裡：沒有指定哪一台時，用設定裡的前或後鏡頭 */
+  private startCamera(): Promise<void> {
+    this.camera.facingPref = this.settings.facing;
+    return this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
+  }
+
+  /** 鏡像只給前鏡頭（像照鏡子）；後鏡頭拍別人，左右照實際 */
+  private mirrorLive(): boolean { return this.settings.mirror && !this.camera.isFile && this.camera.facing !== 'environment'; }
+
+  /** 手機、平板：用觸控為主的裝置（全螢幕、轉向只在這些裝置自動做） */
+  private touchFirst(): boolean { return matchMedia('(pointer: coarse)').matches; }
+
+  /** 這次開相機時由程式打開的全螢幕（離開即時分析時關掉）；遠距大字自己開的不算 */
+  private ownFull = false;
+  /** 「轉橫的／轉直的」鎖住了螢幕方向（離開即時分析時解開） */
+  private orientLocked = false;
+
+  /**
+   * 全螢幕：藏起網址列和瀏覽器的按鈕，影像大一點。一定要在按鈕的點擊裡呼叫（瀏覽器規定）。
+   * iPhone 的 Safari 不支援網頁全螢幕：照舊顯示，不算錯。
+   */
+  private enterFullscreen(): Promise<void> {
+    if (document.fullscreenElement) return Promise.resolve();
+    const el = document.documentElement;
+    if (!el.requestFullscreen) return Promise.reject(new Error('不支援全螢幕'));
+    this.ownFull = true;
+    return el.requestFullscreen({ navigationUI: 'hide' }).catch((e: unknown) => { this.ownFull = false; throw e; });
+  }
+
+  /** 離開即時分析：解開螢幕方向、關掉這次自動打開的全螢幕 */
+  private leaveFullscreen(): void {
+    if (this.orientLocked) { this.orientLocked = false; try { screen.orientation?.unlock?.(); } catch { /* 不支援 */ } }
+    if (this.ownFull && document.fullscreenElement && !document.body.classList.contains('far')) void document.exitFullscreen().catch(() => {});
+    this.ownFull = false;
+  }
+
+  /** 前後鏡頭：換成另一邊（設定裡指定的鏡頭改回「預設」），再對位一次（位置、身高比例都要重新量） */
+  private async switchFacing(): Promise<void> {
+    if (this.busy || this.camera.isFile || this.state !== 'align') return;
+    const now = this.camera.facing || this.settings.facing;
+    this.settings.facing = now === 'environment' ? 'user' : 'environment';
+    this.settings.cameraId = '';
+    this.save();
+    this.busy = true;
+    this.setAlign('換鏡頭中…', '', '');
+    try {
+      await this.startCamera();
+      this.cameras = await this.camera.list().catch(() => this.cameras);
+    } catch (e) { this.busy = false; this.fail(e); return; }
+    this.busy = false;
+    this.frameClock.touch();
+    this.lastSeen = performance.now();
+    this.realign();
+    log.info('換鏡頭', { 要: this.settings.facing, 實際: this.camera.facing || '沒有回報' });
+    this.updatePanel();
+  }
+
+  /**
+   * 轉成橫的／直的：全螢幕後鎖住螢幕方向（Android 的 Chrome、三星瀏覽器）。手機關了自動旋轉、放在腳架上也轉得過來。
+   * 不支援的瀏覽器（iPhone、電腦）說明怎麼自己轉。
+   */
+  private async toggleOrientation(): Promise<void> {
+    const toLand = innerHeight > innerWidth;
+    const so = screen.orientation as (ScreenOrientation & { lock?: (o: 'landscape' | 'portrait') => Promise<void> }) | undefined;
+    try {
+      await this.enterFullscreen();
+      if (!so?.lock) throw new Error('不支援鎖定方向');
+      await so.lock(toLand ? 'landscape' : 'portrait');
+      this.orientLocked = true;
+      log.info('鎖定螢幕方向', { 方向: toLand ? '橫' : '直' });
+    } catch {
+      await ask(toLand ? '請把手機轉成橫的' : '請把手機轉成直的', `這個瀏覽器不能從網頁轉向：直接把手機${toLand ? '橫放' : '直放'}就好。如果畫面沒有跟著轉，先打開手機的「自動旋轉」（關掉「直向鎖定」）。`, [], '知道了');
+    }
+    this.updatePanel();
+  }
+
+  /** 換鏡頭之後：位置、身高比例、動作狀態都不能沿用，從對位重新開始 */
+  private realign(): void {
+    this.clearReplay();
+    this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.guard.reset(); this.queue = [];
+    this.calibrator.reset(); this.calibration = null; this.calibStatus = null; this.alignOkSince = null; this.alignReady = false;
+    this.pose = null;
+    this.toAlign();
+  }
+
+  /** 怎麼做：步驟、注意什麼、手機怎麼放；有老師示範就可以直接看 */
+  private openHowTo(): void {
+    const live = this.state !== 'off' && this.state !== 'loading' && this.state !== 'error';
+    const demos = this.clips.of('demo', this.action.id).filter((c) => c.frames.length > 0).map((c) => ({ id: c.id, label: c.label }));
+    openHowTo($<HTMLDialogElement>('howto-dialog'), this.action, {
+      demos,
+      canRecord: live && !this.lock.on && !this.recordingDemo,
+      disabled: this.settings.disabledChecks[this.action.id] ?? [],
+      onWatch: (id) => this.analysis.open(id),
+      onRecord: () => void this.startDemoClip(),
+    });
   }
 
   /** 練習設定頁：動作、站位圖、組數次數、語音、主要按鈕（換動作、換學生、改設定之後都要更新） */
@@ -427,7 +526,7 @@ export class App {
         this.setAlign('開啟相機中…', '', '瀏覽器詢問時，請按「允許」');
         if (this.degradeLevel >= 2) this.degradeLevel = 1; // 重新開相機：從原本的解析度開始，太慢會再降
         this.upgrades = 0; this.fastSince = null;
-        await this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
+        await this.startCamera();
         const list = await this.camera.list();
         if (stale()) return;
         this.cameras = list;
@@ -497,6 +596,7 @@ export class App {
     this.resetPipeline();
     this.overlay.clear();
     this.tracker.blank(); // 模型的顯示卡貼圖裡還有最後一張畫面，用空白蓋掉
+    this.leaveFullscreen();
   }
 
   // ───────────── 課堂資料 ─────────────
@@ -795,6 +895,8 @@ export class App {
     if (a === 'cancelOpen') { this.shutdown(); this.showOff(); return; }
     if (a === 'nextStudent') { await this.nextStudent(); return; }
     if (a === 'replayFile') { this.resetSet(); return; }
+    // 手機第一次開相機時，等授權太久，全螢幕會要不到：按「開始」時再要一次
+    if ((a === 'start' || a === 'signal') && this.touchFirst() && !this.camera.isFile && !document.fullscreenElement) void this.enterFullscreen().catch(() => {});
     if (a === 'signal') this.beginStart();
     else if (a === 'cancelSignal') this.starter.cancel();
     else if (a === 'start') this.beginSet(1);
@@ -1034,7 +1136,7 @@ export class App {
       arcs,
       others,
       ball: this.ballDet ? this.ballTrack.at(frameT) : null,
-      mirror: this.settings.mirror && !this.camera.isFile,
+      mirror: this.mirrorLive(),
       skeletonOnly: this.settings.skeletonOnly,
       minVisibility: this.settings.minVisibility,
       highlight: this.lastCoach.highlight,
@@ -1072,8 +1174,7 @@ export class App {
     this.updatePanel();
     log.info('鏡頭沒有新畫面，重新開啟', { 停了幾毫秒: Math.round(ms), 第幾次: this.restarts });
     this.busy = true;
-    const cam = this.settings.cameraId || undefined;
-    void this.camera.start(this.width, this.height, cam)
+    void this.startCamera()
       .then(async () => { if (this.degradeLevel >= 2) await this.camera.setLongSide(P.lowResLongSide); })
       .catch((e) => { if (this.state !== 'off') this.fail(e); })
       .finally(() => { this.busy = false; this.frameClock.touch(); this.lastSeen = performance.now(); });
@@ -1150,7 +1251,7 @@ export class App {
     if (arcs.length) this.noteArcs();
     this.overlay.draw(shown.pose, {
       arcs,
-      mirror: this.settings.mirror && !this.camera.isFile,
+      mirror: this.mirrorLive(),
       skeletonOnly: this.settings.skeletonOnly,
       minVisibility: this.settings.minVisibility,
       highlight: clip ? clip.highlight : shown.highlight,
@@ -1267,16 +1368,30 @@ export class App {
     const c = this.clips.add({
       owner: demo ? 'demo' : 'student', actionId: this.action.id, label: demo ? `老師示範 ${n}` : `第 ${this.setNo} 組第 ${n} ${this.action.unit}`, n, frames,
       w: v.videoWidth || 1280, h: v.videoHeight || 720, hand: this.settings.hand, verdict: e.verdict, failed: e.failed,
+      checks: this.clipChecks(e), ...(e.reason ? { reason: e.reason } : {}),
       marks: marks.sort((a, b) => a.t - b.t), keyT, ruleKey: this.ruleInfo().key,
       ctx: { model: this.modelTag(), calib: this.calibration ? this.calibSession : 0, camera: this.camSession, usesPosition: this.guardsCamera() },
     });
     if (demo) {
       this.recordingDemo = false;
       this.speaker.say('示範錄好了', true);
-      this.analysis.openRef(c.id);
+      // 動作比較：放在參考畫面；其他模式沒有參考畫面，直接播一次
+      if (this.settings.mode === 'compare') this.analysis.openRef(c.id); else this.analysis.open(c.id);
       this.toAlign();
       this.updatePanel();
     }
+  }
+
+  /** 這一次每項有評到的檢查：通過與否、量到的值（沒通過時取超過最多的那一端）、當時的範圍 */
+  private clipChecks(e: Extract<EngineEvent, { type: 'rep' }>): ClipCheck[] {
+    const ov = this.settings.overrides[this.action.id] ?? {};
+    return e.score.items.flatMap((it) => {
+      const c = this.checksById.get(it.id);
+      if (!c || it.status === 'skipped') return [];
+      const range = effectiveRange(c, this.settings.tolerance, ov[c.id], this.action.tolerance), m = e.measured?.[c.id];
+      const value = !m ? undefined : it.status === 'fail' && range[0] !== null && m[0] < range[0] ? m[0] : it.status === 'fail' && range[1] !== null ? m[1] : (m[0] + m[1]) / 2;
+      return [{ id: c.id, status: it.status, ...(value !== undefined && Number.isFinite(value) ? { value } : {}), range }];
+    });
   }
 
   /** 老師示範：下一次有效動作存成示範片段，不列入任何學生的紀錄 */
@@ -1681,7 +1796,14 @@ export class App {
     vis('btn-reset', st === 'paused' && !this.lock.on && allowed('reset', c));
     vis('btn-replay', this.settings.replay && !!this.lastClip && (st === 'align' || st === 'paused'));
     vis('btn-delay', this.settings.replay && !this.camera.isFile && (st === 'align' || st === 'paused' || (st === 'running' && this.replayPlayer.delayOn)));
-    vis('btn-demo-clip', this.settings.mode === 'compare' && !this.lock.on && (st === 'align' || this.recordingDemo));
+    vis('btn-demo-clip', this.recordingDemo || (this.settings.mode === 'compare' && !this.lock.on && st === 'align'));
+    // 對位時才換鏡頭、轉向（做到一半換，位置和身高比例都不能用）
+    const cam = live && !this.camera.isFile && st === 'align' && !this.recordingDemo;
+    vis('btn-facing', cam && this.cameras.length > 1);
+    $('btn-facing').setAttribute('aria-label', (this.camera.facing || this.settings.facing) === 'environment' ? '換成前鏡頭' : '換成後鏡頭');
+    vis('btn-orient', cam && this.touchFirst());
+    $('btn-orient').querySelector('.lbl')!.textContent = innerHeight > innerWidth ? '轉橫的' : '轉直的';
+    vis('align-howto', st === 'align' && !this.recordingDemo);
     $('acts').classList.toggle('hidden', !$('acts').querySelector('.act:not(.hidden)'));
     this.renderPill(st, c);
 
@@ -1881,7 +2003,12 @@ export class App {
     tap('go-compare', () => { this.startIntent('compare'); this.nav.go('setup'); });
     document.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((b) => b.addEventListener('click', () => this.nav.back()));
     tap('nav-home', () => this.nav.home());
-    tap('btn-open', () => void this.openSource());
+    // 手機、平板開相機：先全螢幕（要在點擊當下要求；不支援或被拒絕就照舊）
+    tap('btn-open', () => { if (this.touchFirst()) void this.enterFullscreen().catch(() => {}); void this.openSource(); });
+    tap('btn-facing', () => void this.switchFacing());
+    tap('btn-orient', () => void this.toggleOrientation());
+    tap('btn-howto', () => this.openHowTo());
+    tap('align-howto', () => this.openHowTo());
     tap('btn-observe', () => this.openObserve());
     // 即時分析左上角：停止相機並回到練習設定（做到一半先問）
     // 動作比較只看一邊：再按一次兩邊一起
@@ -1907,7 +2034,10 @@ export class App {
     tap('btn-demo-clip', () => { if (this.recordingDemo) { this.recordingDemo = false; this.toAlign(); this.updatePanel(); } else void this.startDemoClip(); });
     tap('btn-action', () => this.openPicker());
     tap('btn-far', () => this.toggleFar());
-    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('far')) this.setFar(false); });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) { this.ownFull = false; if (document.body.classList.contains('far')) this.setFar(false); }
+      this.updatePanel();
+    });
     tap('btn-help', () => this.openHelp());
     document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.addEventListener('click', () => {
       b.blur();
@@ -2147,7 +2277,7 @@ export class App {
     }
     this.busy = true;
     try {
-      if (prev.cameraId !== s.cameraId && this.state !== 'off' && !this.camera.isFile) await this.camera.start(this.width, this.height, s.cameraId || undefined);
+      if ((prev.cameraId !== s.cameraId || prev.facing !== s.facing) && this.state !== 'off' && !this.camera.isFile) await this.startCamera();
       if ((prev.model !== s.model || prev.engine !== s.engine) && this.tracker.loaded) {
         this.degradeLevel = 0; await this.loadPose(this.pickModel(), this.tracker.numPoses); this.warmup = 15; this.workMs = 0;
       }
