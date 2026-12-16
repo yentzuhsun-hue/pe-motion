@@ -2,7 +2,9 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/)。規則版本另外記在每個動作檔的 `ruleVersion`。
 
-## 未發布
+## 0.5.3（2026-12-16）「怎麼做」的身體怎麼擺示意圖、深蹲提示改成膝蓋約 90 度
+
+擁有者 2026-12-16 確認後放到正式網址（「Update official site」）。
 
 ### 「怎麼做」加上「身體怎麼擺」的示意圖；關節角度的文獻對照
 
