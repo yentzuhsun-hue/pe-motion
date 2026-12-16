@@ -74,9 +74,12 @@ async function once(name, run, deep) {
   await b.close();
   const raw = readFileSync(log, 'utf8'); rmSync(dir, { recursive: true, force: true }); let j; try { j = JSON.parse(raw); } catch { j = JSON.parse(raw.replace(/,\s*$/, '') + ']}'); }
   const T = j.constants.logEventTypes, page = new Map(), other = new Set(), dns = new Set(), conn = new Set(), src = new Map();
+  // 網頁的請求：發起者是這個網站、網址在這個網站，或是網頁的請求被轉址（同一個請求接著轉到別處，也算網頁的）。
+  // 以前「所有主框架載入」都算網頁的，但 Chrome 自己下載內建模型（optimizationguide-pa 的 downloads?…）也標成主框架、
+  // 發起者是「not an origin」、隔離鍵是 Google 自己的網域，2026-12-16 被誤算成網頁的連線，所以拿掉這一條
   for (const e of j.events) {
     const q = e.params ?? {};
-    if (e.type === T.URL_REQUEST_START_JOB && q.url) { const u = new URL(q.url), ini = q.initiator ?? '', nav = /main frame/i.test(JSON.stringify(q)); const own = ini.includes(new URL(base).origin) || ini === 'null' || u.host === site || nav; src.set(e.source.id, own); if (/^(https?|wss?):$/.test(u.protocol)) { if (own) page.set(u.host, [...(page.get(u.host) ?? []), `${q.method ?? 'GET'} ${u.pathname}`]); else other.add(u.host); } }
+    if (e.type === T.URL_REQUEST_START_JOB && q.url) { const u = new URL(q.url), ini = q.initiator ?? ''; const own = ini.includes(new URL(base).origin) || ini === 'null' || u.host === site || src.get(e.source.id) === true; src.set(e.source.id, own); if (/^(https?|wss?):$/.test(u.protocol)) { if (own) page.set(u.host, [...(page.get(u.host) ?? []), `${q.method ?? 'GET'} ${u.pathname}`]); else other.add(u.host); } }
     if ((e.type === T.HOST_RESOLVER_MANAGER_REQUEST || e.type === T.HOST_RESOLVER_MANAGER_JOB) && q.host) dns.add(String(q.host).replace(/^https?:\/\//, '').replace(/:\d+$/, ''));
     if (e.type === T.TCP_CONNECT_ATTEMPT && q.address) conn.add(q.address); if (e.type === T.QUIC_SESSION && q.host) conn.add(`QUIC ${q.host}`);
   }

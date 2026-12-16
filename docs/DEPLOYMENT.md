@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.5.2**：`gh-pages` 提交 `5475bf0`，由 `main` 的 `9a9ca3d` 建置，2026-12-15 擁有者確認後部署（「更新正式網址」）。上一版是 v0.5.1（`gh-pages` 的 `ca7a8c3`）。
+目前是 **v0.5.3**：`gh-pages` 提交 `a928749`，由 `main` 的 `24a7865` 建置，2026-12-16 擁有者確認後部署（「Update official site」）。上一版是 v0.5.2（`gh-pages` 的 `5475bf0`）。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,12 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.5.3 上正式網址（2026-12-16）
+
+- 擁有者確認後（「Update official site」），`gh-pages` 從 `5475bf0`（v0.5.2）換成 `a928749`（v0.5.3，`main` 的 `24a7865`）。測試網址同一份程式。換了 10 個檔案（程式、樣式、頁面、`sw.js` 的離線清單；MediaPipe 的輔助程式只改了引用的檔名），模型和 WASM 沒有變。
+- **回到 v0.5.2**：在 `gh-pages` 用 `git revert a928749` 再推送；裝置上的 Service Worker 會當成新的一版，整包核對後換過去。v0.5.3 沒有新增設定。
+- 部署前後的檢查結果在 [AUDIT.md](../AUDIT.md) 第 20 節。
 
 ### v0.5.2 上正式網址（2026-12-15）
 
