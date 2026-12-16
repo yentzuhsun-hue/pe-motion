@@ -205,7 +205,7 @@ export function keyPoses(a: ActionDef): SafeHtml | '' {
     <ul class="pose-list">${keys.map((k, i) => html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
       <figure>${figureSvg(sets[i].figs, k.marks, top, k.name)}<figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
       <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`)}</ul>
-    <p class="note">藍色是這張圖要注意的部位；度數是關節的角度（180 度是打直）。</p></section>`;
+    <p class="note">藍色是這張圖要注意的部位和角度，灰色的度數是參考；180 度是打直。</p></section>`;
 }
 
 export interface HowToOptions {

@@ -121,4 +121,38 @@ describe('關鍵姿勢圖', () => {
       expect(svg).not.toMatch(/NaN|undefined|Infinity/);
     }
   });
+
+  const svgOf = (id: string, name: string) => {
+    const k = HOW_TO_POSES[id].find((x) => x.name === name)!;
+    const poses = (Array.isArray(k.pose) ? k.pose : [k.pose]) as PoseSpec[];
+    return figureSvg(poses.map(buildFigure), k.marks, 2.3, k.name).toString();
+  };
+  const degs = (svg: string) => [...svg.matchAll(/class="pf-arc-t">(\d+)°/g)].map((m) => Number(m[1]));
+
+  it('度數：標了顏色的部位旁邊自動標角度，最多 3 個，標籤都在圖裡、不在地面下', () => {
+    let total = 0;
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys) {
+      const svg = svgOf(id, k.name), d = degs(svg);
+      total += d.length;
+      expect(d.length, `${id} ${k.name}`).toBeLessThanOrEqual(Array.isArray(k.pose) ? 4 : 3);
+      const [x0, y0, w, h] = /viewBox="([^"]+)"/.exec(svg)![1].split(' ').map(Number);
+      const ground = Number(/class="pf-ground"/.test(svg) && /<line x1="[^"]+" y1="([^"]+)"[^>]*class="pf-ground"/.exec(svg)![1]);
+      for (const m of svg.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"[^>]*class="pf-tag"/g)) {
+        const [x, y, rw, rh] = m.slice(1).map(Number);
+        expect(x >= x0 && y >= y0 && x + rw <= x0 + w && y + rh <= y0 + h, `${id} ${k.name}：標籤跑出圖外`).toBe(true);
+        expect(y + rh, `${id} ${k.name}：標籤在地面下`).toBeLessThanOrEqual(ground);
+      }
+    }
+    // 64 張圖裡，原本只有 16 張有度數
+    expect(total).toBeGreaterThanOrEqual(90);
+  });
+
+  it('度數：圖上看起來的角度和真的角度差太多時不標（正面看蹲下的膝蓋）；一直線的身體標 180 度', () => {
+    expect(degs(svgOf('squat', '最低點（正面）'))).toEqual([]);
+    expect(degs(svgOf('squat', '最低點'))).toEqual(expect.arrayContaining([90, 40]));
+    expect(degs(svgOf('pushup', '撐起來'))).toContain(180);
+    expect(degs(svgOf('pushup', '不要：屁股翹太高'))[0]).toBeLessThan(150);
+    // 站著時膝蓋本來就是直的，不標
+    expect(degs(svgOf('squat', '站好'))).toEqual([]);
+  });
 });

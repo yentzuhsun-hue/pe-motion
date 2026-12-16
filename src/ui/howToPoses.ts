@@ -81,7 +81,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
     },
     {
       name: '不要：屁股翹太高', wrong: true, pose: { view: 'side', trunk: [100, 0], look: 60, lArm: [[0, 0], [0, 0], [90, 0]], rArm: [[0, 0], [0, 0], [90, 0]], lLeg: [[50, 180], [50, 180], [25, 0]], rLeg: [[50, 180], [50, 180], [25, 0]] },
-      marks: { line: [['right_shoulder', 'right_ankle']] },
+      marks: { hi: ['trunk'], line: [['right_shoulder', 'right_ankle']], arc: [['right_shoulder', 'right_hip', 'right_ankle']] },
       body: [['屁股', '放低，和肩膀、腳跟同一直線']],
       fails: ['hip_pike'],
     },
@@ -96,7 +96,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
     },
     {
       name: '不要：屁股往下掉', wrong: true, pose: { view: 'side', trunk: [62, 0], look: 50, lArm: [[0, 0], [90, 0]], rArm: [[0, 0], [90, 0]], lLeg: [[87, 180], [87, 180], [20, 0]], rLeg: [[87, 180], [87, 180], [20, 0]] },
-      marks: { line: [['right_shoulder', 'right_ankle']] },
+      marks: { hi: ['trunk'], line: [['right_shoulder', 'right_ankle']], arc: [['right_shoulder', 'right_hip', 'right_ankle']] },
       body: [['腹部', '收緊，把屁股撐回一直線']],
       fails: ['hip_sag'],
     },
@@ -272,7 +272,8 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
   track_crouch_start: [
     {
       name: '各就位', pose: { view: 'side', trunk: [70, 0], look: 60, lLeg: [[99, 0], [9, 0]], rLeg: [[25, 180], [97, 180], [20, 0]], lArm: [[0, 0], [0, 0], [90, 0]], rArm: [[0, 0], [0, 0], [90, 0]] },
-      marks: { hi: ['lThigh', 'lShank', 'rShank'] },
+      // 不標度數：文獻的膝角是「預備」時的，系統在哪個時間點量還沒決定（docs/ANGLES-LITERATURE.md「要決定的事」2）
+      marks: { hi: ['lThigh', 'lShank', 'rShank'], auto: false },
       body: [['手', '與肩同寬，放在起跑線後'], ['前腳', '腳掌踩穩前面的起跑架'], ['後腳', '膝蓋跪在地上']],
       verify: ['marks_front_knee', 'marks_rear_knee'],
     },
