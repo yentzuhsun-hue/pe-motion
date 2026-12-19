@@ -293,11 +293,12 @@ function segDist(p: { x: number; y: number }, a: P2, b: P2): number {
  * 畫法像運動標誌的人形：手腳有粗細、上身是一塊、頭是實心圓；遠的那一側用淺色，要看的部位用藍色。
  * 標了顏色的部位旁邊的關節，自動標上度數（只標圖上看起來準的角度）。
  * class 都加 pf- 開頭：App 的 CSS 已經有 .ref、.seg 這些名字（.ref 會整個藏起來）
+ * icon = 動作清單的小圖示：同一個人形，不畫地面、影子、輔助線、度數，裁成正方形、只用一個顏色（CSS 的 --c）。
  */
-export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = ''): SafeHtml {
-  const g = figs[0].ground, e = extent(figs, marks);
+export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = '', opt: { icon?: boolean } = {}): SafeHtml {
+  const g = figs[0].ground, e = extent(figs, marks), icon = !!opt.icon;
   let minX = e.minX - 0.22, maxX = e.maxX + 0.22, y0 = g - top;
-  const hi = new Set(marks.hi ?? []);
+  const hi = new Set(icon ? [] : marks.hi ?? []);
   const line = (a: P2, b: P2, cls: string, sw?: number) => html`<line x1="${r2(a.x)}" y1="${r2(a.y)}" x2="${r2(b.x)}" y2="${r2(b.y)}" class="${cls}"${sw ? html` stroke-width="${sw}"` : ''}/>`;
   // 遠的先畫、近的蓋在上面
   const items: { z: number; svg: SafeHtml }[] = [];
@@ -331,6 +332,7 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
   items.sort((p, q) => q.z - p.z);
   const guides: SafeHtml[] = [], props: SafeHtml[] = [], arcs: SafeHtml[] = [], tags: Rect[] = [];
   for (const f of figs) {
+    if (icon) { if (marks.racket) { const [wr, tip, c] = racketPts(f, marks.racket), ang = Math.atan2(c.y - wr.y, c.x - wr.x) / RAD - 90; props.push(html`${line(wr, tip, 'pf-prop')}<ellipse cx="${r2(c.x)}" cy="${r2(c.y)}" rx="0.075" ry="0.105" transform="rotate(${r2(ang)} ${r2(c.x)} ${r2(c.y)})" class="pf-prop-head"/>`); bones.push({ a: tip, b: c, w: 0.21 }); } continue; }
     for (const [a, b] of marks.line ?? []) guides.push(line(f[a], f[b], 'pf-guide'));
     if (marks.vert) { const p = pt(f, marks.vert); guides.push(line(p, { ...p, y: p.y - 0.75 }, 'pf-guide')); }
     for (const m of pickArcs(f, marks, hi, figs.length > 1 ? 2 : 3)) {
@@ -347,6 +349,15 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
     const b = ballAt(figs, marks.ball);
     // 球：實心圓加兩條縫線
     props.push(html`<g class="pf-ball"><circle cx="${r2(b.x)}" cy="${r2(b.y)}" r="${b.r}"/><path d="M${r2(b.x - b.r)} ${r2(b.y)}H${r2(b.x + b.r)}M${r2(b.x)} ${r2(b.y - b.r)}V${r2(b.y + b.r)}" class="pf-seam"/></g>`);
+    const bc = { x: b.x, y: b.y, z: 0 };
+    bones.push({ a: bc, b: bc, w: b.r * 2 });
+  }
+  if (icon) {
+    // 小圖示：用身體、球、拍子的範圍裁成正方形，四周留一點邊
+    let x0 = Infinity, x1 = -Infinity, ya = Infinity, yb = -Infinity;
+    for (const bn of bones) for (const p of [bn.a, bn.b]) { x0 = Math.min(x0, p.x - bn.w / 2); x1 = Math.max(x1, p.x + bn.w / 2); ya = Math.min(ya, p.y - bn.w / 2); yb = Math.max(yb, p.y + bn.w / 2); }
+    const side = Math.max(x1 - x0, yb - ya) + 0.16, cx = (x0 + x1) / 2, cy = (ya + yb) / 2;
+    return html`<svg viewBox="${r2(cx - side / 2)} ${r2(cy - side / 2)} ${r2(side)} ${r2(side)}" class="pose-icon" aria-hidden="true" focusable="false">${items.map((it) => it.svg)}${props}</svg>`;
   }
   // 度數標籤跑到圖外面時，把畫框撐大（同一個動作的圖，高度比例照舊）
   let y1 = g + 0.08;

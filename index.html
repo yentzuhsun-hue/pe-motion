@@ -217,6 +217,13 @@
             <p id="res-eyebrow" class="eyebrow"></p>
             <h2 id="res-title" class="res-title"></h2>
             <ul id="res-verdicts" class="res-verdicts"></ul>
+            <!-- 深蹲、伏地挺身：每一下的角度（src/ui/repNumbers.ts） -->
+            <div id="res-reps" class="res-reps hidden">
+              <h3 id="res-reps-title"></h3>
+              <div id="res-reps-chart"></div>
+              <p id="res-reps-trend" class="rn-trend hidden"></p>
+              <p class="note">數字是從一台鏡頭的畫面算的，取到 5 度，和實際可能差 10 度以上。拿來跟自己這組前後比，不跟別人比。</p>
+            </div>
             <div class="res-advice">
               <h3>下一次注意</h3>
               <p id="res-msg"></p>
@@ -290,6 +297,7 @@
         <div class="count-side">
           <div class="hud-sub"><span id="sets-label">第 1 組</span><span id="set-dots" class="dots"></span></div>
           <div id="count-chips" class="vchips"></div>
+          <div id="rep-num" class="rep-num hidden"></div>
         </div>
         <div class="hud-bar"><i id="reps-bar"></i></div>
       </div>

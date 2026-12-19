@@ -32,7 +32,7 @@ import { setupDiagram } from './setupGuide';
 import { Nav, setNav, type Screen } from './nav';
 import { renderHome } from './homePage';
 import { openObserve } from './observeDialog';
-import { SessionReport, type StudentRecord } from './report';
+import { SessionReport, type RepRecord, type StudentRecord } from './report';
 import { nextSeat, seatLabel } from './roster';
 import { buildArc, resolveAngleMetric, type AngleArc } from './angleArc';
 import type { PosePoint } from '../pose/landmarker';
@@ -45,6 +45,7 @@ import { ask } from './ask';
 import { Analysis } from './analysis';
 import { ClipStore, type Clip, type ClipCheck, type Mark } from './clips';
 import { openHowTo } from './howTo';
+import { about, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { exportClip } from './exportClip';
 import { TeacherPanel } from './teacherPanel';
 import { PerfMonitor } from '../perf/monitor';
@@ -79,6 +80,11 @@ export class App {
   private actions: ActionDef[] = listActions();
   private action!: ActionDef;
   private checksById = new Map<string, CheckDef>();
+  /** 這一下分析時最長的幀間隔（毫秒）、上一張的時間：間隔太長可能漏掉最低點，那一下不列角度（repNumbers.ts） */
+  private repGapMax = 0;
+  private lastEvalT: number | null = null;
+  private lastEvalMoving = true;
+  private slowReps = new WeakSet<RepRecord>();
   private engine!: AnyEngine;
   private metricComp!: MetricComputer;
   private speaker = new Speaker();
@@ -1496,6 +1502,16 @@ export class App {
   private evaluate(now: number, frame: PoseFrame, frameT: number, missing: string[]): void {
     const sample = this.metricComp.compute(frame, this.settings.minVisibility, frameT);
     this.lastValues = sample.values;
+    // 分析中兩張之間隔多久；暫停、對位、看不到人的時候不算（恢復後從新的一張開始量）。
+    // 往下的週期動作（深蹲、伏地挺身）只算動作中的間隔：站著、撐著不動時漏幾張不會漏掉最低點
+    if (this.state === 'running' && !this.lost) {
+      const rr = this.action.repRule;
+      const down = rr?.type === 'cycle' && rr.direction !== 'up' ? rr : null, v = down ? sample.values[down.metric] : undefined;
+      const moving = !down || v === undefined || v < down.startBelow;
+      if (this.lastEvalT !== null && (moving || this.lastEvalMoving)) this.repGapMax = Math.max(this.repGapMax, frameT - this.lastEvalT);
+      this.lastEvalT = frameT;
+      this.lastEvalMoving = moving;
+    } else this.lastEvalT = null;
 
     if (this.state === 'align') {
       this.updateAlign(now, missing);
@@ -1530,6 +1546,8 @@ export class App {
         if (e.type !== 'rep' && e.type !== 'partial') continue;
         if (this.demo) { if (e.type === 'rep') this.demo.push(e); log.rep({ 老師示範: this.demo.length, 未通過: e.failed, 量到: e.measured }); continue; }
         if (e.type === 'rep') this.keepClip(e);
+        const gap = this.repGapMax, slowRep = gap > REP_GAP_MAX_MS;
+        this.repGapMax = 0;
         if (this.record && !this.recordingDemo) {
           this.record.reps.push({
             t: Date.now(), set: this.setNo, n: e.type === 'rep' ? e.count : 0, partial: e.partial,
@@ -1538,13 +1556,14 @@ export class App {
             ...(e.class ? { cls: e.class, classConf: e.classConf } : {}),
             measures: Object.fromEntries((this.action.reportFields ?? []).map((f) => [f.feature, e.features[f.feature]]).filter(([, v]) => typeof v === 'number')),
           });
+          if (slowRep) this.slowReps.add(this.record.reps[this.record.reps.length - 1]);
           this.report.persist();
         }
         log.rep({
           動作: this.action.id, 組: this.setNo, 第幾次: e.type === 'rep' ? e.count : '無法確認', 判定: VERDICT_LABEL[e.verdict], ...(e.evidence ? { 證據: e.evidence } : {}),
           分數: e.score.score, 評到的權重比例: +e.score.coverage.toFixed(2), 未通過: e.failed, 跳過: e.skipped,
           ...(e.class ? { 分類: this.action.classify?.labels?.[e.class] ?? e.class, 分類信心度: e.classConf } : {}),
-          秒數: +(e.durationMs / 1000).toFixed(2), 彙總量: e.features,
+          秒數: +(e.durationMs / 1000).toFixed(2), 彙總量: e.features, 最長幀間隔毫秒: Math.round(gap),
           ...this.trialTrace(),
         });
       }
@@ -1814,6 +1833,7 @@ export class App {
     $('reps-bar').style.width = `${Math.min(100, (reps / Math.max(1, this.settings.reps)) * 100)}%`;
     const counts = r?.counts ?? { attempts: 0, recognized: 0, achieved: 0, improve: 0, undetermined: 0 };
     setHtml($('count-chips'), this.countChips(counts));
+    this.renderRepNum(st);
 
     // 組數圓點
     $('sets-label').textContent = this.recordingDemo ? '老師示範' : `第 ${this.setNo} 組`;
@@ -1881,6 +1901,28 @@ export class App {
   }
 
   /** 練習結果（一組做完、全部做完）：辨識到幾次、三種結果（文字＋圖示＋數字）、一句技術建議。不打百分比分數 */
+  /** 深蹲、伏地挺身：這一組每一下的角度和目標（repNumbers.ts）。老師示範、沒有紀錄時是 null */
+  private repNums(): (RepNumbers & { spec: RepNumberSpec; target: Range | null }) | null {
+    const spec = REP_NUMBER[this.action.id];
+    if (!spec || !this.record || this.demo || this.recordingDemo) return null;
+    const a = this.action, s = this.settings, c = this.checksById.get(spec.check);
+    const target = c && !(s.disabledChecks[a.id] ?? []).includes(c.id) ? effectiveRange(c, s.tolerance, s.overrides[a.id]?.[c.id], a.tolerance) : null;
+    return { spec, target, ...repNumbers(this.record.reps, this.setNo, spec, target, (r) => this.slowReps.has(r)) };
+  }
+
+  /** 練習中計數旁邊：「上一下 膝角 約 55°」 */
+  private renderRepNum(st: State): void {
+    const el = $('rep-num');
+    const rn = st === 'running' || st === 'paused' ? this.repNums() : null;
+    // 最近的這一下沒有數字（看不到關節、分析太慢）就不顯示，不留著前一下的
+    const last = rn?.nums[rn.nums.length - 1];
+    el.classList.toggle('hidden', !last || last.n !== rn?.total);
+    if (!rn || !last) return;
+    const t = `上一下 ${rn.spec.short} 約 ${about(last.deg)}°`;
+    if (el.textContent !== t) el.textContent = t;
+    el.classList.toggle('no', last.ok === false);
+  }
+
   private renderResult(st: State, reps: number, counts: FrameResult['counts'], replaying: boolean): void {
     const show = (st === 'rest' || st === 'done') && !replaying && !this.analysis.showingClip;
     $('result').classList.toggle('hidden', !show);
@@ -1888,11 +1930,12 @@ export class App {
     $('res-detail').classList.toggle('hidden', this.lock.on);
     if (!show) {
       // 收起來就清掉（上面有前一位的座號）：換人之後不會留在看不到的地方
-      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); }
+      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
       return;
     }
     const who = this.studentLabel();
-    const key = JSON.stringify([st, this.setNo, reps, counts, this.restMessage, who]);
+    const rn = this.repNums();
+    const key = JSON.stringify([st, this.setNo, reps, counts, this.restMessage, who, rn?.nums, rn?.target, rn?.slow]);
     if (key === this.resultKey) return;
     this.resultKey = key;
     const unit = this.action.unit;
@@ -1903,7 +1946,16 @@ export class App {
     setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '這一次的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '這幾次沒辦法判斷，不算對錯')}`);
     $('res-msg').textContent = this.restMessage;
     $('res-msg').closest('.res-advice')!.classList.toggle('hidden', !this.restMessage);
-    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}`;
+    // 每一下的角度：沒有數字（別的動作、都沒評到）就整塊收起來
+    const has = !!rn && rn.nums.length > 0;
+    $('res-reps').classList.toggle('hidden', !has && !rn?.slow);
+    const slowNote = rn?.slow ? `有 ${rn.slow} 下這台裝置分析得太慢，可能漏掉最低點，沒有列出角度。` : '';
+    const trend = [has ? trendText(rn.nums, rn.spec) : null, slowNote].filter(Boolean).join('') || null;
+    if (rn) $('res-reps-title').textContent = `${rn.spec.label}（約）`;
+    setHtml($('res-reps-chart'), has ? repBarsHtml(rn.nums, rn.spec, rn.target) : html``);
+    $('res-reps-trend').textContent = trend ?? '';
+    $('res-reps-trend').classList.toggle('hidden', !trend);
+    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}${trend ?? ''}`;
   }
 
   /** 教師數據：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */

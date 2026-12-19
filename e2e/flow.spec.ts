@@ -56,6 +56,16 @@ test('整堂課只用觸控：開影片 → 開始 → 暫停 → 繼續 → 重
   expect(await text(page, 'res-verdicts')).toMatch(/已達成.*待改善.*無法判定/s);
   expect(await page.locator('#res-verdicts svg').count()).toBe(3);
   expect(await text(page, 'result')).not.toMatch(/\d+\s*%|\d+\s*分(?!鐘)/);
+  // 每一下的最低膝角：一條長條、目標線，數字取到 5 度；這台分析太慢時改成說明「沒有列出角度」
+  await expect(page.locator('#res-reps')).toBeVisible();
+  const bars = await page.locator('#res-reps .rn-bars li:not(.rn-target)').count();
+  if (bars) {
+    expect(bars).toBe(1);
+    const t = await text(page, 'res-reps-chart'), m = /^目標 100°(\d+)°1$/.exec(t);
+    expect(m, t).not.toBeNull();
+    expect(Number(m![1]) % 5).toBe(0);
+  }
+  else expect(await text(page, 'res-reps-trend')).toContain('分析得太慢');
   expect(await label(page)).toBe('開始第 2 組');
   await expect(page.locator('#btn-next')).toBeVisible(); // 下一位不用進選單
   await page.tap('#btn-primary');

@@ -59,7 +59,8 @@ export function setHtml(el: Element, h: SafeHtml): boolean {
 /** 對話框每次打開都要重建（事件要重新掛），不比對舊內容 */
 export function resetHtml(el: Element, h: SafeHtml): void { last.delete(el); setHtml(el, h); }
 
-const PROPS = new Set(['width', 'left', '--c']);
+// --h：長條的高度（repNumbers.ts），和 width、left 一樣只收百分比
+const PROPS = new Set(['width', 'left', '--c', '--h']);
 function applyCss(root: Element): void {
   for (const el of root.querySelectorAll<HTMLElement>('[data-css]')) {
     for (const d of el.dataset.css!.split(';')) {

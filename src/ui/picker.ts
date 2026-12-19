@@ -4,6 +4,7 @@
 
 import { html, resetHtml, type SafeHtml } from './html';
 import { CATEGORIES, infoTypeOf, VALIDATION_LABEL, VIEW_LABEL, type ActionDef, type Category, type ValidationLevel } from '../rules/schema';
+import { actionIcon } from './actionIcon';
 import { CATEGORY_COLOR, ICON, SPORT_ICON } from './icons';
 import { present } from './nav';
 
@@ -45,10 +46,10 @@ function feedbackLine(a: ActionDef, teacher: boolean): string {
 const cannotLine = (a: ActionDef): string => (a.cannot?.length ? `不判定：${a.cannot.map((x) => x.split('：')[0].replace(/[。.]$/, '')).join('、')}` : '');
 
 function card(a: ActionDef, currentId: string, fav: boolean, teacher: boolean): SafeHtml {
-  const c = categoryOf(a), lv = levelOf(a);
+  const c = categoryOf(a), lv = levelOf(a), fig = actionIcon(a.id);
   return html`<div class="a-item">
     <button class="a-card ${a.id === currentId ? 'current' : ''} ${lv === 'none' ? 'experimental' : ''}" data-id="${a.id}" data-css="--c:${CATEGORY_COLOR[c]}" aria-describedby="a-lv-${a.id}">
-      <div class="top"><span class="sport">${SPORT_ICON[c]}</span><span class="cat">${c}</span></div>
+      <div class="top"><span class="sport${fig ? ' fig' : ''}">${fig ?? SPORT_ICON[c]}</span><span class="cat">${c}</span></div>
       <div class="nm">${a.name}${lv === 'none' ? html`<span class="exp-badge">實驗中</span>` : ''}</div>
       <div class="meta"><span>${VIEW_LABEL[a.view]}拍</span><span class="lv-short lv-${lv}">${LEVEL_SHORT[lv]}</span></div>
       <div class="sm">${a.summary ?? a.viewHint}</div>

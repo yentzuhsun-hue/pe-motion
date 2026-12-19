@@ -131,19 +131,21 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-svg { height: 190px; width: auto; max-width: 170px; overflow: visible; }
 .pose-svg.wide { height: auto; width: 100%; max-width: 360px; max-height: 170px; }
 /* 示意圖的顏色：身體用深灰、遠的一側用淺灰、要看的部位用藍色（「不要這樣」用橘色）；深色主題跟著換 */
-.pose-svg { --fig: var(--text); --fig-far: color-mix(in srgb, var(--text) 32%, var(--surface-2)); --hi: var(--pass); --hi-far: color-mix(in srgb, var(--pass) 45%, var(--surface-2)); }
+.pose-svg { --gap: var(--surface-2); --fig: var(--text); --fig-far: color-mix(in srgb, var(--text) 32%, var(--surface-2)); --hi: var(--pass); --hi-far: color-mix(in srgb, var(--pass) 45%, var(--surface-2)); }
+/* 動作清單的小圖示（actionIcon.ts）：同一個畫法，用分類的顏色；--tile 是圖示底色，縫也用它 */
+.pose-icon { display: block; width: 100%; height: 100%; --tile: color-mix(in srgb, var(--c, var(--info)) 14%, var(--surface)); --gap: var(--tile); --fig: var(--c, var(--info)); --fig-far: color-mix(in srgb, var(--c, var(--info)) 42%, var(--tile)); }
 .pose-card.wrong .pose-svg { --hi: var(--form); --hi-far: color-mix(in srgb, var(--form) 45%, var(--surface-2)); }
 .pose-svg .pf-ground { stroke: var(--line-2); stroke-width: 0.02; stroke-linecap: round; }
 .pose-svg .pf-shadow { fill: var(--text); opacity: 0.09; }
-.pose-svg .pf-gap { fill: var(--surface-2); stroke: var(--surface-2); stroke-linecap: round; stroke-linejoin: round; }
-.pose-svg .pf-gap-fill { fill: var(--surface-2); }
-.pose-svg .pf-limb { stroke: var(--fig); stroke-linecap: round; }
-.pose-svg .pf-limb.pf-far { stroke: var(--fig-far); }
+:is(.pose-svg, .pose-icon) .pf-gap { fill: var(--gap); stroke: var(--gap); stroke-linecap: round; stroke-linejoin: round; }
+:is(.pose-svg, .pose-icon) .pf-gap-fill { fill: var(--gap); }
+:is(.pose-svg, .pose-icon) .pf-limb { stroke: var(--fig); stroke-linecap: round; }
+:is(.pose-svg, .pose-icon) .pf-limb.pf-far { stroke: var(--fig-far); }
 .pose-svg .pf-limb.pf-hi { stroke: var(--hi); }
 .pose-svg .pf-limb.pf-far.pf-hi { stroke: var(--hi-far); }
-.pose-svg .pf-torso { fill: var(--fig); stroke: var(--fig); stroke-width: 0.11; stroke-linejoin: round; }
+:is(.pose-svg, .pose-icon) .pf-torso { fill: var(--fig); stroke: var(--fig); stroke-width: 0.11; stroke-linejoin: round; }
 .pose-svg .pf-torso.pf-hi { fill: var(--hi); stroke: var(--hi); }
-.pose-svg .pf-head { fill: var(--fig); }
+:is(.pose-svg, .pose-icon) .pf-head { fill: var(--fig); }
 .pose-svg .pf-head.pf-hi { fill: var(--hi); }
 .pose-svg .pf-guide { stroke: var(--muted); stroke-width: 0.018; stroke-dasharray: 0.045 0.04; stroke-linecap: round; opacity: 0.8; }
 .pose-svg .pf-wedge { fill: var(--hi); opacity: 0.16; }
@@ -151,11 +153,19 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-svg .pf-tag { fill: var(--hi); }
 .pose-svg .pf-ref { --hi: color-mix(in srgb, var(--muted) 80%, var(--surface-2)); }
 .pose-svg .pf-arc-t { font-size: 0.135px; font-weight: 800; fill: var(--surface); text-anchor: middle; dominant-baseline: middle; }
-.pose-svg .pf-ball circle { fill: color-mix(in srgb, var(--c-bb) 85%, var(--surface)); stroke: color-mix(in srgb, var(--c-bb) 60%, var(--text)); stroke-width: 0.018; }
-.pose-svg .pf-seam { fill: none; stroke: color-mix(in srgb, var(--c-bb) 50%, var(--text)); stroke-width: 0.012; opacity: 0.7; }
-.pose-svg .pf-prop { stroke: var(--muted); stroke-width: 0.03; stroke-linecap: round; }
-.pose-svg .pf-prop-head { fill: color-mix(in srgb, var(--muted) 14%, transparent); stroke: var(--muted); stroke-width: 0.022; }
-.pose-svg .pf-baton { stroke: var(--c-bb); stroke-width: 0.055; stroke-linecap: round; }
+:is(.pose-svg, .pose-icon) .pf-ball circle { fill: color-mix(in srgb, var(--c-bb) 85%, var(--surface)); stroke: color-mix(in srgb, var(--c-bb) 60%, var(--text)); stroke-width: 0.018; }
+:is(.pose-svg, .pose-icon) .pf-seam { fill: none; stroke: color-mix(in srgb, var(--c-bb) 50%, var(--text)); stroke-width: 0.012; opacity: 0.7; }
+:is(.pose-svg, .pose-icon) .pf-prop { stroke: var(--muted); stroke-width: 0.03; stroke-linecap: round; }
+:is(.pose-svg, .pose-icon) .pf-prop-head { fill: color-mix(in srgb, var(--muted) 14%, transparent); stroke: var(--muted); stroke-width: 0.022; }
+:is(.pose-svg, .pose-icon) .pf-baton { stroke: var(--c-bb); stroke-width: 0.055; stroke-linecap: round; }
+/* 小圖示的球：分類顏色和球一樣是橘色時分不出來，改成白底、外框用人形的顏色 */
+.pose-icon .pf-ball circle { fill: var(--surface); stroke: var(--fig); stroke-width: 0.035; }
+.pose-icon .pf-seam { stroke: var(--fig); stroke-width: 0.02; opacity: 1; }
+.pose-icon .pf-prop { stroke: var(--fig); stroke-width: 0.04; }
+.pose-icon .pf-prop-head { fill: var(--tile); stroke: var(--fig); stroke-width: 0.035; }
+/* 動作清單、常用動作：有姿勢資料的動作，分類圖示換成這個動作的人形（底色和 --tile 一樣，縫才看不出來） */
+.quick .sport.fig, .a-card .sport.fig { padding: 2px; background: color-mix(in srgb, var(--c, var(--info)) 14%, var(--surface)); }
+.a-card .sport.fig { width: 56px; height: 56px; border-radius: 14px; }
 .pose-body { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 15px; line-height: 1.4; }
 .pose-body b { color: var(--pass); margin-right: 4px; }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -342,6 +352,23 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .res-advice h3 { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--muted); font-weight: 800; }
 .res-advice p { margin: 0; font-size: clamp(19px, 2.4vw, 28px); font-weight: 800; line-height: 1.35; }
 .res-note { margin: 0; }
+/* 每一下的角度（深蹲、伏地挺身）：角度越小長條越高；虛線是目標 */
+.res-reps { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--r-md); background: var(--surface-2); }
+.res-reps h3 { margin: 0; font-size: var(--fs-sm); color: var(--muted); font-weight: 800; }
+.res-reps .note { margin: 0; }
+.rn-chart { padding: 22px 0 22px; }
+.rn-bars { position: relative; list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: stretch; gap: clamp(2px, 1.2vw, 8px); height: 96px; border-bottom: 2px solid var(--line-2); }
+.rn-bars li { position: relative; flex: 1 1 0; min-width: 0; max-width: 44px; --c: var(--dim); }
+.rn-bars li.ok { --c: var(--pass); } .rn-bars li.no { --c: var(--form); }
+.rn-bars li i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h); border-radius: 6px 6px 2px 2px; background: var(--c); }
+.rn-bars li b { position: absolute; left: 50%; bottom: calc(var(--h) + 3px); transform: translateX(-50%); font-size: 13px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--c); }
+.rn-bars li span { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rn-bars li.rn-target { position: absolute; inset: auto 0 var(--h) 0; max-width: none; height: 0; border-top: 2px dashed var(--muted); pointer-events: none; z-index: 1; }
+.rn-bars li.rn-target span { top: auto; bottom: 2px; left: auto; right: 0; transform: none; padding: 0 4px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
+.rn-trend { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.4; }
+/* 練習中：上一下的角度 */
+.rep-num { font-size: 15px; font-weight: 800; color: var(--pass); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-num.no { color: var(--form); }
 .res-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }
 
 /* ─────────── 下方操作 ─────────── */
@@ -686,7 +713,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .grid-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .a-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "icon name" "icon meta"; column-gap: 12px; row-gap: 2px; align-items: center; min-height: 72px; padding: 10px 64px 10px 12px; }
   .a-card::before { inset: 0 auto 0 0; width: 4px; height: auto; }
-  .a-item .a-card .top { grid-area: icon; padding: 0; } .a-card .cat { display: none; } .a-card .sport { width: 44px; height: 44px; padding: 9px; }
+  .a-item .a-card .top { grid-area: icon; padding: 0; } .a-card .cat { display: none; } .a-card .sport { width: 44px; height: 44px; padding: 9px; } .a-card .sport.fig { width: 44px; height: 44px; padding: 1px; border-radius: 12px; }
   .a-card .nm { grid-area: name; font-size: 19px; } .a-card .meta { grid-area: meta; display: flex; }
   .a-card .sm, .a-card .tags, .a-card .fb, .a-card .lim, .a-card .lv { display: none; }
   .a-fav { top: 50%; transform: translateY(-50%); }
