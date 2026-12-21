@@ -331,13 +331,15 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
   }
   items.sort((p, q) => q.z - p.z);
   const guides: SafeHtml[] = [], props: SafeHtml[] = [], arcs: SafeHtml[] = [], tags: Rect[] = [];
+  // 手舉高、跳起來的動作，圖比較高、整張縮得比較小：度數標籤跟著放大，在手機上和站著的動作差不多大
+  const labelScale = Math.max(1, top / 2.2);
   for (const f of figs) {
     if (icon) { if (marks.racket) { const [wr, tip, c] = racketPts(f, marks.racket), ang = Math.atan2(c.y - wr.y, c.x - wr.x) / RAD - 90; props.push(html`${line(wr, tip, 'pf-prop')}<ellipse cx="${r2(c.x)}" cy="${r2(c.y)}" rx="0.075" ry="0.105" transform="rotate(${r2(ang)} ${r2(c.x)} ${r2(c.y)})" class="pf-prop-head"/>`); bones.push({ a: tip, b: c, w: 0.21 }); } continue; }
     for (const [a, b] of marks.line ?? []) guides.push(line(f[a], f[b], 'pf-guide'));
     if (marks.vert) { const p = pt(f, marks.vert); guides.push(line(p, { ...p, y: p.y - 0.75 }, 'pf-guide')); }
     for (const m of pickArcs(f, marks, hi, figs.length > 1 ? 2 : 3)) {
       if (m.lean) guides.push(line(m.b, m.a, 'pf-guide'));
-      arcs.push(arcSvg(m, tags, bones, g));
+      arcs.push(arcSvg(m, tags, bones, g, labelScale));
     }
     if (marks.racket) {
       const [wr, tip, c] = racketPts(f, marks.racket), ang = Math.atan2(c.y - wr.y, c.x - wr.x) / RAD - 90;
@@ -382,7 +384,7 @@ function racketPts(f: Figure, at: LandmarkName): [Vec3, Vec3, Vec3] {
 type Rect = { x: number; y: number; w: number; h: number };
 /** 角度：扇形＋弧線，度數放在關節外側的小標籤裡（四捨五入到 5 度，示意用）。
  *  標籤先試角度外側，蓋到別的標籤或手腳就往外推、往旁邊轉一點 */
-function arcSvg(m: ArcMark, placed: Rect[], bones: { a: P2; b: P2; w: number }[], ground: number): SafeHtml {
+function arcSvg(m: ArcMark, placed: Rect[], bones: { a: P2; b: P2; w: number }[], ground: number, k = 1): SafeHtml {
   const { a, b, c, ref } = m, deg = Math.round(angleIn(a, b, c, m.lat) / 5) * 5;
   const R = deg >= 170 ? m.R * 0.7 : m.R; // 打直的弧線畫小一點
   const ua = unit2(a, b), uc = unit2(c, b);
@@ -390,9 +392,10 @@ function arcSvg(m: ArcMark, placed: Rect[], bones: { a: P2; b: P2; w: number }[]
   const sweep = ua.x * uc.y - ua.y * uc.x > 0 ? 1 : 0;
   const arc = `M${r2(p1.x)} ${r2(p1.y)} A${R} ${R} 0 0 ${sweep} ${r2(p2.x)} ${r2(p2.y)}`;
   const bis = unit2({ x: b.x + ua.x + uc.x, y: b.y + ua.y + uc.y }, b), base = Math.atan2(-bis.y, -bis.x);
-  const t = `${deg}°`, tw = 0.075 * t.length + 0.06, th = 0.19;
+  const t = `${deg}°`, tw = (0.075 * t.length + 0.06) * k, th = 0.19 * k;
   let best: Rect | null = null, bestScore = -Infinity;
-  for (const d of [0.25, 0.32, 0.4]) for (const rot of [0, 30, -30, 60, -60, 90, -90]) {
+  for (const d0 of [0.25, 0.32, 0.4]) for (const rot of [0, 30, -30, 60, -60, 90, -90]) {
+    const d = d0 * k;
     const ang = base + rot * RAD, cx = b.x + Math.cos(ang) * d, cy = b.y + Math.sin(ang) * d;
     const r = { x: cx - tw / 2, y: cy - th / 2, w: tw, h: th };
     const hitTag = placed.some((o) => r.x < o.x + o.w + 0.02 && o.x < r.x + r.w + 0.02 && r.y < o.y + o.h + 0.02 && o.y < r.y + r.h + 0.02);
@@ -407,7 +410,7 @@ function arcSvg(m: ArcMark, placed: Rect[], bones: { a: P2; b: P2; w: number }[]
   }
   const r = best!; placed.push(r);
   // 打直（170 度以上）只畫弧線，不塗扇形（半圓塗滿太搶眼）
-  return html`<g class="pf-angle${ref ? ' pf-ref' : ''}">${deg < 170 ? html`<path d="M${r2(b.x)} ${r2(b.y)} L${arc.slice(1)}Z" class="pf-wedge"/>` : ''}<path d="${arc}" class="pf-arc"/><rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(r.w)}" height="${th}" rx="${th / 2}" class="pf-tag"/><text x="${r2(r.x + r.w / 2)}" y="${r2(r.y + th / 2 + 0.004)}" class="pf-arc-t">${t}</text></g>`;
+  return html`<g class="pf-angle${ref ? ' pf-ref' : ''}">${deg < 170 ? html`<path d="M${r2(b.x)} ${r2(b.y)} L${arc.slice(1)}Z" class="pf-wedge"/>` : ''}<path d="${arc}" class="pf-arc"/><rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(r.w)}" height="${r2(th)}" rx="${r2(th / 2)}" class="pf-tag"/><text x="${r2(r.x + r.w / 2)}" y="${r2(r.y + th / 2 + 0.004 * k)}" font-size="${r2(0.135 * k)}" class="pf-arc-t">${t}</text></g>`;
 }
 function unit2(p: { x: number; y: number }, o: { x: number; y: number }): { x: number; y: number } {
   const x = p.x - o.x, y = p.y - o.y, n = Math.hypot(x, y) || 1;
