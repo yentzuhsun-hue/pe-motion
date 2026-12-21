@@ -3,7 +3,7 @@
 // 畫面切換與上一頁交給 nav.ts；相機開著時一定在「即時分析」畫面，關掉就回到練習設定。
 // 不負責：任何判斷邏輯或計算（交給 rules/、kinematics/、coach/）。
 
-import { Camera, isSuperseded, type CameraInfo } from '../capture/camera';
+import { Camera, isSuperseded, ultraWideCamera, type CameraInfo, type Facing } from '../capture/camera';
 import { startHelp } from '../capture/cameraError';
 import { Coach, Speaker, type CoachOutput, type Tone } from '../coach/coach';
 import { Starter, WebAudioBeeper } from '../coach/starter';
@@ -11,7 +11,8 @@ import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
 import { autoModel, PoseTracker, type ModelVariant, type PoseOutput } from '../pose/landmarker';
 import { chooseDelegate, forgetDevice, GpuEpisodes, LIGHT_MAX_FPS, readDevice } from '../pose/device';
-import { Calibrator, placementHint, type Calibration, type CalibStatus } from '../pose/calibration';
+import { Calibrator, PLACEMENT_TEXT, placementCue, SteadyCue, type Calibration, type CalibStatus, type Placement, type PlacementResult } from '../pose/calibration';
+import { framingNeeds } from './framing';
 import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
 import { BallTrack } from '../objects/ballTrack';
@@ -183,7 +184,10 @@ export class App {
   /** 這位學生的身高像素比；換下一位或重新對位時重算 */
   private calibration: Calibration | null = null;
   private calibStatus: CalibStatus | null = null;
-  private placement: 'closer' | 'center' | null = null;
+  /** 站位指引（穩定過的）、這一幀身體貼到哪幾邊、髖部在畫面上的位置（畫箭頭用） */
+  private placement: Placement | null = null;
+  private placementSteady = new SteadyCue<Placement>(CONFIG.calibration.cueHoldMs);
+  private placementRaw: PlacementResult | null = null;
   private lastResult: FrameResult | null = null;
   private lastCoach: CoachOutput = { text: '', tone: 'info', highlight: [] };
   /** 計數必要的點從什麼時候開始看不到（給指引要先等一下，避免一閃而過的遮擋也講話） */
@@ -391,23 +395,81 @@ export class App {
 
   /** 前後鏡頭：換成另一邊（設定裡指定的鏡頭改回「預設」），再對位一次（位置、身高比例都要重新量） */
   private async switchFacing(): Promise<void> {
+    const want: Facing = (this.camera.facing || this.settings.facing) === 'environment' ? 'user' : 'environment';
+    await this.reopenWith({ facing: want, cameraId: '' }, () => !this.camera.facing || this.camera.facing === want,
+      want === 'environment' ? '換不到後鏡頭，繼續用原本的鏡頭' : '換不到前鏡頭，繼續用原本的鏡頭');
+  }
+
+  /**
+   * 換鏡頭（前後、超廣角）都走這裡：換成功才記住；換不過去（打不開、或瀏覽器給的不是要的那一台）就開回原本的鏡頭，
+   * 設定不變，下次開相機不會卡在打不開的那一台。got = 換好之後檢查是不是要的那一台。
+   */
+  private async reopenWith(next: { facing: Facing; cameraId: string }, got: () => boolean, failText: string): Promise<void> {
     if (this.busy || this.camera.isFile || this.state !== 'align') return;
-    const now = this.camera.facing || this.settings.facing;
-    this.settings.facing = now === 'environment' ? 'user' : 'environment';
-    this.settings.cameraId = '';
-    this.save();
+    const before = { facing: this.settings.facing, cameraId: this.settings.cameraId };
+    const restore = () => { this.settings.facing = before.facing; this.settings.cameraId = before.cameraId; };
     this.busy = true;
     this.setAlign('換鏡頭中…', '', '');
+    let failed: unknown = null;
     try {
+      Object.assign(this.settings, next);
       await this.startCamera();
-      this.cameras = await this.camera.list().catch(() => this.cameras);
-    } catch (e) { this.busy = false; this.fail(e); return; }
+      // 瀏覽器只把 facingMode 當成「希望」：手機只有一邊能用時會給回同一邊
+      if (!got()) failed = Object.assign(new Error('不是要的那一台鏡頭'), { name: 'WrongCamera' });
+    } catch (e) {
+      if (isSuperseded(e)) { restore(); this.busy = false; return; }
+      failed = e;
+    }
+    if (failed) {
+      restore();
+      log.info('換鏡頭失敗，開回原本的鏡頭', { 要: next, 原因: (failed as Error).name });
+      try { await this.startCamera(); }
+      catch (e) { this.busy = false; this.fail(e); return; }
+    } else this.save();
+    this.cameras = await this.camera.list().catch(() => this.cameras);
     this.busy = false;
     this.frameClock.touch();
     this.lastSeen = performance.now();
     this.realign();
-    log.info('換鏡頭', { 要: this.settings.facing, 實際: this.camera.facing || '沒有回報' });
+    if (failed) this.noteAlign(failText);
+    log.info('換鏡頭', { 要: next, 實際: this.camera.facing || '沒有回報', 成功: !failed });
     this.updatePanel();
+  }
+
+  /**
+   * 縮放的幾段：鏡頭能縮放時是 廣角（最小值 < 1 才有）、1 倍、2 倍；不能縮放但有超廣角鏡頭（iPhone 後鏡頭）時是 一般、超廣角。
+   * 都沒有就是空的（按鈕不出現）。
+   */
+  private zoomStops(): { label: string; zoom?: number; device?: string; on: boolean }[] {
+    const r = this.camera.zoomRange();
+    const fmt = (z: number) => String(Math.round(z * 10) / 10);
+    if (r) {
+      const zs = [...new Set([r.min < 1 ? r.min : null, 1, r.max >= 2 ? 2 : null].filter((z): z is number => z !== null && z >= r.min && z <= r.max))];
+      const near = zs.reduce((b, z) => (Math.abs(z - r.value) < Math.abs(b - r.value) ? z : b), zs[0]);
+      return zs.map((z) => ({ label: z < 1 ? `廣角 ${fmt(z)}×` : `${fmt(z)}×`, zoom: z, on: z === near }));
+    }
+    const uw = ultraWideCamera(this.cameras);
+    if (!uw || (this.camera.facing || this.settings.facing) !== 'environment') return [];
+    const onUw = this.camera.deviceId === uw.deviceId;
+    return [{ label: '一般', device: '', on: !onUw }, { label: '超廣角', device: uw.deviceId, on: onUw }];
+  }
+
+  /** 換下一段縮放。畫面大小變了，身高比例要重新量，所以重新對位；不記住（下次開相機回到 1 倍） */
+  private async cycleZoom(): Promise<void> {
+    if (this.busy || this.state !== 'align') return;
+    const stops = this.zoomStops(), i = stops.findIndex((x) => x.on), next = stops[(i + 1) % stops.length];
+    if (!next) return;
+    if (next.zoom !== undefined) {
+      const got = await this.camera.setZoom(next.zoom);
+      if (got === null) { this.noteAlign('這台手機的鏡頭不能縮放'); this.updatePanel(); return; }
+      log.info('鏡頭縮放', { 要: next.zoom, 實際: got });
+      this.realign();
+      this.updatePanel();
+      return;
+    }
+    const id = next.device ?? '';
+    await this.reopenWith({ facing: 'environment', cameraId: id }, () => !id || !this.camera.deviceId || this.camera.deviceId === id,
+      id ? '換不到超廣角，繼續用原本的鏡頭' : '換不回一般鏡頭，繼續用超廣角');
   }
 
   /**
@@ -852,6 +914,8 @@ export class App {
     this.calibration = null;
     this.calibStatus = null;
     this.placement = null;
+    this.placementSteady.reset();
+    this.placementRaw = null;
     this.missingSince = null;
     this.lastResult = null;
     this.lastRejected = null;
@@ -1151,6 +1215,7 @@ export class App {
       showGuide: this.state === 'align',
       guide: this.action.guide ?? 'tall',
       guideReady: this.alignReady,
+      placement: this.state === 'align' && this.placementRaw ? { cue: this.placement, edges: this.placementRaw.edges, center: this.placementRaw.center } : null,
     });
     this.trackLoad(now, performance.now() - t0);
     // 回饋延遲：這一幀拍下 → 骨架與提示都更新完
@@ -1537,7 +1602,8 @@ export class App {
       if (this.camMovingSince !== null && now - this.camMovingSince >= CONFIG.pose.missingGuideMs) {
         this.lastCoach = { text: '鏡頭請固定不動，放在腳架或桌上', tone: 'info', highlight: [] };
       } else if (missing.length && now - (this.missingSince ?? now) >= CONFIG.pose.missingGuideMs) {
-        this.lastCoach = { text: `請往後退一步，讓鏡頭看到你的${pointLabel(missing[0])}`, tone: 'info', highlight: [] };
+        this.updatePlacement(now, this.pose && !this.lost ? this.pose : null);
+        this.lastCoach = { text: this.missingText(missing.slice(0, 1)), tone: 'info', highlight: [] };
       }
       this.teacher.push(frameT, this.action.display[0] ? sample.values[this.action.display[0][0]] : undefined, r.phase);
       for (const e of r.events) {
@@ -1706,19 +1772,44 @@ export class App {
     $('align-status').animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
   }
 
+  /**
+   * 站位指引：往哪裡移、手機怎麼調（placementCue）。穩定 0.6 秒才換，提示不會跳來跳去。
+   * 計數中只在必要的點看不到時才用（取代「往後退一步」：腳被切掉但頭上還有空間時，說「手機放低」）。
+   */
+  private updatePlacement(now: number, p: PoseOutput | null): void {
+    const raw = p ? placementCue(p.image, p.visibility, { need: framingNeeds(this.action), mirror: this.mirrorLive(), wide: this.action.guide === 'wide' }) : null;
+    this.placementRaw = raw;
+    this.placement = this.placementSteady.push(now, raw?.cue ?? null);
+  }
+
+  /** 對位卡片上暫時顯示的一句話（例：換不到後鏡頭）：從第一次出現在畫面上算 3 秒（模型還在載入時先留著），也給報讀軟體唸 */
+  private alignNote: { text: string; until: number } | null = null;
+  private noteAlign(text: string): void {
+    this.alignNote = { text, until: 0 };
+    $('live-text').textContent = text;
+  }
+
+  /** 必要的點看不到：說是哪裡，以及怎麼移（沒有更具體的方向時說往後退） */
+  private missingText(missing: string[]): string {
+    const parts = [...new Set(missing.map(pointLabel))].join('、');
+    const how = this.placement && this.placement !== 'forward' ? PLACEMENT_TEXT[this.placement] : '請往後退一步';
+    return `${how}，讓鏡頭看到你的${parts}`;
+  }
+
   /** 對位：位置指引 → 身高校正（站直不動三秒）→ 完成 */
   private updateAlign(now: number, missing: string[]): void {
     const p = this.pose && !this.lost ? this.pose : null;
-    this.placement = null;
+    this.updatePlacement(now, p);
     if (!p || missing.length) {
       this.alignOkSince = null;
       if (!this.calibration) this.calibrator.reset();
       this.calibStatus = null;
+    } else if (this.placement && this.placement !== 'forward') {
+      // 有身體跑出畫面、偏到邊邊：先照指引站好，不顯示「可以開始」（「往前一步」只是人小一點，不擋）
+      this.alignOkSince = null;
+      if (!this.calibration) { this.calibrator.reset(); this.calibStatus = null; }
     } else {
       this.alignOkSince ??= now;
-      // 趴姿（棒式、伏地挺身）身體是橫的，「離太遠」用垂直高度判斷會誤判，所以只檢查有沒有在中間
-      const hint = placementHint(p.image, p.visibility);
-      this.placement = hint === 'closer' && this.action.guide === 'wide' ? null : hint;
       // 鏡頭在動時量到的身高像素比不可信：等鏡頭固定再量
       if ((this.placement || this.camMovingSince !== null) && !this.calibration) { this.calibrator.reset(); this.calibStatus = null; }
       else if (!this.calibration) {
@@ -1738,20 +1829,43 @@ export class App {
     this.alignReady = !!this.calibration && !!p && missing.length === 0 && !this.placement;
   }
 
+  /**
+   * 對位卡片最下面一行：鏡頭實際給的（前或後、解析度、每秒幾張、縮放）和這台裝置每秒實際分析幾張。
+   * 都是「拿到的值」，不是要求的值；分析得比這個動作需要的少時變成橘色、說會漏掉動作。
+   */
+  private renderCamLine(): void {
+    const el = $('align-cam');
+    if (this.camera.isFile || !this.camera.live) { if (el.textContent) el.textContent = ''; return; }
+    const f = this.camera.facing, v = this.camera.video, z = this.camera.zoomRange();
+    const need = this.action.needs?.minFps ?? CONFIG.perf.minFps, got = Math.round(this.perf.pose.fps(performance.now()));
+    const parts = [f === 'environment' ? '後鏡頭' : f === 'user' ? '前鏡頭' : '鏡頭', v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : ''];
+    if (this.camera.captureFps) parts.push(`每秒拍 ${this.camera.captureFps} 張`);
+    if (z && Math.abs(z.value - 1) > 0.05) parts.push(`縮放 ${Math.round(z.value * 10) / 10}×`);
+    if (this.mirrorLive()) parts.push('鏡像');
+    const slow = got > 0 && got < need;
+    parts.push(slow ? `每秒只分析 ${got} 張，會漏掉動作` : got ? `每秒分析 ${got} 張` : '');
+    const t = parts.filter(Boolean).join('・');
+    if (el.textContent !== t) el.textContent = t;
+    el.classList.toggle('slow', slow);
+  }
+
   private renderAlign(missing: string[]): void {
     const a = this.action;
+    this.renderCamLine();
     const title = `${VIEW_LABEL[a.view]}站，全身入鏡`;
     if (usesHand(a) && !this.handOk) return this.setAlign(title, a.viewHint, '先選這位同學用哪隻手', '');
     if (this.camera.isFile && !a.needs?.calibration) return this.setAlign('影片準備好了', '', '按「開始」，從頭開始數', 'ready', 1);
     if (this.recordingDemo) this.setAlign('老師示範', '', '', '');
-    if (this.lost) return this.setAlign(title, a.viewHint, '請走進框裡', '');
-    if (missing.length) {
-      const parts = [...new Set(missing.map(pointLabel))].join('、');
-      return this.setAlign(title, a.viewHint, `請往後退一步，讓鏡頭看到你的${parts}`, '');
+    if (this.alignNote) {
+      const now = performance.now();
+      if (!this.alignNote.until) this.alignNote.until = now + 3000;
+      if (now < this.alignNote.until) return this.setAlign(title, a.viewHint, this.alignNote.text, '');
+      this.alignNote = null;
     }
+    if (this.lost) return this.setAlign(title, a.viewHint, '請走進框裡', '');
+    if (missing.length) return this.setAlign(title, a.viewHint, this.missingText(missing), '');
     if (this.camMovingSince !== null) return this.setAlign(title, a.viewHint, '鏡頭請固定不動，放在腳架或桌上', '');
-    if (this.placement === 'closer') return this.setAlign(title, a.viewHint, '往前一步', '');
-    if (this.placement === 'center') return this.setAlign(title, a.viewHint, '往畫面中間站一點', '');
+    if (this.placement) return this.setAlign(title, a.viewHint, PLACEMENT_TEXT[this.placement], '');
     if (!this.alignReady) {
       const st = this.calibStatus;
       const prog = st?.phase === 'measuring' ? st.progress : 0;
@@ -1819,6 +1933,13 @@ export class App {
     // 對位時才換鏡頭、轉向（做到一半換，位置和身高比例都不能用）
     const cam = live && !this.camera.isFile && st === 'align' && !this.recordingDemo;
     vis('btn-facing', cam && this.cameras.length > 1);
+    if (st === 'align') this.renderCamLine();
+    const zs = cam ? this.zoomStops() : [], zon = zs.find((x) => x.on);
+    vis('btn-zoom', zs.length > 1);
+    if (zs.length > 1) {
+      $('btn-zoom').querySelector('.lbl')!.textContent = zon?.label ?? zs[0].label;
+      $('btn-zoom').setAttribute('aria-label', `鏡頭：${zon?.label ?? zs[0].label}，按一下換成${zs[(zs.indexOf(zon ?? zs[0]) + 1) % zs.length].label}`);
+    }
     $('btn-facing').setAttribute('aria-label', (this.camera.facing || this.settings.facing) === 'environment' ? '換成前鏡頭' : '換成後鏡頭');
     vis('btn-orient', cam && this.touchFirst());
     $('btn-orient').querySelector('.lbl')!.textContent = innerHeight > innerWidth ? '轉橫的' : '轉直的';
@@ -2058,6 +2179,7 @@ export class App {
     // 手機、平板開相機：先全螢幕（要在點擊當下要求；不支援或被拒絕就照舊）
     tap('btn-open', () => { if (this.touchFirst()) void this.enterFullscreen().catch(() => {}); void this.openSource(); });
     tap('btn-facing', () => void this.switchFacing());
+    tap('btn-zoom', () => void this.cycleZoom());
     tap('btn-orient', () => void this.toggleOrientation());
     tap('btn-howto', () => this.openHowTo());
     tap('align-howto', () => this.openHowTo());

@@ -4,6 +4,7 @@ import { frameIssues, framingIssues, framingNeeds } from './framing';
 import { hasDump, loadDump } from '../rules/fixtures/replayPose';
 import { normalizeAction, type ActionDef } from '../rules/schema';
 import type { PosePoint } from '../pose/landmarker';
+import { placementCue } from '../pose/calibration';
 
 const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
 const act = (id: string) => normalizeAction(ALL[`../actions/${id}.json`]);
@@ -72,6 +73,29 @@ describe('公開影片的關鍵點：腳被裁掉的影片要提醒，全身入�
   it.skipIf(!hasDump('kb_goblet_squat.webm'))('全身入鏡：不提醒任何拍攝位置問題', () => {
     for (const [file, id] of [['kb_goblet_squat.webm', 'squat'], ['kb_racked_squat.webm', 'squat'], ['pushups_interval.webm', 'pushup'], ['bsb_ryu_480p.webm', 'bs_pitch']] as const) {
       if (hasDump(file)) expect(framingIssues(framesOf(file), act(id)), file).toEqual([]);
+    }
+  });
+});
+
+describe('站位指引（placementCue）在公開影片上：說的方向和人工看畫面一致', () => {
+  // 2026-12-19 每支抽 2 張畫面人工看過：
+  //   bsb_throw_slowmo：人在畫面中間偏右、頭在畫面一半的高度，上面是一大片地面、腳被切掉 → 鏡頭朝太高，手機放低就好
+  //   pxs_twist_7746665、ho_pxs_squat_5319759：只拍到大腿，鼻子到腳比畫面還高 → 只能往後退
+  //   pushups_interval、lunge_forward：全身入鏡
+  const share = (file: string, id: string, want: string | null) => {
+    const a = act(id), need = framingNeeds(a);
+    const cues = framesOf(file).filter((f) => f.pose).map((f) => placementCue(f.pose!, f.pose!.map((q) => q.visibility ?? 0), { need, mirror: false, wide: a.guide === 'wide' }).cue);
+    return cues.filter((c) => c === want).length / cues.length;
+  };
+  it.skipIf(!hasDump('bsb_throw_slowmo.webm'))('鏡頭朝太高 → 手機放低', () => { expect(share('bsb_throw_slowmo.webm', 'bs_pitch', 'lower')).toBeGreaterThan(0.9); });
+  it.skipIf(!hasDump('pxs_twist_7746665.mp4'))('只拍到大腿 → 往後退，不說手機放低', () => {
+    for (const [file, id] of [['pxs_twist_7746665.mp4', 'twist_shoulders'], ['ho_pxs_squat_5319759.mp4', 'squat']] as const) {
+      if (hasDump(file)) { expect(share(file, id, 'back'), file).toBeGreaterThan(0.9); expect(share(file, id, 'lower'), file).toBe(0); }
+    }
+  });
+  it.skipIf(!hasDump('pushups_interval.webm'))('全身入鏡：九成以上的幀沒有指引', () => {
+    for (const [file, id] of [['pushups_interval.webm', 'pushup'], ['lunge_forward.webm', 'lunge']] as const) {
+      if (hasDump(file)) expect(share(file, id, null), file).toBeGreaterThan(0.9);
     }
   });
 });

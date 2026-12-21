@@ -11,6 +11,7 @@ import type { Tone } from '../coach/coach';
 import { inRange } from '../rules/engine';
 import { rayAt, targetText, type AngleArc } from './angleArc';
 import { palette, type Palette } from './theme/theme';
+import type { EdgeHits, Placement } from '../pose/calibration';
 
 export function toneColor(t: Tone, p: Palette = palette()): string {
   return { safety: p.safety, form: p.form, polish: p.polish, good: p.pass, info: p.info }[t];
@@ -58,6 +59,8 @@ export interface DrawOptions {
   arcs?: AngleArc[];
   /** 畫布大小；省略 = 影片大小（片段用自己的大小） */
   size?: { w: number; h: number };
+  /** 對位時的站位指引：身體貼到的邊畫成紅色、左右移動畫箭頭（座標已經是顯示的方向） */
+  placement?: { cue: Placement | null; edges: EdgeHits; center: { x: number; y: number } } | null;
 }
 
 interface Box2 { x: number; y: number; w: number; h: number }
@@ -99,6 +102,41 @@ export class Overlay {
     // 文字不能跟著鏡像翻轉：在翻轉之外畫，位置自己換算；幾張小卡互相避開
     const placed: Box2[] = [];
     for (const a of o.arcs ?? []) this.drawArcLabel(a, scale, p, o.mirror ? w : null, placed);
+    if (o.placement) this.drawPlacement(o.placement, w, h, scale, p);
+  }
+
+  /**
+   * 站位指引（在鏡像之外畫，座標已經是顯示的方向）：
+   * 身體貼到的那一邊畫一條紅色粗線（「腳被切掉」一看就懂）；要往左右移時，在身體旁邊畫一個大箭頭。
+   */
+  private drawPlacement(pl: NonNullable<DrawOptions['placement']>, w: number, h: number, scale: number, p: Palette): void {
+    const { ctx } = this;
+    const t = 10 * scale;
+    ctx.save();
+    ctx.fillStyle = p.safety;
+    ctx.globalAlpha = 0.9;
+    if (pl.edges.top) ctx.fillRect(0, 0, w, t);
+    if (pl.edges.bottom) ctx.fillRect(0, h - t, w, t);
+    if (pl.edges.left) ctx.fillRect(0, 0, t, h);
+    if (pl.edges.right) ctx.fillRect(w - t, 0, t, h);
+    ctx.globalAlpha = 1;
+    if (pl.cue === 'left' || pl.cue === 'right') {
+      const dir = pl.cue === 'right' ? 1 : -1;
+      const L = 0.12 * h, head = 0.06 * h;
+      // 箭頭從身體旁邊往要移的方向指，留在畫面裡
+      const cy = Math.min(h - head * 2, Math.max(head * 2, pl.center.y * h));
+      const x0 = Math.min(w - L - head * 2, Math.max(L + head * 2, pl.center.x * w + dir * 0.12 * h));
+      const x1 = x0 + dir * L;
+      const shape = () => {
+        ctx.beginPath();
+        ctx.moveTo(x0, cy); ctx.lineTo(x1, cy);
+        ctx.moveTo(x1 - dir * head, cy - head); ctx.lineTo(x1, cy); ctx.lineTo(x1 - dir * head, cy + head);
+      };
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 22 * scale; ctx.strokeStyle = p['bone-outline']; shape(); ctx.stroke();
+      ctx.lineWidth = 13 * scale; ctx.strokeStyle = p.info; shape(); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** 停相機、清掉片段時：畫面上不留任何影像 */

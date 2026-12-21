@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import type { Vec3 } from '../kinematics';
 import { computeMetrics } from '../rules/metrics';
 import { rng, squatFrame } from '../rules/fixtures/squatPose';
-import { Calibrator, placementHint, type CalibInput } from './calibration';
+import { Calibrator, placementCue, placementHint, SteadyCue, type CalibInput } from './calibration';
 import { LANDMARK_INDEX } from './landmarks';
 
 const W = 1280, H = 720;
@@ -80,6 +80,51 @@ describe('對位指引', () => {
   it('偏到畫面邊邊 → 往中間', () => {
     const p = person({ cx: 0.9 });
     expect(placementHint(p.image, p.visibility)).toBe('center');
+  });
+});
+
+describe('站位指引（往哪裡移、手機怎麼調）', () => {
+  const need = { feet: true, head: true };
+  const cue = (p: CalibInput, mirror = false, wide = false) => placementCue(p.image, p.visibility, { need, mirror, wide });
+  it('站在中間、夠大：沒有指引、沒有貼邊', () => {
+    const r = cue(person());
+    expect(r.cue).toBeNull();
+    expect(r.edges).toEqual({ top: false, bottom: false, left: false, right: false });
+  });
+  it('太小 → 往前；趴姿（橫的）不說往前', () => {
+    expect(cue(person({ k: 0.15 })).cue).toBe('forward');
+    expect(cue(person({ k: 0.15 }), false, true).cue).toBeNull();
+  });
+  it('偏左 → 往畫面右邊；鏡像時同一個畫面方向對調', () => {
+    expect(cue(person({ cx: 0.15 })).cue).toBe('right');
+    expect(cue(person({ cx: 0.15 }), true).cue).toBe('left');
+    expect(cue(person({ cx: 0.85 })).cue).toBe('left');
+  });
+  it('腳出下緣、頭上面有空間、人不大 → 手機放低；下緣標紅', () => {
+    const r = cue(person({ cy: 0.85, k: 0.4 }));
+    expect(r.cue).toBe('lower');
+    expect(r.edges.bottom).toBe(true);
+  });
+  it('頭出上緣、腳下面有空間 → 手機放高', () => {
+    expect(cue(person({ cy: 0.15, k: 0.4 })).cue).toBe('higher');
+  });
+  it('人比畫面還高（上下都出去，或斜手機也放不下）→ 往後退', () => {
+    expect(cue(person({ k: 1.1 })).cue).toBe('back');
+    expect(cue(person({ cy: 0.75, k: 0.8 })).cue).toBe('back');
+  });
+  it('這個動作用不到腳：腳出去不提醒', () => {
+    expect(placementCue(person({ cy: 0.85, k: 0.4 }).image, person().visibility, { need: { feet: false, head: true }, mirror: false, wide: false }).cue).toBeNull();
+  });
+  it('提示要連續出現 0.6 秒才換：一幀一變的不會跳來跳去', () => {
+    const st = new SteadyCue<string>(600);
+    expect(st.push(0, 'back')).toBeNull();
+    expect(st.push(700, 'back')).toBe('back');
+    expect(st.push(733, 'lower')).toBe('back');
+    expect(st.push(766, 'back')).toBe('back');
+    expect(st.push(800, 'lower')).toBe('back');
+    expect(st.push(1500, 'lower')).toBe('lower');
+    expect(st.push(1533, null)).toBe('lower');
+    expect(st.push(2200, null)).toBeNull();
   });
 });
 

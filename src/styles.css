@@ -308,6 +308,9 @@ body[data-state="loading"] .center.top, body[data-state="error"] .center.top { p
 .align-hint:empty { display: none; }
 .align-status { font-size: clamp(17px, 1.8vw, 26px); margin-top: 4px; font-weight: 700; color: var(--muted); }
 .align-status.ready { color: var(--pass); }
+.align-cam { margin-top: 6px; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.align-cam:empty { display: none; }
+.align-cam.slow { color: var(--form); font-weight: 700; }
 .align-actions, .align-hand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; font-weight: 700; }
 .align-hand > span { flex: 1 0 100%; }
 .align-hand .btn { flex: 1 1 56px; padding-inline: 8px; }

@@ -105,8 +105,7 @@ function median(xs: number[]): number {
 }
 
 /**
- * 對位指引：人在畫面裡太小或偏到邊邊時，給一句具體的話。回傳 null 代表位置沒問題。
- * 用「往畫面中間站」而不說左右，因為鏡像開關會讓左右對調，學生容易走反。
+ * 對位指引（舊版，只分「太小」「偏邊」）：測試與比較用，畫面改用 placementCue。
  */
 export function placementHint(image: Vec3[], visibility: number[]): 'closer' | 'center' | null {
   const C = CONFIG.calibration;
@@ -118,4 +117,92 @@ export function placementHint(image: Vec3[], visibility: number[]): 'closer' | '
   const heel = ok('left_heel') ? 'left_heel' : ok('right_heel') ? 'right_heel' : null;
   if (ok('nose') && heel && Math.abs(image[I(heel)].y - image[I('nose')].y) < C.minBodyFrac) return 'closer';
   return null;
+}
+
+/** 站位指引：往哪裡移、手機怎麼調。左右是「看螢幕」的方向（已經算進鏡像），畫面上另外畫箭頭 */
+export type Placement = 'back' | 'forward' | 'left' | 'right' | 'lower' | 'higher';
+
+export const PLACEMENT_TEXT: Record<Placement, string> = {
+  back: '往後退一步',
+  forward: '往前一步',
+  left: '往畫面左邊移一點',
+  right: '往畫面右邊移一點',
+  lower: '手機放低一點，或鏡頭往下斜一點',
+  higher: '手機放高一點，或鏡頭往上斜一點',
+};
+
+/** 身體貼到畫面哪幾邊（給畫面把那一邊標成紅色）；用顯示的方向（鏡像後） */
+export interface EdgeHits { top: boolean; bottom: boolean; left: boolean; right: boolean }
+
+export interface PlacementResult {
+  cue: Placement | null;
+  edges: EdgeHits;
+  /** 髖部中點（顯示的方向，已經算進鏡像；0–1）：畫面上的箭頭畫在這裡旁邊 */
+  center: { x: number; y: number };
+}
+
+/** 指引不要一幀一變：新的指引（包括「沒問題」）要連續出現 holdMs 才換上去 */
+export class SteadyCue<T> {
+  private shown: T | null = null;
+  private cand: T | null = null;
+  private since = 0;
+  constructor(private holdMs: number) {}
+  push(t: number, v: T | null): T | null {
+    if (v !== this.cand) { this.cand = v; this.since = t; }
+    if (v !== this.shown && t - this.since >= this.holdMs) this.shown = v;
+    return this.shown;
+  }
+  get value(): T | null { return this.shown; }
+  reset(): void { this.shown = null; this.cand = null; this.since = 0; }
+}
+
+const FEET_L: LandmarkName[] = ['left_ankle', 'left_heel', 'left_foot_index'];
+const FEET_R: LandmarkName[] = ['right_ankle', 'right_heel', 'right_foot_index'];
+
+/**
+ * 站位指引：一次只給一句，順序是 往後退 → 手機高低 → 左右 → 往前。
+ * 用模型替畫面外關節預測的位置（座標 < 0 或 > 1），不是可見度（framing.ts 有實測：腳被裁掉的影片 99–100% 的幀判得出來）。
+ * - 腳出下緣、頭上面還有空間、整個人放得進畫面高度：鏡頭朝太高 → 手機放低（往後退也行，但人會變小）
+ * - 頭出上緣、腳下面還有空間：鏡頭朝太低 → 手機放高
+ * - 上下都出去、或左右兩邊都出去：太近 → 往後退
+ * - 髖部中點偏離畫面中間：往另一邊移（mirror = 畫面有沒有左右翻轉，翻轉後學生看螢幕像照鏡子）
+ * - 人太小（只檢查站姿）：往前
+ * need：這個動作用不用得到腳、頭（用不到的部位跑出去不提醒）。wide = 趴姿（棒式、伏地挺身），身體是橫的。
+ */
+export function placementCue(image: Vec3[], visibility: number[], o: { need: { feet: boolean; head: boolean }; mirror: boolean; wide: boolean }): PlacementResult {
+  const C = CONFIG.calibration, M = C.edgeMargin;
+  const edges: EdgeHits = { top: false, bottom: false, left: false, right: false };
+  if (image.length < 33) return { cue: null, edges, center: { x: 0.5, y: 0.5 } };
+  const dx = (x: number) => (o.mirror ? 1 - x : x);
+  const P = (n: LandmarkName) => image[I(n)];
+  const ok = (n: LandmarkName) => (visibility[I(n)] ?? 0) >= C.minVisibility;
+  // 每隻腳取腳踝、腳跟、腳尖裡最高的點：整隻腳都出去才算；兩隻腳取比較低的那隻
+  const footTop = Math.max(Math.min(...FEET_L.map((n) => P(n).y)), Math.min(...FEET_R.map((n) => P(n).y)));
+  const nose = P('nose');
+  const feetOut = o.need.feet && footTop > 1 - M;
+  const headOut = o.need.head && nose.y < M;
+  // 左右：身體最外面的點（頭、肩、髖、腳）
+  const xs = (['nose', 'left_shoulder', 'right_shoulder', 'left_hip', 'right_hip', ...(o.need.feet ? ['left_ankle', 'right_ankle'] as LandmarkName[] : [])] as LandmarkName[]).map((n) => dx(P(n).x));
+  const outL = Math.min(...xs) < M, outR = Math.max(...xs) > 1 - M;
+  Object.assign(edges, { top: headOut, bottom: feetOut, left: outL, right: outR });
+
+  // 鼻子到腳的高度，加上頭頂和腳底（約多 15%）：超過畫面高的 85%，斜手機也很難剛好放下，說往後退比較保險
+  const tooTall = (footTop - nose.y) * 1.15 > C.maxTiltFit;
+  let cue: Placement | null = null;
+  if ((feetOut && headOut) || (outL && outR)) cue = 'back';
+  else if (feetOut) cue = nose.y > C.headRoom && !tooTall ? 'lower' : 'back';
+  else if (headOut) cue = footTop < 1 - C.headRoom && !tooTall ? 'higher' : 'back';
+  else if (outL) cue = 'right';
+  else if (outR) cue = 'left';
+  else {
+    const hipX = (dx(P('left_hip').x) + dx(P('right_hip').x)) / 2;
+    if (ok('left_hip') && ok('right_hip') && hipX < C.centerBand[0]) cue = 'right';
+    else if (ok('left_hip') && ok('right_hip') && hipX > C.centerBand[1]) cue = 'left';
+    else if (!o.wide) {
+      const heel = ok('left_heel') ? 'left_heel' : ok('right_heel') ? 'right_heel' : null;
+      if (ok('nose') && heel && Math.abs(P(heel).y - nose.y) < C.minBodyFrac) cue = 'forward';
+    }
+  }
+  const center = { x: (dx(P('left_hip').x) + dx(P('right_hip').x)) / 2, y: (P('left_hip').y + P('right_hip').y) / 2 };
+  return { cue, edges, center };
 }

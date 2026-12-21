@@ -34,8 +34,13 @@ test('對位時換前後鏡頭、轉向：改要後鏡頭、記住設定、重�
   await facing.tap();
   await page.waitForFunction(() => ((window as unknown as { __asked?: string[] }).__asked ?? []).includes('environment'));
   await waitState(page, 'align');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pe-motion.settings') ?? '{}').facing)).toBe('environment');
+  // 換成功（新的鏡頭有畫面）之後才記住
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pe-motion.settings') ?? '{}').facing === 'environment');
   await expect(facing).toHaveAttribute('aria-label', '換成前鏡頭');
+  // 測試影片當成的鏡頭不能縮放、也沒有超廣角：不出現縮放按鈕
+  await expect(page.locator('#btn-zoom')).toBeHidden();
+  // 對位卡片寫鏡頭實際給的解析度（不是要求的 1280×720）
+  await expect(page.locator('#align-cam')).toContainText(await page.evaluate(() => { const v = document.getElementById('video') as HTMLVideoElement; return `${v.videoWidth}×${v.videoHeight}`; }));
 
   // 轉向：觸控為主的裝置才有。電腦版瀏覽器不能鎖定方向，會說明怎麼自己轉
   const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
@@ -51,6 +56,64 @@ test('對位時換前後鏡頭、轉向：改要後鏡頭、記住設定、重�
   } else await expect(orient).toBeHidden();
   // 換鏡頭之後從對位重新開始（測試影片一直在蹲，重新量身高要等它站直，這裡不等到「可以開始」）
   await expect(page.locator('#align')).toBeVisible();
+});
+
+test('換鏡頭失敗（後鏡頭打不開）：開回原本的鏡頭、設定不記住失敗的那一邊、說明換不過去', async ({ page, baseURL }) => {
+  await twoCameras(page, baseURL!);
+  await page.addInitScript(() => {
+    const md = MediaDevices.prototype, gum = md.getUserMedia;
+    md.getUserMedia = async function (c?: MediaStreamConstraints) {
+      if ((c?.video as MediaTrackConstraints | undefined)?.facingMode === 'environment') {
+        (window as unknown as { __denied: number }).__denied = ((window as unknown as { __denied?: number }).__denied ?? 0) + 1;
+        throw new DOMException('Could not start video source', 'NotReadableError');
+      }
+      return gum.call(this, c);
+    };
+  });
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.tap('#btn-open');
+  await waitState(page, 'align');
+  await page.locator('#btn-facing').tap();
+  // 報讀軟體馬上唸；對位卡片在下一張畫面分析完才換字（這台 Mac 的顯示卡常在這時候重設、停一下，所以不等卡片）
+  await expect(page.locator('#live-text')).toHaveText('換不到後鏡頭，繼續用原本的鏡頭');
+  await waitState(page, 'align');
+  // 前鏡頭 → 後鏡頭（打不開，試了一次）→ 開回前鏡頭
+  expect(await page.evaluate(() => (window as unknown as { __denied: number }).__denied)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __asked: string[] }).__asked)).toEqual(['user', 'user']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pe-motion.settings') ?? '{}').facing ?? 'user')).toBe('user');
+  await expect(page.locator('#btn-facing')).toHaveAttribute('aria-label', '換成後鏡頭');
+  expect(await page.evaluate(() => (window as unknown as { __stream?: MediaStream }).__stream?.getVideoTracks()[0]?.readyState)).toBe('live');
+});
+
+test('鏡頭能縮放（Android 這類）：按「縮放」在 1×、2×、廣角 0.5× 之間換，每次都重新對位；不記住', async ({ page, baseURL }) => {
+  await twoCameras(page, baseURL!);
+  await page.addInitScript(() => {
+    const W = window as unknown as { __zoom: number; __zoomAsked: number[] };
+    W.__zoom = 1; W.__zoomAsked = [];
+    const T = MediaStreamTrack.prototype, gs = T.getSettings;
+    T.getCapabilities = function () { return { zoom: { min: 0.5, max: 4, step: 0.1 } } as MediaTrackCapabilities; };
+    T.getSettings = function () { return { ...gs.call(this), zoom: W.__zoom } as MediaTrackSettings; };
+    T.applyConstraints = async function (c?: MediaTrackConstraints) {
+      const z = (c?.advanced?.[0] as { zoom?: number } | undefined)?.zoom;
+      if (z !== undefined) { W.__zoom = z; W.__zoomAsked.push(z); }
+    };
+  });
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.tap('#btn-open');
+  await waitState(page, 'align');
+  const zoom = page.locator('#btn-zoom');
+  await expect(zoom).toHaveText('1×');
+  await expect(zoom).toHaveAttribute('aria-label', '鏡頭：1×，按一下換成2×');
+  await zoom.tap();
+  await expect(zoom).toHaveText('2×');
+  await expect(page.locator('#align-cam')).toContainText('縮放 2×');
+  await zoom.tap();
+  await expect(zoom).toHaveText('廣角 0.5×');
+  expect(await page.evaluate(() => (window as unknown as { __zoomAsked: number[] }).__zoomAsked)).toEqual([2, 0.5]);
+  await waitState(page, 'align');
+  expect(await page.evaluate(() => JSON.stringify(localStorage.getItem('pe-motion.settings')).includes('zoom'))).toBe(false);
 });
 
 test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄老師示範，錄好在這裡看', async ({ page, baseURL }) => {

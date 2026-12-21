@@ -13,6 +13,11 @@ const superseded = () => Object.assign(new Error('已經停止或改成別的來
 export const isSuperseded = (e: unknown): boolean => (e as { name?: string } | null)?.name === 'SupersededError';
 const release = (s: MediaStream): void => s.getTracks().forEach((t) => t.stop());
 
+/** 超廣角鏡頭：iPhone 的 Safari 會列出「後置超廣角相機」這類名稱；沒有授權前名稱是空的，找不到就不提供 */
+export function ultraWideCamera(list: readonly CameraInfo[]): CameraInfo | null {
+  return list.find((c) => /ultra[\s-]?wide|超廣角|超广角/i.test(c.label)) ?? null;
+}
+
 export class Camera {
   readonly video: HTMLVideoElement;
   private stream: MediaStream | null = null;
@@ -104,6 +109,31 @@ export class Camera {
     } catch { /* 鏡頭不支援：維持原狀 */ }
     return false;
   }
+
+  /**
+   * 鏡頭支援的縮放（Android 的 Chrome 常有；iPhone 的 Safari、電腦的鏡頭通常沒有 → null）。
+   * min < 1 的手機可以拉到廣角（同一個鏡頭模組換成超廣角），拍得到更多身體。
+   */
+  zoomRange(): { min: number; max: number; value: number } | null {
+    const tr = this.stream?.getVideoTracks()[0];
+    const cap = (tr?.getCapabilities?.() as (MediaTrackCapabilities & { zoom?: { min?: number; max?: number } }) | undefined)?.zoom;
+    if (!tr || !cap || cap.min === undefined || cap.max === undefined || !(cap.max > cap.min)) return null;
+    const v = (tr.getSettings() as MediaTrackSettings & { zoom?: number }).zoom;
+    return { min: cap.min, max: cap.max, value: v ?? 1 };
+  }
+
+  /** 改縮放，回傳鏡頭實際給的值；鏡頭不肯改就維持原狀、回傳 null */
+  async setZoom(z: number): Promise<number | null> {
+    const tr = this.stream?.getVideoTracks()[0], r = this.zoomRange();
+    if (!tr || !r) return null;
+    try {
+      await tr.applyConstraints({ advanced: [{ zoom: Math.min(r.max, Math.max(r.min, z)) } as MediaTrackConstraintSet] });
+      return (tr.getSettings() as MediaTrackSettings & { zoom?: number }).zoom ?? null;
+    } catch { return null; }
+  }
+
+  /** 現在用的是哪一台鏡頭（換超廣角時比對用）；拿不到是 '' */
+  get deviceId(): string { return this.stream?.getVideoTracks()[0]?.getSettings().deviceId ?? ''; }
 
   /** 現在的畫面來源是影片檔，不是鏡頭 */
   get isFile(): boolean { return this.fileUrl !== null; }

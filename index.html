@@ -187,6 +187,8 @@
               <div id="align-hint" class="align-hint"></div>
               <div id="align-status" class="align-status" role="status"></div>
               <div class="hold"><i id="align-progress"></i></div>
+              <!-- 鏡頭實際給的值、這台裝置每秒分析幾張（不是要求的值） -->
+              <div id="align-cam" class="align-cam"></div>
               <div id="align-hand" class="align-hand hidden" role="radiogroup" aria-label="這位同學用哪隻手">
                 <span>這位同學用哪隻手？</span>
                 <button class="btn big" data-hand="right" role="radio" aria-checked="false">右手</button>
@@ -309,6 +311,8 @@
         <!-- 對位時：換前後鏡頭、轉成直的或橫的（手機放在腳架上直接按，不用進設定） -->
         <button id="btn-facing" class="act hidden" aria-label="換成後鏡頭"><span data-icon="flipCam"></span><span class="lbl">前後鏡頭</span></button>
         <button id="btn-orient" class="act hidden"><span data-icon="rotate"></span><span class="lbl">轉橫的</span></button>
+        <!-- 鏡頭能縮放（Android）或有超廣角（iPhone 後鏡頭）才出現：拍不到全身時拉廣一點 -->
+        <button id="btn-zoom" class="act hidden"><span data-icon="zoom"></span><span class="lbl">1×</span></button>
         <button id="btn-demo-clip" class="act"><span data-icon="user"></span><span class="lbl">錄示範</span></button>
       </div>
       <div class="bar-main">
