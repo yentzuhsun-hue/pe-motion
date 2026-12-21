@@ -137,6 +137,12 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-card.wrong figcaption { color: var(--form); }
 .pose-svg { height: 190px; width: auto; max-width: 170px; overflow: visible; }
 .pose-svg.wide { height: auto; width: 100%; max-width: 360px; max-height: 170px; }
+/* 點圖放大：按鈕本身不加外框底色，只有鍵盤聚焦時看得到；放大的那張佔整排、圖撐滿寬度 */
+.pose-zoom { appearance: none; border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; display: block; border-radius: var(--r-sm); min-width: 44px; min-height: 44px; }
+.pose-card.zoomed { grid-column: 1 / -1; flex-direction: column; align-items: stretch; }
+.pose-card.zoomed figure { justify-items: stretch; }
+.pose-card.zoomed .pose-zoom { cursor: zoom-out; }
+.pose-card.zoomed .pose-svg { width: 100%; height: auto; max-width: none; max-height: 70vh; }
 /* 示意圖的顏色：身體用深灰、遠的一側用淺灰、要看的部位用藍色（「不要這樣」用橘色）；深色主題跟著換 */
 .pose-svg { --gap: var(--surface-2); --fig: var(--text); --fig-far: color-mix(in srgb, var(--text) 32%, var(--surface-2)); --hi: var(--pass); --hi-far: color-mix(in srgb, var(--pass) 45%, var(--surface-2)); }
 /* 動作清單的小圖示（actionIcon.ts）：同一個畫法，用分類的顏色；--tile 是圖示底色，縫也用它 */

@@ -281,11 +281,14 @@ test('鏡頭畫面凍住（串流仍顯示正常）：自動重新開啟，次�
   const gum = () => page.evaluate(() => (window as unknown as { __gum: number }).__gum);
   expect(await gum()).toBe(1);
   const freeze = (b: boolean) => page.evaluate((x) => { (window as unknown as { __freeze: boolean }).__freeze = x; }, b);
+  // 重開的第一次說「鏡頭正在被使用」（剛關掉還沒放開）：等一下再開，不跳出錯誤
+  await page.evaluate(() => { (window as unknown as { __busy: number }).__busy = 1; });
   await freeze(true);
-  await expect.poll(gum, { timeout: 10_000 }).toBe(2);
+  await expect.poll(gum, { timeout: 15_000 }).toBe(3);
   await freeze(false);
   await untilReps(page, n + 1); // 重開之後接著數
   expect(await state(page)).toBe('running');
+  await expect(page.locator('#align-title')).not.toHaveText('請關掉其他正在用鏡頭的程式');
   // 重開也沒有畫面：最多試 3 次
   await freeze(true);
   await expect(page.locator('#align-title')).toHaveText('鏡頭沒有畫面', { timeout: 40_000 });

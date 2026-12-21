@@ -1296,7 +1296,7 @@ export class App {
     this.updatePanel();
     log.info('鏡頭沒有新畫面，重新開啟', { 停了幾毫秒: Math.round(ms), 第幾次: this.restarts });
     this.busy = true;
-    void this.startCamera()
+    void this.reopenCamera()
       .then(async () => { if (this.degradeLevel >= 2) await this.camera.setLongSide(P.lowResLongSide); })
       .catch((e) => { if (this.state !== 'off') this.fail(e); })
       .finally(() => { this.busy = false; this.frameClock.touch(); this.lastSeen = performance.now(); });
@@ -1304,6 +1304,24 @@ export class App {
   }
   private restartedAt = -Infinity;
   private lastLoopAt = 0;
+
+  /**
+   * 凍住後重開：剛關掉的鏡頭有時還沒放開（手機相機、Chrome 的擷取服務），會說「正在被別的程式使用」。
+   * 這種錯誤等一下（0.8、1.6 秒）再試，最多三次；其他錯誤（拒絕授權、拔掉）照舊直接請使用者處理。
+   */
+  private async reopenCamera(): Promise<void> {
+    const off = (): boolean => this.state === 'off'; // 等待期間使用者可能按了關閉
+    for (let i = 0; ; i++) {
+      try { await this.startCamera(); return; }
+      catch (e) {
+        const name = (e as { name?: string }).name;
+        if (i >= 2 || off() || (name !== 'NotReadableError' && name !== 'AbortError')) throw e;
+        log.info('鏡頭還沒放開，等一下再開', { 第幾次: i + 1 });
+        await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+        if (off()) throw e;
+      }
+    }
+  }
 
   /** 手機轉向、鏡頭換解析度：畫面寬高比變了，位置和身高比例都不能沿用 */
   private checkShape(): void {

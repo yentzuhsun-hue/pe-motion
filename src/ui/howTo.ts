@@ -230,9 +230,9 @@ export function keyPoses(a: ActionDef): SafeHtml | '' {
   let n = 0;
   return html`<section><h3>身體怎麼擺</h3>
     <ul class="pose-list">${keys.map((k, i) => html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
-      <figure>${figureSvg(sets[i].figs, k.marks, top, k.name)}<figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
+      <figure><button type="button" class="pose-zoom" aria-expanded="false" aria-label="放大這張圖：${k.name}">${figureSvg(sets[i].figs, k.marks, top, k.name)}</button><figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
       <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`)}</ul>
-    <p class="note">藍色是這張圖要注意的部位；圖上的度數是<b>示意</b>（畫這張圖的姿勢量出來的），系統判斷用下面「系統會看這幾項」的目標。</p></section>`;
+    <p class="note">點一下圖可以放大。藍色是這張圖要注意的部位；圖上的度數是<b>示意</b>（畫這張圖的姿勢量出來的），系統判斷用下面「系統會看這幾項」的目標。</p></section>`;
 }
 
 export interface HowToOptions {
@@ -271,6 +271,13 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
     <p class="note">步驟和示意圖是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。系統裡沒有內建示範影片（影片有版權，也不能存同學的影像）。</p>
   </div>`);
   dlg.querySelector('#howto-close')!.addEventListener('click', () => dlg.close());
+  // 點圖放大：那一張改成整排寬（手機上度數字太小時看得清楚），再點一次縮回
+  dlg.querySelectorAll<HTMLButtonElement>('.pose-zoom').forEach((b) => b.addEventListener('click', () => {
+    const on = b.closest('.pose-card')!.classList.toggle('zoomed');
+    b.setAttribute('aria-expanded', String(on));
+    b.setAttribute('aria-label', `${on ? '縮小' : '放大'}這張圖：${b.closest('figure')!.querySelector('figcaption')!.textContent}`);
+    if (on) b.scrollIntoView({ block: 'nearest' });
+  }));
   dlg.querySelectorAll<HTMLButtonElement>('[data-watch]').forEach((b) => b.addEventListener('click', () => { dlg.close(); o.onWatch(Number(b.dataset.watch)); }));
   dlg.querySelector('#howto-record')?.addEventListener('click', () => { dlg.close(); o.onRecord(); });
   if (!dlg.open) dlg.showModal();

@@ -147,6 +147,26 @@ describe('關鍵姿勢圖', () => {
     expect(total).toBeGreaterThanOrEqual(90);
   });
 
+  // 手機上的字夠不夠大要看實際排版（小圖、整排寬的圖不一樣），在 e2e/layout.spec.ts 量；看不清楚可以點圖放大
+  it('度數標籤：互相不重疊、不蓋住關節（手腳線段的端點）', () => {
+    const bad: string[] = [];
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys) {
+      const svg = svgOf(id, k.name);
+      const tags = [...svg.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"[^>]*class="pf-tag"/g)].map((m) => m.slice(1).map(Number));
+      const joints = [...svg.matchAll(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)" class="pf-limb/g)].flatMap((m) => { const [x1, y1, x2, y2] = m.slice(1).map(Number); return [[x1, y1], [x2, y2]]; });
+      for (let i = 0; i < tags.length; i++) {
+        const [x, y, w, h] = tags[i];
+        for (let j = i + 1; j < tags.length; j++) {
+          const [x2, y2, w2, h2] = tags[j];
+          if (x < x2 + w2 && x2 < x + w && y < y2 + h2 && y2 < y + h) bad.push(`${id} ${k.name}：兩個度數標籤重疊`);
+        }
+        // 關節點落在標籤裡（留 0.01 的邊）：標籤蓋住了關節
+        if (joints.some(([jx, jy]) => jx > x + 0.01 && jx < x + w - 0.01 && jy > y + 0.01 && jy < y + h - 0.01)) bad.push(`${id} ${k.name}：度數標籤蓋住關節`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('度數：圖上看起來的角度和真的角度差太多時不標（正面看蹲下的膝蓋）；一直線的身體標 180 度', () => {
     expect(degs(svgOf('squat', '最低點（正面）'))).toEqual([]);
     expect(degs(svgOf('squat', '最低點'))).toEqual(expect.arrayContaining([90, 40]));

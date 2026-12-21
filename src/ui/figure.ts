@@ -400,7 +400,9 @@ function arcSvg(m: ArcMark, placed: Rect[], bones: { a: P2; b: P2; w: number }[]
     const clear = Math.min(...bones.map((bn) => segDist({ x: cx, y: cy }, bn.a, bn.b) - bn.w / 2)) - th / 2;
     // 標籤不要跑到地面下面（會碰到圖下面的標題）
     const under = r.y + r.h > ground - 0.01 ? -5 : 0;
-    const score = (hitTag ? -10 : 0) + under + Math.min(clear, 0.02) * 3 - d * 4 - Math.abs(rot) / 200;
+    // 標籤不要蓋住關節（手腳線段的端點）：看不到關節，就看不出角度在哪裡
+    const onJoint = bones.some((bn) => [bn.a, bn.b].some((p) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h)) ? -8 : 0;
+    const score = (hitTag ? -10 : 0) + under + onJoint + Math.min(clear, 0.02) * 3 - d * 4 - Math.abs(rot) / 200;
     if (score > bestScore) { bestScore = score; best = r; }
   }
   const r = best!; placed.push(r);

@@ -358,6 +358,21 @@ export class Overlay {
     ctx.strokeStyle = ready ? p.pass : p['guide-line'];
     ctx.lineWidth = 5 * scale;
     corners();
+    // 地面參考線（腳踩在這條虛線上）＋站的位置（兩個腳印，站著的動作才有）：不用讀字也知道站哪裡
+    // 大小用 ui（手機上縮小顯示時放大），腳印在手機上約 30 個 CSS 像素寬
+    const ui = this.uiScale(h, scale);
+    const gy = y + gh * 0.97, col = ready ? p.pass : p['guide-line'];
+    ctx.setLineDash([16 * ui, 11 * ui]);
+    ctx.beginPath(); ctx.moveTo(x + gw * 0.06, gy); ctx.lineTo(x + gw * 0.94, gy);
+    ctx.strokeStyle = p['bone-outline']; ctx.lineWidth = 8 * ui; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 4 * ui; ctx.stroke();
+    ctx.setLineDash([]);
+    if (shape === 'tall') {
+      for (const dx of [-1, 1]) {
+        ctx.beginPath(); ctx.ellipse(x + gw / 2 + dx * gw * 0.17, gy - 9 * ui, 17 * ui, 8 * ui, 0, 0, Math.PI * 2);
+        ctx.fillStyle = col; ctx.strokeStyle = p['bone-outline']; ctx.lineWidth = 3 * ui; ctx.fill(); ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 }

@@ -17,6 +17,8 @@ export async function fakeCamera(page, file, baseURL, { deny = 0, canvas = false
     md.getUserMedia = async (c) => {
       window.__gum = (window.__gum ?? 0) + 1;
       if (left-- > 0) throw new DOMException('Permission denied', 'NotAllowedError');
+      // __busy = N：接下來 N 次開鏡頭都說「正在被使用」（剛關掉的鏡頭還沒放開）
+      if (window.__busy > 0) { window.__busy--; throw new DOMException('Could not start video source', 'NotReadableError'); }
       const v = document.createElement('video');
       // 先抓成 blob：WebKit 的影片載入不經過 page.route
       v.src = URL.createObjectURL(await (await fetch(src)).blob()); v.muted = true; v.loop = true; v.playsInline = true;
