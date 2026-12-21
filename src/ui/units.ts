@@ -23,3 +23,27 @@ export function rangeText(r: Range, unit: string): string {
   if (r[1] !== null) return `≤ ${num(r[1])}${unit}`;
   return '不限';
 }
+
+export type MeasureKind = 'joint' | 'incline' | 'twist' | 'turn';
+/** 量法的一句說明（怎麼做、結果頁的圖例共用）：同一個「度」在不同量法裡意思不一樣 */
+export const MEASURE_TEXT: Record<MeasureKind, string> = {
+  joint: '關節角度：兩根骨頭的夾角，180° 是打直、越小彎越多',
+  incline: '前傾／傾斜角：身體和垂直線的夾角，0° 是站直',
+  twist: '肩髖分離：肩膀連線和骨盆連線的夾角，越大扭轉越多',
+  turn: '轉動角度：肩膀或骨盆從正對鏡頭轉開幾度',
+};
+
+/** 這個量最後是哪一種角度（沿著 median／min／max／avg… 往下找）；不是角度類回傳 null */
+export function measureKind(a: Pick<ActionDef, 'metrics'>, metric: string | undefined): MeasureKind | null {
+  let name = metric;
+  for (let depth = 0; name && depth < 6; depth++) {
+    const d = a.metrics[name] as { fn: string; of?: string | string[] } | undefined;
+    if (!d) return null;
+    if (d.fn === 'angle') return 'joint';
+    if (d.fn === 'incline') return 'incline';
+    if (d.fn === 'twist') return 'twist';
+    if (d.fn === 'frontYaw' || d.fn === 'yaw') return 'turn';
+    name = Array.isArray(d.of) ? d.of[0] : d.of;
+  }
+  return null;
+}

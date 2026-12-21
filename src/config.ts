@@ -261,8 +261,10 @@ export const CONFIG = {
     progressMinGain: 0.3,
     /** 同一個問題在一組裡至少出現幾次，組間才提醒「下一組注意」 */
     setTipMinCount: 2,
-    /** 正向提示（報數）的語音速率 */
+    /** 正向提示（報數）的語音速率（一般） */
     speechRate: 1.1,
+    /** 語音速度三段：慢（剛學、聽不習慣）、一般、快（熟了不想等） */
+    speechRates: { slow: 0.85, normal: 1.1, fast: 1.3 },
     speechLang: 'zh-TW',
   },
   ui: {

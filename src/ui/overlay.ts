@@ -9,7 +9,7 @@ import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_INDEX, SKELETON, type LandmarkName } from '../pose/landmarks';
 import type { Tone } from '../coach/coach';
 import { inRange } from '../rules/engine';
-import { rayAt, targetText, type AngleArc } from './angleArc';
+import { correction, rayAt, targetText, type AngleArc } from './angleArc';
 import { palette, type Palette } from './theme/theme';
 import type { EdgeHits, Placement } from '../pose/calibration';
 
@@ -67,8 +67,21 @@ interface Box2 { x: number; y: number; w: number; h: number }
 
 export class Overlay {
   private ctx: CanvasRenderingContext2D;
+  /** 畫布在螢幕上的大小（CSS 像素）：手機直放看橫的影片時，影像被縮得很小，字和箭頭要跟著放大才看得清楚 */
+  private css = { w: 0, h: 0 };
   constructor(private canvas: HTMLCanvasElement, private video: HTMLVideoElement | null = null) {
     this.ctx = canvas.getContext('2d')!;
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(([e]) => { this.css = { w: e.contentRect.width, h: e.contentRect.height }; }).observe(canvas);
+  }
+
+  /**
+   * 字、箭頭用的比例：平常跟著影片高度（scale），但在螢幕上縮太小時放大，
+   * 讓度數小卡的大字至少 16 個 CSS 像素（26 × ui × 螢幕比例 ≥ 16）。
+   */
+  private uiScale(h: number, scale: number): number {
+    // 畫布用 object-fit: contain 放在影像區裡：實際的縮放是寬、高兩個比例裡小的那個
+    const w = this.canvas.width || 1, ratio = this.css.h > 0 ? Math.min(this.css.w / w, this.css.h / h) : 1;
+    return Math.max(scale, 16 / 26 / ratio);
   }
 
   draw(pose: PosePoint[] | null, o: DrawOptions): void {
@@ -97,12 +110,13 @@ export class Overlay {
       ctx.arc(o.ball.x * w, o.ball.y * h, Math.max(6 * scale, o.ball.r * w), 0, Math.PI * 2);
       ctx.lineWidth = 3 * scale; ctx.strokeStyle = p.info; ctx.stroke();
     }
-    for (const a of o.arcs ?? []) this.drawArc(a, scale, p);
+    const ui = this.uiScale(h, scale);
+    for (const a of o.arcs ?? []) this.drawArc(a, scale, p, ui);
     ctx.restore();
     // 文字不能跟著鏡像翻轉：在翻轉之外畫，位置自己換算；幾張小卡互相避開
     const placed: Box2[] = [];
-    for (const a of o.arcs ?? []) this.drawArcLabel(a, scale, p, o.mirror ? w : null, placed);
-    if (o.placement) this.drawPlacement(o.placement, w, h, scale, p);
+    for (const a of o.arcs ?? []) this.drawArcLabel(a, ui, p, o.mirror ? w : null, placed);
+    if (o.placement) this.drawPlacement(o.placement, w, h, ui, p);
   }
 
   /**
@@ -143,15 +157,16 @@ export class Overlay {
   clear(): void { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
 
   /** 扇形半徑：跟著骨頭長度，但人在畫面上很小時也至少有畫面高的 7%，太大時最多 15% */
-  private arcRadius(a: AngleArc): number {
+  private arcRadius(a: AngleArc, ui = 0): number {
     const h = this.canvas.height;
-    return Math.min(0.15 * h, Math.max(0.07 * h, a.r));
+    // 螢幕上縮很小時，扇形至少約 21 個 CSS 像素（34 × ui），箭頭才看得到
+    return Math.min(Math.max(0.15 * h, 34 * ui), Math.max(0.07 * h, 34 * ui, a.r));
   }
 
   /** 扇形本身（在鏡像翻轉之內畫，和骨架同一個座標） */
-  private drawArc(a: AngleArc, scale: number, p: Palette): void {
+  private drawArc(a: AngleArc, scale: number, p: Palette, ui = scale): void {
     const { ctx } = this;
-    const r = this.arcRadius(a);
+    const r = this.arcRadius(a, ui);
     const ok = !a.range || inRange(a.value, a.range);
     const cur = ok ? p.pass : a.goal ? p.info : toneColor(a.tone, p);
     ctx.save();
@@ -181,13 +196,38 @@ export class Overlay {
     ctx.lineWidth = 8 * scale; ctx.strokeStyle = p['bone-outline'];
     ctx.beginPath(); ctx.moveTo(a.vx, a.vy); ctx.lineTo(ex, ey); ctx.stroke();
     ctx.lineWidth = 4.5 * scale; ctx.strokeStyle = cur; ctx.stroke();
+    if (a.arrow) this.drawCorrection(a, r, ui, p);
     ctx.restore();
+  }
+
+  /**
+   * 修正方向的箭頭：在扇形外圈，從目前角度沿著弧線指向目標範圍（「再彎一點」「站直一點」看箭頭就懂）。
+   * 已經在範圍內就不畫。和扇形同一個座標系（鏡像時跟著翻）。
+   */
+  private drawCorrection(a: AngleArc, r: number, scale: number, p: Palette): void {
+    const d = correction(a.value, a.range);
+    if (!d) return;
+    const { ctx } = this;
+    // 差一點點時箭頭也至少畫 25 度長，方向才看得出來（箭頭是「往哪邊」，不是「差幾度」；差幾度看小卡）
+    const sweep = Math.sign(d) * Math.max(25, Math.abs(d));
+    const R = r * 1.22, a0 = rayAt(a, a.value), a1 = rayAt(a, a.value + sweep);
+    const ccw = (a.sign > 0) !== (sweep > 0);
+    // 箭頭頭：弧線終點的切線方向
+    const tx = -Math.sin(a1) * (ccw ? -1 : 1), ty = Math.cos(a1) * (ccw ? -1 : 1);
+    const hx = a.vx + Math.cos(a1) * R, hy = a.vy + Math.sin(a1) * R, L = 16 * scale;
+    const shape = () => {
+      ctx.beginPath(); ctx.arc(a.vx, a.vy, R, a0, a1, ccw);
+      ctx.moveTo(hx - tx * L - ty * L * 0.7, hy - ty * L + tx * L * 0.7); ctx.lineTo(hx, hy); ctx.lineTo(hx - tx * L + ty * L * 0.7, hy - ty * L - tx * L * 0.7);
+    };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 11 * scale; ctx.strokeStyle = p['bone-outline']; shape(); ctx.stroke();
+    ctx.lineWidth = 6 * scale; ctx.strokeStyle = p.info; shape(); ctx.stroke();
   }
 
   /** 度數小卡：放在角度的另一側（不壓到兩根骨頭）。mirrorW = 鏡像時的畫面寬，null = 沒鏡像 */
   private drawArcLabel(a: AngleArc, scale: number, p: Palette, mirrorW: number | null, placed: Box2[]): void {
     const { ctx } = this;
-    const r = this.arcRadius(a);
+    const r = this.arcRadius(a, scale);
     const ok = !a.range || inRange(a.value, a.range);
     // 往角度的另一側放（不壓到兩根骨頭）；鏡像時方向的 x 也要翻
     const away = rayAt(a, a.value / 2) + Math.PI;

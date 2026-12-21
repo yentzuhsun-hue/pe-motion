@@ -116,6 +116,48 @@ test('鏡頭能縮放（Android 這類）：按「縮放」在 1×、2×、廣�
   expect(await page.evaluate(() => JSON.stringify(localStorage.getItem('pe-motion.settings')).includes('zoom'))).toBe(false);
 });
 
+test('語音：設定頁選「慢」就用慢的速度唸；即時畫面一按靜音就停、之後不唸、記住；再按打開', async ({ page, baseURL }) => {
+  await twoCameras(page, baseURL!);
+  // 記下要唸的句子和速度（不真的出聲）；語音清單空的 = 不指定語音
+  await page.addInitScript(() => {
+    const W = window as unknown as { __said: [string, number][]; __cancel: number };
+    W.__said = []; W.__cancel = 0;
+    const P = SpeechSynthesis.prototype;
+    P.speak = function (u: SpeechSynthesisUtterance) { W.__said.push([u.text, u.rate]); };
+    P.cancel = function () { W.__cancel++; };
+    P.getVoices = function () { return []; };
+    Object.defineProperty(P, 'pending', { get: () => false });
+  });
+  const said = () => page.evaluate(() => (window as unknown as { __said: [string, number][] }).__said);
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.tap('#voice-rate [data-rate="slow"]');
+  await expect(page.locator('#voice-rate [data-rate="slow"]')).toHaveAttribute('aria-checked', 'true');
+  await page.tap('#btn-open');
+  await waitState(page, 'align');
+  const mute = page.locator('#btn-mute');
+  await expect(mute).toBeVisible();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForFunction(() => !(document.getElementById('btn-primary') as HTMLButtonElement).disabled, null, { timeout: 60_000 });
+  await page.tap('#btn-primary');
+  await expect.poll(async () => (await said()).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  // 瀏覽器把速度存成 32 位元浮點數（0.85 → 0.8500000238…）
+  for (const [, r] of await said()) expect(r).toBeCloseTo(0.85, 5);
+  // 靜音：馬上停（cancel）、按鈕變「已靜音」、設定記住；之後不再唸
+  const before = await page.evaluate(() => (window as unknown as { __cancel: number }).__cancel);
+  await mute.tap();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect(mute).toHaveAttribute('aria-label', '已靜音，按一下打開語音提示');
+  expect(await page.evaluate(() => (window as unknown as { __cancel: number }).__cancel)).toBeGreaterThan(before);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pe-motion.settings') ?? '{}').voice)).toBe(false);
+  const n = (await said()).length;
+  await page.waitForTimeout(4000);
+  expect((await said()).length).toBe(n);
+  await mute.tap();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pe-motion.settings') ?? '{}').voice)).toBe(true);
+});
+
 test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄老師示範，錄好在這裡看', async ({ page, baseURL }) => {
   await twoCameras(page, baseURL!);
   await page.goto(baseURL!);

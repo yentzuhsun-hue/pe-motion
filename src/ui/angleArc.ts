@@ -82,6 +82,8 @@ export interface AngleArc extends ArcGeom {
    * 不在範圍時用中性色，到了才變主色
    */
   goal?: boolean;
+  /** 不在目標範圍時，沿著扇形畫一個箭頭指向目標（學生畫面的修正方向） */
+  arrow?: boolean;
 }
 
 /**
@@ -90,7 +92,7 @@ export interface AngleArc extends ArcGeom {
  */
 export function buildArc(
   a: Pick<ActionDef, 'metrics'>, metric: string, pose: PosePoint[], values: Record<string, number | undefined>,
-  o: { w: number; h: number; hand: 'right' | 'left'; minVis: number; range: Range | null; label: string; tone: Tone; goal?: boolean },
+  o: { w: number; h: number; hand: 'right' | 'left'; minVis: number; range: Range | null; label: string; tone: Tone; goal?: boolean; arrow?: boolean },
 ): AngleArc | null {
   const m = resolveAngleMetric(a, metric, values);
   const value = m ? values[m.metric] ?? values[metric] : undefined;
@@ -101,7 +103,18 @@ export function buildArc(
   const px = pts.map((p) => ({ x: p.x * o.w, y: p.y * o.h }));
   const g = m.kind === 'angle' ? angleGeom(px[0], px[1], px[2]) : inclineGeom(px[0], px[1]);
   if (!(g.r > 4)) return null;
-  return { ...g, value, range: o.range, label: o.label, tone: o.tone, goal: o.goal };
+  return { ...g, value, range: o.range, label: o.label, tone: o.tone, goal: o.goal, arrow: o.arrow };
+}
+
+/**
+ * 修正方向：從目前角度往最近的目標邊界轉多少度（正 = 角度要變大，負 = 要變小）；已經在範圍內是 0。
+ * 箭頭最長畫 60 度，差很多時也不會繞半圈。
+ */
+export function correction(value: number, range: Range | null): number {
+  if (!range) return 0;
+  if (range[0] !== null && value < range[0]) return Math.min(60, range[0] - value);
+  if (range[1] !== null && value > range[1]) return -Math.min(60, value - range[1]);
+  return 0;
 }
 
 const deg = (x: number) => `${Math.round(x * 10) / 10}°`;

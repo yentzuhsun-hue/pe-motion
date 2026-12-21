@@ -9,7 +9,8 @@ import { ICON } from './icons';
 import { buildFigure, figureSvg, isWide, sharedTop } from './figure';
 import { HOW_TO_POSES } from './howToPoses';
 import { setupDiagram } from './setupGuide';
-import { SEVERITY_LABEL, type ActionDef, type Severity } from '../rules/schema';
+import { checkMetric, SEVERITY_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
+import { MEASURE_TEXT, measureKind, type MeasureKind } from './units';
 
 /** 內建 27 個動作的步驟（3–5 步，一步一句）。匯入的自訂動作沒有，改用動作的一句說明 */
 export const HOW_TO_STEPS: Record<string, string[]> = {
@@ -181,15 +182,41 @@ export function howToSteps(a: ActionDef): string[] {
   return HOW_TO_STEPS[a.id] ?? [a.summary];
 }
 
+export interface HowToPoint {
+  severity: Severity;
+  text: string;
+  /** live = 做的時候每一刻都在看（逐幀）；rep = 一下（一次）做完才判斷 */
+  when: 'live' | 'rep';
+  /** 量的是什麼（儀表上的名稱，例：膝角）；沒有就不寫 */
+  measure?: string;
+  kind?: MeasureKind;
+  /** 系統實際用的門檻（含寬鬆度），teacher = 老師改過 */
+  target?: { text: string; teacher: boolean };
+}
+
 /** 做的時候注意：每一項檢查的提示（優先的在前），同一句只列一次；老師關掉的項目不列 */
-export function howToPoints(a: ActionDef, disabled: readonly string[] = []): { severity: Severity; text: string }[] {
+export function howToPoints(a: ActionDef, disabled: readonly string[] = [], targetOf?: (c: CheckDef) => HowToPoint['target'] | null): HowToPoint[] {
   const seen = new Set<string>();
   return a.checks
     .filter((c) => !disabled.includes(c.id))
     .map((c, i) => ({ c, i }))
     .sort((x, y) => RANK[x.c.severity] - RANK[y.c.severity] || x.i - y.i)
-    .flatMap(({ c }) => (seen.has(c.cue) ? [] : (seen.add(c.cue), [{ severity: c.severity, text: c.cue }])));
+    .flatMap(({ c }) => {
+      if (seen.has(c.cue)) return [];
+      seen.add(c.cue);
+      const m = checkMetric(a, c);
+      const p: HowToPoint = { severity: c.severity, text: c.cue, when: c.feature ? 'rep' : 'live' };
+      const label = m ? a.display.find(([d]) => d === m)?.[1] : undefined;
+      if (label) p.measure = label;
+      const kind = measureKind(a, m);
+      if (kind) p.kind = kind;
+      const t = targetOf?.(c);
+      if (t) p.target = t;
+      return [p];
+    });
 }
+
+const WHEN_TEXT = { live: '做的時候隨時看', rep: '一下做完才判斷' } as const;
 
 /**
  * 身體怎麼擺：每個關鍵時間點一張火柴人圖，旁邊寫每個部位怎麼放。同一個動作的圖用同一個比例。
@@ -205,7 +232,7 @@ export function keyPoses(a: ActionDef): SafeHtml | '' {
     <ul class="pose-list">${keys.map((k, i) => html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
       <figure>${figureSvg(sets[i].figs, k.marks, top, k.name)}<figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
       <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`)}</ul>
-    <p class="note">藍色是這張圖要注意的部位和角度，灰色的度數是參考；180 度是打直。</p></section>`;
+    <p class="note">藍色是這張圖要注意的部位；圖上的度數是<b>示意</b>（畫這張圖的姿勢量出來的），系統判斷用下面「系統會看這幾項」的目標。</p></section>`;
 }
 
 export interface HowToOptions {
@@ -214,6 +241,8 @@ export interface HowToOptions {
   /** 現在可以錄老師示範（相機開著、沒有鎖定） */
   canRecord: boolean;
   disabled?: readonly string[];
+  /** 這一項系統實際用的門檻（含寬鬆度、老師的設定） */
+  targetOf?: (c: CheckDef) => HowToPoint['target'] | null;
   onWatch(id: number): void;
   onRecord(): void;
 }
@@ -227,14 +256,17 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
   } else {
     demo = html`<div class="howto-demo"><p>開相機之後，老師可以先錄一次示範，大家就能慢動作重看。</p></div>`;
   }
-  const points = howToPoints(a, o.disabled);
+  const points = howToPoints(a, o.disabled, o.targetOf);
+  const kinds = [...new Set(points.flatMap((p) => (p.kind ? [p.kind] : [])))];
   resetHtml(dlg, html`
   <div class="dlg-head"><h2 id="howto-title">${a.name}：怎麼做</h2><button class="btn" id="howto-close">關閉</button></div>
   <div class="dlg-body howto">
     ${demo}
     <section><h3>步驟</h3><ol class="howto-steps">${howToSteps(a).map((s) => html`<li>${s}</li>`)}</ol></section>
     ${keyPoses(a)}
-    ${points.length ? html`<section><h3>做的時候注意（系統會看這幾項）</h3><ul class="howto-points">${points.map((p) => html`<li class="${p.severity}"><span class="tag ${p.severity}">${SEVERITY_LABEL[p.severity]}</span>${p.text}</li>`)}</ul></section>` : ''}
+    ${points.length ? html`<section><h3>做的時候注意（系統會看這幾項）</h3><ul class="howto-points">${points.map((p) => html`<li class="${p.severity}"><span class="tag ${p.severity}">${SEVERITY_LABEL[p.severity]}</span><span class="pt-text">${p.text}</span>
+        <span class="pt-meta"><b class="when ${p.when}">${WHEN_TEXT[p.when]}</b>${p.measure ? html`<span>量${p.measure}</span>` : ''}${p.target ? html`<span>目標 ${p.target.text}${p.target.teacher ? html`<em>老師設定</em>` : ''}</span>` : ''}</span></li>`)}</ul>
+      ${kinds.length ? html`<ul class="measure-legend">${kinds.map((k) => html`<li>${MEASURE_TEXT[k]}</li>`)}</ul>` : ''}</section>` : ''}
     <section><h3>手機怎麼放</h3><p>${a.viewHint}</p>${setupDiagram(a)}</section>
     <p class="note">步驟和示意圖是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。系統裡沒有內建示範影片（影片有版權，也不能存同學的影像）。</p>
   </div>`);

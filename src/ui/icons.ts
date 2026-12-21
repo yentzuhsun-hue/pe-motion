@@ -32,6 +32,8 @@ export const ICON = {
   flag: svg`<path d="M5 21V4h12l-2 4 2 4H5"/>`,
   camera: svg`<rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13" r="3.5"/>`,
   /** 前後鏡頭：相機加上兩個繞圈的箭頭 */
+  sound: svg`<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>`,
+  mute: svg`<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>`,
   zoom: svg`<circle cx="11" cy="11" r="7"/><path d="M16 16l4.5 4.5M8 11h6M11 8v6"/>`,
   flipCam: svg`<rect x="3" y="7" width="18" height="12" rx="3"/><path d="M8 7l1.5-3h5L16 7"/><path d="M8.5 12.5a3.5 3.5 0 0 1 6.2-1.8M15.5 13.5a3.5 3.5 0 0 1-6.2 1.8"/><path d="M14.8 9v1.8H13M9.2 17v-1.8H11"/>`,
   /** 轉向：手機加上轉向的箭頭 */

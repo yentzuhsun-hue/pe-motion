@@ -107,6 +107,12 @@
         </div>
       </div>
       <label class="field switch-row"><span class="field-label">語音提示</span><span class="switch"><input id="set-voice" type="checkbox" /></span></label>
+      <div class="field">
+        <span class="field-label" id="rate-label">說話速度</span>
+        <div id="voice-rate" class="seg" role="radiogroup" aria-labelledby="rate-label">
+          <button data-rate="slow" role="radio" aria-checked="false">慢</button><button data-rate="normal" role="radio" aria-checked="true">一般</button><button data-rate="fast" role="radio" aria-checked="false">快</button>
+        </div>
+      </div>
 
       <details class="more-settings">
         <summary>其他選項</summary>
@@ -138,6 +144,8 @@
         <span id="live-status" class="status-pill" role="status"><i data-icon></i><span></span></span>
       </div>
       <button id="btn-who" class="who-chip" aria-haspopup="dialog" aria-label="換人：目前是 1號"><span data-icon="user"></span><span id="live-who">1號</span></button>
+      <!-- 靜音：上課太吵、有人在講話時一按就安靜（只關這個網頁的語音） -->
+      <button id="btn-mute" class="icon-btn toggle" aria-label="語音提示：開，按一下靜音" title="靜音" aria-pressed="false"><span data-icon="sound"></span></button>
       <button id="btn-skeleton" class="icon-btn toggle" aria-label="只看骨架" title="只看骨架：遮住影像" aria-pressed="false"><span data-icon="skeleton"></span></button>
       <button id="btn-far" class="icon-btn toggle" aria-label="遠距大字" title="遠距大字：全螢幕、放大次數與提示" aria-pressed="false"><span data-icon="expand"></span></button>
       <button id="btn-detail" class="icon-btn toggle" aria-label="教師數據" title="教師數據" aria-pressed="false" aria-controls="detail"><span data-icon="report"></span></button>

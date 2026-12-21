@@ -21,6 +21,8 @@ export interface CoachOutput {
   tone: Tone;
   /** 要變色的骨架部位（關鍵點名稱，可含 mid_/best_） */
   highlight: string[];
+  /** 這句話是哪一項檢查的提示（學生畫面只在骨架上畫這一項的角度和修正方向） */
+  check?: string;
 }
 
 export interface CoachOptions {
@@ -55,6 +57,8 @@ export function voiceStatus(): string {
 
 export class Speaker implements Voice {
   enabled = true;
+  /** 語音速度（設定的「慢／一般／快」） */
+  rate: number = CONFIG.coach.speechRate;
   private voice: SpeechSynthesisVoice | null = null;
   /** 瀏覽器有給語音清單，但沒有裝置上的中文語音：不出聲（不能退回雲端語音） */
   private noLocal = false;
@@ -71,7 +75,7 @@ export class Speaker implements Voice {
     else if (speechSynthesis.pending) return; // 不排隊，避免連珠炮
     const u = new SpeechSynthesisUtterance(text);
     u.lang = CONFIG.coach.speechLang;
-    u.rate = CONFIG.coach.speechRate;
+    u.rate = this.rate;
     if (this.voice) u.voice = this.voice;
     speechSynthesis.speak(u);
   }
@@ -118,7 +122,7 @@ export class Coach {
       this.lastCueAt = t;
       this.say(c.cue, c.severity === 'safety');
     }
-    this.current = { text: c.cue, tone: c.severity, highlight: c.parts };
+    this.current = { text: c.cue, tone: c.severity, highlight: c.parts, check: c.id };
     this.currentUntil = t + CONFIG.coach.repeatCueMs;
     return true;
   }

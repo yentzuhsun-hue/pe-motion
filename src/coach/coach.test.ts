@@ -65,6 +65,15 @@ describe('同一時間只講一件事', () => {
   });
 });
 
+describe('提示帶著是哪一項檢查（學生畫面只畫那一項的角度）', () => {
+  it('即時提示：check = 那一項；稱讚、沒有提示時沒有 check', () => {
+    const { coach } = make('live');
+    expect(coach.onFrame(0, frame([C('knee_valgus')]), byId).check).toBe('knee_valgus');
+    const later = coach.onFrame(10_000, frame([]), byId);
+    expect(later.check).toBeUndefined();
+  });
+});
+
 describe('「做完一組再講」', () => {
   it('形式類不即時講，但骨架照樣變色；安全類照樣即時講', () => {
     const { coach, v } = make('setEnd');

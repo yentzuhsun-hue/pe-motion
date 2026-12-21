@@ -120,6 +120,7 @@ export function openSettings(
         <label>組數 × ${a.unit === '秒' ? '秒數' : '次數'}</label><div class="row"><input id="s-sets" aria-label="組數" type="number" min="1" max="20" value="${s.sets}"> 組 × <input id="s-reps" aria-label="每組次數" type="number" min="1" max="300" value="${s.reps}"> ${a.unit}</div>
         <label>慣用手</label><div class="row">${seg('s-hand', s.hand, [['right', '右手'], ['left', '左手']])}<span class="note">上課時每位同學開始前都會確認一次</span></div>
         <label>語音</label><div class="row">${sw('s-voice', s.voice, '開啟')}<span class="note">${voiceStatus()}</span></div>
+        <label>語音速度</label>${seg('s-rate', s.voiceRate, [['slow', '慢'], ['normal', '一般'], ['fast', '快']])}
         <label>形式類提示</label><div class="row">${seg('s-timing', s.formTiming, [['live', '即時'], ['setEnd', '一組做完再講']])}<span class="note">優先項目一律即時</span></div>
         <label>主題</label>${seg('s-theme', s.theme, [['light', '淺色'], ['court', '深色球場'], ['contrast', '投影高對比'], ['outdoor', '戶外高對比']])}
         <label>延遲重播</label><div class="row">${sw('s-replay', s.replay, '開啟')}<input id="s-delay" aria-label="延遲幾秒" type="number" min="2" max="30" step="1" value="${s.replayDelaySec}"> 秒前<span class="note">關掉就沒有延遲、重看與片段分析。畫面只暫存在記憶體，不寫入、不上傳，換下一位就清掉。</span></div>
@@ -280,6 +281,7 @@ export function openSettings(
     s.hand = (radio('s-hand') ?? 'right') as Settings['hand'];
     s.theme = (radio('s-theme') ?? 'light') as Settings['theme'];
     s.voice = $('s-voice').checked;
+    s.voiceRate = (radio('s-rate') ?? 'normal') as Settings['voiceRate'];
     s.formTiming = (radio('s-timing') ?? 'live') as Settings['formTiming'];
     s.cameraId = dlg.querySelector<HTMLSelectElement>('#s-cam')!.value;
     s.mirror = $('s-mirror').checked;

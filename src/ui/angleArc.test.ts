@@ -6,7 +6,7 @@ import pushup from '../actions/pushup.json';
 import { LANDMARK_INDEX, type LandmarkName } from '../pose/landmarks';
 import type { PosePoint } from '../pose/landmarker';
 import type { ActionDef } from '../rules/schema';
-import { angleGeom, buildArc, inclineGeom, rayAt, resolveAngleMetric } from './angleArc';
+import { angleGeom, buildArc, correction, inclineGeom, rayAt, resolveAngleMetric } from './angleArc';
 
 const A = (x: unknown) => x as ActionDef;
 
@@ -74,5 +74,16 @@ describe('從骨架算出扇形', () => {
     expect(buildArc(A(squat), 'knee', dim, { knee: 112 }, o)).toBeNull();
     expect(buildArc(A(squat), 'knee', side, {}, o)).toBeNull();
     expect(buildArc(A(squat), 'knee_width', side, { knee_width: 0.7 }, o)).toBeNull();
+  });
+});
+
+describe('修正方向的箭頭（學生畫面）', () => {
+  it('在目標範圍內不畫；不夠時往目標轉，最多畫 60 度', () => {
+    expect(correction(90, [null, 100])).toBe(0);
+    expect(correction(120, [null, 100])).toBe(-20); // 膝角要變小：再蹲低一點
+    expect(correction(30, [45, null])).toBe(15); // 角度要變大
+    expect(correction(170, [null, 100])).toBe(-60);
+    expect(correction(50, [60, 80])).toBe(10);
+    expect(correction(50, null)).toBe(0);
   });
 });

@@ -120,6 +120,13 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .howto-steps { margin: 0; padding-left: 1.6em; display: grid; gap: 8px; font-size: 17px; font-weight: 700; line-height: 1.45; }
 .howto-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 .howto-points .tag { margin: 0 8px 0 0; }
+/* 每一項底下一行小字：什麼時候判斷、量什麼、目標（老師設定的另外標出來） */
+.howto-points .pt-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 2px 0 0; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.howto-points .pt-meta .when { font-weight: 800; color: var(--text); }
+.howto-points .pt-meta .when.rep::before { content: '⏱ '; }
+.howto-points .pt-meta .when.live::before { content: '● '; color: var(--info); }
+.howto-points .pt-meta em { font-style: normal; font-weight: 800; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text); }
+.measure-legend { margin: 8px 0 0; padding-left: 1.2em; font-size: var(--fs-sm); color: var(--muted); display: grid; gap: 2px; }
 /* 關鍵姿勢圖（火柴人）：一張圖＋旁邊「身體怎麼擺」；手機上一張一排，寬的對話框兩張一排 */
 .pose-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .pose-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }

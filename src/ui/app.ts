@@ -58,6 +58,8 @@ import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { forgetSettings, loadSettings, saveSettings, type Mode, type Settings } from './settings';
 import { applyTheme } from './theme/theme';
 import { openSettings } from './settingsDialog';
+import { withTeacherCues } from '../rules/teacherCue';
+import { rangeText, unitOf } from './units';
 import { openClass } from './classDialog';
 import { ClassLock } from './lock';
 import { removeOffline } from '../offline/client';
@@ -508,6 +510,11 @@ export class App {
       demos,
       canRecord: live && !this.lock.on && !this.recordingDemo,
       disabled: this.settings.disabledChecks[this.action.id] ?? [],
+      targetOf: (c) => {
+        const a = this.action, s = this.settings, ov = s.overrides[a.id]?.[c.id];
+        const r = effectiveRange(c, s.tolerance, ov, a.tolerance);
+        return r[0] === null && r[1] === null ? null : { text: rangeText(r, unitOf(a, c)), teacher: !!ov };
+      },
       onWatch: (id) => this.analysis.open(id),
       onRecord: () => void this.startDemoClip(),
     });
@@ -522,6 +529,7 @@ export class App {
     $('set-sets').querySelector('b')!.textContent = `${this.settings.sets} 組`;
     $('set-reps').querySelector('b')!.textContent = `${this.settings.reps} ${a.unit}`;
     $<HTMLInputElement>('set-voice').checked = this.settings.voice;
+    document.querySelectorAll<HTMLButtonElement>('#voice-rate button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.rate === this.settings.voiceRate)));
     $('setup-title').textContent = { live: '即時分析', file: '影片分析', compare: '動作比較' }[this.intent];
     // 影片分析：主要按鈕換成「選影片」，相機變成次要
     const file = this.intent === 'file';
@@ -740,6 +748,16 @@ export class App {
     if (on) this.toggleSheet(false);
     this.updatePanel();
   }
+  /** 靜音按鈕：圖示、按下狀態、唸給螢幕閱讀器的說明，和設定一致 */
+  private syncMute(): void {
+    const b = $('btn-mute'), on = this.settings.voice;
+    b.setAttribute('aria-pressed', String(!on));
+    b.setAttribute('aria-label', on ? '語音提示：開，按一下靜音' : '已靜音，按一下打開語音提示');
+    b.title = on ? '靜音' : '打開語音';
+    setHtml(b.querySelector('[data-icon]')!, on ? ICON.sound : ICON.mute);
+    b.classList.toggle('hidden', !this.speaker.enabled);
+  }
+
   private blocked(): boolean {
     if (!this.lock.on) return false;
     $('live-text').textContent = '課堂已鎖定，請老師解鎖';
@@ -779,7 +797,9 @@ export class App {
   private selectAction(id: string, resetCounts = true): void {
     this.demo = null; // 換動作就取消進行中的示範
     this.recordingDemo = false;
-    this.action = this.actions.find((a) => a.id === id) ?? this.actions[0];
+    const def = this.actions.find((a) => a.id === id) ?? this.actions[0];
+    // 老師改過門檻的那幾項：提示句裡的度數換成老師的門檻（說的和判斷的一致）
+    this.action = withTeacherCues(def, this.settings.overrides[def.id]);
     this.settings.actionId = this.action.id;
     this.settings.recent = [this.action.id, ...this.settings.recent.filter((x) => x !== this.action.id)].slice(0, 6); // 最近用過
     if (resetCounts) { this.settings.sets = this.action.defaults.sets; this.settings.reps = this.action.defaults.reps; }
@@ -1200,7 +1220,9 @@ export class App {
     if (replaying || !fresh) return; // 沒有新畫面就不重畫，省電
 
     const others = (this.action.numPoses ?? 1) > 1 && this.pose ? (this.pose.people ?? []).slice(1).map((pp) => pp.image) : [];
-    const arcs = this.pose && !this.lost && this.state !== 'align' ? this.detailArcs(this.pose.image, this.lastValues) : [];
+    const arcs = this.pose && !this.lost && this.state !== 'align'
+      ? this.settings.mode === 'student' ? this.coachArcs(this.pose.image, this.lastValues) : this.detailArcs(this.pose.image, this.lastValues)
+      : [];
     if (arcs.length) this.noteArcs();
     this.overlay.draw(this.pose?.image ?? null, {
       arcs,
@@ -1360,6 +1382,23 @@ export class App {
       if (arc) out.push(arc);
     }
     return out;
+  }
+
+  /**
+   * 學生畫面：只畫「現在這句提示」那一項的角度——目前幾度、目標範圍、往哪邊修正的箭頭（一次只有一項）。
+   * 那一項量的不是角度（距離、速度、時間…）、或看不清楚那幾個點時不畫，只有文字和變色的部位。
+   * 目標用老師調過的門檻（effectiveRange），和提示、結果頁一致。
+   */
+  private coachArcs(pose: PosePoint[], values: Record<string, number | undefined>): AngleArc[] {
+    if (this.state !== 'running') return [];
+    const c = this.lastCoach.check ? this.checksById.get(this.lastCoach.check) : undefined;
+    const m = c ? checkMetric(this.action, c) : undefined;
+    if (!c || !m || !resolveAngleMetric(this.action, m, values)) return [];
+    const a = this.action, s = this.settings;
+    const range = effectiveRange(c, s.tolerance, s.overrides[a.id]?.[c.id], a.tolerance);
+    const vw = this.camera.video.videoWidth || 1280, vh = this.camera.video.videoHeight || 720;
+    const arc = buildArc(a, m, pose, values, { w: vw, h: vh, hand: s.hand, minVis: s.minVisibility, range, label: this.displayLabel(m) ?? c.label, tone: c.severity, goal: !!c.feature, arrow: true });
+    return arc ? [arc] : [];
   }
 
   /** 第一次畫角度扇形時，在老師報告附註寫一次推估方法與誤差 */
@@ -2199,12 +2238,20 @@ export class App {
     });
     tap('detail-close', () => this.toggleSheet(false));
     document.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => this.stepSetting(b.dataset.step as 'sets' | 'reps', Number(b.dataset.d))));
+    // 語音開關和即時畫面的靜音同一件事：像音量鍵，鎖定時也可以（不影響判斷與紀錄）
     $('set-voice').addEventListener('change', () => {
-      if (this.blocked()) { this.renderSetup(); return; }
-      const s = structuredClone(this.settings);
-      s.voice = $<HTMLInputElement>('set-voice').checked;
-      void this.applySettings(s, false);
+      this.settings.voice = $<HTMLInputElement>('set-voice').checked;
+      if (!this.settings.voice) this.speaker.stop();
+      this.coach.opts = { ...this.coach.opts, voice: this.settings.voice };
+      this.save(); this.syncMute();
     });
+    // 說話速度：學生自己調（剛學聽慢一點、熟了快一點），不影響判斷，鎖定時也可以
+    document.querySelectorAll<HTMLButtonElement>('#voice-rate button').forEach((b) => b.addEventListener('click', () => {
+      b.blur();
+      this.settings.voiceRate = b.dataset.rate as Settings['voiceRate'];
+      this.speaker.rate = CONFIG.coach.speechRates[this.settings.voiceRate];
+      this.save(); this.renderSetup();
+    }));
     tap('btn-demo-clip', () => { if (this.recordingDemo) { this.recordingDemo = false; this.toAlign(); this.updatePanel(); } else void this.startDemoClip(); });
     tap('btn-action', () => this.openPicker());
     tap('btn-far', () => this.toggleFar());
@@ -2283,6 +2330,17 @@ export class App {
     window.addEventListener('storage', (e) => { if (e.key === SessionReport.clearedKey && e.newValue) this.clearStudents(true); });
     setInterval(() => this.sweep(), 60_000);
     this.syncReplayButtons();
+
+    // 靜音：像手機的音量鍵一樣，誰都可以按（鎖定時也可以），只關這個網頁的語音；嗶聲（起跑、計時）照樣有
+    this.speaker.rate = CONFIG.coach.speechRates[this.settings.voiceRate];
+    this.syncMute();
+    tap('btn-mute', () => {
+      this.settings.voice = !this.settings.voice;
+      if (!this.settings.voice) this.speaker.stop();
+      this.coach.opts = { ...this.coach.opts, voice: this.settings.voice };
+      this.save(); this.syncMute();
+      $<HTMLInputElement>('set-voice').checked = this.settings.voice;
+    });
 
     const skBtn = $('btn-skeleton');
     const syncSk = () => skBtn.setAttribute('aria-pressed', String(this.settings.skeletonOnly));
@@ -2441,6 +2499,10 @@ export class App {
     const actionChanged = prev.actionId !== s.actionId || actionsChanged;
     if (actionChanged) this.selectAction(s.actionId, false);
     else if (changed) {
+      if (JSON.stringify(prev.overrides[s.actionId]) !== JSON.stringify(s.overrides[s.actionId])) {
+        this.action = withTeacherCues(this.actions.find((a) => a.id === s.actionId) ?? this.action, s.overrides[s.actionId]);
+        this.checksById = new Map(this.action.checks.map((c) => [c.id, c]));
+      }
       this.engine.setOptions(this.engineOptions());
       if (s.hand !== prev.hand) this.handMemory.set(this.studentLabel(), s.hand);
       this.freshStudent();
@@ -2449,6 +2511,8 @@ export class App {
     if (!actionChanged) {
       this.coach.opts = { voice: s.voice, formTiming: s.formTiming };
     }
+    this.speaker.rate = CONFIG.coach.speechRates[s.voiceRate];
+    this.syncMute();
     this.busy = true;
     try {
       if ((prev.cameraId !== s.cameraId || prev.facing !== s.facing) && this.state !== 'off' && !this.camera.isFile) await this.startCamera();
