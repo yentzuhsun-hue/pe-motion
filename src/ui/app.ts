@@ -28,6 +28,7 @@ import { listActions, removeAllCustom } from '../rules/registry';
 import { checkMetric, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
+import { AutoFrame, bodyBox, IDENTITY, type View } from './autoFrame';
 import { categoryOf, LEVEL_SHORT, levelOf, openPicker } from './picker';
 import { setupDiagram } from './setupGuide';
 import { Nav, setNav, type Screen } from './nav';
@@ -53,6 +54,7 @@ import { PerfMonitor } from '../perf/monitor';
 import { SubjectGuard } from '../pose/subjectGuard';
 import { ruleKey, ruleVersion } from '../rules/ruleKey';
 import { VERDICT_LABEL } from '../rules/verdict';
+import { countsText, gradeSet, GRADE_LABEL, GRADE_REP_NOTE, GRADE_SET_NOTE } from '../rules/grade';
 import { MOVED_TO, VERSION } from '../version';
 import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { forgetSettings, loadSettings, saveSettings, type Mode, type Settings } from './settings';
@@ -116,6 +118,15 @@ export class App {
   private cameras: CameraInfo[] = [];
   private tracker = new PoseTracker(this.settings.smoothing);
   private overlay = new Overlay($<HTMLCanvasElement>('canvas'), $<HTMLVideoElement>('video'));
+  /** 跟著人放大（只改顯示） */
+  private autoFrame = new AutoFrame(CONFIG.framing);
+  private frameView: View = IDENTITY;
+  /** 影像區大小（CSS 像素） */
+  private stageSize = { w: 0, h: 0 };
+  /** 上方提示字幕佔的高度：放大時人放在字幕下面（量一次記住，字幕沒出現時也照留） */
+  private cueReserve = 64;
+  private cueMeasuredAt = 0;
+  private stageEl = document.querySelector<HTMLElement>('#live .stage')!;
   private report = SessionReport.restore();
   private lock = new ClassLock();
   private record: StudentRecord | null = null;
@@ -224,6 +235,8 @@ export class App {
   private loadPhase: 'permission' | 'file' | 'model' = 'permission';
   private pillKey = '';
   private resultKey = '';
+  /** 評等小方塊上次顯示的是哪一次（換了才跳一下） */
+  private gradeKey = '';
   private looping = false;
 
   async init(): Promise<void> {
@@ -242,6 +255,8 @@ export class App {
     setNav(this.nav);
     $('nav-home').setAttribute('aria-current', 'page');
     this.selectAction(this.settings.actionId, false);
+    // 影像區大小：跟著人放大要知道放大到哪裡為止
+    new ResizeObserver(([e]) => { this.stageSize = { w: e.contentRect.width, h: e.contentRect.height }; }).observe(this.stageEl);
     this.ready = true;
     this.bindUI();
     this.liveMode = this.settings.mode === 'compare' ? 'student' : this.settings.mode;
@@ -678,6 +693,7 @@ export class App {
     this.lastCoach = { text: '', tone: 'info', highlight: [] };
     this.resetPipeline();
     this.overlay.clear();
+    this.resetFraming();
     this.tracker.blank(); // 模型的顯示卡貼圖裡還有最後一張畫面，用空白蓋掉
     this.leaveFullscreen();
   }
@@ -1253,10 +1269,12 @@ export class App {
       ? this.settings.mode === 'student' ? this.coachArcs(this.pose.image, this.lastValues) : this.detailArcs(this.pose.image, this.lastValues)
       : [];
     if (arcs.length) this.noteArcs();
+    const ball = this.ballDet ? this.ballTrack.at(frameT) : null;
+    this.updateFraming(now, ball);
     this.overlay.draw(this.pose?.image ?? null, {
       arcs,
       others,
-      ball: this.ballDet ? this.ballTrack.at(frameT) : null,
+      ball,
       mirror: this.mirrorLive(),
       skeletonOnly: this.settings.skeletonOnly,
       minVisibility: this.settings.minVisibility,
@@ -1358,6 +1376,41 @@ export class App {
     if (!this.settings.skeletonOnly && this.replayBuf.frames[this.replayBuf.frames.length - 1] === f) this.replayRec.capture(video, f);
   }
 
+  /** 現在要不要跟著人放大：只在練習中（含暫停）的即時畫面；對位、比較、看片段、延遲畫面、錄示範時看整個畫面 */
+  private framingActive(): boolean {
+    return this.settings.autoFrame && (this.state === 'running' || this.state === 'paused') && this.settings.mode !== 'compare'
+      && !this.analysis.showingClip && !this.replayPlayer.delayOn && !this.recordingDemo;
+  }
+
+  /** 每一幀：算出放大與位移，套到畫布上（CSS transform，影像區 overflow: hidden） */
+  private updateFraming(now: number, ball: { x: number; y: number; r: number } | null): void {
+    const v = this.camera.video;
+    const video = { w: v.videoWidth || 1280, h: v.videoHeight || 720 };
+    // 字幕高度：半秒量一次（字幕有出現時）。最多留影像區高度的 20%
+    if (now - this.cueMeasuredAt > 500 && !$('cue').classList.contains('hidden')) {
+      this.cueMeasuredAt = now;
+      const sb = this.stageEl.getBoundingClientRect(), cb = $('cue').getBoundingClientRect();
+      if (cb.height > 0) this.cueReserve = Math.max(0, Math.min(0.2 * sb.height, cb.bottom - sb.top + 6));
+    }
+    const box = this.pose && !this.lost ? bodyBox(this.pose.image, this.settings.minVisibility, this.mirrorLive(), ball) : null;
+    this.applyFrame(this.autoFrame.update(now, box, this.framingActive(), this.stageSize, video, Math.min(this.cueReserve, 0.2 * this.stageSize.h)));
+  }
+
+  private applyFrame(view: View): void {
+    this.overlay.zoom = view.s;
+    const f = this.frameView;
+    if (Math.abs(f.s - view.s) < 1e-3 && Math.abs(f.tx - view.tx) < 0.2 && Math.abs(f.ty - view.ty) < 0.2) return;
+    this.frameView = view;
+    const c = $('canvas');
+    c.style.transform = view.s === 1 ? '' : `translate(${view.tx.toFixed(1)}px, ${view.ty.toFixed(1)}px) scale(${view.s.toFixed(4)})`;
+    // 給測試、除錯看現在有沒有放大（倍數看畫布的 transform）。不要用 class framed：那是另一個樣式的名字
+    const on = view.s > 1 ? 'on' : '';
+    if (document.body.dataset.zoom !== on) document.body.dataset.zoom = on;
+  }
+
+  /** 停相機、重播時：立刻回到整個畫面 */
+  private resetFraming(): void { this.autoFrame.reset(); this.applyFrame(IDENTITY); }
+
   /** 延遲畫面或重看中：畫重播並回傳 true；即時畫面回傳 false */
   private drawReplay(liveT: number, now: number): boolean {
     const badge = $('replay-badge');
@@ -1371,6 +1424,8 @@ export class App {
       return false;
     }
     const f = v.frame;
+    // 重播的是以前的畫面：不跟著現在的人放大，直接回到整個畫面
+    this.resetFraming();
     // 解碼要等一下：先畫上一張已解碼的畫面，好了再換
     if (f.img && this.replayShown?.frame !== f && this.replayDecoding !== f && !this.replayDecoding) {
       this.replayDecoding = f;
@@ -1704,7 +1759,7 @@ export class App {
           this.record.reps.push({
             t: Date.now(), set: this.setNo, n: e.type === 'rep' ? e.count : 0, partial: e.partial,
             kind: e.kind, verdict: e.verdict, coverage: +e.score.coverage.toFixed(2), ...(e.reason ? { reason: e.reason } : {}), ...(e.sources ? { sources: e.sources } : {}),
-            failed: e.failed, skipped: e.skipped, score: e.partial ? null : e.score.score,
+            failed: e.failed, skipped: e.skipped, score: e.partial ? null : e.score.score, ...(e.grade ? { grade: e.grade } : {}),
             ...(e.class ? { cls: e.class, classConf: e.classConf } : {}),
             measures: Object.fromEntries((this.action.reportFields ?? []).map((f) => [f.feature, e.features[f.feature]]).filter(([, v]) => typeof v === 'number')),
           });
@@ -1713,7 +1768,7 @@ export class App {
         }
         log.rep({
           動作: this.action.id, 組: this.setNo, 第幾次: e.type === 'rep' ? e.count : '無法確認', 判定: VERDICT_LABEL[e.verdict], ...(e.evidence ? { 證據: e.evidence } : {}),
-          分數: e.score.score, 評到的權重比例: +e.score.coverage.toFixed(2), 未通過: e.failed, 跳過: e.skipped,
+          評等: e.grade ?? '無', 分數: e.score.score, 評到的權重比例: +e.score.coverage.toFixed(2), 未通過: e.failed, 跳過: e.skipped,
           ...(e.class ? { 分類: this.action.classify?.labels?.[e.class] ?? e.class, 分類信心度: e.classConf } : {}),
           秒數: +(e.durationMs / 1000).toFixed(2), 彙總量: e.features, 最長幀間隔毫秒: Math.round(gap),
           ...this.trialTrace(),
@@ -2042,6 +2097,7 @@ export class App {
     const counts = r?.counts ?? { attempts: 0, recognized: 0, achieved: 0, improve: 0, undetermined: 0 };
     setHtml($('count-chips'), this.countChips(counts));
     this.renderRepNum(st);
+    this.renderRepGrade(st, r);
 
     // 組數圓點
     $('sets-label').textContent = this.recordingDemo ? '老師示範' : `第 ${this.setNo} 組`;
@@ -2131,6 +2187,33 @@ export class App {
     el.classList.toggle('no', last.ok === false);
   }
 
+  /**
+   * 練習中次數旁邊：上一下的評等。「一組做完再講」時不顯示（等第會透露哪裡沒做到），一組做完在結果裡看。
+   * 上一下無法判定時顯示「—」，不留著前一下的等第。
+   */
+  private renderRepGrade(st: State, r: FrameResult | null): void {
+    const el = $('rep-grade');
+    const o = r?.lastRep ?? null;
+    const show = !!o && (st === 'running' || st === 'paused') && this.settings.formTiming === 'live' && !this.recordingDemo && !this.demo;
+    el.classList.toggle('hidden', !show);
+    if (!show || !o) { if (!show) this.gradeKey = ''; return; }
+    const g = o.grade;
+    const key = `${this.setNo}|${r!.counts.attempts}|${g}`;
+    if (key === this.gradeKey) return;
+    const fresh = this.gradeKey !== '';
+    this.gradeKey = key;
+    // 維持型（棒式等，每一秒評一次）說「剛剛」；其他照動作的單位：上一下、上一次
+    const prev = this.action.repRule?.type === 'hold' ? '剛剛' : `上一${this.action.unit}`;
+    el.className = `rep-grade g-${g ?? 'none'}`;
+    el.querySelector('.rg-letter')!.textContent = g ?? '—';
+    el.querySelector('.rg-text small')!.textContent = prev;
+    el.querySelector('.rg-text b')!.textContent = g ? GRADE_LABEL[g] : '無法判定';
+    el.setAttribute('aria-label', g ? `${prev}評等 ${g}，${GRADE_LABEL[g]}：${GRADE_REP_NOTE[g]}` : `${prev}無法判定，不評等`);
+    el.title = g ? `${prev}：${g} ${GRADE_LABEL[g]}（${GRADE_REP_NOTE[g]}）` : `${prev}無法判定，不評等`;
+    // 新的一下才跳一下（剛打開、切換狀態不跳）
+    if (fresh) { void el.offsetWidth; el.classList.add('pop'); }
+  }
+
   private renderResult(st: State, reps: number, counts: FrameResult['counts'], replaying: boolean): void {
     const show = (st === 'rest' || st === 'done') && !replaying && !this.analysis.showingClip;
     $('result').classList.toggle('hidden', !show);
@@ -2138,12 +2221,14 @@ export class App {
     $('res-detail').classList.toggle('hidden', this.lock.on);
     if (!show) {
       // 收起來就清掉（上面有前一位的座號）：換人之後不會留在看不到的地方
-      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
+      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend', 'res-grade-title', 'res-grade-note', 'res-grade-counts']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
       return;
     }
     const who = this.studentLabel();
     const rn = this.repNums();
-    const key = JSON.stringify([st, this.setNo, reps, counts, this.restMessage, who, rn?.nums, rn?.target, rn?.slow]);
+    const grades = this.lastResult?.grades ?? { A: 0, B: 0, C: 0 };
+    const sg = gradeSet(grades, counts.attempts, this.settings.reps);
+    const key = JSON.stringify([st, this.setNo, reps, counts, grades, this.restMessage, who, rn?.nums, rn?.target, rn?.slow]);
     if (key === this.resultKey) return;
     this.resultKey = key;
     const unit = this.action.unit;
@@ -2152,6 +2237,19 @@ export class App {
     const row = (cls: string, icon: SafeHtml, label: string, n: number, note: string) =>
       html`<li class="${cls}"><i>${icon}</i><span class="rv-text"><b>${label}</b><small>${note}</small></span><em>${n}</em></li>`;
     setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '這一次的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '這幾次沒辦法判斷，不算對錯')}`);
+    // 這組的評等：沒有任何一次（例：影片裡沒做到動作）就整塊收起來
+    const gradeOn = counts.attempts > 0;
+    $('res-grade').classList.toggle('hidden', !gradeOn);
+    $('res-grade-legend').classList.toggle('hidden', !gradeOn);
+    $('res-grade').className = `res-grade g-${sg.grade ?? 'none'}${gradeOn ? '' : ' hidden'}`;
+    $('res-grade').querySelector('.rg-letter')!.textContent = sg.grade ?? '—';
+    $('res-grade-title').textContent = sg.grade ? `這組評等 ${sg.grade}：${GRADE_LABEL[sg.grade]}` : '這組先不評等';
+    // 單位跟著動作：每一下、每一秒（棒式）、每一次
+    const u = this.action.unit;
+    $('res-grade-note').textContent = sg.grade
+      ? GRADE_SET_NOTE[sg.grade]
+      : `評得到的只有 ${sg.graded} ${u}，要至少 ${Math.min(CONFIG.grade.minReps, this.settings.reps)} ${u}、而且佔一半以上才評等`;
+    $('res-grade-counts').textContent = sg.graded ? `每一${u}：${countsText(sg.counts)}` : '';
     $('res-msg').textContent = this.restMessage;
     $('res-msg').closest('.res-advice')!.classList.toggle('hidden', !this.restMessage);
     // 每一下的角度：沒有數字（別的動作、都沒評到）就整塊收起來
@@ -2163,7 +2261,8 @@ export class App {
     setHtml($('res-reps-chart'), has ? repBarsHtml(rn.nums, rn.spec, rn.target) : html``);
     $('res-reps-trend').textContent = trend ?? '';
     $('res-reps-trend').classList.toggle('hidden', !trend);
-    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}${trend ?? ''}`;
+    const gradeSay = !gradeOn ? '' : sg.grade ? `這組評等 ${sg.grade}，${GRADE_LABEL[sg.grade]}。` : '這組先不評等。';
+    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：${gradeSay}已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}${trend ?? ''}`;
   }
 
   /** 教師數據：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */

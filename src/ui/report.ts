@@ -3,6 +3,7 @@
 
 import type { ActionDef } from '../rules/schema';
 import { REASON_LABEL, VERDICT_LABEL, type AttemptKind, type UnconfirmedReason, type Verdict } from '../rules/verdict';
+import { gradeCounts, gradeSet, type Grade, type SetGrade } from '../rules/grade';
 import { arr, bool, ident, IDENT, match, nullable, num, obj, one, orDefault, parseJson, rec, run, text, tuple, type Check } from '../security/guard';
 import { VERSION } from '../version';
 import { numCell, pctCell, toCsv, type Cell } from './csv';
@@ -25,6 +26,8 @@ export interface RepRecord {
   skipped?: string[];
   /** 0–100，評到的項目太少或未完成時為 null */
   score?: number | null;
+  /** 評等 A／B／C；無法判定、或舊版紀錄沒有 */
+  grade?: Grade;
   /** trial 分類（例：殺球）與信心度——信心度只出現在老師報告附註 */
   cls?: string;
   classConf?: number;
@@ -79,7 +82,7 @@ const N = num(-1e9, 1e9), T = num(0, 4e12), L = text(60);
 const ids = arr(ident, 40);
 const repShape = obj({ t: T, set: num(1, 99, true), n: num(0, 9999, true), partial: bool, failed: ids }, {
   kind: one('recognized', 'unconfirmed'), verdict: one('achieved', 'improve', 'undetermined'), reason: one('small', 'unseen', 'evidence'), coverage: num(0, 1),
-  sources: rec(IDENT, text(48), 20), skipped: ids, score: nullable(num(0, 100)), cls: ident, classConf: num(0, 1), measures: rec(IDENT, N, 40),
+  sources: rec(IDENT, text(48), 20), skipped: ids, score: nullable(num(0, 100)), grade: one('A', 'B', 'C'), cls: ident, classConf: num(0, 1), measures: rec(IDENT, N, 40),
 });
 const studentShape = obj({
   label: text(24, 1), actionId: ident, actionName: text(40), unit: text(12), startedAt: T, reps: arr(repShape, 3000), sets: arr(obj({ no: num(1, 99, true), status: one('running', 'complete', 'ended', 'saved'), target: num(1, 300, true) }), 99),
@@ -300,6 +303,12 @@ export class SessionReport {
     return sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null;
   }
 
+  /** 一位學生這個動作的評等（每一組合起來算；規則同一組的評等） */
+  gradeOf(s: StudentRecord): SetGrade {
+    const target = s.sets.reduce((a, x) => a + x.target, 0) || Infinity;
+    return gradeSet(gradeCounts(s.reps), s.reps.length, target);
+  }
+
   /** 一位學生某個量的平均（只算有值的次數） */
   avgMeasure(s: StudentRecord, feature: string): number | null {
     const v = s.reps.map((r) => r.measures?.[feature]).filter((x): x is number => typeof x === 'number');
@@ -408,14 +417,14 @@ export class SessionReport {
     // 所有動作出現過的量，各自一欄
     const fieldCols: { aid: string; f: StudentRecord['fields'][number] }[] = [];
     for (const s of this.students) for (const f of s.fields) if (!fieldCols.some((c) => c.aid === s.actionId && c.f.feature === f.feature)) fieldCols.push({ aid: s.actionId, f });
-    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '判定方式', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
+    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '評等', '判定方式', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
     for (const c of fieldCols) { head.push(`${c.f.label}${c.f.unit ? `（${c.f.unit}）` : ''}`); if (c.f.heightCm) head.push(`${c.f.label}（公分，推估）`); }
     const rows: Cell[][] = [head];
     for (const s of this.anon ? this.students : this.sortedStudents()) for (const r of s.reps) {
       const row: Cell[] = [
         ...(this.anon ? [s.label] : [s.klass ?? '', s.seat !== undefined ? numCell(s.seat) : s.label]), s.actionName, numCell(r.set), SET_STATUS_LABEL[s.sets.find((x) => x.no === r.set)?.status ?? 'running'], r.partial ? '' : numCell(r.n),
         this.anon ? numCell(Math.max(0, Math.floor((r.t - this.startedAt) / 60_000))) : new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
-        r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], isObserved(s) ? '老師觀察（不開相機）' : '系統', r.reason ? REASON_LABEL[r.reason] : '',
+        r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], r.grade ?? '', isObserved(s) ? '老師觀察（不開相機）' : '系統', r.reason ? REASON_LABEL[r.reason] : '',
         r.failed.map((id) => this.checkLabel(s.actionId, id)).join('、'),
         pctCell(r.coverage), numCell(r.score),
         r.cls ? s.classLabels[r.cls] ?? r.cls : '', numCell(r.classConf, 2),

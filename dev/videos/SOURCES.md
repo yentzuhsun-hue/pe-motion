@@ -89,6 +89,55 @@
 
 挑選時只能看標題與縮圖，下載後才發現兩支深蹲（5319759、4820063）腿不在畫面裡，所以改列為「不符拍攝條件」，只記錄系統怎麼反應，不算進指標。
 
+## 候選：2026-12-21 找到，尚未下載（等擁有者同意）
+
+擁有者說「找更多可以實測的影片」。先補「還沒有真人影片」或「只有一支」的動作。挑法：只看搜尋頁的縮圖、長度、解析度（Pexels 個別影片頁有機器人檢查，沒有繞過）；要全身入鏡、鏡頭看起來固定、角度接近動作要求的站位。**縮圖只是一格，下載後要逐支看過才算數**，不符的改列「不符拍攝條件」。全部是成人，不是高中生、不是課堂。
+
+Pexels（Pexels License；下載 SD 960×540 左右的版本，約 0.2–0.3 MB／秒）：
+
+| 動作 | Pexels 編號 | 標題 | 作者 | 長度 | 為什麼挑 |
+| --- | --- | --- | --- | --- | --- |
+| 棒式 | 6023273 | A Woman Planking | Kampus Production | 9 秒 | 正側面、全身、地墊 |
+| 棒式 | 6023268 | An Elderly Woman Doing a Plank | Kampus Production | 9 秒 | 同上，年長者 |
+| 棒式 | 6023258 | A Woman Planking | Kampus Production | 13 秒 | 同上 |
+| 棒式 | 6525496 | Young Woman Doing Planks | Polina Tankilevitch | 8 秒 | 白底、斜側面、全身 |
+| 棒式 | 7801972 | A Woman Planking at Home | Pavel Danilyuk | 9 秒 | 正側面、超寬畫面 |
+| 棒式 | 6286164 | A Woman Doing Planking | Gustavo Fring | 20 秒 | 斜前方，撐比較久 |
+| 棒式 | 6151146 | A Woman Planking | Roman Odintsov | 6 秒 | 直臂棒式、斜側面、海邊 |
+| 弓箭步 | 31035743 | Dynamic Indoor Workout with Lunges | Aliaksei Masiukevich | 11 秒 | 健身房、正面、全身 |
+| 弓箭步 | 31035750 | Dynamic Indoor Fitness Routine for Strength | Aliaksei Masiukevich | 10 秒 | 同一人、斜側面 |
+| 弓箭步 | 8171292 | A Man Exercising at Home | Kampus Production | 11 秒 | 男生、斜側面 |
+| 弓箭步 | 6525491 | Side View Of Woman Exercising Legs | Polina Tankilevitch | 7 秒 | 白底、正側面 |
+| 弓箭步 | 8233053 | A Woman Exercising | Roman Odintsov | 22 秒 | 戶外、正面、多下 |
+| 弓箭步 | 8233162 | A Woman Exercising | Roman Odintsov | 27 秒 | 戶外、側面、多下 |
+| 伏地挺身 | 4945123 | Man Working Out at the Gym | Anastasia Shuraeva | 19 秒 | 斜側面、全身 |
+| 伏地挺身 | 4964650 | Man Doing Push-ups | Olia Danilevich | 21 秒 | 戶外、正側面 |
+| 伏地挺身 | 4964651 | Man Doing Push-ups | Olia Danilevich | 14 秒 | 同一人、斜前方 |
+| 伏地挺身 | 8435123 | A Person Working Out on the Grass | Mart Production | 14 秒 | 草地、正側面、遠 |
+| 籃球防守 | 6249627 | Man Practicing Defense In Basketball | Kampus Production | 16 秒 | 室內、一攻一守、全身 |
+| 籃球防守 | 6077212 | Women Playing Basketball | KoolShooters | 19 秒 | 室內、兩人、較遠 |
+| 籃球防守 | 8834659 | Men Playing Basketball | Gustavo Fring | 21 秒 | 戶外、兩人、遠景 |
+| 蹲踞式起跑 | 8691727 | Women Running from Bullet Start Position | Yaroslav Shuraev | 15 秒 | 兩人起跑、斜前方 |
+| 蹲踞式起跑 | 8691728 | Two women are running on a track | Yaroslav Shuraev | 11 秒 | 同上、較遠 |
+| 排球發球 | 10350524 | Male Volleyball Player Showing Overhand Serve | cottonbro studio | 7 秒 | 黑底、正面、高手發球示範 |
+| 排球發球 | 10350522 | Sportsman Serving Ball in Volleyball Game | cottonbro studio | 9 秒 | 同上 |
+| 排球發球 | 6216964 | Volleyball Player Serving Ball | Pavel Danilyuk | 12 秒 | 和 pxs_spike 同一個體育館、固定鏡頭 |
+| 排球發球 | 6216953 | Woman Serving Volleyball Ball | Pavel Danilyuk | 13 秒 | 同上、較遠 |
+| 排球發球 | 6217069 | Volleyball Player Serving Ball | Pavel Danilyuk | 13 秒 | 同上 |
+| 排球低手 | 6216856 | Woman Playing Volleyball | Pavel Danilyuk | 15 秒 | 同上、側面 |
+| 排球低手 | 6217189 | Woman Spiking a Volleyball | Pavel Danilyuk | 8 秒 | 標題寫扣球，縮圖是低手持球，下載後確認 |
+
+Wikimedia Commons：
+
+| 動作 | 檔案 | 授權 | 作者 | 大小 |
+| --- | --- | --- | --- | --- |
+| 桌球正手 | [Topspin Drive.ogv](https://commons.wikimedia.org/wiki/File:Topspin_Drive.ogv)（640×480、19 秒） | CC BY-SA 3.0 | Blasco88 | 3.5 MB |
+| 籃球投籃 | [Basketball-Shot-Types-and-Shot-Success-in-Different-Levels-of-Competitive-Basketball-pone.0128885.s001–s009.ogv](https://commons.wikimedia.org/wiki/File:Basketball-Shot-Types-and-Shot-Success-in-Different-Levels-of-Competitive-Basketball-pone.0128885.s001.ogv)（研究用、9 支、每支 3–4 秒、1080p） | CC BY 4.0 | Erčulj F, Štrumbelj E | 共 21.5 MB |
+| 蹲踞式起跑 | [Effect-of-a-Wide-Stance-on-Block-Start-Performance-in-Sprint-Running-pone.0142230.s001／s002.ogv](https://commons.wikimedia.org/wiki/File:Effect-of-a-Wide-Stance-on-Block-Start-Performance-in-Sprint-Running-pone.0142230.s001.ogv)（研究用側面、各 9 秒） | CC BY 4.0 | Otsuka M 等 | 共 0.6 MB |
+| 蹲踞式起跑 | [100 m hurdles female - starting blocks.ogv](https://commons.wikimedia.org/wiki/File:100_m_hurdles_female_-_starting_blocks.ogv) 與 (2)（各 7–9 秒） | CC BY 3.0 | Fanny Schertzer | 共 8.2 MB |
+
+找過、沒有合適的：Commons 上沒有棒式、弓箭步（只有已下載的那支）的其他影片；Pexels 的桌球多是遠景或網球；籃球防守沒有正面單人的固定鏡頭。
+
 ## 之後的里程碑會用（尚未下載）
 
 | 里程碑 | 檔案 | 授權 | 備註 |

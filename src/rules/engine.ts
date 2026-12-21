@@ -15,6 +15,7 @@ import { CONFIG, type ToleranceLevel } from '../config';
 import { axialTurn } from '../kinematics';
 import { SEVERITY_RANK, type ActionDef, type CheckDef, type RepRule, type Severity } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
+import { gradeCounts, gradeRep, type Grade, type GradeCounts } from './grade';
 import { countAttempts, judge, type AttemptCounts, type AttemptKind, type UnconfirmedReason, type Verdict } from './verdict';
 
 export type Range = [number | null, number | null];
@@ -45,6 +46,8 @@ export interface RepOutcome {
   partial: boolean;
   kind: AttemptKind;
   verdict: Verdict;
+  /** 評等 A／B／C；無法判定時是 null（grade.ts） */
+  grade: Grade | null;
   /** 無法確認的原因 */
   reason?: UnconfirmedReason;
   /** 辨識證據：看得清楚的項數、成立的項數、需要幾項（動作有寫 identify 時） */
@@ -95,6 +98,8 @@ export interface FrameResult {
   set: SetScore;
   /** 這一組的嘗試、有效辨識、達成、待改善、無法判定 */
   counts: AttemptCounts;
+  /** 這一組每一下的評等各有幾下 */
+  grades: GradeCounts;
 }
 
 /**
@@ -160,7 +165,7 @@ export class RuleEngine {
   /** 目前的評分區間；null = 不在一次動作中 */
   private win: { start: number; samples: Sample[] } | null = null;
   /** 這一組每次嘗試的結果 */
-  private attempts: { kind: AttemptKind; verdict: Verdict }[] = [];
+  private attempts: { kind: AttemptKind; verdict: Verdict; grade: Grade | null }[] = [];
   private acc = new Map<string, Acc>();
   private repScores: RepScore[] = [];
   private setScore: SetScore = summarizeSet([]);
@@ -312,7 +317,7 @@ export class RuleEngine {
     this.win = null;
     this.acc.clear();
     return {
-      partial: kind === 'unconfirmed', kind, verdict, ...(reason ? { reason } : {}), ...(ev ? { evidence: ev } : {}),
+      partial: kind === 'unconfirmed', kind, verdict, grade: gradeRep(verdict, score.items), ...(reason ? { reason } : {}), ...(ev ? { evidence: ev } : {}),
       ...(Object.keys(sources).length ? { sources } : {}),
       failed: [...failed], skipped: this.checks.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
       score, durationMs, features, rejectedBy: id.unseen, measured,
@@ -334,7 +339,7 @@ export class RuleEngine {
 
   private recordRep(o: RepOutcome): void {
     this.lastRep = o;
-    this.attempts.push({ kind: o.kind, verdict: o.verdict });
+    this.attempts.push({ kind: o.kind, verdict: o.verdict, grade: o.grade });
     if (o.partial) return;
     this.repScores.push(o.score);
     this.setScore = summarizeSet(this.repScores);
@@ -469,7 +474,7 @@ export class RuleEngine {
     const label = a.phases.find((p) => p.id === this.phase)!.label;
     return {
       phase: this.phase, phaseLabel: label, repCount: this.repCount, holdSeconds: this.holdMs / 1000,
-      metrics: values, violations, checks, missing, events, lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts),
+      metrics: values, violations, checks, missing, events, lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts), grades: gradeCounts(this.attempts),
     };
   }
 

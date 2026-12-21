@@ -4,6 +4,7 @@ import type { EngineEvent, FrameResult, Violation } from '../rules/engine';
 import type { ActionDef, CheckDef } from '../rules/schema';
 import { scoreRep, summarizeSet, type SetScore } from '../rules/score';
 import { countAttempts, judge } from '../rules/verdict';
+import { gradeCounts, gradeRep } from '../rules/grade';
 import { Coach, GENERIC_PRAISE, pickVoice, type Voice } from './coach';
 
 const SQUAT = squat as unknown as ActionDef;
@@ -17,14 +18,15 @@ function frame(violations: CheckDef[] = [], events: EngineEvent[] = []): FrameRe
   return {
     phase: 'bottom', phaseLabel: '最低點', repCount: 0, holdSeconds: 0, metrics: {},
     violations: violations.map((check): Violation => ({ check, value: 0 })), checks: [], missing: [], events,
-    lastRep: null, set: summarizeSet([]), counts: countAttempts([]),
+    lastRep: null, set: summarizeSet([]), counts: countAttempts([]), grades: gradeCounts([]),
   };
 }
 
 function rep(count: number, failed: string[] = [], evaluated = ALL): EngineEvent {
   const score = scoreRep(SQUAT.checks, new Set(evaluated), new Set(failed));
+  const verdict = judge('recognized', score, SQUAT.checks);
   return {
-    type: 'rep', count, t: 0, partial: false, kind: 'recognized', verdict: judge('recognized', score, SQUAT.checks), failed, skipped: ALL.filter((x) => !evaluated.includes(x)),
+    type: 'rep', count, t: 0, partial: false, kind: 'recognized', verdict, grade: gradeRep(verdict, score.items), failed, skipped: ALL.filter((x) => !evaluated.includes(x)),
     score, durationMs: 2000, features: {}, rejectedBy: [],
   };
 }

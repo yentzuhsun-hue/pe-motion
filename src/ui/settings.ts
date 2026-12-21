@@ -37,6 +37,8 @@ export interface Settings {
   /** 慣用手：球類的持拍手、投籃手 */
   hand: 'right' | 'left';
   skeletonOnly: boolean;
+  /** 練習中畫面跟著人放大（只改顯示，分析用整個畫面） */
+  autoFrame: boolean;
   smoothing: { minCutoff: number; beta: number; dCutoff: number };
   minVisibility: number;
   /** actionId → checkId → 微調後的 range */
@@ -85,6 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hand: 'right',
   theme: 'light',
   skeletonOnly: false,
+  autoFrame: true,
   smoothing: { ...CONFIG.smoothing },
   minVisibility: CONFIG.pose.minVisibility,
   overrides: {},
@@ -126,7 +129,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     tolerance: g('tolerance', one('beginner', 'normal', 'advanced')), voice: g('voice', bool), voiceRate: g('voiceRate', one('slow', 'normal', 'fast')), mirror: g('mirror', bool), cameraId: g('cameraId', match(/^[A-Za-z0-9+/=_.:{}-]{0,256}$/, '')), facing: g('facing', one('user', 'environment')),
     model: g('model', one('auto', 'lite', 'full')), engine: g('engine', one('auto', 'gpu', 'light')),
     recent: [...new Set(orDefault(arr(ident, 20), o.recent, []))].slice(0, 6), favorites: [...new Set(orDefault(arr(ident, 40), o.favorites, []))].slice(0, 12), formTiming: g('formTiming', one('live', 'setEnd')), theme: g('theme', one('light', 'court', 'contrast', 'outdoor')),
-    hand: g('hand', one('right', 'left')), skeletonOnly: g('skeletonOnly', bool),
+    hand: g('hand', one('right', 'left')), skeletonOnly: g('skeletonOnly', bool), autoFrame: g('autoFrame', bool),
     smoothing: { minCutoff: orDefault(num(0.01, 50), sm.minCutoff, D.smoothing.minCutoff), beta: orDefault(num(0, 10), sm.beta, D.smoothing.beta), dCutoff: orDefault(num(0.01, 50), sm.dCutoff, D.smoothing.dCutoff) },
     minVisibility: g('minVisibility', num(0.1, 0.95)), overrides, disabledChecks, minConfidence: g('minConfidence', num(0.3, 0.95)),
     classHeightCm: g('classHeightCm', num(100, 200)), audioExtraMs: g('audioExtraMs', nullable(num(0, 2000))),

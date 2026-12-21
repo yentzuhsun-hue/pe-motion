@@ -4,6 +4,7 @@
 // 注意：這些影片也用來調整辨識條件，不是獨立的測試資料。
 import { describe, expect, it } from 'vitest';
 import { hasDump, loadDump, replay, type ReplayOptions } from './fixtures/replayPose';
+import { gradeSet } from './grade';
 import { usesImagePosition } from './metrics';
 import { normalizeAction, type ActionDef } from './schema';
 
@@ -139,4 +140,27 @@ describe('肩髖分離（轉肩／轉髖）', () => {
     // 2026-12-14 在 44 支影片上：轉肩 3 次、轉髖 5 次，全部是待改善。變多就是辨識條件變鬆了
     expect(shoulders).toBeLessThanOrEqual(3); expect(hips).toBeLessThanOrEqual(5);
   }, 120_000);
+});
+
+describe('評等 A／B／C：真人影片', () => {
+  // 只證明等第和「已達成／待改善／無法判定」一致、規則照寫的算；沒有老師打的等第可比，不代表等第正確。
+  real('pushups_interval.webm')('伏地挺身 5 下都做到 → 5 個 A，這組 A', () => {
+    const r = run('pushups_interval.webm', 'pushup').last!;
+    expect(r.grades).toEqual({ A: 5, B: 0, C: 0 });
+    expect(gradeSet(r.grades, r.counts.attempts).grade).toBe('A');
+  });
+
+  real('navy_plank.webm')('棒式：塌腰（安全）的那幾秒是 C，一半以上是 C → 這組 C', () => {
+    const { last, events } = run('navy_plank.webm', 'plank');
+    const sag = events.filter((e) => (e.type === 'rep' || e.type === 'partial') && e.failed.includes('hip_sag') && e.verdict !== 'undetermined');
+    expect(sag.length).toBeGreaterThan(0);
+    for (const e of sag) expect((e as { grade: string | null }).grade).toBe('C');
+    expect(gradeSet(last!.grades, last!.counts.attempts).grade).toBe('C');
+  });
+
+  real('kb_racked_squats_side.webm')('側面拍的深蹲：品質都無法判定 → 沒有等第，這組也不給', () => {
+    const r = run('kb_racked_squats_side.webm', 'squat').last!;
+    expect(r.grades).toEqual({ A: 0, B: 0, C: 0 });
+    expect(gradeSet(r.grades, r.counts.attempts)).toMatchObject({ grade: null, why: 'few' });
+  });
 });

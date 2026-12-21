@@ -10,6 +10,7 @@ import { CONFIG } from '../config';
 import { axialTurn } from '../kinematics';
 import { log } from '../log';
 import { effectiveRange, inRange, type EngineEvent, type EngineOptions, type FrameResult, type Range, type RepOutcome, type Sample } from './engine';
+import { gradeCounts, gradeRep, type Grade } from './grade';
 import { countAttempts, judge, type AttemptKind, type Verdict } from './verdict';
 import { CrossDetector, FeetState } from './events';
 import { parseEventRef, SEVERITY_RANK, type ActionDef, type CheckDef, type EventDef, type FeatureDef, type TriggerDef } from './schema';
@@ -34,7 +35,7 @@ export class TrialEngine {
   /** 已經處理過的最後一個開始事件時間 */
   private lastStartSeen = -Infinity;
   private trials = 0;
-  private attempts: { kind: AttemptKind; verdict: Verdict }[] = [];
+  private attempts: { kind: AttemptKind; verdict: Verdict; grade: Grade | null }[] = [];
   private scores: RepScore[] = [];
   private setScore: SetScore = summarizeSet([]);
   private lastRep: RepOutcome | null = null;
@@ -365,7 +366,7 @@ export class TrialEngine {
     const sources = Object.fromEntries(Object.entries(this.action.features ?? {}).filter(([, f]) => f.fn === 'coalesce' && this.usedSource.has(f)).map(([n, f]) => [n, this.usedSource.get(f)!]));
     if (kind === 'recognized') this.trials++;
     const o: RepOutcome = {
-      partial: kind === 'unconfirmed', kind, verdict, ...(kind === 'unconfirmed' ? { reason: 'evidence' as const } : {}), ...(ev ? { evidence: ev } : {}),
+      partial: kind === 'unconfirmed', kind, verdict, grade: gradeRep(verdict, score.items), ...(kind === 'unconfirmed' ? { reason: 'evidence' as const } : {}), ...(ev ? { evidence: ev } : {}),
       ...(Object.keys(sources).length ? { sources } : {}), failed: [...failed], skipped: active.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
       score, durationMs: this.endT - this.startT, features, rejectedBy: [],
       measured: Object.fromEntries(active.filter((c) => evaluated.has(c.id)).map((c) => [c.id, [features[c.feature!]!, features[c.feature!]!]])),
@@ -381,7 +382,7 @@ export class TrialEngine {
     // 無法判定時不糾正動作，只記在 failed 給老師看
     if (verdict !== 'undetermined') for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
     this.lastRep = o;
-    this.attempts.push({ kind, verdict });
+    this.attempts.push({ kind, verdict, grade: o.grade });
     if (kind === 'unconfirmed') { events.push({ type: 'partial', t, ...o }); return; }
     events.push({ type: 'rep', count: this.trials, t, ...o });
     this.scores.push(score);
@@ -481,7 +482,7 @@ export class TrialEngine {
     });
     return {
       phase, phaseLabel: label, repCount: this.trials, holdSeconds: 0, metrics: values, violations: [], checks, missing, events,
-      lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts),
+      lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts), grades: gradeCounts(this.attempts),
     };
   }
 }

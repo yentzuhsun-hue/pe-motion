@@ -7,6 +7,7 @@ import type { PerfSnapshot } from '../perf/monitor';
 import type { EngineEvent, FrameResult, Range, RepOutcome } from '../rules/engine';
 import { INFO_LABEL, INFO_NOTE, infoTypeOf, SEVERITY_LABEL, VALIDATION_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { REASON_LABEL, VERDICT_LABEL } from '../rules/verdict';
+import { countsText, gradeSet } from '../rules/grade';
 import { ICON } from './icons';
 import { SOURCE_LABEL } from './report';
 import { rangeText, unitOf } from './settingsDialog';
@@ -79,7 +80,10 @@ export class TeacherPanel {
     set('checks', checksHtml(d, o));
     const cov = o ? Math.round(o.score.coverage * 100) : null;
     const miss = o ? o.skipped.map((id) => a.checks.find((x) => x.id === id)?.label ?? id) : [];
-    set('t-score', html`<div class="score-row"><span>這一次</span><b>${o && !o.partial ? o.score.score ?? '—' : '—'}</b><span>這組平均</span><b>${r?.set.score ?? '—'}</b></div>
+    const sg = r ? gradeSet(r.grades, r.counts.attempts) : null;
+    set('t-score', html`<div class="score-row"><span>這一次</span><b>${o && !o.partial ? o.score.score ?? '—' : '—'}</b><span>這組平均</span><b>${r?.set.score ?? '—'}</b>
+      <span>評等</span><b>${o?.grade ?? '—'}</b><span>這組</span><b>${sg?.grade ?? '—'}</b></div>
+      ${sg?.graded ? html`<p class="note">每一下：${countsText(sg.counts)}。評等看哪一類項目沒做到、幾項，不是從分數換算。</p>` : ''}
       <div class="cov"><span>判定覆蓋率</span><div class="bar"><i class="${cov === null ? '' : cov >= 70 ? 'hi' : cov >= 50 ? 'mid' : 'lo'}" data-css="width:${cov ?? 0}%"></i></div><b>${cov === null ? '—' : `${cov}%`}</b></div>
       ${miss.length ? html`<p class="note">沒有資料：${miss.join('、')}</p>` : ''}
       <p class="note">分數只給老師參考：看得清楚的項目裡，通過的權重比例。覆蓋率低於 ${CONFIG.score.minCoverage * 100}% 不給分。</p>

@@ -105,7 +105,7 @@ export function openSettings(
   const render = () => {
     const a = action();
     // 一組按鈕、一個開關唸出來要聽得懂是在設定什麼
-    const NAMES: Record<string, string> = { 's-hand': '慣用手', 's-timing': '形式類提示', 's-theme': '主題', 's-tol': '學生程度', 's-model': '模型', 's-engine': '分析方式', 's-voice': '語音', 's-replay': '延遲重播', 's-mirror': '鏡像' };
+    const NAMES: Record<string, string> = { 's-hand': '慣用手', 's-timing': '形式類提示', 's-theme': '主題', 's-tol': '學生程度', 's-model': '模型', 's-engine': '分析方式', 's-voice': '語音', 's-replay': '延遲重播', 's-mirror': '鏡像', 's-frame': '跟著人放大' };
     const seg = (name: string, cur: string, opts: [string, string][]) =>
       html`<div class="seg" role="radiogroup" aria-label="${NAMES[name] ?? name}">${opts.map(([v, l]) => html`<label><input type="radio" name="${name}" value="${v}" ${cur === v ? 'checked' : ''}><span>${l}</span></label>`)}</div>`;
     const sw = (id: string, on: boolean, label: string) => html`<label class="switch"><input id="${id}" type="checkbox" aria-label="${NAMES[id] ?? label}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
@@ -123,6 +123,7 @@ export function openSettings(
         <label>語音速度</label>${seg('s-rate', s.voiceRate, [['slow', '慢'], ['normal', '一般'], ['fast', '快']])}
         <label>形式類提示</label><div class="row">${seg('s-timing', s.formTiming, [['live', '即時'], ['setEnd', '一組做完再講']])}<span class="note">優先項目一律即時</span></div>
         <label>主題</label>${seg('s-theme', s.theme, [['light', '淺色'], ['court', '深色球場'], ['contrast', '投影高對比'], ['outdoor', '戶外高對比']])}
+        <label>跟著人放大</label><div class="row">${sw('s-frame', s.autoFrame, '開啟')}<span class="note">練習中畫面放大到同學身上，看得比較清楚。只改顯示，系統分析的還是整個鏡頭畫面。</span></div>
         <label>延遲重播</label><div class="row">${sw('s-replay', s.replay, '開啟')}<input id="s-delay" aria-label="延遲幾秒" type="number" min="2" max="30" step="1" value="${s.replayDelaySec}"> 秒前<span class="note">關掉就沒有延遲、重看與片段分析。畫面只暫存在記憶體，不寫入、不上傳，換下一位就清掉。</span></div>
         <label for="s-classes">班級</label><div>
           <textarea id="s-classes" rows="4" placeholder="每行一班：班級 人數&#10;101 35&#10;102 34">${rosterText(s.classes)}</textarea>
@@ -291,6 +292,7 @@ export function openSettings(
     s.minVisibility = clamp(val('s-vis', s.minVisibility), 0.1, 0.95);
     s.minConfidence = clamp(val('s-conf', s.minConfidence), 0.3, 0.95);
     s.replay = $('s-replay').checked;
+    s.autoFrame = $('s-frame').checked;
     s.replayDelaySec = clamp(Math.round(val('s-delay', s.replayDelaySec)), 2, 30);
     s.classes = parseRoster(dlg.querySelector<HTMLTextAreaElement>('#s-classes')!.value);
     if (s.currentClass && !s.classes.some((c) => c.name === s.currentClass)) s.currentClass = '';

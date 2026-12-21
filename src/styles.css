@@ -260,6 +260,8 @@ body[data-mode="compare"][data-solo="ref"] .stage, body[data-mode="compare"][dat
 .stage video { display: none; }
 /* 影像與骨架畫在同一張畫布上，整張等比縮放：骨架不會和影像錯開，手機轉向時也不變形，也不會裁掉關節 */
 .stage > canvas, .clip-layer canvas, .pane > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+/* 跟著人放大（autoFrame.ts）：整張畫布用 transform 放大、移動，影像區 overflow: hidden 切掉外面 */
+#canvas { transform-origin: 0 0; will-change: transform; }
 .clip-layer { position: absolute; inset: 0; background: var(--stage-bg); }
 .pane-head { position: absolute; z-index: 2; left: 8px; right: 8px; top: 8px; display: flex; align-items: center; gap: 6px; }
 .clip-tools { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
@@ -383,6 +385,22 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .rn-bars li.rn-target { position: absolute; inset: auto 0 var(--h) 0; max-width: none; height: 0; border-top: 2px dashed var(--muted); pointer-events: none; z-index: 1; }
 .rn-bars li.rn-target span { top: auto; bottom: 2px; left: auto; right: 0; transform: none; padding: 0 4px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
 .rn-trend { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.4; }
+/* 評等 A／B／C：字母是主要資訊，顏色只是輔助（A 主色、B 形式色、C 安全色） */
+.rep-grade, .res-grade { --c: var(--dim); }
+.rep-grade.g-A, .res-grade.g-A { --c: var(--pass); } .rep-grade.g-B, .res-grade.g-B { --c: var(--form); } .rep-grade.g-C, .res-grade.g-C { --c: var(--safety); }
+.rg-letter { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 13px; background: var(--c); color: var(--bg); font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.res-grade.g-none .rg-letter { background: none; color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
+.rep-grade { display: flex; align-items: center; gap: 7px; flex: none; }
+.rep-grade.pop .rg-letter { animation: grade-pop .45s ease-out; }
+@keyframes grade-pop { 0% { transform: scale(1.35); } 60% { transform: scale(.95); } 100% { transform: none; } }
+.rg-text { display: grid; line-height: 1.15; white-space: nowrap; }
+.rg-text small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.rg-text b { font-size: 16px; font-weight: 800; color: var(--c); }
+.res-grade { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-3); padding: 12px 16px 12px 12px; border-radius: var(--r-md); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--c); }
+.res-grade .rg-letter { width: 64px; height: 64px; border-radius: 18px; font-size: 42px; }
+.rgs-text { display: grid; gap: 2px; min-width: 0; }
+.rgs-text b { font-size: var(--fs-lg); font-weight: 900; }
+.rgs-text small { font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
 /* 練習中：上一下的角度 */
 .rep-num { font-size: 15px; font-weight: 800; color: var(--pass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rep-num.no { color: var(--form); }
@@ -393,8 +411,13 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .count { grid-area: count; position: relative; display: none; align-items: center; gap: 14px; padding-bottom: 8px; min-width: 0; flex-wrap: wrap; }
 body[data-state="running"] .count, body[data-state="paused"] .count { display: flex; }
 .big { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
-.count .big span { font-size: clamp(48px, 9vh, 120px); font-weight: 900; line-height: .9; letter-spacing: -.04em; }
-.count .big small { font-size: clamp(17px, 2.4vh, 30px); font-weight: 700; color: var(--muted); white-space: nowrap; }
+/* 大數字（跨兩列）｜右上：上一下的評等、右下：/10 下 */
+.count .big { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 6px; row-gap: 3px; align-items: end; justify-items: start; }
+.count .big > span { grid-column: 1; grid-row: 1 / span 2; }
+.count .big > .rep-grade { grid-column: 2; grid-row: 1; }
+.count .big > small { grid-column: 2; grid-row: 2; }
+.count .big > span { font-size: clamp(48px, 9vh, 120px); font-weight: 900; line-height: .9; letter-spacing: -.04em; }
+.count .big > small { font-size: clamp(17px, 2.4vh, 30px); font-weight: 700; color: var(--muted); white-space: nowrap; }
 .count-side { display: grid; gap: 6px; min-width: min-content; flex: 1 1 100px; }
 .hud-sub { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .dots { display: inline-flex; gap: 6px; }
@@ -714,8 +737,10 @@ select {
 }
 
 /* ─────────── 遠距大字（全螢幕、次數與提示放大，給站遠的學生或投影） ─────────── */
-body.far .count .big span { font-size: clamp(96px, 19vh, 220px); }
-body.far .count .big small { font-size: clamp(24px, 4vh, 48px); }
+body.far .count .big > span { font-size: clamp(96px, 19vh, 220px); }
+body.far .count .big > small { font-size: clamp(24px, 4vh, 48px); }
+body.far .rep-grade .rg-letter { width: clamp(64px, 13vh, 150px); height: clamp(64px, 13vh, 150px); border-radius: 22%; font-size: clamp(44px, 9vh, 110px); }
+body.far .rg-text small { font-size: clamp(14px, 2vh, 24px); } body.far .rg-text b { font-size: clamp(20px, 3.4vh, 40px); }
 body.far .cue { font-size: clamp(32px, 6vw, 96px); max-width: 98%; }
 body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 
@@ -767,8 +792,11 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   body[data-mode="compare"]:not([data-solo]) .layout { grid-template-rows: minmax(110px, 1fr) minmax(150px, 1fr) minmax(0, auto); }
   body[data-mode="compare"] .align-card .align-hint { display: none; }
   .count { gap: 10px; padding-bottom: 7px; }
-  .count .big span { font-size: 48px; }
+  .count .big > span { font-size: 48px; }
   .count-side .vchip { font-size: 0; gap: 4px; padding: 2px 9px 2px 3px; } .count-side .vchip b { font-size: 17px; } .count-side .vchip i { width: 20px; height: 20px; }
+  /* 評等：只留字母（「到位」等說明在一組做完的結果裡），次數那一排才放得下 */
+  body:not(.far) .rg-text { display: none; }
+  .rg-letter { width: 38px; height: 38px; border-radius: 11px; font-size: 25px; }
   /* 重看時：下面的次數、暫停時的「結束這組／重來這組」先收起來（即時畫面被片段蓋住，用不到），讓影像和建議有地方放 */
   body.clip-open .count, body.clip-open .acts { display: none; }
   /* 播放列排成一行：「速度」兩個字收起來（選單裡就寫著 0.5×） */
@@ -799,7 +827,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .bar { gap: 6px; padding-top: 6px; }
   .primary-btn, .side-btn { min-height: 56px; }
   .count { padding-bottom: 6px; }
-  .count .big span { font-size: 42px; }
+  .count .big > span { font-size: 42px; }
   .start-card { min-height: 76px; } .start-card.main { min-height: 92px; }
   .setup-svg { width: 72px; height: 72px; }
 }
@@ -818,9 +846,10 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .stage, .pane { border-radius: 14px; }
   .bar { display: contents; }
   .count { grid-area: rail; align-self: start; flex-direction: column; align-items: flex-start; gap: 4px; padding: calc(6px + var(--sat)) 8px 6px; }
-  .count .big span { font-size: 40px; } .count .big small { font-size: 15px; }
+  .count .big > span { font-size: 40px; } .count .big > small { font-size: 15px; }
   .count-side { flex: none; } .hud-sub { font-size: var(--fs-sm); }
   .count-side .vchip { font-size: 0; gap: 3px; padding: 2px 7px 2px 3px; } .count-side .vchip b { font-size: 15px; } .count-side .vchip i { width: 16px; height: 16px; }
+  .rg-letter { width: 38px; height: 38px; border-radius: 11px; font-size: 24px; } .rg-text b { font-size: 15px; }
   .acts { grid-area: acts; flex-wrap: nowrap; gap: 6px; padding: 0 0 calc(6px + var(--sab)) 4px; }
   .act { flex: 1 1 0; min-width: 0; min-height: var(--tap); padding: 0 8px; }
   .bar-main { grid-area: rail; align-self: end; flex-direction: column; gap: 6px; padding: 6px 6px calc(6px + var(--sab)); }

@@ -2,6 +2,7 @@
 // 不負責：統計計算（report.ts）。畫面不含任何影像。
 
 import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
+import { countsText } from '../rules/grade';
 import { ICON } from './icons';
 import { palette } from './theme/theme';
 import { ask } from './ask';
@@ -51,8 +52,10 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     const meas = s.fields.map((f) => html`<div class="note">${f.label}：${report.fmtMeasure(f, report.avgMeasure(s, f.feature))}</div>`);
     const sets = s.sets.map((x) => `第 ${x.no} 組${x.status === 'complete' ? '' : `（${SET_STATUS_LABEL[x.status]}）`}`).join('、');
     const obs = isObserved(s);
+    const g = obs ? null : report.gradeOf(s);
     return html`<tr${obs ? html` class="observed"` : ''}><td><b>${s.label}</b>${s.hand ? html`<div class="note">${s.hand === 'left' ? '左手' : '右手'}</div>` : ''}</td><td>${s.actionName}${obs ? html`<span class="tag info-observe">老師觀察</span>` : ''}<div class="note">${sets}</div>${meas}</td>
       <td>${c.attempts}</td><td>${c.recognized}</td><td class="hi pct">${c.achieved}</td><td class="mid pct">${c.improve}</td><td class="pct">${c.undetermined}</td>
+      <td class="pct">${g ? html`<b>${g.grade ?? '—'}</b><div class="note">${g.graded ? countsText(g.counts) : '沒有評得到的'}</div>` : '—'}</td>
       <td>${worst ? report.checkLabel(s.actionId, worst[0]) : '—'}</td>
       <td class="pct">${obs ? html`—<div class="note">不開相機，系統沒有判定</div>` : html`${avg ?? '—'}<div class="note">覆蓋 ${cov === null ? '—' : `${Math.round(cov * 100)}%`}<br>${s.rule?.key ?? ''}${mixed.has(s.actionName) ? ' ⚠' : ''}</div>`}</td></tr>`;
   });
@@ -91,7 +94,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     </section>
 
     <section class="box"><h3>每位學生</h3>
-      ${studentRows.length ? html`<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
+      ${studentRows.length ? html`<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>評等</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
       <p class="note">教師評分 = 看得清楚的項目裡，通過的權重比例，下方是平均判定覆蓋率與規則指紋。指紋相同才能比較。</p>` : html`<p class="note">還沒有資料。</p>`}
     </section>
 

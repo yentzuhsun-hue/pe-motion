@@ -75,13 +75,31 @@ export class Overlay {
   }
 
   /**
+   * 「跟著人放大」的倍數（autoFrame.ts，用 CSS transform 放大整張畫布）。
+   * 線寬、字的大小要除掉這個倍數：放大時人變大，但骨架線、度數小卡在螢幕上的大小不變。
+   */
+  zoom = 1;
+
+  /** 畫布 1 像素在螢幕上是幾個 CSS 像素（還沒算放大）。畫布用 object-fit: contain：寬、高兩個比例裡小的那個 */
+  private cssRatio(h: number): number {
+    const w = this.canvas.width || 1;
+    return this.css.h > 0 ? Math.min(this.css.w / w, this.css.h / h) : 1;
+  }
+
+  /**
    * 字、箭頭用的比例：平常跟著影片高度（scale），但在螢幕上縮太小時放大，
    * 讓度數小卡的大字至少 16 個 CSS 像素（26 × ui × 螢幕比例 ≥ 16）。
    */
   private uiScale(h: number, scale: number): number {
-    // 畫布用 object-fit: contain 放在影像區裡：實際的縮放是寬、高兩個比例裡小的那個
-    const w = this.canvas.width || 1, ratio = this.css.h > 0 ? Math.min(this.css.w / w, this.css.h / h) : 1;
-    return Math.max(scale, 16 / 26 / ratio);
+    return Math.max(scale, 16 / 26 / this.cssRatio(h)) / this.zoom;
+  }
+
+  /**
+   * 骨架線、關節點、取景框的比例：螢幕上骨線至少約 3.6 個 CSS 像素（4 × 0.9）、關節點半徑至少約 4 個。
+   * 手機直放看橫的影像時，以前骨線只剩 1 個多像素，幾乎看不到。
+   */
+  private boneScale(h: number, scale: number): number {
+    return Math.max(scale, 0.9 / this.cssRatio(h)) / this.zoom;
   }
 
   draw(pose: PosePoint[] | null, o: DrawOptions): void {
@@ -102,16 +120,17 @@ export class Overlay {
       ctx.drawImage(img, 0, 0, w, h);
       ctx.fillStyle = p['video-dim']; ctx.fillRect(0, 0, w, h);
     }
-    if (o.showGuide) this.drawGuide(w, h, scale, o.guide, o.guideReady, p);
-    for (const other of o.others ?? []) this.drawSkeleton(other, w, h, scale, { ...o, highlight: [] }, p);
-    if (pose) this.drawSkeleton(pose, w, h, scale, o, p);
+    const bs = this.boneScale(h, scale);
+    if (o.showGuide) this.drawGuide(w, h, bs, o.guide, o.guideReady, p);
+    for (const other of o.others ?? []) this.drawSkeleton(other, w, h, bs, { ...o, highlight: [] }, p);
+    if (pose) this.drawSkeleton(pose, w, h, bs, o, p);
     if (o.ball) {
       ctx.beginPath();
-      ctx.arc(o.ball.x * w, o.ball.y * h, Math.max(6 * scale, o.ball.r * w), 0, Math.PI * 2);
-      ctx.lineWidth = 3 * scale; ctx.strokeStyle = p.info; ctx.stroke();
+      ctx.arc(o.ball.x * w, o.ball.y * h, Math.max(6 * bs, o.ball.r * w), 0, Math.PI * 2);
+      ctx.lineWidth = 3 * bs; ctx.strokeStyle = p.info; ctx.stroke();
     }
     const ui = this.uiScale(h, scale);
-    for (const a of o.arcs ?? []) this.drawArc(a, scale, p, ui);
+    for (const a of o.arcs ?? []) this.drawArc(a, bs, p, ui);
     ctx.restore();
     // 文字不能跟著鏡像翻轉：在翻轉之外畫，位置自己換算；幾張小卡互相避開
     const placed: Box2[] = [];
@@ -360,7 +379,7 @@ export class Overlay {
     corners();
     // 地面參考線（腳踩在這條虛線上）＋站的位置（兩個腳印，站著的動作才有）：不用讀字也知道站哪裡
     // 大小用 ui（手機上縮小顯示時放大），腳印在手機上約 30 個 CSS 像素寬
-    const ui = this.uiScale(h, scale);
+    const ui = this.uiScale(h, h / 720); // scale 參數是骨架比例（boneScale）；腳印、地面線照字的比例，大小和以前一樣
     const gy = y + gh * 0.97, col = ready ? p.pass : p['guide-line'];
     ctx.setLineDash([16 * ui, 11 * ui]);
     ctx.beginPath(); ctx.moveTo(x + gw * 0.06, gy); ctx.lineTo(x + gw * 0.94, gy);
