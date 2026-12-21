@@ -152,11 +152,12 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-svg .pf-shadow { fill: var(--text); opacity: 0.09; }
 :is(.pose-svg, .pose-icon) .pf-gap { fill: var(--gap); stroke: var(--gap); stroke-linecap: round; stroke-linejoin: round; }
 :is(.pose-svg, .pose-icon) .pf-gap-fill { fill: var(--gap); }
-:is(.pose-svg, .pose-icon) .pf-limb { stroke: var(--fig); stroke-linecap: round; }
-:is(.pose-svg, .pose-icon) .pf-limb.pf-far { stroke: var(--fig-far); }
-.pose-svg .pf-limb.pf-hi { stroke: var(--hi); }
-.pose-svg .pf-limb.pf-far.pf-hi { stroke: var(--hi-far); }
-:is(.pose-svg, .pose-icon) .pf-torso { fill: var(--fig); stroke: var(--fig); stroke-width: 0.11; stroke-linejoin: round; }
+/* 手腳、脖子、脊椎是填滿的輪廓（粗細有變化）；上身那一塊用外框線做圓角，粗細寫在 SVG 上 */
+:is(.pose-svg, .pose-icon) .pf-limb { fill: var(--fig); }
+:is(.pose-svg, .pose-icon) .pf-limb.pf-far { fill: var(--fig-far); }
+.pose-svg .pf-limb.pf-hi { fill: var(--hi); }
+.pose-svg .pf-limb.pf-far.pf-hi { fill: var(--hi-far); }
+:is(.pose-svg, .pose-icon) .pf-torso { fill: var(--fig); stroke: var(--fig); stroke-linejoin: round; }
 .pose-svg .pf-torso.pf-hi { fill: var(--hi); stroke: var(--hi); }
 :is(.pose-svg, .pose-icon) .pf-head { fill: var(--fig); }
 .pose-svg .pf-head.pf-hi { fill: var(--hi); }

@@ -61,7 +61,9 @@ function dir(fr: Frame, [down, az]: Dir): Vec3 {
  * 手舉過頭時肩膀會跟著抬高（肩胛骨上提），最多抬 6 公分；不然「手伸直舉到最高」會比真人矮一截。
  */
 const LEN = { hip: 0.11, shoulder: 0.19, trunk: 0.49, neck: 0.19, upper: 0.31, fore: 0.25, hand: 0.08, thigh: 0.42, shank: 0.42, toe: 0.15, heel: 0.05, sole: 0.066, lift: 0.06 };
-const HANG: Arm = [[0, 0], [0, 0]];
+/** 手自然垂下：離身體一點點（往外 6 度），手肘微彎；貼死在身體旁邊看起來像機器人 */
+const HANG_L: Arm = [[6, -90], [9, -60]];
+const HANG_R: Arm = [[6, 90], [9, 60]];
 const STAND_L: Leg = [[0, -4], [0, 0]];
 const STAND_R: Leg = [[0, 4], [0, 0]];
 
@@ -89,7 +91,7 @@ export function buildFigure(p: PoseSpec): Figure {
   o.left_ear = add(head, mul(hf.r, -0.075), mul(face, -0.01)); o.right_ear = add(head, mul(hf.r, 0.075), mul(face, -0.01));
   o.mouth_left = add(o.nose, mul(U, -0.035), mul(hf.r, -0.025)); o.mouth_right = add(o.nose, mul(U, -0.035), mul(hf.r, 0.025));
   // 手臂
-  for (const [side, arm] of [['left', p.lArm ?? HANG], ['right', p.rArm ?? HANG]] as const) {
+  for (const [side, arm] of [['left', p.lArm ?? HANG_L], ['right', p.rArm ?? HANG_R]] as const) {
     const up = dir(sh, arm[0]), fo = dir(sh, arm[1]), hd = arm[2] ? dir(sh, arm[2]) : fo;
     const s = add(o[`${side}_shoulder`]!, mul(U, LEN.lift * Math.max(0, (arm[0][0] - 90) / 90)));
     const el = add(s, mul(up, LEN.upper)), wr = add(el, mul(fo, LEN.fore));
@@ -145,15 +147,8 @@ function angleAt(a: Vec3, b: Vec3, c: Vec3): number {
 
 // ── 畫圖 ──────────────────────────────────────────────
 
-/** 身體的段落：畫線、標顏色用 */
+/** 身體的段落：畫圖、標顏色用（上身、頭、上臂、前臂連手、大腿、小腿、腳） */
 export type Part = 'trunk' | 'head' | 'lUpper' | 'lFore' | 'rUpper' | 'rFore' | 'lThigh' | 'lShank' | 'lFoot' | 'rThigh' | 'rShank' | 'rFoot';
-const PARTS: Record<Part, [LandmarkName | 'midSh' | 'midHip', LandmarkName | 'midSh' | 'midHip' | 'head']> = {
-  trunk: ['midHip', 'midSh'], head: ['midSh', 'head'],
-  lUpper: ['left_shoulder', 'left_elbow'], lFore: ['left_elbow', 'left_index'],
-  rUpper: ['right_shoulder', 'right_elbow'], rFore: ['right_elbow', 'right_index'],
-  lThigh: ['left_hip', 'left_knee'], lShank: ['left_knee', 'left_ankle'], lFoot: ['left_heel', 'left_foot_index'],
-  rThigh: ['right_hip', 'right_knee'], rShank: ['right_knee', 'right_ankle'], rFoot: ['right_heel', 'right_foot_index'],
-};
 
 /** 圖上的標示：hi = 這張圖要看的部位（標顏色）；arc = 角度（標度數）；line = 虛線（例：肩膀到腳踝一直線）；vert = 從這點往上的垂直虛線；ball、racket、baton = 器材 */
 export interface Marks {
@@ -203,19 +198,62 @@ export function isWide(figs: Figure[], marks: Marks = {}, top = 2.3): boolean {
 }
 
 /** 畫出來的頭比關鍵點用的頭大一點：像標誌上的人形，頭大一點比較親切、好認 */
-const HEAD_DRAW = 0.12;
+const HEAD_DRAW = 0.11;
 /** 手腳外面那一圈縫的寬度：手臂擋在身體前面、兩腳交叉時，看得出哪一段在前面 */
 const GAP = 0.045;
-/** 每一段的粗細（公尺）：大腿 > 小腿、上臂 > 前臂，接起來像有肉的手腳，不是一根根竹籤 */
-const WIDTH: Record<Exclude<Part, 'trunk' | 'head'>, number> = {
-  lUpper: 0.1, rUpper: 0.1, lFore: 0.085, rFore: 0.085,
-  lThigh: 0.13, rThigh: 0.13, lShank: 0.105, rShank: 0.105, lFoot: 0.075, rFoot: 0.075,
-};
+/** 上身那一塊的圓角（外框線的粗細，公尺） */
+const TORSO_ROUND = 0.1;
 /** 把 a 往 c 拉近 d 公尺（肩膀往內收，畫出來的肩寬才不會比真人寬） */
 const toward = (a: Vec3, c: Vec3, d: number): Vec3 => { const v = add(a, mul(c, -1)), n = Math.hypot(v.x, v.y, v.z); return n ? add(c, mul(v, Math.max(0, n - d) / n)) : a; };
+const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => add(a, mul(add(b, mul(a, -1)), t));
+const unit = (v: Vec3): Vec3 => { const n = Math.hypot(v.x, v.y, v.z) || 1; return mul(v, 1 / n); };
+/** 身體的「前面」：脊椎往上 × 左右方向（左 → 右）。胸口往前凸、屁股往後凸用 */
+const forwardOf = (l: Vec3, r: Vec3, hip: Vec3, sh: Vec3): Vec3 => unit(cross(unit(add(sh, mul(hip, -1))), unit(add(r, mul(l, -1)))));
+
+/** 身體輪廓上的一個圓：圓心 p、半徑 r（公尺）。一串圓用外公切線接起來，就是一段有粗細變化的手腳 */
+type Knot = { p: P2; r: number; j?: boolean };
+const f2 = (p: { x: number; y: number }) => `${r2(p.x)} ${r2(p.y)}`;
+/** 一個圓（和 capsule 同一個繞行方向，疊在一起時不會互相挖空） */
+const circlePath = (k: Knot) => `M${f2({ x: k.p.x + k.r, y: k.p.y })}A${r2(k.r)} ${r2(k.r)} 0 1 0 ${f2({ x: k.p.x - k.r, y: k.p.y })}A${r2(k.r)} ${r2(k.r)} 0 1 0 ${f2({ x: k.p.x + k.r, y: k.p.y })}Z`;
+/** 兩個圓和它們的兩條外公切線圍成的形狀（一頭粗一頭細的膠囊） */
+function capsule(a: Knot, b: Knot): string {
+  const dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, d = Math.hypot(dx, dy);
+  if (d <= Math.abs(a.r - b.r) + 1e-4) return circlePath(a.r >= b.r ? a : b); // 一個圓整個在另一個裡面（這段朝著鏡頭）
+  const ux = dx / d, uy = dy / d, nx = -uy, ny = ux, c = (a.r - b.r) / d, s = Math.sqrt(1 - c * c);
+  const at = (k: Knot, sg: number) => ({ x: k.p.x + k.r * (c * ux + sg * s * nx), y: k.p.y + k.r * (c * uy + sg * s * ny) });
+  // 從 a 沿一邊到 b、繞過 b 的外側、沿另一邊回到 a、繞過 a 的外側；兩端的弧繞的角度分別是 2θ 和 360°−2θ
+  const big = c < 0 ? 1 : 0;
+  return `M${f2(at(a, 1))}L${f2(at(b, 1))}A${r2(b.r)} ${r2(b.r)} 0 ${big} 0 ${f2(at(b, -1))}L${f2(at(a, -1))}A${r2(a.r)} ${r2(a.r)} 0 ${1 - big} 0 ${f2(at(a, 1))}Z`;
+}
+const knotPath = (ks: Knot[]) => (ks.length === 1 ? circlePath(ks[0]) : ks.slice(1).map((k, i) => capsule(ks[i], k)).join(''));
+
+type LimbPart = Exclude<Part, 'trunk' | 'head'>;
+/**
+ * 手腳每一段的輪廓（半徑，公尺）：大腿靠髖部最粗、小腿上段有小腿肚、前臂往手腕變細，
+ * 手是一個圓（握拳的大小），腳是鞋子的形狀（腳跟高、腳尖低，踩在地面上，不會陷進地面線）。
+ */
+function knotsOf(f: Figure, k: LimbPart): Knot[] {
+  const side = k[0] === 'l' ? 'left' : 'right', P = (n: string) => f[`${side}_${n}` as LandmarkName];
+  const along = (a: P2, b: P2, prof: [number, number][]): Knot[] => prof.map(([t, r]) => ({ p: lerp(a, b, t), r, j: t === 0 || t === 1 }));
+  switch (k.slice(1)) {
+    case 'Upper': return along(P('shoulder'), P('elbow'), [[0, 0.052], [1, 0.04]]);
+    case 'Fore': return [...along(P('elbow'), P('wrist'), [[0, 0.04], [0.3, 0.043], [1, 0.03]]), { p: lerp(P('wrist'), P('index'), 0.5), r: 0.043, j: true }];
+    case 'Thigh': return along(P('hip'), P('knee'), [[0, 0.075], [0.35, 0.068], [1, 0.05]]);
+    case 'Shank': return along(P('knee'), P('ankle'), [[0, 0.05], [0.25, 0.056], [1, 0.033]]);
+    default: {
+      // 腳：從腳踝接到腳跟，再到腳尖。腳底那條線往腳踝那一側推一個半徑，鞋底剛好貼著地面
+      const an = P('ankle'), he = P('heel'), to = P('foot_index');
+      const vx = to.x - he.x, vy = to.y - he.y, L = Math.hypot(vx, vy);
+      let n = L > 0.02 ? { x: -vy / L, y: vx / L } : { x: 0, y: -1 };
+      if (L > 0.02 && n.x * (an.x - he.x) + n.y * (an.y - he.y) < 0) n = { x: -n.x, y: -n.y };
+      const lift = (p: P2, d: number): P2 => ({ x: p.x + n.x * d, y: p.y + n.y * d, z: p.z });
+      return [{ p: an, r: 0.033, j: true }, { p: lift(he, 0.037), r: 0.037, j: true }, { p: lift(to, 0.026), r: 0.026, j: true }];
+    }
+  }
+}
 
 /** 一隻手或一隻腳：從軀幹往外的幾段，畫的時候整隻一起畫（關節不會被縫切開） */
-const CHAINS: Part[][] = [['lUpper', 'lFore'], ['rUpper', 'rFore'], ['lThigh', 'lShank', 'lFoot'], ['rThigh', 'rShank', 'rFoot']];
+const CHAINS: LimbPart[][] = [['lUpper', 'lFore'], ['rUpper', 'rFore'], ['lThigh', 'lShank', 'lFoot'], ['rThigh', 'rShank', 'rFoot']];
 
 /** 要標度數的角度：三個點，b 是關節。key 用來去掉重複的（左右兩邊在圖上疊在一起時只標近的那一邊） */
 type ArcMark = { a: P2; b: P2; c: P2; R: number; key: string; z: number; lean?: boolean; ref?: boolean; lat?: Vec3 };
@@ -306,24 +344,46 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
   for (const f of figs) {
     const zMid = (f.left_hip.z + f.right_hip.z) / 2;
     for (const chain of CHAINS) {
-      const segs = chain.map((k) => ({ k, A: pt(f, PARTS[k][0]), B: pt(f, PARTS[k][1]), w: WIDTH[k as keyof typeof WIDTH] }));
-      const zz = segs.reduce((t, sg) => t + sg.A.z + sg.B.z, 0) / (segs.length * 2), far = zz > zMid + 0.03;
-      // 腳和上身差不多一樣深（正面看）時畫在上身後面，髖部才不會被縫切開；手照常蓋在上身前面，看得出手臂和身體分開
-      const z = chain[0].endsWith('Thigh') && zz >= zMid - 0.05 ? Math.max(zz, zMid + 0.002) : zz;
-      for (const sg of segs) bones.push({ a: sg.A, b: sg.B, w: sg.w });
+      const parts = chain.map((k) => ({ k, knots: knotsOf(f, k) }));
+      const all = parts.flatMap((p) => p.knots);
+      const zz = all.reduce((t, q) => t + q.p.z, 0) / all.length, far = zz > zMid + 0.03;
+      // 腳和上身差不多一樣深（正面看）時：畫在「上身的縫」和「上身」中間，大腿和骨盆接成一塊，髖部不會被縫切開；
+      // 手照常蓋在上身前面，看得出手臂和身體分開
+      // （這隻腳的髖和上身一樣深、膝蓋沒有明顯往鏡頭伸出來；深蹲正面看時大腿朝著鏡頭，照常蓋在上身前面，看得出前後）
+      const hipK = parts[0].knots[0].p, kneeK = parts[0].knots[parts[0].knots.length - 1].p;
+      const fuse = chain[0].endsWith('Thigh') && Math.abs(hipK.z - zMid) < 0.05 && Math.abs(kneeK.z - hipK.z) < 0.2;
+      const z = fuse ? zMid + 0.002 : zz;
+      // 度數標籤要避開的線段：關節到關節一段（手腕、腳跟也算關節；小腿肚那些中間的圓不算）
+      for (const p of parts) {
+        const js = p.knots.flatMap((q, i) => (q.j ? [i] : []));
+        for (let i = 1; i < js.length; i++) bones.push({ a: p.knots[js[i - 1]].p, b: p.knots[js[i]].p, w: 2 * Math.max(...p.knots.slice(js[i - 1], js[i] + 1).map((q) => q.r)) });
+      }
+      const d = parts.map((p) => knotPath(p.knots));
       // 先畫一圈底色（和卡片同色），再畫本體：手擋在身體前面、兩腳交叉時有一條細縫，分得出前後
-      items.push({ z, svg: html`${segs.map((sg) => line(sg.A, sg.B, 'pf-gap', r2(sg.w + GAP)))}${segs.map((sg) => line(sg.A, sg.B, `pf-limb${far ? ' pf-far' : ''}${hi.has(sg.k) ? ' pf-hi' : ''}`, sg.w))}` });
+      items.push({ z, svg: html`${d.map((s) => html`<path d="${s}" class="pf-gap" stroke-width="${GAP}"/>`)}${parts.map((p, i) => html`<path d="${d[i]}" class="pf-limb${far ? ' pf-far' : ''}${hi.has(p.k) ? ' pf-hi' : ''}"/>`)}` });
     }
-    // 上身：兩肩、兩髖圍成的一塊（圓角），加一條粗的脊椎線，側面看時才有厚度
-    const ls = toward(f.left_shoulder, pt(f, 'midSh'), 0.05), rs = toward(f.right_shoulder, pt(f, 'midSh'), 0.05);
-    const tc = hi.has('trunk') ? ' pf-hi' : '', hp = pt(f, 'midHip'), sp = pt(f, 'midSh');
-    bones.push({ a: hp, b: sp, w: 0.19 });
-    const torso = `M${r2(ls.x)} ${r2(ls.y)} L${r2(rs.x)} ${r2(rs.y)} L${r2(f.right_hip.x)} ${r2(f.right_hip.y)} L${r2(f.left_hip.x)} ${r2(f.left_hip.y)}Z`;
-    items.push({ z: zMid + 0.001, svg: html`<path d="${torso}" class="pf-gap" stroke-width="${0.11 + GAP}"/>${line(hp, sp, 'pf-gap', 0.19 + GAP)}<path d="${torso}" class="pf-torso${tc}"/>${line(hp, sp, `pf-limb${tc}`, 0.19)}` });
+    // 上身：兩肩、腰、兩髖圍成的一塊（圓角，腰比肩膀窄一點），加一串沿著脊椎的圓（胸口比腰厚），側面看時才有胸、有臀
+    const sp = pt(f, 'midSh'), hp = pt(f, 'midHip'), tc = hi.has('trunk') ? ' pf-hi' : '';
+    const ls = toward(f.left_shoulder, sp, 0.045), rs = toward(f.right_shoulder, sp, 0.045);
+    const waist = (s: P2, h: P2) => toward(lerp(s, h, 0.6), lerp(sp, hp, 0.6), 0.03);
+    const lw = waist(ls, f.left_hip), rw = waist(rs, f.right_hip);
+    // 兩腿中間往下一點（像短褲的褲襠），正面看時上身的底不是一條平的橫線
+    const crotch = add(hp, mul(unit(add(hp, mul(sp, -1))), 0.05));
+    const torso = `M${[ls, rs, rw, f.right_hip, crotch, f.left_hip, lw].map((p) => `${r2(p.x)} ${r2(p.y)}`).join('L')}Z`;
+    const fc = forwardOf(f.left_shoulder, f.right_shoulder, hp, sp), fp = forwardOf(f.left_hip, f.right_hip, hp, sp);
+    const spine = knotPath([
+      { p: add(lerp(hp, sp, 0.1), mul(fp, -0.015)), r: 0.095 }, { p: lerp(hp, sp, 0.45), r: 0.085 },
+      { p: add(lerp(hp, sp, 0.75), mul(fc, 0.02)), r: 0.105 }, { p: sp, r: 0.08 },
+    ]);
+    bones.push({ a: hp, b: sp, w: 0.21 });
+    // 上身的縫比正面看時的腳先畫：腳畫在縫上面、上身下面，接成一塊
+    items.push({ z: zMid + 0.003, svg: html`<path d="${torso}" class="pf-gap" stroke-width="${TORSO_ROUND + GAP}"/><path d="${spine}" class="pf-gap" stroke-width="${GAP}"/>` });
+    items.push({ z: zMid + 0.001, svg: html`<path d="${torso}" class="pf-torso${tc}" stroke-width="${TORSO_ROUND}"/><path d="${spine}" class="pf-limb${tc}"/>` });
     // 脖子和頭：蓋在上身上面，但手舉到臉前面時手在上面
     const c = f.head, hc = hi.has('head') ? ' pf-hi' : '';
     bones.push({ a: c, b: c, w: HEAD_DRAW * 2 });
-    items.push({ z: Math.min(c.z, zMid) - 0.002, svg: html`<circle cx="${r2(c.x)}" cy="${r2(c.y)}" r="${HEAD_DRAW + GAP / 2}" class="pf-gap-fill"/>${line(sp, c, `pf-limb${hc}`, 0.085)}<circle cx="${r2(c.x)}" cy="${r2(c.y)}" r="${HEAD_DRAW}" class="pf-head${hc}"/>` });
+    const neck = knotPath([{ p: sp, r: 0.052 }, { p: lerp(sp, c, 0.6), r: 0.04 }]);
+    items.push({ z: Math.min(c.z, zMid) - 0.002, svg: html`<circle cx="${r2(c.x)}" cy="${r2(c.y)}" r="${HEAD_DRAW + GAP / 2}" class="pf-gap-fill"/><path d="${neck}" class="pf-limb${hc}"/><circle cx="${r2(c.x)}" cy="${r2(c.y)}" r="${HEAD_DRAW}" class="pf-head${hc}"/>` });
     // 地上的影子：兩腳中間，跳起來時影子還在地上
     const feet = [f.left_heel, f.left_foot_index, f.right_heel, f.right_foot_index].map((q) => q.x);
     const fx = Math.min(...feet), fX = Math.max(...feet);

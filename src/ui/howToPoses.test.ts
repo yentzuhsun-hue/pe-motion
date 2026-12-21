@@ -148,12 +148,15 @@ describe('關鍵姿勢圖', () => {
   });
 
   // 手機上的字夠不夠大要看實際排版（小圖、整排寬的圖不一樣），在 e2e/layout.spec.ts 量；看不清楚可以點圖放大
-  it('度數標籤：互相不重疊、不蓋住關節（手腳線段的端點）', () => {
+  const JOINTS = (['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'heel', 'foot_index'] as const).flatMap((j) => [`left_${j}`, `right_${j}`] as const);
+  it('度數標籤：互相不重疊、不蓋住關節（肩、肘、腕、髖、膝、踝、腳跟、腳尖）', () => {
     const bad: string[] = [];
     for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys) {
       const svg = svgOf(id, k.name);
       const tags = [...svg.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"[^>]*class="pf-tag"/g)].map((m) => m.slice(1).map(Number));
-      const joints = [...svg.matchAll(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)" class="pf-limb/g)].flatMap((m) => { const [x1, y1, x2, y2] = m.slice(1).map(Number); return [[x1, y1], [x2, y2]]; });
+      // 關節：圖上的座標就是關鍵點的公尺座標（沒有另外縮放）
+      const figs = ((Array.isArray(k.pose) ? k.pose : [k.pose]) as PoseSpec[]).map(buildFigure);
+      const joints = figs.flatMap((f) => JOINTS.map((n) => [f[n].x, f[n].y]));
       for (let i = 0; i < tags.length; i++) {
         const [x, y, w, h] = tags[i];
         for (let j = i + 1; j < tags.length; j++) {
