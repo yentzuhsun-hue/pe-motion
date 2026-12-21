@@ -53,8 +53,12 @@ for (let tries = 1; ; tries++) {
   page.on('console', (m) => { if (/CONTEXT_LOST/.test(m.text())) lost = true; if (/降級|恢復|重新載入模型|顯示卡|鏡頭/.test(m.text())) console.log('  [console]', m.text().slice(0, 160)); });
   cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
   await page.goto(base);
+  if (await page.locator('#go-live').isVisible()) await page.click('#go-live'); // v0.5 起：首頁三個入口，先進「即時分析」的練習設定頁
   await page.click('#btn-action'); await page.locator(`.a-card[data-id=${action}]`).click();
-  if (await st() === 'off') await page.click('#btn-primary'); // 新版：按「開啟相機」
+  // 效能表在教師數據裡：v0.5 起「畫面」在練習設定頁的「其他選項」，開相機前先選
+  if (mode === 'run' && await page.locator('details.more-settings').count()) { await page.locator('details.more-settings summary').click(); await page.click('#mode [data-mode=teacher]'); }
+  if (await page.locator('#btn-open').isVisible()) await page.click('#btn-open'); // v0.5 起：練習設定頁的「開啟相機」
+  else if (await st() === 'off') await page.click('#btn-primary'); // 舊版：按「開啟相機」
   await page.waitForFunction(() => document.querySelector('#canvas')?.width > 300, null, { timeout: 60000 });
   await page.waitForTimeout(18000); // 模型載入與暖機
   if (!lost || tries >= 5) break;
@@ -78,7 +82,7 @@ if (mode === 'block') {
   console.log(JSON.stringify({ mode, base, action, sec: Number(amount), state: await st(), ...r, errs }));
 } else {
   if (Number(throttle) > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(throttle) });
-  await page.click('#mode [data-mode=teacher]');
+  if (await page.locator('#mode [data-mode=teacher]').isVisible()) await page.click('#mode [data-mode=teacher]'); // 舊版：畫面切換在即時畫面上
   await page.evaluate(() => { for (const d of document.querySelectorAll('#detail details')) if (/效能/.test(d.querySelector('summary').textContent)) d.open = true; });
   const click = async (sel) => { const l = page.locator(sel); if (await l.isVisible() && await l.isEnabled()) await l.click({ timeout: 5000 }).catch(() => {}); };
   const file = `${OUT}/run-${action}-x${throttle}.jsonl`; writeFileSync(file, '');

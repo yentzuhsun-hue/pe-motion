@@ -1,5 +1,6 @@
-// 負責：重看一次片段時，把「這一次做得怎樣」說具體——哪一項沒做到、下一次怎麼做、量到多少、目標多少；
-//       做到的項目也列出來；人沒有整個拍進畫面時，說手機怎麼放。
+// 負責：重看一次片段時，把「這一次做得怎樣」說具體，順序固定：
+//       做得好（最多兩句，其他合成一句）→ 最需要改善的一項 → 下一次怎麼做 → 量到多少、目標多少；
+//       人沒有整個拍進畫面時，說手機怎麼放；其他沒做到的項目排在最後（一次只專心改一項）。
 // 文字來源：動作定義裡每項檢查的 label、cue、praise（老師看得到、可以改），加上拍攝位置的固定句子（framing.ts）。
 // 不負責：判定（引擎已經判完，存在片段裡）、畫面（analysis.ts）。
 // 學生畫面不出現「推估」「信心」「偵測失敗」「看不清楚」；沒評到的項目不列給學生（只在教師數據與報告）。
@@ -9,8 +10,8 @@ import { rangeText, unitOf } from './units';
 import { SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 
 export interface FeedbackLine {
-  /** fail = 沒做到、pass = 做到了、framing = 手機的位置、none = 這一次沒有結果 */
-  kind: 'fail' | 'pass' | 'framing' | 'none';
+  /** focus = 最需要改善的那一項、fail = 其他沒做到的、pass = 做到了、framing = 手機的位置、none = 這一次沒有結果 */
+  kind: 'focus' | 'fail' | 'pass' | 'framing' | 'none';
   /** 顏色與圖示：safety／form／polish = 沒做到（依嚴重程度），good = 做到了，info = 拍攝位置或沒有結果 */
   tone: Severity | 'good' | 'info';
   title: string;
@@ -34,6 +35,9 @@ function valueText(a: ActionDef, c: CheckDef, v: number): { v: string; unit: str
   return { v: String(Number(v.toFixed(digits))), unit };
 }
 
+/** 做得好最多列幾句（其他合成「另外 N 項也做到了」），重看時字不要太多 */
+const MAX_PRAISE = 2;
+
 export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks' | 'reason' | 'frames' | 'keyT'>): FeedbackLine[] {
   const byId = new Map(a.checks.map((c) => [c.id, c]));
   const items = (clip.checks ?? []).map((x) => ({ x, c: byId.get(x.id) })).filter((y): y is { x: NonNullable<Clip['checks']>[number]; c: CheckDef } => !!y.c);
@@ -47,13 +51,19 @@ export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks'
   const lines: FeedbackLine[] = [];
   // 沒做到的：最嚴重的在前
   const fails = clip.verdict === 'undetermined' ? [] : items.filter((y) => y.x.status === 'fail').sort((p, q) => SEVERITY_RANK[p.c.severity] - SEVERITY_RANK[q.c.severity]);
-  for (const { x, c } of fails) lines.push({ kind: 'fail', tone: c.severity, title: c.label, text: c.cue, detail: detail(c, x.value, x.range, true) });
   if (clip.verdict === 'undetermined' && !fails.length) lines.push({ kind: 'none', tone: 'info', title: '這一次沒有結果', text: NO_RESULT(clip.reason ?? '', VIEW_LABEL[a.view]) });
-  // 拍攝位置：比做到的項目優先（拍不好，其他結果也不準）
-  for (const f of framingIssues(clip.frames, a, clip.keyT)) lines.push({ kind: 'framing', tone: 'info', title: '手機的位置', text: FRAMING_TEXT[f.issue] });
+  // 1. 做得好：先說（檢查名稱寫的是問題「助跑步數不足」，所以不當標題，只說稱讚的話）；優先的在前，最多兩句
   if (clip.verdict !== 'undetermined') {
-    // 做到的：檢查名稱寫的是問題（「助跑步數不足」），所以不當標題，只說稱讚的話
-    for (const { x, c } of items.filter((y) => y.x.status === 'pass')) lines.push({ kind: 'pass', tone: 'good', title: '', text: c.praise ?? `沒有「${c.label}」的問題`, detail: detail(c, x.value, x.range, false) });
+    const passes = items.filter((y) => y.x.status === 'pass').sort((p, q) => SEVERITY_RANK[p.c.severity] - SEVERITY_RANK[q.c.severity]);
+    for (const { x, c } of passes.slice(0, MAX_PRAISE)) lines.push({ kind: 'pass', tone: 'good', title: '', text: c.praise ?? `沒有「${c.label}」的問題`, detail: detail(c, x.value, x.range, false) });
+    if (passes.length > MAX_PRAISE) lines.push({ kind: 'pass', tone: 'good', title: '', text: `另外 ${passes.length - MAX_PRAISE} 項也做到了` });
   }
+  // 2–4. 最需要改善的一項：名稱、下一次怎麼做、量到多少和目標
+  const [worst, ...rest] = fails;
+  if (worst) lines.push({ kind: 'focus', tone: worst.c.severity, title: worst.c.label, text: worst.c.cue, detail: detail(worst.c, worst.x.value, worst.x.range, true) });
+  // 拍攝位置：下一次拍的時候手機怎麼放（拍不好，結果也不準）
+  for (const f of framingIssues(clip.frames, a, clip.keyT)) lines.push({ kind: 'framing', tone: 'info', title: '手機的位置', text: FRAMING_TEXT[f.issue] });
+  // 其他沒做到的：放最後，一次只專心改一項
+  for (const { x, c } of rest) lines.push({ kind: 'fail', tone: c.severity, title: c.label, text: c.cue, detail: detail(c, x.value, x.range, true) });
   return lines;
 }

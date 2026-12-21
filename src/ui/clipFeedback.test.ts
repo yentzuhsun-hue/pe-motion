@@ -21,24 +21,24 @@ const clip = (o: Partial<Clip> & { checks: ClipCheck[] }): Pick<Clip, 'verdict' 
 
 describe('攻擊步伐（正面）重看一次', () => {
   const a = act('vb_approach_front');
-  it('沒做到的放最前面：名稱、下一次怎麼做、量到多少和目標；做到的只說稱讚和量到多少', () => {
+  it('順序：做得好 → 最需要改善的一項（名稱、下一次怎麼做、量到多少和目標）；做到的只說稱讚和量到多少', () => {
     const lines = clipFeedback(a, clip({ checks: [
       { id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] },
       { id: 'last_step_slow', status: 'fail', value: 1.123, range: [null, 0.9] },
     ] }));
     expect(lines).toEqual([
-      { kind: 'fail', tone: 'form', title: '最後一步太慢', text: '最後一步要短而快，後腳快速併上', detail: '這一次 1.12，目標 ≤ 0.9' },
       { kind: 'pass', tone: 'good', title: '', text: '助跑步數對了，很好！', detail: '這一次 3 步' },
+      { kind: 'focus', tone: 'form', title: '最後一步太慢', text: '最後一步要短而快，後腳快速併上', detail: '這一次 1.12，目標 ≤ 0.9' },
     ]);
   });
   it('兩腳寬度用儀表的單位（個身高）', () => {
     const [l] = clipFeedback(a, clip({ checks: [{ id: 'stance_width', status: 'fail', value: 0.051, range: [0.05, 0.38] }] }));
     expect(l.detail).toBe('這一次 0.05 個身高，目標 0.05 – 0.38 個身高');
   });
-  it('起跳時腳跑出畫面：加一句手機怎麼放（放在做到的項目前面）', () => {
+  it('起跳時腳跑出畫面：加一句手機怎麼放（在最需要改善的後面、其他沒做到的前面）', () => {
     const lines = clipFeedback(a, clip({ frames: frames(1.3), checks: [{ id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] }] }));
-    expect(lines.map((l) => l.kind)).toEqual(['framing', 'pass']);
-    expect(lines[0].text).toContain('腳跑出畫面下面');
+    expect(lines.map((l) => l.kind)).toEqual(['pass', 'framing']);
+    expect(lines[1].text).toContain('腳跑出畫面下面');
   });
   it('無法判定：說為什麼沒有結果，不列沒做到、也不列做到的項目', () => {
     const lines = clipFeedback(a, clip({ verdict: 'undetermined', reason: 'small', checks: [{ id: 'too_few_steps', status: 'pass', value: 3, range: [3, null] }] }));
@@ -55,12 +55,20 @@ describe('攻擊步伐（正面）重看一次', () => {
     const [l] = clipFeedback(a, clip({ checks: [{ id: 'last_step_slow', status: 'fail', range: [null, 0.9] }] }));
     expect(l.detail).toBeUndefined();
   });
-  it('優先（安全）項目排在動作項目前面', () => {
+  it('一次只專心改一項：優先（安全）的那項是「最需要改善」，其他沒做到的排在最後', () => {
     const sq = act('squat');
     const safety = sq.checks.find((c) => c.severity === 'safety'), form = sq.checks.find((c) => c.severity === 'form');
     if (!safety || !form) return;
     const lines = clipFeedback(sq, clip({ checks: [{ id: form.id, status: 'fail', range: [0, 1] }, { id: safety.id, status: 'fail', range: [0, 1] }] }));
     expect(lines.map((l) => l.title)).toEqual([safety.label, form.label]);
+    expect(lines.map((l) => l.kind)).toEqual(['focus', 'fail']);
+  });
+  it('做到很多項：最多列兩句稱讚（優先的在前），其他合成一句', () => {
+    const sq = act('squat');
+    const lines = clipFeedback(sq, clip({ verdict: 'achieved', checks: sq.checks.map((c) => ({ id: c.id, status: 'pass' as const, range: c.range })) }));
+    expect(lines.map((l) => l.kind)).toEqual(['pass', 'pass', 'pass']);
+    expect(lines[0].text).toBe(sq.checks.find((c) => c.severity === 'safety')!.praise ?? `沒有「${sq.checks.find((c) => c.severity === 'safety')!.label}」的問題`);
+    expect(lines[2].text).toBe(`另外 ${sq.checks.length - 2} 項也做到了`);
   });
 });
 

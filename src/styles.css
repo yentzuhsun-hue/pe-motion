@@ -437,6 +437,12 @@ body[data-state="running"] .count, body[data-state="paused"] .count { display: f
 .fb-line.fail .fb-body > span { font-weight: 700; }
 .fb-body small { display: block; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .fb-line.pass { font-size: 14px; color: var(--muted); }
+/* 最需要改善：一眼看到「哪一項、下一次怎麼做、差多少」；其他沒做到的排在後面、字小一點 */
+.fb-line.focus { font-size: 16px; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-md); background: color-mix(in srgb, var(--tone) 10%, var(--surface)); }
+.fb-line.focus .fb-step { display: block; font-size: var(--fs-xs); font-weight: 800; color: var(--tone); }
+.fb-line.focus .fb-body b::after { content: ""; }
+.fb-line.focus .fb-next { display: block; font-weight: 700; }
+.fb-line.fail { font-size: 14px; }
 /* 影像旁邊有空白（直拍的片段、橫放的手機）：建議放在影像右邊（不蓋在影像上） */
 .stage.fb-side > .clip-layer { right: calc(var(--fbw) + 8px); }
 .stage.fb-side > .an-feedback { position: absolute; z-index: 2; top: 0; right: 0; bottom: var(--strip); width: calc(var(--fbw) + 8px); max-height: none; align-content: start; gap: 8px; padding: 10px 10px 10px 12px; border: 0; background: var(--stage-bg); }

@@ -54,6 +54,12 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       body: [['膝蓋', '往外推，朝腳尖的方向'], ['兩邊', '彎得一樣多，身體不歪一邊']],
       verify: ['knee_valgus', 'asymmetry'],
     },
+    {
+      name: '不要：膝蓋往內夾', wrong: true, pose: { view: 'front', trunk: [40, 0], lArm: [[80, 0], [80, 0]], rArm: [[80, 0], [80, 0]], lLeg: [[70, 6], [22, 192]], rLeg: [[70, -6], [22, 168]] },
+      marks: { hi: ['lThigh', 'lShank', 'rThigh', 'rShank'], auto: false },
+      body: [['膝蓋', '往外推，和腳尖同一個方向']],
+      fails: ['knee_valgus'],
+    },
   ],
 
   lunge: [
@@ -63,6 +69,12 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       marks: { hi: ['rThigh', 'rShank', 'lThigh'], arc: [['right_hip', 'right_knee', 'right_ankle']], vert: 'midHip' },
       body: [['前腳', '膝蓋約 90 度，在腳踝正上方'], ['後腳', '膝蓋往地板靠近'], ['上身', '保持直立，不往前倒']],
       verify: ['depth', 'trunk_lean'],
+    },
+    {
+      name: '不要：上身往前倒', wrong: true, pose: { view: 'side', trunk: [40, 0], rLeg: [[85, 0], [5, 180]], lLeg: [[22, 180], [97, 180], [40, 0]], lArm: [[30, 0], [30, 0]], rArm: [[30, 0], [30, 0]] },
+      marks: { hi: ['trunk'], lean: true, auto: false },
+      body: [['上身', '挺直，眼睛看前方']],
+      fails: ['trunk_lean'],
     },
   ],
 
@@ -114,6 +126,12 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       marks: { hi: ['trunk'], lean: true },
       body: [['上身', '微微前傾，不超過 45 度'], ['眼睛', '看對手，不看地上'], ['重心', '放低，在兩腳中間']],
       verify: ['too_high', 'lean'],
+    },
+    {
+      name: '不要：站得太高', wrong: true, pose: { view: 'front', trunk: [10, 0], lLeg: [[8, -40], [2, -95]], rLeg: [[8, 40], [2, 95]], lArm: [[75, -75], [110, -60]], rArm: [[75, 75], [110, 60]] },
+      marks: { hi: ['lThigh', 'rThigh'] },
+      body: [['膝蓋', '再彎一點，重心放低']],
+      fails: ['too_high'],
     },
   ],
 

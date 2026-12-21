@@ -300,7 +300,11 @@ export class Analysis {
     const lines = c && c.owner === 'student' ? clipFeedback(this.host.action(), c) : [];
     el.classList.toggle('hidden', !lines.length);
     const mark = (l: FeedbackLine) => (l.kind === 'pass' ? ICON.check : l.kind === 'framing' ? ICON.camera : l.kind === 'none' ? ICON.question : l.tone === 'safety' ? ICON.cross : ICON.bang);
-    setHtml(el, html`${lines.map((l) => html`<li class="fb-line ${l.kind} ${l.tone}"><span class="fb-mk" aria-hidden="true">${mark(l)}</span><span class="fb-body">${l.title ? html`<b>${l.title}</b>` : ''}<span>${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}</span></li>`)}`);
+    // 最需要改善的那一項分三行：哪一項 → 下一次怎麼做 → 量到多少、目標多少
+    const body = (l: FeedbackLine) => l.kind === 'focus'
+      ? html`<span class="fb-step">最需要改善</span><b>${l.title}</b><span class="fb-next">下一次：${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}`
+      : html`${l.title ? html`<b>${l.title}</b>` : ''}<span>${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}`;
+    setHtml(el, html`${lines.map((l) => html`<li class="fb-line ${l.kind} ${l.tone}"><span class="fb-mk" aria-hidden="true">${mark(l)}</span><span class="fb-body">${body(l)}</span></li>`)}`);
     this.placeFeedback();
   }
 
