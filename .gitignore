@@ -38,3 +38,21 @@ node_modules/.e2e-results/
 test-results/
 retire-dist
 dist-moved
+
+# 2026-12-21 新影片、逐格核對過、回歸測試會用到的關鍵點（只有座標，沒有影像）
+!dev/poses/pxs_pushup_4945123.mp4.json.gz
+!dev/poses/pxs_pushup_4964650.mp4.json.gz
+!dev/poses/pxs_lunge_6525491.mp4.json.gz
+!dev/poses/pxs_lunge_8233053.mp4.json.gz
+!dev/poses/pxs_plank_6023273.mp4.json.gz
+!dev/poses/pxs_plank_6525496.mp4.json.gz
+!dev/poses/pxs_vb_10350524.mp4.json.gz
+!dev/poses/pxs_vb_10350522.mp4.json.gz
+!dev/poses/bbshot_s001.webm.json.gz
+!dev/poses/bbshot_s002.webm.json.gz
+!dev/poses/bbshot_s003.webm.json.gz
+!dev/poses/bbshot_s005.webm.json.gz
+!dev/poses/bbshot_s006.webm.json.gz
+!dev/poses/bbshot_s007.webm.json.gz
+!dev/poses/bbshot_s008.webm.json.gz
+!dev/poses/bbshot_s009.webm.json.gz

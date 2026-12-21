@@ -9,7 +9,8 @@ const root = path.join(import.meta.dirname, '..');
 const inDir = path.join(root, 'dev/videos'), model = process.env.MODEL ?? 'lite', outDir = path.join(root, model === 'lite' ? 'dev/poses' : `node_modules/.poses-${model}`);
 fs.mkdirSync(outDir, { recursive: true });
 const want = process.argv.slice(2);
-const files = fs.readdirSync(inDir).filter((f) => /\.(webm|ogv|mp4)$/.test(f) && (want.length ? want.some((w) => f.includes(w)) : !fs.existsSync(path.join(outDir, f + '.json.gz'))));
+// 保留測試集（ho_ 開頭）的關鍵點是凍結的：片段比對不會選到它們，要重跑得把 ho_ 寫在參數開頭（2026-12-21 曾因「pxs_pushup」選到 ho_pxs_pushup_* 而被覆蓋，已從 git 還原）
+const files = fs.readdirSync(inDir).filter((f) => /\.(webm|ogv|mp4)$/.test(f) && (want.length ? want.some((w) => f.includes(w) && (!f.startsWith('ho_') || w.startsWith('ho_'))) : !fs.existsSync(path.join(outDir, f + '.json.gz'))));
 const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 for (const f of files) {
   const page = await browser.newPage();

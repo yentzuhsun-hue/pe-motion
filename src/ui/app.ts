@@ -2182,8 +2182,13 @@ export class App {
     const last = rn?.nums[rn.nums.length - 1];
     el.classList.toggle('hidden', !last || last.n !== rn?.total);
     if (!rn || !last) return;
-    const t = `上一下 ${rn.spec.short} 約 ${about(last.deg)}°`;
-    if (el.textContent !== t) el.textContent = t;
+    const head = '上一下', val = `${rn.spec.short} 約 ${about(last.deg)}°`;
+    // 分成兩段：窄的時候只在「上一下」後面換行，不會斷成「…約／45°」
+    if (el.textContent !== `${head} ${val}`) {
+      const a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = head; b.textContent = val;
+      el.replaceChildren(a, ' ', b);
+    }
     el.classList.toggle('no', last.ok === false);
   }
 

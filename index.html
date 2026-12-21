@@ -308,13 +308,17 @@
 
     <!-- 下方操作：計數、主要按鈕、停止相機、依狀態出現的其他操作。所有操作都有按鈕，不需要鍵盤 -->
     <section class="bar" aria-label="操作">
+      <!-- 計數卡：次數和上一下的評等是主角（並排、一樣大），組數與三種結果在下面一行 -->
       <div class="count">
-        <!-- 上一下的評等 A／B／C（src/rules/grade.ts）放在大數字右上、「/10 下」上面的空位：不多佔寬度。字母一定有，顏色只是輔助 -->
-        <div class="big"><span id="reps">0</span><div id="rep-grade" class="rep-grade hidden" role="img" aria-label="上一下的評等"><span class="rg-letter"></span><span class="rg-text"><small></small><b></b></span></div><small id="reps-target">/10</small></div>
+        <div class="big"><span id="reps">0</span><small id="reps-target">/10</small></div>
+        <div class="last-rep">
+          <!-- 上一下的評等 A／B／C（src/rules/grade.ts）。字母一定有，顏色只是輔助 -->
+          <div id="rep-grade" class="rep-grade hidden" role="img" aria-label="上一下的評等"><span class="rg-letter"></span><span class="rg-text"><small></small><b></b></span></div>
+          <div id="rep-num" class="rep-num hidden"></div>
+        </div>
         <div class="count-side">
           <div class="hud-sub"><span id="sets-label">第 1 組</span><span id="set-dots" class="dots"></span></div>
           <div id="count-chips" class="vchips"></div>
-          <div id="rep-num" class="rep-num hidden"></div>
         </div>
         <div class="hud-bar"><i id="reps-bar"></i></div>
       </div>

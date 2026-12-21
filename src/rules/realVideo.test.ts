@@ -126,20 +126,23 @@ describe('肩髖分離（轉肩／轉髖）', () => {
       expect(e!.features[id === 'twist_shoulders' ? 'hip_peak' : 'sh_peak'], id).toBeGreaterThan(30);
     }
   });
-  it('非目標動作（其他 44 支影片裡有的）：不會被說成「已達成」；被算成一下的都是整個人轉身（待改善）', () => {
+  it('非目標動作（其他影片裡有的）：不會被說成「已達成」；被算成一下的都是整個人轉身（待改善）', () => {
     const files = Object.keys(import.meta.glob('../../dev/poses/*.json.gz', { eager: false })).map((f) => f.split('/').pop()!.replace(/\.json\.gz$/, ''))
       .filter((f) => !f.includes('rerun') && !f.startsWith('pxs_twist'));
     expect(files.length).toBeGreaterThan(10);
+    // 2026-12-21 新加的影片（籃球防守、起跑等）：只檢查「不會說達成」，不算進下面的上限（上限是 12-14 那 44 支定的）
+    const added = /^(pxs_(plank|lunge|pushup|bbdef|start|vb)_|tt_topspin|bbshot_|start_)/;
     let shoulders = 0, hips = 0;
     for (const f of files) {
       if (!hasDump(f)) continue;
       const a = run(f, 'twist_shoulders').last!.counts, b = run(f, 'twist_hips').last!.counts;
       expect(a.achieved, f).toBe(0); expect(b.achieved, f).toBe(0);
-      shoulders += a.recognized; hips += b.recognized;
+      if (!added.test(f)) { shoulders += a.recognized; hips += b.recognized; }
     }
-    // 2026-12-14 在 44 支影片上：轉肩 3 次、轉髖 5 次，全部是待改善。變多就是辨識條件變鬆了
+    // 2026-12-14 在 44 支影片上：轉肩 3 次、轉髖 5 次，全部是待改善。變多就是辨識條件變鬆了。
+    // 2026-12-21 新的 43 支：籃球一對一（pxs_bbdef_8834659）轉肩 1 次、跨欄起跑（start_hurdles_1）轉髖 1 次，都是待改善
     expect(shoulders).toBeLessThanOrEqual(3); expect(hips).toBeLessThanOrEqual(5);
-  }, 120_000);
+  }, 180_000);
 });
 
 describe('評等 A／B／C：真人影片', () => {
@@ -162,5 +165,46 @@ describe('評等 A／B／C：真人影片', () => {
     const r = run('kb_racked_squats_side.webm', 'squat').last!;
     expect(r.grades).toEqual({ A: 0, B: 0, C: 0 });
     expect(gradeSet(r.grades, r.counts.attempts)).toMatchObject({ grade: null, why: 'few' });
+  });
+});
+
+describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理看逐格圖數，未經老師確認）', () => {
+  // 拍攝條件符合的：次數和逐格數一致
+  real('pxs_pushup_4945123.mp4')('伏地挺身，斜側面室內：逐格 8 下 → 8 下、都 A', () => {
+    const r = run('pxs_pushup_4945123.mp4', 'pushup').last!;
+    expect(r.counts.recognized).toBe(8);
+    expect(r.grades).toEqual({ A: 8, B: 0, C: 0 });
+  });
+  real('pxs_pushup_4964650.mp4')('伏地挺身，正側面戶外：逐格 5 下 → 5 下（深度不夠 → B；縮圖太小，深度判得對不對沒辦法核對）', () => {
+    const r = run('pxs_pushup_4964650.mp4', 'pushup').last!;
+    expect(r.counts.recognized).toBe(5);
+    expect(r.grades.C).toBe(0);
+  });
+  real('pxs_lunge_6525491.mp4')('弓箭步，正側面：從站姿開始、站回來的完整一下只有 1 下（開頭已經蹲著、結尾停在最低點）→ 1 下', () => {
+    expect(run('pxs_lunge_6525491.mp4', 'lunge').last!.counts.recognized).toBe(1);
+  });
+  real('pxs_plank_6023273.mp4')('棒式，正側面、身體一直線 → 每一秒都 A', () => {
+    const r = run('pxs_plank_6023273.mp4', 'plank').last!;
+    expect(r.grades.B + r.grades.C).toBe(0);
+    expect(gradeSet(r.grades, r.counts.attempts).grade).toBe('A');
+  });
+  real('pxs_plank_6525496.mp4')('棒式，臀部明顯翹高（逐格圖看得出來）→ 臀部太高、每一秒 B，這組 B', () => {
+    const { last, events } = run('pxs_plank_6525496.mp4', 'plank');
+    expect(events.some((e) => e.type === 'rep' && e.failed.includes('hip_pike'))).toBe(true);
+    expect(gradeSet(last!.grades, last!.counts.attempts).grade).toBe('B');
+  });
+  it.skipIf(!hasDump('pxs_vb_10350524.mp4')).each(['pxs_vb_10350524.mp4', 'pxs_vb_10350522.mp4'])('排球高手發球示範（黑底、全身）%s：1 次發球 → 1 次', (f) => {
+    expect(run(f, 'vb_serve_over').last!.counts.recognized).toBe(1);
+  });
+
+  // 已知問題：先記錄現況，改門檻要擁有者決定（AUDIT 25）
+  real('pxs_lunge_8233053.mp4')('已知問題：弓箭步正面拍，逐格 3 下 → 系統 0 下（站直時膝角只量到 155°，規則要超過 160° 才算站回來）', () => {
+    expect(run('pxs_lunge_8233053.mp4', 'lunge').last!.counts.recognized).toBe(0);
+  });
+  real('bbshot_s007.webm')('已知問題：籃球跳投（研究用影片、人在遠處）逐格 1 次 → 系統 0 次', () => {
+    expect(run('bbshot_s007.webm', 'basketball_shot').last!.counts.recognized).toBe(0);
+  });
+  it.skipIf(!hasDump('bbshot_s001.webm')).each(['bbshot_s001.webm', 'bbshot_s002.webm', 'bbshot_s003.webm', 'bbshot_s005.webm', 'bbshot_s006.webm', 'bbshot_s008.webm', 'bbshot_s009.webm'])('籃球出手（研究用影片）%s：1 次 → 1 次', (f) => {
+    expect(run(f, 'basketball_shot').last!.counts.recognized).toBe(1);
   });
 });
