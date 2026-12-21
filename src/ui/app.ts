@@ -76,6 +76,9 @@ function usesHand(a: ActionDef): boolean {
   return /"(dom|off)_/.test(JSON.stringify(a));
 }
 
+/** 鏡頭暫時被拿走時的說明（對位卡片、提示列共用） */
+const CAM_MUTED_TEXT = '鏡頭暫停中：來電或別的 App 正在用鏡頭，結束後回到這裡';
+
 export class App {
   /** 老師示範校正進行中：收集到的示範結果（null = 不在示範） */
   private demo: RepOutcome[] | null = null;
@@ -83,6 +86,8 @@ export class App {
   private actions: ActionDef[] = listActions();
   private action!: ActionDef;
   private checksById = new Map<string, CheckDef>();
+  /** 鏡頭暫時沒有畫面（來電、別的 App 拿走） */
+  private camMuted = false;
   /** 這一下分析時最長的幀間隔（毫秒）、上一張的時間：間隔太長可能漏掉最低點，那一下不列角度（repNumbers.ts） */
   private repGapMax = 0;
   private lastEvalT: number | null = null;
@@ -362,6 +367,7 @@ export class App {
   /** 開鏡頭都走這裡：沒有指定哪一台時，用設定裡的前或後鏡頭 */
   private startCamera(): Promise<void> {
     this.camera.facingPref = this.settings.facing;
+    this.camMuted = false; // 新的鏡頭串流一開始都有畫面
     return this.camera.start(this.width, this.height, this.settings.cameraId || undefined);
   }
 
@@ -611,6 +617,7 @@ export class App {
       this.frameClock.attach(this.camera.video);
       this.restarts = 0;
       this.camera.onEnded = () => { if (!this.camera.isFile && this.state !== 'off') this.fail(Object.assign(new Error('鏡頭中斷'), { name: 'NotReadableError' })); };
+      this.camera.onMute = (m) => this.onCamMute(m);
       if (!this.tracker.loaded || this.tracker.contextLost || this.tracker.numPoses !== (this.action.numPoses ?? 1)) {
         this.loadPhase = 'model';
         this.setAlign('載入姿態模型中…', '', '第一次需要下載，之後會比較快');
@@ -748,6 +755,28 @@ export class App {
     if (on) this.toggleSheet(false);
     this.updatePanel();
   }
+  /**
+   * 鏡頭暫時被拿走（iPhone 來電、別的 App 開相機）：做到一半就先暫停（這一組的紀錄留著）、不出聲、說明為什麼停；
+   * 鏡頭回來後不自動開始，請同學站好按「繼續」（中間可能移動過）。
+   */
+  private onCamMute(muted: boolean): void {
+    if (this.camera.isFile || this.state === 'off' || this.state === 'loading' || this.state === 'error') return;
+    this.camMuted = muted;
+    if (muted) {
+      if (this.state === 'running') void this.runPrimary('pause');
+      this.speaker.stop();
+      this.alignOkSince = null;
+      $('live-text').textContent = CAM_MUTED_TEXT;
+      if (this.state === 'align') this.setAlign(`${VIEW_LABEL[this.action.view]}站，全身入鏡`, this.action.viewHint, CAM_MUTED_TEXT, '');
+      console.info('[capture] 鏡頭暫時沒有畫面（mute）');
+    } else {
+      this.frameClock.touch();
+      this.noteAlign(this.state === 'paused' ? '鏡頭回來了，站好之後按「繼續」' : '鏡頭回來了');
+      console.info('[capture] 鏡頭畫面回來了（unmute）');
+    }
+    this.updatePanel();
+  }
+
   /** 靜音按鈕：圖示、按下狀態、唸給螢幕閱讀器的說明，和設定一致 */
   private syncMute(): void {
     const b = $('btn-mute'), on = this.settings.voice;
@@ -1901,6 +1930,7 @@ export class App {
       if (now < this.alignNote.until) return this.setAlign(title, a.viewHint, this.alignNote.text, '');
       this.alignNote = null;
     }
+    if (this.camMuted) return this.setAlign(title, a.viewHint, CAM_MUTED_TEXT, '');
     if (this.lost) return this.setAlign(title, a.viewHint, '請走進框裡', '');
     if (missing.length) return this.setAlign(title, a.viewHint, this.missingText(missing), '');
     if (this.camMovingSince !== null) return this.setAlign(title, a.viewHint, '鏡頭請固定不動，放在腳架或桌上', '');

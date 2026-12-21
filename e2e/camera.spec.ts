@@ -158,6 +158,25 @@ test('語音：設定頁選「慢」就用慢的速度唸；即時畫面一按�
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pe-motion.settings') ?? '{}').voice)).toBe(true);
 });
 
+test('鏡頭暫時被拿走（來電、別的 App 開相機：track mute）：做到一半先暫停、不出聲、說明；回來後請同學按「繼續」', async ({ page, baseURL }) => {
+  await twoCameras(page, baseURL!);
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.tap('#btn-open');
+  await waitState(page, 'align');
+  await page.waitForFunction(() => !(document.getElementById('btn-primary') as HTMLButtonElement).disabled, null, { timeout: 60_000 });
+  await page.tap('#btn-primary');
+  await waitState(page, 'running');
+  const track = (ev: string) => page.evaluate((e) => (window as unknown as { __stream: MediaStream }).__stream.getVideoTracks()[0].dispatchEvent(new Event(e)), ev);
+  await track('mute');
+  await waitState(page, 'paused');
+  await expect(page.locator('#live-text')).toHaveText('鏡頭暫停中：來電或別的 App 正在用鏡頭，結束後回到這裡');
+  await track('unmute');
+  await expect(page.locator('#live-text')).toHaveText('鏡頭回來了，站好之後按「繼續」');
+  await waitState(page, 'paused'); // 不自動開始
+  expect(await page.evaluate(() => (window as unknown as { __stream: MediaStream }).__stream.getVideoTracks()[0].readyState)).toBe('live');
+});
+
 test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄老師示範，錄好在這裡看', async ({ page, baseURL }) => {
   await twoCameras(page, baseURL!);
   await page.goto(baseURL!);

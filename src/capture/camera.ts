@@ -24,6 +24,8 @@ export class Camera {
   private fileUrl: string | null = null;
   /** 鏡頭自己中斷（拔掉、被其他程式拿走、系統關掉）時通知 */
   onEnded: () => void = () => {};
+  /** 鏡頭暫時沒有畫面（true，例：來電）／畫面回來了（false） */
+  onMute: (muted: boolean) => void = () => {};
   /** 沒有指定哪一台鏡頭時要哪一邊（手機：前或後） */
   facingPref: Facing = 'user';
   /** 實際開到的是哪一邊；電腦的鏡頭通常不回報，是 '' */
@@ -74,6 +76,9 @@ export class Camera {
     this.stream = stream;
     const track = stream.getVideoTracks()[0];
     track?.addEventListener?.('ended', () => { if (this.stream === stream) this.onEnded(); });
+    // 鏡頭被暫時拿走（iPhone 來電、別的 App 開了相機）：不會 ended，只會 mute，畫面停住；結束後 unmute
+    track?.addEventListener?.('mute', () => { if (this.stream === stream) this.onMute(true); });
+    track?.addEventListener?.('unmute', () => { if (this.stream === stream) this.onMute(false); });
     const got = track?.getSettings() ?? {};
     this.captureFps = Math.round(got.frameRate ?? 0);
     this.facing = got.facingMode === 'user' || got.facingMode === 'environment' ? got.facingMode : '';
