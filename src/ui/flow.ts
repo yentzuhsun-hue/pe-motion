@@ -8,12 +8,14 @@ export type State = 'off' | 'loading' | 'align' | 'running' | 'paused' | 'rest' 
 export type Command = 'primary' | 'endSet' | 'reset' | 'next' | 'stopCamera';
 
 /** 主要按鈕按下去實際要做的事 */
-export type PrimaryAction = 'open' | 'retry' | 'start' | 'pause' | 'resume' | 'nextSet' | 'nextStudent' | 'signal' | 'cancelSignal' | 'replayFile' | 'cancelOpen' | 'none';
+export type PrimaryAction = 'open' | 'retry' | 'start' | 'pause' | 'resume' | 'nextSet' | 'nextStudent' | 'signal' | 'cancelSignal' | 'replayFile' | 'cancelOpen' | 'arm' | 'disarm' | 'none';
 
 export interface FlowContext {
   state: State;
   /** 對位完成、可以開始 */
   canStart: boolean;
+  /** 已經按了「自動開始」：對好位就開始，不用走回來按 */
+  armed: boolean;
   /** 這個動作要先確認慣用手，而且還沒確認 */
   needHand: boolean;
   /** 起跑類動作：由系統發口令 */
@@ -28,17 +30,19 @@ export interface FlowContext {
   setNo: number;
 }
 
-export interface PrimaryButton { action: PrimaryAction; label: string; enabled: boolean }
+export interface PrimaryButton { action: PrimaryAction; label: string; enabled: boolean; /** 第二行小字 */ sub?: string }
 
 export function primaryButton(c: FlowContext): PrimaryButton {
-  const b = (action: PrimaryAction, label: string, enabled = true): PrimaryButton => ({ action, label, enabled });
+  const b = (action: PrimaryAction, label: string, enabled = true, sub?: string): PrimaryButton => ({ action, label, enabled, ...(sub ? { sub } : {}) });
   switch (c.state) {
     case 'off': return b('open', '開啟相機');
     case 'loading': return b('cancelOpen', '取消'); // 等授權、載入模型時可以反悔
     case 'error': return b('retry', '再試一次');
     case 'align':
       if (c.needHand) return b('none', '先選慣用手', false);
-      return c.canStart ? b('start', '開始') : b('none', '等待對位…', false);
+      if (c.canStart) return b('start', '開始');
+      // 還沒對好也能先按：自己拍的時候按完再走過去站好，不用走回來按「開始」
+      return c.armed ? b('disarm', '等你站好', true, '按一下取消') : b('arm', '自動開始', true, '站好就開始');
     case 'running':
       if (c.startSignal) return c.signalBusy ? b('cancelSignal', '取消口令') : b('signal', '下一次起跑');
       return b('pause', '暫停');
@@ -68,7 +72,7 @@ export function unfinished(c: Pick<FlowContext, 'state' | 'hasAttempts'>): boole
 export function afterPrimary(a: PrimaryAction, s: State): State {
   const next: Record<PrimaryAction, State> = {
     open: 'loading', retry: 'loading', start: 'running', pause: 'paused', resume: 'running', nextSet: 'running',
-    nextStudent: 'align', signal: 'running', cancelSignal: 'running', replayFile: 'running', cancelOpen: 'off', none: s,
+    nextStudent: 'align', signal: 'running', cancelSignal: 'running', replayFile: 'running', cancelOpen: 'off', arm: s, disarm: s, none: s,
   };
   return next[a];
 }

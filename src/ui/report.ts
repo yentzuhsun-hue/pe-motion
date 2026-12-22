@@ -383,7 +383,7 @@ export class SessionReport {
         out.push(`${name}・自動分類：${[...counts].map(([k, e]) => `${labels[k] ?? k} ${e.n} 次（平均信心度 ${(e.conf / e.n).toFixed(2)}）`).join('、')}。分類以前臂角速度等規則判斷，信心度低於 0.6 的請以老師觀察為準。`);
       }
       if (list[0].fields.some((f) => f.heightCm)) {
-        out.push(`${name}：「個身高」是以學生對位時站直三秒的身高像素比換算；公分 = 個身高 × 全班平均身高 ${this.classHeightCm} 公分，是推估值（個人身高差、鏡頭透視都會影響）。`);
+        out.push(`${name}：「個身高」是以學生對位時站直的身高像素比換算；公分 = 個身高 × 全班平均身高 ${this.classHeightCm} 公分，是推估值（個人身高差、鏡頭透視都會影響）。`);
       }
       if (aid === 'track_crouch_start') {
         out.push('蹲踞式起跑・反應時間：以鏡頭拍攝時間與嗶聲實際輸出時間相減，誤差約一幀（30 FPS 約 ±0.033 秒、60 FPS 約 ±0.017 秒），未扣除鏡頭本身的感光延遲。');

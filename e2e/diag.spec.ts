@@ -17,6 +17,7 @@ test('診斷頁：裝置、版本、提醒都在，不用載入模型', async ({
 
 for (const [delegate, label] of [['GPU', '顯示卡'], ['CPU', '輕量']] as const) test(`診斷頁短測試（${label}）：分段時間、每秒張數、每張多久`, async ({ page }) => {
   test.skip(!hasVideo('kb_goblet_squat.webm'), '沒有測試影片');
+  test.skip(delegate === 'GPU' && !!process.env.E2E_SOFT, '這項量真的顯示卡；E2E_SOFT 沒有用顯示卡');
   await page.goto('diag.html');
   await page.selectOption('#d-delegate', delegate);
   await page.setInputFiles('#d-file-input', V('kb_goblet_squat.webm'));

@@ -11,7 +11,8 @@ import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
 import { autoModel, PoseTracker, type ModelVariant, type PoseOutput } from '../pose/landmarker';
 import { chooseDelegate, forgetDevice, GpuEpisodes, LIGHT_MAX_FPS, readDevice } from '../pose/device';
-import { Calibrator, PLACEMENT_TEXT, placementCue, SteadyCue, type Calibration, type CalibStatus, type Placement, type PlacementResult } from '../pose/calibration';
+import { AlignGate, blockingMissing, type AlignOutput } from '../pose/alignGate';
+import { PLACEMENT_TEXT, placementCue, SteadyCue, type Calibration, type Placement, type PlacementResult } from '../pose/calibration';
 import { framingNeeds } from './framing';
 import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
@@ -195,16 +196,14 @@ export class App {
   private pose: PoseOutput | null = null;
   private lastSeen = 0;
   private lost = true;
-  private alignOkSince: number | null = null;
-  /** 對位完成：位置正確且身高校正做完（畫面上的框變成主色） */
-  private alignReady = false;
-  private calibrator = new Calibrator();
-  /** 這位學生的身高像素比；換下一位或重新對位時重算 */
-  private calibration: Calibration | null = null;
-  private calibStatus: CalibStatus | null = null;
+  /** 對位：站好了沒、身高校正（換下一位或重新對位時重算） */
+  private gate = new AlignGate();
+  private alignOut: AlignOutput | null = null;
+  /** 按了「自動開始」：對好位就開始 */
+  private armedStart = false;
   /** 站位指引（穩定過的）、這一幀身體貼到哪幾邊、髖部在畫面上的位置（畫箭頭用） */
   private placement: Placement | null = null;
-  private placementSteady = new SteadyCue<Placement>(CONFIG.calibration.cueHoldMs);
+  private placementSteady = new SteadyCue<Placement>(CONFIG.calibration.cueHoldMs, CONFIG.calibration.cueClearMs);
   private placementRaw: PlacementResult | null = null;
   private lastResult: FrameResult | null = null;
   private lastCoach: CoachOutput = { text: '', tone: 'info', highlight: [] };
@@ -257,6 +256,7 @@ export class App {
     this.selectAction(this.settings.actionId, false);
     // 影像區大小：跟著人放大要知道放大到哪裡為止
     new ResizeObserver(([e]) => { this.stageSize = { w: e.contentRect.width, h: e.contentRect.height }; }).observe(this.stageEl);
+    new ResizeObserver(([e]) => { this.guideCard = (e.target as HTMLElement).offsetHeight; }).observe(document.querySelector('.align-card')!);
     this.ready = true;
     this.bindUI();
     this.liveMode = this.settings.mode === 'compare' ? 'student' : this.settings.mode;
@@ -518,7 +518,7 @@ export class App {
   private realign(): void {
     this.clearReplay();
     this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.guard.reset(); this.queue = [];
-    this.calibrator.reset(); this.calibration = null; this.calibStatus = null; this.alignOkSince = null; this.alignReady = false;
+    this.gate.reset(); this.alignOut = null;
     this.pose = null;
     this.toAlign();
   }
@@ -782,9 +782,9 @@ export class App {
     if (muted) {
       if (this.state === 'running') void this.runPrimary('pause');
       this.speaker.stop();
-      this.alignOkSince = null;
+      if (!this.gate.calibration) this.gate.reset(); // 還沒對好就從頭對；身高已經量好的留著
       $('live-text').textContent = CAM_MUTED_TEXT;
-      if (this.state === 'align') this.setAlign(`${VIEW_LABEL[this.action.view]}站，全身入鏡`, this.action.viewHint, CAM_MUTED_TEXT, '');
+      if (this.state === 'align') this.guide(CAM_MUTED_TEXT);
       console.info('[capture] 鏡頭暫時沒有畫面（mute）');
     } else {
       this.frameClock.touch();
@@ -974,11 +974,8 @@ export class App {
     this.ballTrack.reset();
     this.camMotion.reset(); this.camMovingSince = null;
     this.queue = [];
-    this.alignOkSince = null;
-    this.alignReady = false;
-    this.calibrator.reset();
-    this.calibration = null;
-    this.calibStatus = null;
+    this.gate.reset(); this.alignOut = null;
+    this.armedStart = false;
     this.placement = null;
     this.placementSteady.reset();
     this.placementRaw = null;
@@ -1001,7 +998,7 @@ export class App {
 
   private flow(): FlowContext {
     return {
-      state: this.state, canStart: this.canStart(performance.now()), needHand: usesHand(this.action) && !this.handOk,
+      state: this.state, canStart: this.canStart(), armed: this.armedStart, needHand: usesHand(this.action) && !this.handOk,
       startSignal: !!this.action.needs?.startSignal, signalBusy: ['marks', 'set', 'armed'].includes(this.starter.phase),
       fileEnded: this.fileEnded(), hasAttempts: this.hasAttempts(), setNo: this.setNo,
     };
@@ -1032,9 +1029,10 @@ export class App {
     if (a === 'nextStudent') { await this.nextStudent(); return; }
     if (a === 'replayFile') { this.resetSet(); return; }
     // 手機第一次開相機時，等授權太久，全螢幕會要不到：按「開始」時再要一次
-    if ((a === 'start' || a === 'signal') && this.touchFirst() && !this.camera.isFile && !document.fullscreenElement) void this.enterFullscreen().catch(() => {});
+    if ((a === 'start' || a === 'signal' || a === 'arm') && this.touchFirst() && !this.camera.isFile && !document.fullscreenElement) void this.enterFullscreen().catch(() => {});
     if (a === 'signal') this.beginStart();
     else if (a === 'cancelSignal') this.starter.cancel();
+    else if (a === 'arm' || a === 'disarm') this.armedStart = a === 'arm';
     else if (a === 'start') this.beginSet(1);
     else if (a === 'nextSet') this.beginSet(this.setNo + 1);
     else if (a === 'pause') { this.speaker.stop(); this.engine.interrupt(); this.metricComp.reset(); }
@@ -1132,15 +1130,10 @@ export class App {
     return true;
   }
 
-  /**
-   * 可以開始了嗎：校正完成；或這個動作用不到身高校正、而且位置已經對好 alignHoldMs
-   * （讓老師趕時間時不必等滿三秒）。
-   */
-  private canStart(now: number): boolean {
-    if (this.alignReady) return true;
-    if (this.action.needs?.calibration) return false;
-    if (this.camera.isFile) return true; // 影片裡的人不會聽指示站好：用不到身高校正的動作直接開始
-    return this.alignOkSince !== null && now - this.alignOkSince >= CONFIG.pose.alignHoldMs;
+  /** 可以開始了嗎：位置對好了；這個動作要用到身高時，身高也量好了（pose/alignGate.ts） */
+  private canStart(): boolean {
+    if (this.gate.ready) return true;
+    return this.camera.isFile && !this.action.needs?.calibration; // 影片裡的人不會聽指示站好：用不到身高校正的動作直接開始
   }
 
   private beginStart(): void {
@@ -1284,7 +1277,8 @@ export class App {
       hand: this.settings.hand,
       showGuide: this.state === 'align',
       guide: this.action.guide ?? 'tall',
-      guideReady: this.alignReady,
+      guideReady: this.gate.ready,
+      guideTop: this.guideTop(),
       placement: this.state === 'align' && this.placementRaw ? { cue: this.placement, edges: this.placementRaw.edges, center: this.placementRaw.center } : null,
     });
     this.trackLoad(now, performance.now() - t0);
@@ -1354,7 +1348,7 @@ export class App {
     log.info('畫面方向或比例改變，重新對位', { 寬高: `${v.videoWidth}×${v.videoHeight}` });
     this.clearReplay();
     this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.guard.reset(); this.queue = [];
-    this.calibrator.reset(); this.calibration = null; this.calibStatus = null; this.alignOkSince = null; this.alignReady = false;
+    this.gate.reset(); this.alignOut = null;
     if (this.state === 'running' || this.state === 'paused') {
       if (this.action.needs?.calibration) { this.state = 'align'; this.resumeAfterAlign = true; this.syncHand(); }
       else this.state = 'paused';
@@ -1583,7 +1577,7 @@ export class App {
       w: v.videoWidth || 1280, h: v.videoHeight || 720, hand: this.settings.hand, verdict: e.verdict, failed: e.failed,
       checks: this.clipChecks(e), ...(e.reason ? { reason: e.reason } : {}),
       marks: marks.sort((a, b) => a.t - b.t), keyT, ruleKey: this.ruleInfo().key,
-      ctx: { model: this.modelTag(), calib: this.calibration ? this.calibSession : 0, camera: this.camSession, usesPosition: this.guardsCamera() },
+      ctx: { model: this.modelTag(), calib: this.gate.calibration ? this.calibSession : 0, camera: this.camSession, usesPosition: this.guardsCamera() },
     });
     if (demo) {
       this.recordingDemo = false;
@@ -1663,8 +1657,9 @@ export class App {
   private process(now: number): void {
     const video = this.camera.video;
     // 解析度在校正後可能因為降級而改變：依高度比例換算身高像素比
-    const scale = this.calibration && video.videoHeight
-      ? { pxPerHeight: this.calibration.pxPerHeight * (video.videoHeight / this.calibration.videoH), videoW: video.videoWidth, videoH: video.videoHeight }
+    const cal = this.gate.calibration;
+    const scale = cal && video.videoHeight
+      ? { pxPerHeight: cal.pxPerHeight * (video.videoHeight / cal.videoH), videoW: video.videoWidth, videoH: video.videoHeight }
       : null;
     // trial 動作（起跳、著地、踏步的時間點）用未平滑的原始座標：平滑會讓快速動作的時間延遲 0.1 秒以上
     const src = this.pose && this.action.mode === 'trial' ? this.pose.raw : this.pose;
@@ -1721,10 +1716,12 @@ export class App {
     } else this.lastEvalT = null;
 
     if (this.state === 'align') {
-      this.updateAlign(now, missing);
+      missing = this.updateAlign(now, missing);
       this.renderAlign(missing);
       this.lastResult = null;
       this.lastCoach = { text: '', tone: 'info', highlight: [] };
+      // 按過「自動開始」：站好、慣用手也選好了就開始；正在看說明、重看片段時不開始（不要在視窗背後偷偷計次）
+      if (this.armedStart && this.gate.ready && !this.camMuted && !this.flow().needHand && !document.querySelector('dialog[open]') && !document.body.classList.contains('clip-open')) { this.armedStart = false; void this.runPrimary('start'); }
     } else if (this.state === 'running' && !this.lost) {
       let startText = '', falseStart = false;
       if (this.action.needs?.startSignal) {
@@ -1903,6 +1900,7 @@ export class App {
     if (this.state !== 'off') $('align').classList.remove('hidden');
     $('align-hint').textContent = hint;
     $('align-title').textContent = title;
+    $('align').classList.remove('guiding');
     const st = $('align-status');
     st.textContent = status;
     st.className = `align-status ${cls}`;
@@ -1938,83 +1936,84 @@ export class App {
     return `${how}，讓鏡頭看到你的${parts}`;
   }
 
-  /** 對位：位置指引 → 身高校正（站直不動三秒）→ 完成 */
-  private updateAlign(now: number, missing: string[]): void {
-    const p = this.pose && !this.lost ? this.pose : null;
+  /** 對位：位置指引 → 站好（要用到身高的動作順便量身高）→ 可以開始。回傳真的要提醒的缺點 */
+  private updateAlign(now: number, missing: string[]): string[] {
+    const p = this.pose && !this.lost ? this.pose : null, v = this.camera.video;
     this.updatePlacement(now, p);
-    if (!p || missing.length) {
-      this.alignOkSince = null;
-      if (!this.calibration) this.calibrator.reset();
-      this.calibStatus = null;
-    } else if (this.placement && this.placement !== 'forward') {
-      // 有身體跑出畫面、偏到邊邊：先照指引站好，不顯示「可以開始」（「往前一步」只是人小一點，不擋）
-      this.alignOkSince = null;
-      if (!this.calibration) { this.calibrator.reset(); this.calibStatus = null; }
-    } else {
-      this.alignOkSince ??= now;
-      // 鏡頭在動時量到的身高像素比不可信：等鏡頭固定再量
-      if ((this.placement || this.camMovingSince !== null) && !this.calibration) { this.calibrator.reset(); this.calibStatus = null; }
-      else if (!this.calibration) {
-        this.calibStatus = this.calibrator.push(now, p, this.camera.video.videoWidth, this.camera.video.videoHeight);
-        if (this.calibStatus.phase === 'done') {
-          this.calibration = this.calibStatus.result;
-          this.calibSession++;
-          const c = this.calibration;
-          log.info('身高校正完成', {
-            一個身高的像素: Math.round(c.pxPerHeight), 軀幹像素: Math.round(c.torsoPx),
-            變異係數: +c.cv.toFixed(3), 樣本數: c.samples, 解析度: `${c.videoW}×${c.videoH}`,
-            方法: `站直不動 ${CONFIG.calibration.holdMs / 1000} 秒，鼻子到腳跟像素中位數 ÷ ${CONFIG.calibration.noseToHeelRatio}`,
-          });
-        }
-      }
+    const block = p ? blockingMissing(missing, p.visibility, this.settings.minVisibility) : missing;
+    this.alignOut = this.gate.push({ t: now, pose: p, missing: block, placement: this.placement, cameraMoving: this.camMovingSince !== null, videoW: v.videoWidth, videoH: v.videoHeight }, !!this.action.needs?.calibration);
+    const c = this.gate.calibration;
+    if (this.alignOut.calibrated && c) {
+      this.calibSession++;
+      log.info('身高校正完成', {
+        一個身高的像素: Math.round(c.pxPerHeight), 軀幹像素: Math.round(c.torsoPx),
+        變異係數: +c.cv.toFixed(3), 樣本數: c.samples, 解析度: `${c.videoW}×${c.videoH}`,
+        方法: `站直不動 ${CONFIG.calibration.holdMs / 1000} 秒，鼻子到腳跟像素中位數 ÷ ${CONFIG.calibration.noseToHeelRatio}`,
+      });
     }
-    this.alignReady = !!this.calibration && !!p && missing.length === 0 && !this.placement;
+    return block;
   }
 
-  /**
-   * 對位卡片最下面一行：鏡頭實際給的（前或後、解析度、每秒幾張、縮放）和這台裝置每秒實際分析幾張。
-   * 都是「拿到的值」，不是要求的值；分析得比這個動作需要的少時變成橘色、說會漏掉動作。
-   */
-  private renderCamLine(): void {
-    const el = $('align-cam');
-    if (this.camera.isFile || !this.camera.live) { if (el.textContent) el.textContent = ''; return; }
+  /** 鏡頭實際給的（前或後、解析度、每秒幾張、縮放）和這台裝置每秒實際分析幾張。都是「拿到的值」，不是要求的值 */
+  private camInfo(): { text: string; got: number; slow: boolean } {
+    if (this.camera.isFile || !this.camera.live) return { text: '', got: 0, slow: false };
     const f = this.camera.facing, v = this.camera.video, z = this.camera.zoomRange();
     const need = this.action.needs?.minFps ?? CONFIG.perf.minFps, got = Math.round(this.perf.pose.fps(performance.now()));
     const parts = [f === 'environment' ? '後鏡頭' : f === 'user' ? '前鏡頭' : '鏡頭', v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : ''];
     if (this.camera.captureFps) parts.push(`每秒拍 ${this.camera.captureFps} 張`);
     if (z && Math.abs(z.value - 1) > 0.05) parts.push(`縮放 ${Math.round(z.value * 10) / 10}×`);
     if (this.mirrorLive()) parts.push('鏡像');
-    const slow = got > 0 && got < need;
-    parts.push(slow ? `每秒只分析 ${got} 張，會漏掉動作` : got ? `每秒分析 ${got} 張` : '');
-    const t = parts.filter(Boolean).join('・');
-    if (el.textContent !== t) el.textContent = t;
-    el.classList.toggle('slow', slow);
+    if (got) parts.push(`每秒分析 ${got} 張`);
+    return { text: parts.filter(Boolean).join('・'), got, slow: got > 0 && got < need };
+  }
+
+  /** 對位卡片最下面一行：這台裝置分析得比這個動作需要的少時才出現。鏡頭的細節在老師的「效能」（data-cam 給測試讀） */
+  private renderCamLine(): void {
+    const el = $('align-cam'), c = this.camInfo();
+    const warn = c.slow ? `這台裝置每秒只分析 ${c.got} 張，可能漏掉動作` : '';
+    if (el.dataset.cam !== c.text) el.dataset.cam = c.text;
+    if (el.textContent !== warn) el.textContent = warn;
+  }
+
+  /** 指示卡的高度（變了才量）：取景框要排在它下面，頭才不會被蓋住 */
+  private guideCard = 0;
+  /** 取景框的上緣（0–1，影片高度的比例） */
+  private guideTop(): number {
+    const v = this.camera.video, { w, h } = this.stageSize, c = this.guideCard;
+    if (!c || !v.videoWidth || !h || w > h) return 0.08; // 橫放：指示在左上角，不在框的上面
+    const shown = v.videoHeight * Math.min(w / v.videoWidth, h / v.videoHeight);
+    return Math.min(0.3, Math.max(0.08, (c + 18 - (h - shown) / 2) / shown));
+  }
+
+  /** 對位時的一句指示：現在要做什麼是主角（大字），怎麼站是小字 */
+  private guide(status: string, cls = '', progress = 0, hint = this.action.viewHint): void {
+    this.setAlign(`${VIEW_LABEL[this.action.view]}站，全身入鏡`, hint, status, cls, progress);
+    $('align').classList.add('guiding');
   }
 
   private renderAlign(missing: string[]): void {
     const a = this.action;
     this.renderCamLine();
-    const title = `${VIEW_LABEL[a.view]}站，全身入鏡`;
-    if (usesHand(a) && !this.handOk) return this.setAlign(title, a.viewHint, '先選這位同學用哪隻手', '');
+    if (usesHand(a) && !this.handOk) return this.guide('先選這位同學用哪隻手', '');
     if (this.camera.isFile && !a.needs?.calibration) return this.setAlign('影片準備好了', '', '按「開始」，從頭開始數', 'ready', 1);
     if (this.recordingDemo) this.setAlign('老師示範', '', '', '');
     if (this.alignNote) {
       const now = performance.now();
       if (!this.alignNote.until) this.alignNote.until = now + 3000;
-      if (now < this.alignNote.until) return this.setAlign(title, a.viewHint, this.alignNote.text, '');
+      if (now < this.alignNote.until) return this.guide(this.alignNote.text, '');
       this.alignNote = null;
     }
-    if (this.camMuted) return this.setAlign(title, a.viewHint, CAM_MUTED_TEXT, '');
-    if (this.lost) return this.setAlign(title, a.viewHint, '請走進框裡', '');
-    if (missing.length) return this.setAlign(title, a.viewHint, this.missingText(missing), '');
-    if (this.camMovingSince !== null) return this.setAlign(title, a.viewHint, '鏡頭請固定不動，放在腳架或桌上', '');
-    if (this.placement) return this.setAlign(title, a.viewHint, PLACEMENT_TEXT[this.placement], '');
-    if (!this.alignReady) {
-      const st = this.calibStatus;
-      const prog = st?.phase === 'measuring' ? st.progress : 0;
-      return this.setAlign(title, a.viewHint, '站直，看鏡頭', 'ready', Math.min(1, prog));
-    }
-    this.setAlign(title, a.viewHint, '準備好了，按「開始」', 'ready', 1);
+    if (this.camMuted) return this.guide(CAM_MUTED_TEXT, '');
+    // 可以開始就說可以開始：文字、上面的狀態、按鈕都看同一個判斷（一兩張沒抓到人時才不會互相矛盾）
+    if (this.gate.ready) return this.guide('準備好了，按「開始」', 'ready', 1, this.camMovingSince !== null ? '鏡頭請固定不動，放在腳架或桌上' : this.placement === 'forward' ? '往前一步會更準' : undefined);
+    if (this.lost) return this.guide('請走進框裡', '');
+    if (missing.length) return this.guide(this.missingText(missing), '');
+    if (this.camMovingSince !== null) return this.guide('鏡頭請固定不動，放在腳架或桌上', '');
+    if (this.placement && this.placement !== 'forward') return this.guide(PLACEMENT_TEXT[this.placement], '');
+    const o = this.alignOut;
+    // 一直量不到身高時，說出缺什麼，不要只叫人站著等
+    const why = o?.waiting === 'notVisible' ? '讓鏡頭看到你的頭和腳' : o?.waiting === 'notStraight' ? '膝蓋伸直，站好' : '';
+    this.guide(why || (a.needs?.calibration ? '站直，不要動' : '很好，先不要動'), why ? '' : 'ready', o?.progress ?? 0);
   }
 
   private showInterstitial(eyebrow: string, title: string, msg: string, counts?: FrameResult['counts']): void {
@@ -2047,10 +2046,12 @@ export class App {
 
     // 操作列：主要按鈕的文字與能不能按，完全由 flow.ts 決定
     const pb = primaryButton(c), prim = $<HTMLButtonElement>('btn-primary');
-    const icon = { open: ICON.camera, retry: ICON.camera, start: ICON.play, pause: ICON.pause, resume: ICON.play, nextSet: ICON.play, nextStudent: ICON.next, signal: ICON.play, cancelSignal: ICON.close, replayFile: ICON.replay, cancelOpen: ICON.close, none: '' }[pb.action];
-    setHtml(prim, html`${icon ? html`<span data-icon>${icon}</span>` : ''}<span>${this.recordingDemo && pb.action === 'start' ? '開始示範' : pb.label}</span>`);
+    const icon = { open: ICON.camera, retry: ICON.camera, start: ICON.play, pause: ICON.pause, resume: ICON.play, nextSet: ICON.play, nextStudent: ICON.next, signal: ICON.play, cancelSignal: ICON.close, replayFile: ICON.replay, cancelOpen: ICON.close, arm: '', disarm: '', none: '' }[pb.action];
+    setHtml(prim, html`${icon ? html`<span data-icon>${icon}</span>` : ''}<span class="pb-text">${this.recordingDemo && pb.action === 'start' ? '開始示範' : pb.label}${pb.sub ? html`<small>${pb.sub}</small>` : ''}</span>`);
     prim.setAttribute('aria-disabled', String(!pb.enabled));
     prim.classList.toggle('waiting', !pb.enabled);
+    prim.classList.toggle('arm', pb.action === 'arm' || pb.action === 'disarm');
+    prim.classList.toggle('armed', pb.action === 'disarm');
     prim.classList.toggle('calm', pb.action === 'pause' || pb.action === 'cancelSignal');
     const armed = this.armed.isArmed('reset', performance.now());
     const reset = $<HTMLButtonElement>('btn-reset');
@@ -2300,9 +2301,9 @@ export class App {
       action: a, result: this.lastResult, running: this.state === 'running', disabled: new Set(s.disabledChecks[a.id] ?? []),
       range: (c) => effectiveRange(c, s.tolerance, s.overrides[a.id]?.[c.id], a.tolerance), band: (m) => this.bandFor(m),
       ruleVersion: ruleVersion(a), ruleKey: this.ruleInfo().key, toleranceLabel: { beginner: '初學', normal: '一般', advanced: '進階' }[s.tolerance],
-      quality: { points: pts, switches: this.guard.switches, cameraMoving: this.camMovingSince !== null, calibrated: a.needs?.calibration ? !!this.calibration : null, people: a.numPoses ?? 1 },
+      quality: { points: pts, switches: this.guard.switches, cameraMoving: this.camMovingSince !== null, calibrated: a.needs?.calibration ? !!this.gate.calibration : null, people: a.numPoses ?? 1 },
       perf: this.perf.snapshot(now, { ball: !!this.ballDet, basis: this.camera.isFile ? 'none' : this.frameClock.source as 'capture' | 'display' | 'callback' | 'none', bufferBytes: this.replayBuf.bytes() + this.clips.bytes() }),
-      model: this.modelText, rejected: this.lastRejected, tooSlow: this.tooSlow(now),
+      model: this.modelText, camera: this.camInfo().text, rejected: this.lastRejected, tooSlow: this.tooSlow(now),
     });
   }
 

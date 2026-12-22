@@ -9,8 +9,8 @@ test.skip(() => !hasVideo(CAM), '沒有測試影片');
 test.use({ viewport: { width: 412, height: 690 }, hasTouch: true });
 
 /** 假裝有前、後兩個鏡頭，並記下每次要的是哪一邊 */
-async function twoCameras(page: Page, baseURL: string): Promise<void> {
-  await fakeCamera(page, V(CAM), baseURL);
+async function twoCameras(page: Page, baseURL: string, file = CAM): Promise<void> {
+  await fakeCamera(page, V(file), baseURL);
   await page.addInitScript(() => {
     const md = MediaDevices.prototype, gum = md.getUserMedia;
     md.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'front', label: '前鏡頭', groupId: '' }, { kind: 'videoinput', deviceId: 'back', label: '後鏡頭', groupId: '' }] as MediaDeviceInfo[];
@@ -39,8 +39,8 @@ test('對位時換前後鏡頭、轉向：改要後鏡頭、記住設定、重�
   await expect(facing).toHaveAttribute('aria-label', '換成前鏡頭');
   // 測試影片當成的鏡頭不能縮放、也沒有超廣角：不出現縮放按鈕
   await expect(page.locator('#btn-zoom')).toBeHidden();
-  // 對位卡片寫鏡頭實際給的解析度（不是要求的 1280×720）
-  await expect(page.locator('#align-cam')).toContainText(await page.evaluate(() => { const v = document.getElementById('video') as HTMLVideoElement; return `${v.videoWidth}×${v.videoHeight}`; }));
+  // 記下鏡頭實際給的解析度（不是要求的 1280×720）
+  await expect(page.locator('#align-cam')).toHaveAttribute('data-cam', new RegExp(await page.evaluate(() => { const v = document.getElementById('video') as HTMLVideoElement; return `${v.videoWidth}×${v.videoHeight}`; })));
 
   // 轉向：觸控為主的裝置才有。電腦版瀏覽器不能鎖定方向，會說明怎麼自己轉
   const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
@@ -108,7 +108,7 @@ test('鏡頭能縮放（Android 這類）：按「縮放」在 1×、2×、廣�
   await expect(zoom).toHaveAttribute('aria-label', '鏡頭：1×，按一下換成2×');
   await zoom.tap();
   await expect(zoom).toHaveText('2×');
-  await expect(page.locator('#align-cam')).toContainText('縮放 2×');
+  await expect(page.locator('#align-cam')).toHaveAttribute('data-cam', /縮放 2×/);
   await zoom.tap();
   await expect(zoom).toHaveText('廣角 0.5×');
   expect(await page.evaluate(() => (window as unknown as { __zoomAsked: number[] }).__zoomAsked)).toEqual([2, 0.5]);
@@ -178,7 +178,7 @@ test('鏡頭暫時被拿走（來電、別的 App 開相機：track mute）：�
 });
 
 test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄老師示範，錄好在這裡看', async ({ page, baseURL }) => {
-  await twoCameras(page, baseURL!);
+  await twoCameras(page, baseURL!, 'cdc_half_squat.webm'); // 要真的數到一下：CAM 那支在輕量模式（小模型）看不清楚腳踝，數不到
   await page.goto(baseURL!);
   await toSetup(page);
   await page.tap('#btn-howto');

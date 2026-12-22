@@ -49,6 +49,8 @@ export interface DrawOptions {
   showGuide: boolean;
   guide: 'tall' | 'wide';
   guideReady: boolean;
+  /** 取景框（站著的）上緣，0–1；上面留給指示 */
+  guideTop?: number;
   /** 多人時其他人的骨架（不套用變色，只畫出來讓老師看得到有追到） */
   others?: PosePoint[][];
   /** 偵測到的球（正規化座標） */
@@ -121,7 +123,7 @@ export class Overlay {
       ctx.fillStyle = p['video-dim']; ctx.fillRect(0, 0, w, h);
     }
     const bs = this.boneScale(h, scale);
-    if (o.showGuide) this.drawGuide(w, h, bs, o.guide, o.guideReady, p);
+    if (o.showGuide) this.drawGuide(w, h, bs, o.guide, o.guideReady, p, o.guideTop ?? 0.14);
     for (const other of o.others ?? []) this.drawSkeleton(other, w, h, bs, { ...o, highlight: [] }, p);
     if (pose) this.drawSkeleton(pose, w, h, bs, o, p);
     if (o.ball) {
@@ -355,11 +357,12 @@ export class Overlay {
   }
 
   /** 相機取景框：四角括號，對位完成時變主色 */
-  private drawGuide(w: number, h: number, scale: number, shape: 'tall' | 'wide', ready: boolean, p: Palette): void {
+  private drawGuide(w: number, h: number, scale: number, shape: 'tall' | 'wide', ready: boolean, p: Palette, top: number): void {
     const { ctx } = this;
-    const [gw, gh] = shape === 'wide' ? [w * 0.86, h * 0.5] : [w * 0.46, h * 0.86];
+    // 站著的框：腳在畫面的 96%，上緣排在指示卡下面
+    const [gw, gh] = shape === 'wide' ? [w * 0.86, h * 0.5] : [w * 0.46, h * (0.96 - top)];
     const x = (w - gw) / 2;
-    const y = shape === 'wide' ? h - gh - h * 0.06 : (h - gh) / 2 + h * 0.03;
+    const y = shape === 'wide' ? h - gh - h * 0.06 : h * top;
     const len = Math.min(gw, gh) * 0.14;
     ctx.save();
     ctx.fillStyle = p['guide-scrim'];

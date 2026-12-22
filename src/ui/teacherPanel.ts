@@ -26,6 +26,8 @@ export interface TeacherData {
   ruleVersion: string; ruleKey: string; toleranceLabel: string;
   quality: { points: { label: string; vis: number }[]; switches: number; cameraMoving: boolean; calibrated: boolean | null; people: number };
   perf: PerfSnapshot;
+  /** 鏡頭實際給的值：前或後、解析度、每秒幾張、縮放 */
+  camera: string;
   model: string;
   rejected: Extract<EngineEvent, { type: 'rejected' }> | null;
   tooSlow: { need: number; got: number } | null;
@@ -98,6 +100,7 @@ export class TeacherPanel {
       <tr><td>姿態耗時</td><td>${n(p.inferMs)}／${n(p.inferP95, ' 毫秒')}</td><td>球體耗時</td><td>${n(p.ballMs, ' 毫秒')}</td></tr>
       <tr><td>回饋延遲</td><td>${n(p.latencyMs, ' 毫秒')}</td><td>記憶體</td><td>${n(p.heapMb, ' MB')}＋影像 ${p.bufferMb} MB</td></tr></tbody></table>
       ${d.tooSlow ? html`<p class="warn-box">⚠ ${a.name}每秒至少要分析 ${d.tooSlow.need} 張，現在只有 ${d.tooSlow.got} 張，會漏掉動作。請換較快的裝置${/full/.test(d.model) ? '，或在設定把模型改成 lite' : ''}。</p>` : ''}
+      ${d.camera ? html`<p class="note">${d.camera}</p>` : ''}
       <p class="note">${d.model}。姿態耗時是中位數／95 百分位。${p.latencyBasis === 'capture' ? '延遲從鏡頭拍下算到畫面更新。' : '瀏覽器沒有提供拍攝時間，延遲從畫面送到網頁開始算，實際會更長。'}</p>`);
     if (this.ruleFor !== a.id) { this.ruleFor = a.id; set('t-rules', rulesHtml(a)); }
     this.drawLive(d);

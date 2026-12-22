@@ -1,7 +1,7 @@
 // 驗收：只用觸控（點按鈕）走完整堂課的流程；換同學的資料隔離；慣用手；停相機；錯誤處理；隱私。
 // 動作來自真人影片檔（公開影片），不是真的鏡頭，也不是學生。
 import type { Page } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, leaveLive, openCamera, openFile, openPage, pickAction, state, test, text, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, leaveLive, openCamera, openFile, openPage, pickAction, state, test, text, toSetup, V, waitState } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm', CAM = 'cdc_half_squat.webm';
 test.skip(() => !hasVideo(SQUAT) || !hasVideo(CAM), '沒有測試影片');
@@ -157,7 +157,7 @@ test('用到慣用手的動作：每位同學都要先確認，沒確認不能�
   await waitState(page, 'align');
   expect(await label(page)).toBe('先選慣用手'); // 下一位要重新確認
   await page.tap('#btn-who'); await page.fill('#student', '1號'); await page.locator('#student').blur();
-  await page.waitForFunction(() => document.getElementById('btn-primary')!.textContent!.includes('開始')); // 1 號這堂課確認過
+  await page.waitForFunction(() => document.getElementById('btn-primary')!.textContent!.trim().startsWith('開始')); // 1 號這堂課確認過
   expect(await page.getAttribute('#hand [data-hand=left]', 'aria-checked')).toBe('true');
 });
 
@@ -294,4 +294,25 @@ test('鏡頭畫面凍住（串流仍顯示正常）：自動重新開啟，次�
   await expect(page.locator('#align-title')).toHaveText('鏡頭沒有畫面', { timeout: 40_000 });
   expect(await label(page)).toBe('再試一次');
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pe-motion.session')!).students[0].reps.length)).toBeGreaterThanOrEqual(n + 1);
+});
+
+test('自動開始：還沒站好就先按，站好之後自己開始；看說明時不開始', async ({ page, baseURL }) => {
+  await fakeCamera(page, V(CAM), baseURL!);
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.tap('#btn-open');
+  // 看到「自動開始」的那一刻就按，並馬上打開「怎麼做」（分開按的話，影片裡的人一站好就開始了，來不及打開）
+  await page.waitForFunction(() => {
+    const b = document.getElementById('btn-primary')!;
+    if (!b.textContent!.includes('自動開始')) return false;
+    b.click(); document.getElementById('align-howto')!.click(); return true;
+  }, null, { timeout: 60_000 });
+  // 看說明時站好了也不開始；關掉之後才開始
+  await expect(page.locator('#howto-dialog')).toBeVisible();
+  await page.waitForFunction(() => /準備好了/.test(document.getElementById('align-status')!.textContent ?? ''), null, { timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  expect(await state(page)).toBe('align');
+  await page.tap('#howto-close', { timeout: 15_000 });
+  await waitState(page, 'running', 90_000); // 沒有再按任何按鈕
+  expect(await label(page)).toBe('暫停');
 });

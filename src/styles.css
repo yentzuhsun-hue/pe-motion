@@ -109,8 +109,6 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .howto-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); padding: 8px 14px; border-radius: 14px; border: 1px dashed var(--line-2); background: none; color: var(--pass); font-size: 15px; font-weight: 800; text-align: left; }
 .howto-row > span:nth-child(2) { flex: 1 1 auto; }
 .howto-row [data-icon] { width: 20px; height: 20px; flex: none; }
-.howto-chip { float: right; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); margin: -6px -8px 0 8px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--pass); font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
-.howto-chip [data-icon] { width: 18px; height: 18px; }
 .howto-dialog { width: min(640px, 94vw); }
 .howto { display: grid; gap: var(--sp-3); }
 .howto h3 { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--muted); font-weight: 800; }
@@ -347,7 +345,16 @@ body[data-state="loading"] .center.top, body[data-state="error"] .center.top { p
 
 /* 對位 */
 .align-card { display: flex; gap: 18px; align-items: center; padding: 14px 20px 14px 14px; max-width: min(100%, 760px); pointer-events: auto; }
-.align-body { min-width: 0; }
+.align-body { display: flex; flex-direction: column; min-width: 0; }
+/* 對位時只有一句指示是主角（站遠也看得到），怎麼站放在下面小字；進度是卡片的底邊 */
+.guiding .align-title { display: none; }
+.guiding .align-status { order: -1; margin: 0; font-size: clamp(22px, 2.6vw, 40px); font-weight: 800; line-height: 1.25; color: var(--text); }
+.guiding .align-status.ready { color: var(--pass); }
+.guiding .align-hint { font-size: clamp(14px, 1.3vw, 18px); line-height: 1.4; }
+.guiding .align-card { position: relative; overflow: hidden; padding-bottom: 16px; }
+/* 大字已經在問哪隻手，不用再寫一次（報讀由 radiogroup 的名稱念） */
+.guiding .align-hand > span { display: none; }
+.guiding .hold { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 0; }
 .align-view { flex: none; width: 76px; height: 76px; padding: 10px; border-radius: 18px; background: var(--surface-2); color: var(--pass); }
 .align-view svg { width: 100%; height: 100%; stroke-width: 1.5; }
 .align-title { font-size: clamp(20px, 2.6vw, 40px); font-weight: 800; line-height: 1.2; }
@@ -355,9 +362,8 @@ body[data-state="loading"] .center.top, body[data-state="error"] .center.top { p
 .align-hint:empty { display: none; }
 .align-status { font-size: clamp(17px, 1.8vw, 26px); margin-top: 4px; font-weight: 700; color: var(--muted); }
 .align-status.ready { color: var(--pass); }
-.align-cam { margin-top: 6px; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.align-cam { margin-top: 4px; font-size: var(--fs-sm); color: var(--form); font-weight: 700; font-variant-numeric: tabular-nums; }
 .align-cam:empty { display: none; }
-.align-cam.slow { color: var(--form); font-weight: 700; }
 .align-actions, .align-hand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; font-weight: 700; }
 .align-hand > span { flex: 1 0 100%; }
 .align-hand .btn { flex: 1 1 56px; padding-inline: 8px; }
@@ -468,6 +474,11 @@ body[data-state="running"] .count, body[data-state="paused"] .count { display: g
 .bar-main { grid-area: main; display: flex; gap: 10px; align-items: stretch; }
 .primary-btn { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 0 18px; border: 0; border-radius: 20px; background: var(--pass); color: var(--pass-ink); font-size: clamp(21px, 2.4vw, 34px); font-weight: 900; white-space: nowrap; box-shadow: 0 2px 8px var(--shadow); }
 .primary-btn [data-icon] { width: 1.1em; height: 1.1em; }
+/* 還沒對好位：按「自動開始」，站好就開始（淡色＝還沒開始；深色的「開始」才是現在就開始） */
+.primary-btn.arm { background: color-mix(in srgb, var(--pass) 10%, var(--surface)); color: var(--pass); box-shadow: inset 0 0 0 2px var(--pass); }
+.primary-btn.armed { background: color-mix(in srgb, var(--pass) 16%, var(--surface)); box-shadow: inset 0 0 0 3px var(--pass); }
+.pb-text { display: grid; justify-items: center; line-height: 1.15; }
+.pb-text small { font-size: 14px; font-weight: 700; }
 /* 練習中的「暫停」：實心深色（看得出是按鈕），和藍色的「開始／繼續」分得開 */
 .primary-btn.calm { background: var(--text); color: var(--bg); box-shadow: 0 2px 8px var(--shadow); }
 .primary-btn.waiting { background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line-2); cursor: default; }
@@ -811,7 +822,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .stat { padding: 10px; } .stat b { font-size: 26px; }
   #report-dialog .dlg-head > .row { flex: 1 1 100%; } #report-dialog .dlg-head > .row .btn { flex: 1 1 0; padding-inline: 4px; white-space: nowrap; }
   .align-view { display: none; }
-  .align-card { padding: 10px 14px; } .align-title { font-size: 19px; }
+  .align-card { width: 100%; padding: 10px 14px; } .align-title { font-size: 19px; }
   .sel select { max-width: 130px; }
   .an-chart { height: 72px; }
 }
@@ -823,6 +834,11 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 /* 手機直放（窄而且直）：比較時上下兩個畫面；可以只看一邊 */
 @media (max-width: 700px) and (orientation: portrait) {
   .live-top { min-height: 52px; }
+  /* 對位時的小按鈕排成一列（圖示在字上面），不要多佔一排把影像擠小 */
+  body[data-state="align"] .acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  body[data-state="align"] .act { flex-direction: column; gap: 3px; min-width: 0; min-height: 56px; padding: 4px 0; font-size: 13px; line-height: 1.15; }
+  /* 還沒開始計數：次數那一列是空的，不要留空隙 */
+  body[data-state="align"] .bar { grid-template-areas: "acts" "main"; }
   /* 工具那一列最小可以是 0：放不下時縮的是工具（在裡面捲），不是蓋到下面的按鈕 */
   body[data-mode="compare"]:not([data-solo]) .layout { grid-template-rows: minmax(110px, 1fr) minmax(150px, 1fr) minmax(0, auto); }
   body[data-mode="compare"] .align-card .align-hint { display: none; }
@@ -941,11 +957,9 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 @media (orientation: landscape) {
   body[data-state="align"] .center.top { place-items: start; }
   body[data-state="align"] .align-card { flex-direction: column; align-items: flex-start; gap: 10px; width: max-content; max-width: clamp(170px, 27vw, 330px); padding: 12px 16px; }
-  /* 卡片很窄：「怎麼做」放在最上面自己一行，標題才不會被擠成三行 */
-  body[data-state="align"] .align-card .howto-chip { float: none; margin: -4px 0 6px -4px; }
   body[data-state="align"] .align-view { width: 60px; height: 60px; padding: 8px; }
   body[data-state="align"] .align-title { font-size: clamp(17px, 2vw, 30px); }
-  body[data-state="align"] .align-status { font-size: clamp(15px, 1.6vw, 24px); }
+  body[data-state="align"] .align-status { font-size: clamp(18px, 2vw, 30px); }
 }
 
 /* 平板以上（寬 ≥ 700、高 > 500）：首頁三張卡並排；操作列橫排 */

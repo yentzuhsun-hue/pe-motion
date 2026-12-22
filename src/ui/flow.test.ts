@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { afterPrimary, allowed, ArmedConfirm, primaryButton, unfinished, type FlowContext, type State } from './flow';
 
-const ctx = (o: Partial<FlowContext> = {}): FlowContext => ({ state: 'align', canStart: true, needHand: false, startSignal: false, signalBusy: false, fileEnded: false, hasAttempts: false, setNo: 1, ...o });
+const ctx = (o: Partial<FlowContext> = {}): FlowContext => ({ state: 'align', canStart: true, needHand: false, startSignal: false, signalBusy: false, armed: false, fileEnded: false, hasAttempts: false, setNo: 1, ...o });
 
 describe('主要按鈕', () => {
   it.each<[State, string, string]>([
@@ -10,8 +10,13 @@ describe('主要按鈕', () => {
     ['paused', 'resume', '繼續'], ['rest', 'nextSet', '開始第 2 組'], ['done', 'nextStudent', '下一位'],
   ])('%s → %s', (state, action, label) => expect(primaryButton(ctx({ state }))).toEqual({ action, label, enabled: true }));
 
-  it('還沒對好位、還沒確認慣用手：按不下去，而且說得出在等什麼', () => {
-    expect(primaryButton(ctx({ canStart: false }))).toMatchObject({ action: 'none', enabled: false, label: '等待對位…' });
+  it('還沒對好位：可以先按「自動開始」，再按一次取消；對好了就是「開始」', () => {
+    expect(primaryButton(ctx({ canStart: false }))).toEqual({ action: 'arm', enabled: true, label: '自動開始', sub: '站好就開始' });
+    expect(primaryButton(ctx({ canStart: false, armed: true }))).toEqual({ action: 'disarm', enabled: true, label: '等你站好', sub: '按一下取消' });
+    expect(primaryButton(ctx({ canStart: true, armed: true })).action).toBe('start');
+    for (const a of ['arm', 'disarm'] as const) expect(afterPrimary(a, 'align')).toBe('align');
+  });
+  it('還沒確認慣用手：按不下去，而且說得出在等什麼', () => {
     expect(primaryButton(ctx({ needHand: true }))).toMatchObject({ action: 'none', enabled: false, label: '先選慣用手' });
   });
   it('起跑：口令進行中變成取消；影片播完變成從頭再看', () => {

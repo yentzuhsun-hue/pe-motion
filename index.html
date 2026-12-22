@@ -190,12 +190,11 @@
           <div class="card align-card">
             <div id="align-view" class="align-view"></div>
             <div class="align-body">
-              <button id="align-howto" class="howto-chip" aria-haspopup="dialog"><span data-icon="help"></span>怎麼做</button>
               <div id="align-title" class="align-title">準備中</div>
               <div id="align-hint" class="align-hint"></div>
               <div id="align-status" class="align-status" role="status"></div>
               <div class="hold"><i id="align-progress"></i></div>
-              <!-- 鏡頭實際給的值、這台裝置每秒分析幾張（不是要求的值） -->
+              <!-- 鏡頭實際給的值、這台裝置每秒分析幾張（不是要求的值）。分析太慢、會漏掉動作時才顯示；平常在老師的「效能」看 -->
               <div id="align-cam" class="align-cam"></div>
               <div id="align-hand" class="align-hand hidden" role="radiogroup" aria-label="這位同學用哪隻手">
                 <span>這位同學用哪隻手？</span>
@@ -323,6 +322,7 @@
         <div class="hud-bar"><i id="reps-bar"></i></div>
       </div>
       <div id="acts" class="acts">
+        <button id="align-howto" class="act hidden" aria-haspopup="dialog"><span data-icon="help"></span><span class="lbl">怎麼做</span></button>
         <button id="btn-end" class="act"><span data-icon="flag"></span><span class="lbl">結束這組</span></button>
         <button id="btn-reset" class="act"><span data-icon="reset"></span><span class="lbl">重來這組</span></button>
         <button id="btn-replay" class="act" disabled><span data-icon="replay"></span><span class="lbl">重看</span></button>

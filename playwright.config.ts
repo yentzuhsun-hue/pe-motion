@@ -8,6 +8,10 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = Number(process.env.E2E_PORT) || 4173;
 // E2E_SOFT=1：Chrome 不用顯示卡，全部用處理器畫。這台 Intel Mac 的顯示卡會被測試卡死（2026-12-22 重設 18 次、畫面服務當掉），不用影片的測試都可以這樣跑；見 docs/GPU.md
 const SOFT = process.env.E2E_SOFT ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+const BASE = process.env.E2E_URL ?? `http://localhost:${PORT}/`;
+// 不用顯示卡時，模型在模擬的顯示卡上每秒只跑 1 張，影片測試會跟不上。先寫一筆「這台顯示卡最近出過問題」，
+// 讓 App 自己改用輕量模式（正式功能：處理器跑模型，每秒最多 15 張）
+const LIGHT = SOFT.length ? { cookies: [], origins: [{ origin: new URL(BASE).origin, localStorage: [{ name: 'pe-motion.device', value: JSON.stringify({ gpuFailures: 1, lastFailureAt: Date.now() }) }] }] } : undefined;
 export default defineConfig({
   testDir: 'e2e',
   testMatch: /.*\.spec\.ts/,
@@ -17,7 +21,7 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: 'node_modules/.e2e-results',
   // 離線快取會搶在 page.route 前面處理請求，假鏡頭的影片就送不進來；離線測試自己打開
-  use: { baseURL: process.env.E2E_URL ?? `http://localhost:${PORT}/`, trace: 'off', serviceWorkers: 'block' },
+  use: { baseURL: BASE, storageState: LIGHT, trace: 'off', serviceWorkers: 'block' },
   webServer: process.env.E2E_URL ? undefined : { command: `python3 -m http.server ${PORT} --bind 127.0.0.1 --directory dist`, port: PORT, reuseExistingServer: true },
   projects: [
     { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', ...SOFT] } } },

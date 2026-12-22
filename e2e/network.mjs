@@ -16,7 +16,7 @@ const st = (p, s, t = 60000) => p.waitForFunction((x) => document.body.dataset.s
 const scr = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 15000 });
 const toSetup = async (p) => { await p.click('#go-live'); await scr(p, 'setup'); };
 const pick = async (p, id) => { await p.click('#btn-action'); await p.locator(`#picker-dialog .a-card[data-id=${id}]`).click(); await scr(p, 'setup'); };
-const ready = (p) => p.waitForFunction(() => /開始/.test(document.getElementById('btn-primary').textContent), null, { timeout: 60000 });
+const ready = (p) => p.waitForFunction(() => /^開始/.test(document.getElementById('btn-primary').textContent.trim()), null, { timeout: 60000 });
 const camera = async (p) => { await toSetup(p); await p.click('#btn-open'); await scr(p, 'live'); await st(p, 'align'); await ready(p); };
 const file = async (p, action) => { await toSetup(p); if (action) await pick(p, action); await p.setInputFiles('#video-file', VIDEO); await st(p, 'align'); await p.waitForFunction(() => /按「開始」|先選/.test(document.getElementById('align-status').textContent ?? ''), null, { timeout: 60000 }); };
 const reps = (p, n) => p.waitForFunction((k) => Number(document.getElementById('reps').textContent) >= k, n, { timeout: 90000 });

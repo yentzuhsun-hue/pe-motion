@@ -1,4 +1,4 @@
-// 負責：身高像素比自動校正。學生在對位畫面站直不動三秒，算出「一個身高 = 幾個像素」，
+// 負責：身高像素比自動校正。學生在對位畫面站直不動一下（holdMs），算出「一個身高 = 幾個像素」，
 // 之後的距離與高度（起跳高度、擊球點高度、步幅）都以「身高」為單位，不需要知道學生的真實身高。
 // 不負責：畫面文字（ui/app.ts 只顯示「站直，看鏡頭」）、任何以公分表示的換算（老師報告才做，並標為推估）。
 //
@@ -38,64 +38,83 @@ export interface CalibInput {
 
 const I = (n: LandmarkName) => LANDMARK_INDEX[n];
 
+/** 量測中的一張畫面：身體長度、軀幹長度、髖部位置（像素） */
+interface Sample { t: number; len: number; torso: number; x: number; y: number }
+
 export class Calibrator {
-  private start: number | null = null;
-  private lens: number[] = [];
-  private torsos: number[] = [];
-  private anchor: { len: number; hipX: number; hipY: number } | null = null;
+  private win: Sample[] = [];
+  /** 最近一次「看得到、站直」的時間 */
+  private okAt = 0;
+  /** 和前面差很多的畫面：先留著，連續好幾張都這樣才當作真的移動了 */
+  private odd: Sample[] = [];
   private result: Calibration | null = null;
 
-  reset(): void { this.start = null; this.lens = []; this.torsos = []; this.anchor = null; this.result = null; }
+  reset(): void { this.win = []; this.odd = []; this.okAt = 0; this.result = null; }
 
   get done(): Calibration | null { return this.result; }
 
-  private restart(): void { this.start = null; this.lens = []; this.torsos = []; this.anchor = null; }
+  /** 這一張不能用：短暫的（被手擋一下、模型漏一張）不重來，超過 graceMs 才清掉 */
+  private skip(t: number, reason: 'notVisible' | 'notStraight'): CalibStatus {
+    if (this.win.length && t - this.okAt <= CONFIG.calibration.graceMs) return { phase: 'measuring', progress: this.progress() };
+    this.win = []; this.odd = [];
+    return { phase: 'waiting', reason };
+  }
+
+  private progress(): number {
+    const n = this.win.length;
+    return n ? Math.min(1, (this.win[n - 1].t - this.win[0].t) / CONFIG.calibration.holdMs) : 0;
+  }
 
   push(t: number, p: CalibInput, videoW: number, videoH: number): CalibStatus {
     if (this.result) return { phase: 'done', result: this.result };
     const C = CONFIG.calibration;
     const vis = (n: LandmarkName) => p.visibility[I(n)] ?? 0;
-    // 看得比較清楚的那一側
+    // 看得比較清楚的那一側。只要求這一側看得清楚：側面站時，另一側的肩和髖本來就被身體擋住
     const side = (['hip', 'knee', 'ankle', 'heel'] as const).reduce((s, b) => s + vis(`left_${b}`) - vis(`right_${b}`), 0) >= 0 ? 'left' : 'right';
-    const need: LandmarkName[] = ['nose', 'left_shoulder', 'right_shoulder', 'left_hip', 'right_hip', `${side}_knee`, `${side}_ankle`, `${side}_heel`];
-    if (need.some((n) => vis(n) < C.minVisibility)) { this.restart(); return { phase: 'waiting', reason: 'notVisible' }; }
+    const need: LandmarkName[] = ['nose', `${side}_shoulder`, `${side}_hip`, `${side}_knee`, `${side}_ankle`, `${side}_heel`];
+    if (need.some((n) => vis(n) < C.minVisibility)) return this.skip(t, 'notVisible');
 
     const w = p.world;
     const hipAng = angle(w[I(`${side}_shoulder`)], w[I(`${side}_hip`)], w[I(`${side}_knee`)]);
     const kneeAng = angle(w[I(`${side}_hip`)], w[I(`${side}_knee`)], w[I(`${side}_ankle`)]);
-    if (hipAng === undefined || kneeAng === undefined || hipAng < C.minStraightDeg || kneeAng < C.minStraightDeg) {
-      this.restart();
-      return { phase: 'waiting', reason: 'notStraight' };
-    }
+    if (hipAng === undefined || kneeAng === undefined || hipAng < C.minStraightDeg || kneeAng < C.minStraightDeg) return this.skip(t, 'notStraight');
 
     const px = (n: LandmarkName) => ({ x: p.image[I(n)].x * videoW, y: p.image[I(n)].y * videoH });
     const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-    const len = dist(px('nose'), px(`${side}_heel`));
+    const nose = px('nose'), heel = px(`${side}_heel`), len = dist(nose, heel);
+    // 身體要是直立的：趴著、平躺時髖和膝也是直的，但那不是身高的方向
+    if (Math.abs(heel.y - nose.y) < len * C.minUpright) return this.skip(t, 'notStraight');
     const hip = mid(px('left_hip'), px('right_hip'));
-    const torso = dist(mid(px('left_shoulder'), px('right_shoulder')), hip);
+    const now: Sample = { t, len, torso: dist(mid(px('left_shoulder'), px('right_shoulder')), hip), x: hip.x, y: hip.y };
+    this.okAt = t;
 
-    // 不動：身體長度與髖部位置都要在第一幀附近，否則重新計時
-    if (this.anchor) {
-      const drift = Math.max(Math.abs(len - this.anchor.len), Math.hypot(hip.x - this.anchor.hipX, hip.y - this.anchor.hipY)) / this.anchor.len;
-      if (drift > C.maxDrift) this.restart();
-    }
-    if (!this.anchor) { this.anchor = { len, hipX: hip.x, hipY: hip.y }; this.start = t; }
-    this.lens.push(len);
-    this.torsos.push(torso);
+    // 不動：每一張都要在這段時間的中間值附近。
+    // 只有一兩張跳掉就略過；連續跳掉表示真的移動了，從移動後的位置接著量，不必整個重來
+    if (this.win.length >= 3 && drift(now, this.win) > C.maxDrift) {
+      this.odd.push(now);
+      if (this.odd.length < 3 || t - this.odd[0].t < C.oddMs) return { phase: 'measuring', progress: this.progress() };
+      this.win = this.odd; this.odd = [];
+    } else { this.odd = []; this.win.push(now); }
+    while (this.win.length > 1 && this.win.some((s) => drift(s, this.win) > C.maxDrift)) this.win.shift();
 
-    const progress = (t - this.start!) / C.holdMs;
-    if (progress < 1) return { phase: 'measuring', progress };
+    const progress = this.progress();
+    if (progress < 1 || this.win.length < C.minSamples) return { phase: 'measuring', progress: Math.min(progress, 0.95) };
 
-    const med = median(this.lens);
-    const mean = this.lens.reduce((s, x) => s + x, 0) / this.lens.length;
-    const sd = Math.sqrt(this.lens.reduce((s, x) => s + (x - mean) ** 2, 0) / this.lens.length);
+    const lens = this.win.map((s) => s.len), mean = lens.reduce((s, x) => s + x, 0) / lens.length;
+    const sd = Math.sqrt(lens.reduce((s, x) => s + (x - mean) ** 2, 0) / lens.length);
     this.result = {
-      pxPerHeight: med / C.noseToHeelRatio, torsoPx: median(this.torsos), cv: sd / mean,
-      samples: this.lens.length, videoW, videoH,
+      pxPerHeight: median(lens) / C.noseToHeelRatio, torsoPx: median(this.win.map((s) => s.torso)), cv: sd / mean,
+      samples: lens.length, videoW, videoH,
     };
     return { phase: 'done', result: this.result };
   }
+}
+
+/** 這一張和一段時間的中間值差多少（身體長度或髖部位置，取大的；身體長度的比例） */
+function drift(s: Sample, win: Sample[]): number {
+  const len = median(win.map((w) => w.len));
+  return Math.max(Math.abs(s.len - len), Math.hypot(s.x - median(win.map((w) => w.x)), s.y - median(win.map((w) => w.y)))) / len;
 }
 
 function median(xs: number[]): number {
@@ -141,15 +160,15 @@ export interface PlacementResult {
   center: { x: number; y: number };
 }
 
-/** 指引不要一幀一變：新的指引（包括「沒問題」）要連續出現 holdMs 才換上去 */
+/** 指引不要一幀一變：新的指引要連續出現 holdMs 才換上去；「沒問題」只要 clearMs（站好了就快點收掉） */
 export class SteadyCue<T> {
   private shown: T | null = null;
   private cand: T | null = null;
   private since = 0;
-  constructor(private holdMs: number) {}
+  constructor(private holdMs: number, private clearMs = holdMs) {}
   push(t: number, v: T | null): T | null {
     if (v !== this.cand) { this.cand = v; this.since = t; }
-    if (v !== this.shown && t - this.since >= this.holdMs) this.shown = v;
+    if (v !== this.shown && t - this.since >= (v === null ? this.clearMs : this.holdMs)) this.shown = v;
     return this.shown;
   }
   get value(): T | null { return this.shown; }
