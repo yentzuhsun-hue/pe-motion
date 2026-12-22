@@ -24,6 +24,7 @@ test('整堂課只用觸控：開影片 → 開始 → 暫停 → 繼續 → 重
   await page.waitForTimeout(1500);
   await page.tap('#btn-primary');
   expect(await state(page)).toBe('paused');
+  await page.waitForTimeout(300); // 按下暫停後，瀏覽器會停在最近的一格，時間可能再動一點點（實測 0.0007–0.0075 秒）
   const t = await page.evaluate(() => document.querySelector('video')!.currentTime);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => document.querySelector('video')!.currentTime)).toBe(t); // 影片真的停了
@@ -315,4 +316,24 @@ test('自動開始：還沒站好就先按，站好之後自己開始；看說�
   await page.tap('#howto-close', { timeout: 15_000 });
   await waitState(page, 'running', 90_000); // 沒有再按任何按鈕
   expect(await label(page)).toBe('暫停');
+});
+
+test('樣式檔第一次沒載到：自動再要一次，畫面和骨架照常；一直載不到就請他重新整理', async ({ page, baseURL }) => {
+  test.skip(!hasVideo('kb_goblet_squat.webm'), '沒有測試影片');
+  let n = 0;
+  await page.route(/\.css(\?|$)/, (r) => (n++ === 0 ? r.abort() : r.continue()));
+  await page.goto(baseURL!);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bone-a').trim())).not.toBe('');
+  expect(n).toBe(2);
+  await openFile(page, 'kb_goblet_squat.webm'); // 骨架用樣式檔裡的顏色畫：顏色是空的會丟出錯誤，這個測試就會失敗
+  await page.waitForTimeout(1500);
+
+  await page.unroute(/\.css(\?|$)/);
+  await page.route(/\.css(\?|$)/, (r) => r.abort());
+  await page.goto('about:blank');
+  await page.goto(baseURL!);
+  await expect(page.getByText('網頁沒有載入完整')).toBeVisible({ timeout: 10_000 });
+  await page.unroute(/\.css(\?|$)/);
+  await page.getByRole('button', { name: '重新整理' }).click();
+  await expect(page.locator('#go-live')).toBeVisible();
 });
