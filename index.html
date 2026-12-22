@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-S9XzID8E.js" integrity="sha384-1aOzLlqrQ0+DJFQN0RYqZxpgMVrw+Nvwhu+qImj0UId46JiYHOAzcKU4cp7k33La"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-B4JGX5lj.js" integrity="sha384-OrfAZVWylOOkRD7Rm9e/VVJUvmGgSLlv35NDSA3wi92uPupa2qoc4C5ZHf6C6nnE">
-  <link rel="stylesheet" crossorigin href="./assets/settings-BC9gexK7.css" integrity="sha384-L9M/6M7MZCcm/3p3+NDQ82o9lvwx6EjoGIda6DDx6yjQyW51Igt+UkgiYsVFpeCf">
+  <script type="module" crossorigin src="./assets/main-C08VUILy.js" integrity="sha384-TRWmIOuFaAbYpASgGvD7aPY8sdjuvNb+9xBwsQh9wmzgtgZzEIb5I/LT072RIk24"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-xIiSAR26.js" integrity="sha384-M+ZwbTrgoKdXKz5kTNn6JZVtZK6S7NCu2qehV67kxm2NPEjp9LRpb67skFTyr1fq">
+  <link rel="stylesheet" crossorigin href="./assets/settings-DRNVqpg9.css" integrity="sha384-fZBXALJ1jktahhEjEiMb02TL39i+d6mIc9i2TzoCLj2J966Q4AuVEtzZ4hWRXkc1">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -108,6 +108,12 @@
         </div>
       </div>
       <label class="field switch-row"><span class="field-label">語音提示</span><span class="switch"><input id="set-voice" type="checkbox" /></span></label>
+      <div class="field">
+        <span class="field-label" id="rate-label">說話速度</span>
+        <div id="voice-rate" class="seg" role="radiogroup" aria-labelledby="rate-label">
+          <button data-rate="slow" role="radio" aria-checked="false">慢</button><button data-rate="normal" role="radio" aria-checked="true">一般</button><button data-rate="fast" role="radio" aria-checked="false">快</button>
+        </div>
+      </div>
 
       <details class="more-settings">
         <summary>其他選項</summary>
@@ -139,6 +145,8 @@
         <span id="live-status" class="status-pill" role="status"><i data-icon></i><span></span></span>
       </div>
       <button id="btn-who" class="who-chip" aria-haspopup="dialog" aria-label="換人：目前是 1號"><span data-icon="user"></span><span id="live-who">1號</span></button>
+      <!-- 靜音：上課太吵、有人在講話時一按就安靜（只關這個網頁的語音） -->
+      <button id="btn-mute" class="icon-btn toggle" aria-label="語音提示：開，按一下靜音" title="靜音" aria-pressed="false"><span data-icon="sound"></span></button>
       <button id="btn-skeleton" class="icon-btn toggle" aria-label="只看骨架" title="只看骨架：遮住影像" aria-pressed="false"><span data-icon="skeleton"></span></button>
       <button id="btn-far" class="icon-btn toggle" aria-label="遠距大字" title="遠距大字：全螢幕、放大次數與提示" aria-pressed="false"><span data-icon="expand"></span></button>
       <button id="btn-detail" class="icon-btn toggle" aria-label="教師數據" title="教師數據" aria-pressed="false" aria-controls="detail"><span data-icon="report"></span></button>
@@ -188,6 +196,8 @@
               <div id="align-hint" class="align-hint"></div>
               <div id="align-status" class="align-status" role="status"></div>
               <div class="hold"><i id="align-progress"></i></div>
+              <!-- 鏡頭實際給的值、這台裝置每秒分析幾張（不是要求的值） -->
+              <div id="align-cam" class="align-cam"></div>
               <div id="align-hand" class="align-hand hidden" role="radiogroup" aria-label="這位同學用哪隻手">
                 <span>這位同學用哪隻手？</span>
                 <button class="btn big" data-hand="right" role="radio" aria-checked="false">右手</button>
@@ -217,11 +227,24 @@
           <div class="res-inner">
             <p id="res-eyebrow" class="eyebrow"></p>
             <h2 id="res-title" class="res-title"></h2>
+            <!-- 這組的評等：一半以上 C → C；沒有 C 而且一半以上 A → A；其餘 B -->
+            <div id="res-grade" class="res-grade hidden">
+              <span class="rg-letter"></span>
+              <span class="rgs-text"><b id="res-grade-title"></b><small id="res-grade-note"></small><small id="res-grade-counts"></small></span>
+            </div>
             <ul id="res-verdicts" class="res-verdicts"></ul>
+            <!-- 深蹲、伏地挺身：每一下的角度（src/ui/repNumbers.ts） -->
+            <div id="res-reps" class="res-reps hidden">
+              <h3 id="res-reps-title"></h3>
+              <div id="res-reps-chart"></div>
+              <p id="res-reps-trend" class="rn-trend hidden"></p>
+              <p class="note">數字是從一台鏡頭的畫面算的，取到 5 度，和實際可能差 10 度以上。拿來跟自己這組前後比，不跟別人比。</p>
+            </div>
             <div class="res-advice">
               <h3>下一次注意</h3>
               <p id="res-msg"></p>
             </div>
+            <p id="res-grade-legend" class="note res-note hidden">評等：A 到位（要求全部做到）、B 大致做到（還有一個地方可以更好）、C 再練習（安全要求沒做到，或兩個以上地方要改）。無法判定的那幾下不評。評等是練習用的，只跟自己比，不是體育成績。</p>
             <p class="note res-note">次數由系統辨識，僅供學習參考；動作品質請以老師觀察為準。</p>
             <div class="res-acts">
               <button id="res-replay" class="btn big"><span data-icon="replay"></span>重看上一次</button>
@@ -286,8 +309,14 @@
 
     <!-- 下方操作：計數、主要按鈕、停止相機、依狀態出現的其他操作。所有操作都有按鈕，不需要鍵盤 -->
     <section class="bar" aria-label="操作">
+      <!-- 計數卡：次數和上一下的評等是主角（並排、一樣大），組數與三種結果在下面一行 -->
       <div class="count">
         <div class="big"><span id="reps">0</span><small id="reps-target">/10</small></div>
+        <div class="last-rep">
+          <!-- 上一下的評等 A／B／C（src/rules/grade.ts）。字母一定有，顏色只是輔助 -->
+          <div id="rep-grade" class="rep-grade hidden" role="img" aria-label="上一下的評等"><span class="rg-letter"></span><span class="rg-text"><small></small><b></b></span></div>
+          <div id="rep-num" class="rep-num hidden"></div>
+        </div>
         <div class="count-side">
           <div class="hud-sub"><span id="sets-label">第 1 組</span><span id="set-dots" class="dots"></span></div>
           <div id="count-chips" class="vchips"></div>
@@ -302,6 +331,8 @@
         <!-- 對位時：換前後鏡頭、轉成直的或橫的（手機放在腳架上直接按，不用進設定） -->
         <button id="btn-facing" class="act hidden" aria-label="換成後鏡頭"><span data-icon="flipCam"></span><span class="lbl">前後鏡頭</span></button>
         <button id="btn-orient" class="act hidden"><span data-icon="rotate"></span><span class="lbl">轉橫的</span></button>
+        <!-- 鏡頭能縮放（Android）或有超廣角（iPhone 後鏡頭）才出現：拍不到全身時拉廣一點 -->
+        <button id="btn-zoom" class="act hidden"><span data-icon="zoom"></span><span class="lbl">1×</span></button>
         <button id="btn-demo-clip" class="act"><span data-icon="user"></span><span class="lbl">錄示範</span></button>
       </div>
       <div class="bar-main">
