@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // 本機測試伺服器的埠；同一台電腦有別的測試在跑時用 E2E_PORT 換一個（codex-review/README.md）
 const PORT = Number(process.env.E2E_PORT) || 4173;
+// E2E_SOFT=1：Chrome 不用顯示卡，全部用處理器畫。這台 Intel Mac 的顯示卡會被測試卡死（2026-12-22 重設 18 次、畫面服務當掉），不用影片的測試都可以這樣跑；見 docs/GPU.md
+const SOFT = process.env.E2E_SOFT ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
 export default defineConfig({
   testDir: 'e2e',
   testMatch: /.*\.spec\.ts/,
@@ -18,7 +20,7 @@ export default defineConfig({
   use: { baseURL: process.env.E2E_URL ?? `http://localhost:${PORT}/`, trace: 'off', serviceWorkers: 'block' },
   webServer: process.env.E2E_URL ? undefined : { command: `python3 -m http.server ${PORT} --bind 127.0.0.1 --directory dist`, port: PORT, reuseExistingServer: true },
   projects: [
-    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } } },
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', ...SOFT] } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
 });

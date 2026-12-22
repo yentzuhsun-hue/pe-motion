@@ -125,12 +125,12 @@
     "thresholds": [
       {"check": "shape", "basis": "literature", "note": "研究中準備時手肘約 121 度、觸球時約 140 度，用「準備時 ≤ 140 度」。樣本是大學球員。"},
       {"check": "extend", "basis": "teaching", "note": "推出後手臂伸展的教學要點。"},
-      {"check": "legs", "basis": "literature", "note": "方向有文獻：膝、肘伸展都是技術的一部分，膝常較早或同時開始。160 度是教學初值。"},
+      {"check": "legs", "basis": "literature", "note": "方向有文獻：膝、肘都會伸展；哪一個先開始，兩篇研究的結果不一樣，所以系統不判斷先後。160 度是教學初值。"},
       {"check": "level", "basis": "teaching", "note": "兩手同高的教學要點，8 公分容許誤差。"}
     ],
     "sources": [
-      {"title": "Ridgway & Wilkerson：前舉與背舉的運動學分析（多數人膝、肘幾乎同時開始伸展）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1463/1335"},
-      {"title": "高舉與快舉的運動學（膝先於肘伸展；手肘由約 121 度張開到觸球時約 140 度）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1517/1422"},
+      {"title": "Ridgway & Wilkerson（1986）：前舉與背舉的運動學分析（7 位大學女選手、14 次：8 次手肘先伸展，6 次膝、肘差不多同時）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1517/1422"},
+      {"title": "Ridgway, Hay & Gench（1985）：高舉與快舉的運動學（10 位大學女選手，膝先於肘伸展；手肘由約 121 度張開到觸球時約 140 度）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1463/1335"},
       {
         "title": "JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人",
         "url": "https://preprints.jmir.org/preprint/102399"

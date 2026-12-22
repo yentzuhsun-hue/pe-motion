@@ -531,6 +531,7 @@ export class App {
       demos,
       canRecord: live && !this.lock.on && !this.recordingDemo,
       disabled: this.settings.disabledChecks[this.action.id] ?? [],
+      links: !this.lock.on,
       targetOf: (c) => {
         const a = this.action, s = this.settings, ov = s.overrides[a.id]?.[c.id];
         const r = effectiveRange(c, s.tolerance, ov, a.tolerance);

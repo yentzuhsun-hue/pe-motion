@@ -1,0 +1,85 @@
+# 「怎麼做」的講解從哪裡來
+
+「怎麼做」的細部講解（`src/ui/howToDetail.ts`）參考了哪些資料、怎麼標根據、哪些讀不到。整理日期：2026-12-22。
+
+**講解是教學用的說明，不是專家認證的標準動作，也沒有給體育老師審過。** 系統的判定（`src/actions/*.json`）完全沒有因為這份講解改變。
+
+## 每一步寫三件事
+
+1. **做什麼**：原本的一句話（粗體）。
+2. **再細一點**：手腳放哪裡、順序、力道、一個好想像的比喻。
+3. **為什麼**：對應的運動生物力學，並標出根據是哪一種。
+
+27 個動作共 106 步、81 個常犯的錯。106 個「為什麼」的根據：
+
+| 標示 | 幾個 | 意思 |
+| --- | --- | --- |
+| 研究 | 23 | 有量過人的論文，讀過全文或摘要 |
+| 教材 | 26 | 運動協會、學校體育單位給老師或教練的手冊 |
+| 力學原理 | 44 | 沒有找到直接研究這一步的資料，用物理課本（或羽球教練手冊的力學章節）裡的原理推論 |
+| 教學要點 | 13 | 體育課常見的說法，**沒有特定出處** |
+
+## 沒有讀台灣的體育課本
+
+高中體育課本（各家出版社）有版權，網路上沒有公開的全文，所以沒有參考。能對照的是課綱：高中的學習重點「技能原理」（1d-Ⅴ）要學生分析各項運動的技能原理，這次加的「為什麼」就是朝這個方向寫。**老師手上有課本的話，用詞和重點以課本為準，歡迎告訴我們哪裡不一樣。**
+
+## 用了哪些資料（36 份）
+
+最後一欄是用在幾個動作。內容都用自己的話寫，沒有抄原文；力學課本的授權是 CC BY-NC-SA 4.0，這裡只放連結。
+
+| 種類 | 資料 | 用到哪一點、限制 | 動作數 |
+| --- | --- | --- | --- |
+| 課綱 | [教育部（2018）十二年國教課綱：健康與體育領域](https://www.naer.edu.tw/upload/1/16/doc/814/%E5%8D%81%E4%BA%8C%E5%B9%B4%E5%9C%8B%E6%B0%91%E5%9F%BA%E6%9C%AC%E6%95%99%E8%82%B2%E8%AA%B2%E7%A8%8B%E7%B6%B1%E8%A6%81%E5%9C%8B%E6%B0%91%E4%B8%AD%E5%B0%8F%E5%AD%B8%E6%9A%A8%E6%99%AE%E9%80%9A%E5%9E%8B%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1-%E5%81%A5%E5%BA%B7%E8%88%87%E9%AB%94%E8%82%B2%E9%A0%98%E5%9F%9F.pdf) | 高中的學習重點「技能原理」（1d-Ⅴ）：分析各項運動技能原理。 | 全部 |
+| 教材 | [世界羽球聯盟（BWF）教練手冊 Level 1，第 2 版](https://badminton.lv/faili/bwf_coach_education_coaches_manual_l1-2nd-edition-midres.pdf) | 擊球的力學原則（第 74 頁）、分腿墊步、高遠球與殺球的分段說明。 | 12 |
+| 教材 | [世界羽球聯盟（BWF）Shuttle Time 學校羽球教師手冊](https://badminton.gr/wp-content/uploads/2025/11/Shuttle-Time-Manual.pdf) | 準備姿勢（第 61 頁）、高遠球（第 71 頁）、切球（第 73 頁）。給中小學老師用。 | 3 |
+| 教材 | [美國桌球協會 桌球教學手冊](https://archive.teamusa.com/usa-table-tennis/membership/-/media/usatt%20instructors_guide.pdf) | 準備姿勢（第 17 頁）、正手攻球（第 18 頁）。 | 2 |
+| 教材 | [國際排球總會（FIVB）教練手冊 Level II](https://www.fivb.com/wp-content/uploads/2024/03/Coaches_Manual_Level_II_EN.pdf) | 扣球、發球、舉球的技術重點（第 36–47 頁）。對象是競技選手。 | 2 |
+| 教材 | [特殊奧運（Special Olympics）排球教練手冊，2008](https://media.specialolympics.org/soi/files/sports/Volleyball+Coaching+Guide.pdf) | 發球、低手傳球、舉球的教法與常見錯誤（第 45–63 頁）。給初學者用。 | 5 |
+| 教材 | [國際籃球總會（FIBA）WABC 教練手冊](https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf) | 防守站姿、滑步、雙手位置（第 19、26 頁）。 | 1 |
+| 教材 | [加拿大維多利亞大學體育師資課程：上籃與運球](https://web.uvic.ca/~thopper/iweb09/SammiDerek/Site/Lay-up_Dirbbling_Videos.html) | 運球用指腹、抬頭、另一手護球；上籃時同一側的膝蓋和手一起抬。學生教案，不是正式課本。 | 2 |
+| 教材 | [蘇格蘭田徑協會 4×100 接力教練講義（2016）](https://www.scottishathletics.org.uk/wp-content/uploads/2014/04/4x100_Handout_16-pdf.pdf) | 起跑標記、不回頭、兩種交棒法的優缺點。講者偏好上挑式。 | 2 |
+| 教材 | [特殊奧運（威斯康辛）田徑教練手冊：接力](https://specialolympicswisconsin.org/wp-content/uploads/2024/10/Athletics-Coaching-Relays.pdf) | 每一棒用哪隻手、手掌怎麼放。這份認為下壓式對初學者比較好學。 | 2 |
+| 教材 | [威爾斯體育局（Sport Wales）學校體育教材：過肩投](https://citbag.sport.wales/en/technical-skill/overarm-throw) | 過肩投的要領，和「看到什麼 → 怎麼改」。給學校老師用。 | 1 |
+| 教材 | [FitnessGram 90 度伏地挺身（德州理工大學 K-12）](https://www.depts.ttu.edu/k12/support/fitnessgram/FitnessGramTestsTTUK12.pdf) | 美國學校體適能測驗：手肘彎到 90 度。 | 1 |
+| 研究 | [Myer 等（2014）深蹲動作的檢查方法，Strength Cond J](https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933) | 整理文獻提出的深蹲檢查法：腳跟與肩同寬、腳尖外開不超過約 10 度、從髖部往後開始蹲、腳跟踩穩。 | 1 |
+| 研究 | [Farrokhi 等（2008）弓箭步的上身位置，JOSPT 38(7)](https://pubmed.ncbi.nlm.nih.gov/18591759/) | 10 位成人。上身前傾時，臀部和大腿後側出力增加。只讀到摘要。 | 1 |
+| 研究 | [Song 等（2023）分腿蹲的步伐長度，Front Bioeng Biotechnol](https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2023.1277493/full) | 20 位體育系男大學生，有負重。量的是前後腳固定的分腿蹲，不是跨出去的弓箭步。 | 1 |
+| 研究 | [Cortell-Tormo 等（2017）棒式的肩胛骨與骨盆位置，J Strength Cond Res](https://pubmed.ncbi.nlm.nih.gov/27787465/) | 15 位受試者，量肌電。只讀到摘要。 | 1 |
+| 研究 | [Schoenfeld 等（2014）手肘往前的棒式與一般棒式，Sports Biomech](https://pubmed.ncbi.nlm.nih.gov/25325773/) | 19 位受試者，量肌電。只讀到摘要。 | 1 |
+| 研究 | [Cabarkapa 等（2021）投籃命中率高低的動作差異，Sports](https://pmc.ncbi.nlm.nih.gov/articles/PMC8822900) | 29 位大學年齡的男性。三分球命中率高的人，準備時手肘比較彎、球舉得比較高。 | 1 |
+| 研究 | [高山等（2015）籃球防守站姿與反應時間，宮崎大學紀要](https://miyazaki-u.repo.nii.ac.jp/records/4530) | 19 位有打球經驗的女大學生。反應時間差不多，站得比較高（髖、膝各彎 30 度）時起步的速度反而快，所以不是越低越好。只讀到摘要。 | 1 |
+| 研究 | [Thompson 等（2018）青少年投手動作的系統性回顧，Sports Health](https://pubmed.ncbi.nlm.nih.gov/29090988/) | 10 篇研究。跨步長度是身高的 66–85%。只讀到摘要；對象是棒球投手。 | 1 |
+| 研究 | [Oyama 等（2014）高中投手的軀幹轉動順序，Am J Sports Med](https://pubmed.ncbi.nlm.nih.gov/24944296/) | 72 位高中投手，33 位的骨盆沒有先轉；他們肩膀受的力比較大，球速沒有明顯差別。只讀到摘要。 | 3 |
+| 研究 | [Bullock 等（2020）肩髖分離與投球，Int J Sports Phys Ther](https://pmc.ncbi.nlm.nih.gov/articles/PMC7727427/) | 32 位 14–19 歲投手，前腳著地時肩髖約差 48 度。站著轉體的練習沒有找到研究。 | 2 |
+| 研究 | [Bezodis 等（2019）短跑起跑的生物力學回顧，Sports Med](https://pmc.ncbi.nlm.nih.gov/articles/PMC6684547) | 文獻回顧，對象多是選手。也說沒有一種預備姿勢對所有人都最好。 | 1 |
+| 研究 | [Iino & Kojima（2009）桌球正手拉球的動作，J Sports Sci](https://pubmed.ncbi.nlm.nih.gov/19746298/) | 9 位進階、8 位中階男選手；量的是拉下旋球，不是一般攻球。只讀到摘要。 | 1 |
+| 研究 | [Fuchs 等（2019）女子排球扣球起跳的動作，J Sci Med Sport](https://pubmed.ncbi.nlm.nih.gov/30630741/) | 15 位菁英女選手。助跑的步伐和膝蓋伸直的速度，和跳得多高有關。只讀到摘要。 | 3 |
+| 研究 | [Sarvestan 等（2020）青少年選手成功與失誤的扣球，J Sports Sci](https://pubmed.ncbi.nlm.nih.gov/32965184/) | 13 位青少年菁英選手。成功的扣球，起跳前擺臂和膝、髖伸直都比較快。只讀到摘要。 | 2 |
+| 研究 | [Hara 等（2008）擺臂和下蹲對跳躍的作用，Hum Mov Sci](https://pubmed.ncbi.nlm.nih.gov/18674837/) | 只有 5 位受試者。擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。只讀到摘要。 | 3 |
+| 研究 | [Oñate 等（2005）看影片學落地，Am J Sports Med](https://pubmed.ncbi.nlm.nih.gov/15827359/) | 有運動習慣的大學生，摘要沒有寫幾位。看自己的影片學落地，膝蓋彎得比較多，著地的力也比較小。 | 1 |
+| 研究 | [Ridgway & Hamilton：高、低技巧球員的低手傳球，ISBS](https://ojs.ub.uni-konstanz.de/cpa/article/view/2336) | 7 位國高中女生、7 位大學女生。技巧好的人手臂少擺約 10 度。作者說選手的做法不一定適合初學者。 | 1 |
+| 研究 | [Ridgway、Hay & Gench（1985）高舉與快舉的動作分析，ISBS](https://ojs.ub.uni-konstanz.de/cpa/article/view/1463/1335) | 10 位大學女選手。膝蓋和手肘都會伸直，膝蓋先開始。 | 2 |
+| 研究 | [Ridgway & Wilkerson（1986）前舉與背舉的動作分析，ISBS](https://ojs.ub.uni-konstanz.de/cpa/article/view/1517/1422) | 7 位大學女選手、14 次舉球：8 次手肘先伸直，6 次和膝蓋差不多同時。和上一份不同，先後沒有定論。 | 2 |
+| 力學 | [大學物理開放課本（OpenStax）9.3 穩定](https://openstax.org/books/college-physics-2e/pages/9-3-stability) | 重心越低、支撐的範圍越大，越不容易倒。 | 16 |
+| 力學 | [大學物理開放課本（OpenStax）4.4 牛頓第三運動定律](https://openstax.org/books/college-physics-2e/pages/4-4-newtons-third-law-of-motion-symmetry-in-forces) | 往後推地面，地面就把人往前推。 | 6 |
+| 力學 | [大學物理開放課本（OpenStax）8.2 衝量](https://openstax.org/books/college-physics-2e/pages/8-2-impulse) | 同樣要停下來，時間拉長，力就變小。 | 13 |
+| 力學 | [大學物理開放課本（OpenStax）9.6 肌肉和關節的力與力矩](https://openstax.org/books/college-physics-2e/pages/9-6-forces-and-torques-in-muscles-and-joints) | 重量離關節越遠，肌肉要出的力越大；上身前傾時背部要出力撐住。 | 4 |
+| 力學 | [大學物理開放課本（OpenStax）6.1 轉動角度與角速度](https://openstax.org/books/college-physics-2e/pages/6-1-rotation-angle-and-angular-velocity) | 轉得一樣快時，離轉動中心越遠的點動得越快。 | 4 |
+
+## 限制
+
+- **研究對象大多不是高中生**：多是成人或選手，人數 5 到 72 人。只有投手的三份、低手傳球的一部分、一份扣球研究找的是青少年。
+- **11 份研究只讀到摘要**，在上表的說明裡都有寫。
+- **資料彼此不一致的地方，照實寫**：
+  - 接力兩種交棒法：蘇格蘭的講義偏好上挑式，特殊奧運的手冊認為下壓式對初學者好學。兩邊的理由分別寫在各自的動作裡，不說哪一種比較好。
+  - 上手傳球時膝蓋和手肘誰先伸直：1985 年的研究是膝蓋先，1986 年的研究是 14 次裡 8 次手肘先、6 次差不多同時。所以只寫「兩個都會伸直」。
+  - 籃球防守不是蹲越低越好：站得比較高時，起步速度反而比較快（19 位女大學生）。
+- **找不到直接研究的**：上籃的腳步、運球、低手發球、接力時手要多高。這些標的是教材、力學原理或教學要點。
+
+## 順便更正的錯誤
+
+`volleyball_set.json` 和 `docs/RULES.md` 以前把兩篇上手傳球論文的**連結放反**，結論也寫錯（寫成「多數人膝、肘幾乎同時開始伸展」）。這次讀了兩篇全文之後改正。門檻和判定沒有變，也不影響和以前的紀錄比較。
+
+## 想讀但讀不到的
+
+網站拒絕自動讀取、檔案太大或打不開，**所以沒有引用**：UGA 開放排球課本、OpenPhysEd、澳洲新南威爾斯州與西澳的教材、Human Kinetics 接力章節、國際排總 Level I 手冊、世界田徑 Run! Jump! Throw!。

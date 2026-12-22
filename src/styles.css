@@ -117,7 +117,37 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .howto-demo { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--pass) 9%, var(--surface)); }
 .howto-demo p { margin: 0; font-weight: 600; }
 .howto-demo .btn [data-icon] { width: 20px; height: 20px; margin-right: 6px; vertical-align: -4px; }
-.howto-steps { margin: 0; padding-left: 1.6em; display: grid; gap: 8px; font-size: 17px; font-weight: 700; line-height: 1.45; }
+.howto-steps { margin: 0; padding-left: 1.6em; display: grid; gap: 16px; font-size: 17px; line-height: 1.5; }
+/* 只看步驟：做的時候快速看一眼，細部講解先收起來 */
+.steps-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: 6px; } .steps-head h3 { margin: 0; }
+#howto-brief { min-height: var(--tap); padding: 0 14px; font-size: 15px; }
+#howto-brief[aria-pressed="true"] { color: var(--pass); border-color: var(--pass); box-shadow: inset 0 0 0 1px var(--pass); }
+.howto-steps.brief { gap: 8px; } .howto-steps.brief :is(.st-more, .st-why) { display: none; }
+.howto-steps > li::marker { font-weight: 800; color: var(--pass); }
+.howto-steps p { margin: 0; }
+.st-main { display: block; font-weight: 800; line-height: 1.45; }
+.howto-steps .st-more { margin-top: 4px; font-size: 16px; }
+/* 為什麼：和「怎麼做」分得開，只看步驟的人可以跳過 */
+.st-why { margin-top: 8px; padding: 8px 12px; border-radius: 0 var(--r-sm) var(--r-sm) 0; border-left: 3px solid var(--info); background: color-mix(in srgb, var(--info) 8%, var(--surface)); font-size: 15px; }
+.howto-steps .why-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; font-size: var(--fs-sm); }
+.why-head b { color: var(--info); }
+.why-p { font-weight: 800; }
+.why-from { color: var(--muted); }
+.ref-n { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.howto-mistakes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 16px; line-height: 1.45; }
+.howto-mistakes li { padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.howto-mistakes :is(b, span) { display: block; padding-left: 1.4em; text-indent: -1.4em; }
+.howto-mistakes :is(b, span)::before { display: inline-block; width: 1.4em; text-indent: 0; font-weight: 800; }
+.howto-mistakes b::before { content: '✕'; color: var(--form); }
+.howto-mistakes span::before { content: '→'; color: var(--pass); }
+.howto-src details { border-top: 1px solid var(--line); }
+.howto-src summary { min-height: var(--tap); display: flex; align-items: center; font-size: 15px; font-weight: 800; cursor: pointer; }
+.howto-src summary::before { content: "▸"; margin-right: 8px; } .howto-src details[open] > summary::before { content: "▾"; }
+.howto-src dl { margin: 0 0 12px; font-size: 15px; line-height: 1.5; } .howto-src dt { font-weight: 800; } .howto-src dd { margin: 0 0 8px; }
+.howto-refs ol { margin: 0 0 12px; padding-left: 1.8em; display: grid; gap: 10px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.howto-refs .tag { margin: 0 4px 0 0; --tone: var(--muted); } .howto-refs .tag.ref-study { --tone: var(--pass); } .howto-refs .tag.ref-manual { --tone: var(--info); }
+.howto-refs a { color: var(--pass); font-weight: 700; text-underline-offset: 3px; }
+.howto-refs small { display: block; font-size: var(--fs-sm); color: var(--muted); }
 .howto-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 .howto-points .tag { margin: 0 8px 0 0; }
 /* 每一項底下一行小字：什麼時候判斷、量什麼、目標（老師設定的另外標出來） */

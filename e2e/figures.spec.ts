@@ -39,9 +39,16 @@ for (const [w, h] of SIZES) {
           if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) overlap++;
         }
         const wide = [...d.querySelectorAll('.pose-svg')].filter((s) => s.getBoundingClientRect().right > innerWidth + 1).length;
-        return { cards: d.querySelectorAll('.pose-card').length, tags: tags.length, small, overlap, wide };
+        // 細部講解：每一步都有做法和原因，參考資料打開也不能撐破
+        const li = [...d.querySelectorAll('.howto-steps > li')], bare = li.filter((x) => !x.querySelector('.st-more') || !x.querySelector('.st-why')).length;
+        const det = [...d.querySelectorAll('details')]; det.forEach((x) => { x.open = true; });
+        const out = [...d.querySelectorAll('.howto-steps *, .howto-mistakes *, .howto-src *')].filter((x) => x.getBoundingClientRect().right > innerWidth + 1).length;
+        det.forEach((x) => { x.open = false; });
+        return { cards: d.querySelectorAll('.pose-card').length, tags: tags.length, small, overlap, wide, steps: li.length, bare, out };
       });
       if (!r.cards) problems.push(`${id}：沒有示意圖`);
+      if (r.steps < 3 || r.bare) problems.push(`${id}：${r.steps} 步裡有 ${r.bare} 步沒有細部講解`);
+      if (r.out) problems.push(`${id}：細部講解有 ${r.out} 處超出畫面`);
       if (r.small.length) problems.push(`${id}：度數字太小 ${r.small.join('、')} 像素`);
       if (r.overlap) problems.push(`${id}：${r.overlap} 組度數標籤重疊`);
       if (r.wide) problems.push(`${id}：${r.wide} 張圖超出畫面`);

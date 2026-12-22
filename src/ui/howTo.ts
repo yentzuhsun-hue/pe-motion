@@ -1,13 +1,15 @@
-// 負責：「怎麼做」——給完全沒做過的同學：動作步驟、身體怎麼擺（關鍵姿勢圖）、做的時候注意什麼（系統判斷的項目）、手機怎麼放；
+// 負責：「怎麼做」——給完全沒做過的同學：動作步驟（再細一點、為什麼）、常犯的錯、身體怎麼擺（關鍵姿勢圖）、做的時候注意什麼（系統判斷的項目）、手機怎麼放；
 // 有老師示範時可以直接看，沒有時說明怎麼錄。
 // 不負責：錄示範、播放片段（ui/app.ts、ui/analysis.ts）。這裡沒有任何影片：影片有版權，也不能存學生影像。
 //
 // 步驟是一般體育課的教學要點，照每個動作規則裡的檢查項目寫，不改任何判定；不是專家認證的標準動作，以老師示範為準。
+// 細部講解、原因、出處的內容在 ui/howToDetail.ts，這裡只排版。
 
-import { html, resetHtml, type SafeHtml } from './html';
+import { html, resetHtml, safeHttps, type SafeHtml } from './html';
 import { ICON } from './icons';
 import { buildFigure, figureSvg, isWide, sharedTop } from './figure';
 import { HOW_TO_POSES } from './howToPoses';
+import { detailPrinciples, detailRefs, HOW_TO_DETAIL, PRINCIPLES, REF_KIND_LABEL, REFS, whyBasis, type RefId, type StepDetail } from './howToDetail';
 import { setupDiagram } from './setupGuide';
 import { checkMetric, SEVERITY_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 import { MEASURE_TEXT, measureKind, type MeasureKind } from './units';
@@ -218,6 +220,12 @@ export function howToPoints(a: ActionDef, disabled: readonly string[] = [], targ
 
 const WHEN_TEXT = { live: '做的時候隨時看', rep: '一下做完才判斷' } as const;
 
+/** 圖的按鈕要念什麼：名稱＋圖上寫的度數（看得到的字，報讀軟體也要念得到） */
+const zoomName = (name: string, svg: SafeHtml): string => {
+  const deg = [...String(svg).matchAll(/pf-arc-t"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  return deg.length ? `${name}，圖上標 ${deg.join(' ')}` : name;
+};
+
 /**
  * 身體怎麼擺：每個關鍵時間點一張火柴人圖，旁邊寫每個部位怎麼放。同一個動作的圖用同一個比例。
  * 圖的姿勢用系統自己的量法量過，符合這個動作的檢查範圍（howToPoses.test.ts）。匯入的自訂動作沒有圖。
@@ -229,10 +237,52 @@ export function keyPoses(a: ActionDef): SafeHtml | '' {
   const top = sharedTop(sets);
   let n = 0;
   return html`<section><h3>身體怎麼擺</h3>
-    <ul class="pose-list">${keys.map((k, i) => html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
-      <figure><button type="button" class="pose-zoom" aria-expanded="false" aria-label="放大這張圖：${k.name}">${figureSvg(sets[i].figs, k.marks, top, k.name)}</button><figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
-      <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`)}</ul>
+    <ul class="pose-list">${keys.map((k, i) => { const svg = figureSvg(sets[i].figs, k.marks, top, k.name), name = zoomName(k.name, svg); return html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
+      <figure><button type="button" class="pose-zoom" aria-expanded="false" data-name="${name}" aria-label="放大這張圖：${name}">${svg}</button><figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
+      <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`; })}</ul>
     <p class="note">點一下圖可以放大。藍色是這張圖要注意的部位；圖上的度數是<b>示意</b>（畫這張圖的姿勢量出來的），系統判斷用下面「系統會看這幾項」的目標。</p></section>`;
+}
+
+/** 出處的編號，例：[3]；同一個動作裡一份資料只有一個編號 */
+const refNums = (order: readonly RefId[], ids: readonly RefId[] | undefined): SafeHtml | '' =>
+  (ids?.length ? html`<span class="ref-n">${ids.map((r) => order.indexOf(r) + 1).sort((x, y) => x - y).map((n) => `[${n}]`).join('')}</span>` : '');
+
+/** 一步：粗體是這一步做什麼，下面是再細一點的做法，最後是為什麼（標出根據是研究、教材還是力學原理） */
+function stepHtml(text: string, d: StepDetail | undefined, order: readonly RefId[]): SafeHtml {
+  if (!d) return html`<li><b class="st-main">${text}</b></li>`;
+  const y = d.why, p = y?.p ? PRINCIPLES[y.p] : null, basis = y ? whyBasis(y) : null;
+  const from = y?.refs ?? (p?.ref ? [p.ref] : undefined);
+  return html`<li><b class="st-main">${text}</b><p class="st-more">${d.more} ${refNums(order, d.refs)}</p>${y ? html`
+    <div class="st-why"><p class="why-head"><b>為什麼</b>${p ? html`<span class="why-p">${p.name}</span>` : ''}${basis ? html`<span class="why-from">根據：${basis} ${refNums(order, from)}</span>` : ''}</p><p>${y.text}</p></div>` : ''}</li>`;
+}
+
+/** 只看步驟（粗體那一句）還是完整講解；這次開著網頁時記得，不存 */
+let brief = false;
+
+/** 步驟＋細部講解。匯入的自訂動作沒有細部講解，只有一句說明，也就沒有「只看步驟」 */
+export function stepsHtml(a: ActionDef): SafeHtml {
+  const d = HOW_TO_DETAIL[a.id], order = d ? detailRefs(d) : [];
+  return html`<section><div class="steps-head"><h3>步驟</h3>${d ? html`<button type="button" class="btn" id="howto-brief" aria-pressed="${brief}">只看步驟</button>` : ''}</div>
+      ${d?.rightHanded ? html`<p class="note">用右手做的寫法；慣用左手的同學，左右相反。</p>` : ''}
+      <ol class="howto-steps${d && brief ? ' brief' : ''}">${howToSteps(a).map((s, i) => stepHtml(s, d?.steps[i], order))}</ol></section>`;
+}
+
+/** 常犯的錯 → 怎麼改（接在姿勢圖後面，「不要這樣」的圖旁邊） */
+export function mistakesHtml(a: ActionDef): SafeHtml | '' {
+  const d = HOW_TO_DETAIL[a.id];
+  return d ? html`<section><h3>常犯的錯，怎麼改</h3><ul class="howto-mistakes">${d.mistakes.map(([see, fix]) => html`<li><b>${see}</b><span>${fix}</span></li>`)}</ul></section>` : '';
+}
+
+/** 力學名詞、參考資料：平常收起來。links = false（課堂鎖定）只列名稱，不能點出去 */
+export function sourcesHtml(a: ActionDef, links: boolean): SafeHtml | '' {
+  const d = HOW_TO_DETAIL[a.id];
+  if (!d) return '';
+  const ps = detailPrinciples(d), refs = detailRefs(d);
+  return html`<section class="howto-src">
+    ${ps.length ? html`<details><summary>力學名詞是什麼意思（${ps.length} 個）</summary><dl>${ps.map((p) => html`<dt>${PRINCIPLES[p].name}</dt><dd>${PRINCIPLES[p].text}</dd>`)}</dl></details>` : ''}
+    <details class="howto-refs"><summary>這些講解從哪裡來（${refs.length} 份資料）</summary>
+      <p class="note">內容是讀過這些資料之後，用自己的話寫的；點進去大多是英文。研究大多找成人或選手來做，人數也不多，<b>高中生不一定一樣</b>。根據寫「教學要點」的，是體育課常見的說法，沒有特定出處。</p>
+      <ol>${refs.map((id) => { const r = REFS[id], u = links ? safeHttps(r.url) : ''; return html`<li><span class="tag ref-${r.kind}">${REF_KIND_LABEL[r.kind]}</span> ${u ? html`<a href="${u}" target="_blank" rel="noreferrer noopener">${r.title}</a>` : html`<b>${r.title}</b>`}<small>${r.note}</small></li>`; })}</ol></details></section>`;
 }
 
 export interface HowToOptions {
@@ -241,6 +291,8 @@ export interface HowToOptions {
   /** 現在可以錄老師示範（相機開著、沒有鎖定） */
   canRecord: boolean;
   disabled?: readonly string[];
+  /** 參考資料可不可以點出去（課堂鎖定時不行） */
+  links?: boolean;
   /** 這一項系統實際用的門檻（含寬鬆度、老師的設定） */
   targetOf?: (c: CheckDef) => HowToPoint['target'] | null;
   onWatch(id: number): void;
@@ -262,20 +314,28 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
   <div class="dlg-head"><h2 id="howto-title">${a.name}：怎麼做</h2><button class="btn" id="howto-close">關閉</button></div>
   <div class="dlg-body howto">
     ${demo}
-    <section><h3>步驟</h3><ol class="howto-steps">${howToSteps(a).map((s) => html`<li>${s}</li>`)}</ol></section>
+    ${stepsHtml(a)}
     ${keyPoses(a)}
+    ${mistakesHtml(a)}
     ${points.length ? html`<section><h3>做的時候注意（系統會看這幾項）</h3><ul class="howto-points">${points.map((p) => html`<li class="${p.severity}"><span class="tag ${p.severity}">${SEVERITY_LABEL[p.severity]}</span><span class="pt-text">${p.text}</span>
         <span class="pt-meta"><b class="when ${p.when}">${WHEN_TEXT[p.when]}</b>${p.measure ? html`<span>量${p.measure}</span>` : ''}${p.target ? html`<span>目標 ${p.target.text}${p.target.teacher ? html`<em>老師設定</em>` : ''}</span>` : ''}</span></li>`)}</ul>
       ${kinds.length ? html`<ul class="measure-legend">${kinds.map((k) => html`<li>${MEASURE_TEXT[k]}</li>`)}</ul>` : ''}</section>` : ''}
     <section><h3>手機怎麼放</h3><p>${a.viewHint}</p>${setupDiagram(a)}</section>
+    ${sourcesHtml(a, o.links ?? true)}
     <p class="note">步驟和示意圖是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。系統裡沒有內建示範影片（影片有版權，也不能存同學的影像）。</p>
   </div>`);
   dlg.querySelector('#howto-close')!.addEventListener('click', () => dlg.close());
+  const only = dlg.querySelector<HTMLButtonElement>('#howto-brief');
+  only?.addEventListener('click', () => {
+    brief = !brief;
+    only.setAttribute('aria-pressed', String(brief));
+    dlg.querySelector('.howto-steps')!.classList.toggle('brief', brief);
+  });
   // 點圖放大：那一張改成整排寬（手機上度數字太小時看得清楚），再點一次縮回
   dlg.querySelectorAll<HTMLButtonElement>('.pose-zoom').forEach((b) => b.addEventListener('click', () => {
     const on = b.closest('.pose-card')!.classList.toggle('zoomed');
     b.setAttribute('aria-expanded', String(on));
-    b.setAttribute('aria-label', `${on ? '縮小' : '放大'}這張圖：${b.closest('figure')!.querySelector('figcaption')!.textContent}`);
+    b.setAttribute('aria-label', `${on ? '縮小' : '放大'}這張圖：${b.dataset.name}`);
     if (on) b.scrollIntoView({ block: 'nearest' });
   }));
   dlg.querySelectorAll<HTMLButtonElement>('[data-watch]').forEach((b) => b.addEventListener('click', () => { dlg.close(); o.onWatch(Number(b.dataset.watch)); }));

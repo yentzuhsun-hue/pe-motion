@@ -207,7 +207,11 @@ npm run build           # 模型核對不過就不會建置
 npm run test:e2e
 ```
 
-要分兩條線同時跑時，用影片或模型的測試（包括 `headers`）只能放在同一條線。兩條線同時用顯示卡，Mac 的顯示卡會中斷，測試會失敗（2026-12-22 發生過）。
+**瀏覽器測試一次只跑一組，不要分兩條線同時跑。** 2026-12-22 同時跑兩組，Mac 的顯示卡重設 18 次，畫面服務也當掉（[docs/GPU.md](GPU.md)）。不需要影片的測試用處理器畫，不碰顯示卡：
+
+```bash
+E2E_SOFT=1 E2E_NO_VIDEOS=1 npx playwright test --project=chrome
+```
 
 把 `dist/` 的內容放到 `gh-pages` 分支。部署後跑：
 
