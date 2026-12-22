@@ -89,7 +89,7 @@
 **參考資料**
 - [Myer 等（2014）The back squat: A proposed assessment of functional deficits，Strength Cond J 36(6)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933)
 - [Cotter 等（2013）：半蹲、蹲到大腿水平、深蹲時的膝角（實測膝彎曲約 99、124、141 度），16 位有重訓經驗的男性](https://pmc.ncbi.nlm.nih.gov/articles/PMC4064719)
-- [Straub & Powers（2022）：平面影像的膝蓋投影角與 3D 外翻一致性差，只能解釋膝關節力矩變異的約 12–25%](https://pmc.ncbi.nlm.nih.gov/articles/PMC9159712)
+- [Straub & Powers（2022）：平面影像的膝蓋投影角，看動作不同，只能解釋膝關節力矩變異的 12–45%；有些動作看不出關係（39 位健康運動員）](https://pmc.ncbi.nlm.nih.gov/articles/PMC9718689)
 - [落地動作的膝踝距離比（KASR）與 3D 測量比較](https://pmc.ncbi.nlm.nih.gov/articles/PMC4890697)
 - [JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人](https://preprints.jmir.org/preprint/102399)
 
@@ -199,7 +199,7 @@
 
 **參考資料**
 - [Fuchs 等（2019）Spike jump biomechanics in male versus female elite volleyball players，J Sports Sci](https://pubmed.ncbi.nlm.nih.gov/31280702/)
-- [助跑步幅逐步加大與跳躍高度（廣島大學）](https://ir.lib.hiroshima-u.ac.jp/15314/files/21262)
+- [橋原孝博（1987）排球扣球技術的運動學研究，廣島大學博士論文：1981 年世界盃選手，步幅越接近起跳越大](https://hiroshima.repo.nii.ac.jp/records/2001585)
 - [擺臂對反向跳高度的影響（菁英排球員）](https://pmc.ncbi.nlm.nih.gov/articles/PMC5260575)
 
 ## 攻擊步伐（正面）
@@ -236,7 +236,7 @@
 
 **參考資料**
 - [Fuchs 等（2019）Spike jump biomechanics in male versus female elite volleyball players，J Sports Sci](https://pubmed.ncbi.nlm.nih.gov/31280702/)
-- [助跑步幅逐步加大與跳躍高度（廣島大學）](https://ir.lib.hiroshima-u.ac.jp/15314/files/21262)
+- [橋原孝博（1987）排球扣球技術的運動學研究，廣島大學博士論文：1981 年世界盃選手，步幅越接近起跳越大](https://hiroshima.repo.nii.ac.jp/records/2001585)
 - [擺臂對反向跳高度的影響（菁英排球員）](https://pmc.ncbi.nlm.nih.gov/articles/PMC5260575)
 
 ## 起跳扣球
@@ -309,8 +309,8 @@
 
 **參考資料**
 - [Cabarkapa 等（2022）：投籃命中率高低者的動作差異（準備階段手肘彎曲較多、出手高度較高）](https://pmc.ncbi.nlm.nih.gov/articles/PMC8822900)
-- [Frontiers（2026）：三分投籃，命中率高者準備階段髖膝踝彎曲較多，出手瞬間的運動學沒有顯著差異](https://public-pages-files-2025.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2026.1732293/pdf)
-- [Frontiers（2023）：職業球員中，命中率優與良者的投籃動作沒有顯著差異](https://frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2023.1208915/pdf)
+- [Frontiers（2026）：三分投籃，命中率高者準備階段髖膝踝彎曲較多，出手瞬間的運動學沒有顯著差異](https://pmc.ncbi.nlm.nih.gov/articles/PMC12935449)
+- [Cabarkapa 等（2022）：10 位職業男球員，命中率優與良者的投籃動作沒有顯著差異](https://pmc.ncbi.nlm.nih.gov/articles/PMC9590067)
 - [JMIR 預印本 102399（2026）：BlazePose 與人工標註比較，動態動作整體平均誤差約 7 度、系統性低估約 5 度；深蹲的一致性較低（ICC 0.77，信賴區間 0.23–0.91），15 位健康成人](https://preprints.jmir.org/preprint/102399)
 
 ## 高遠球揮拍

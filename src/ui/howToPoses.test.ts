@@ -1,7 +1,7 @@
 // 關鍵姿勢圖：用系統自己的量法（rules/metrics.ts）量圖上的姿勢，數值要在每個動作的目標範圍內。
 // 這只證明「圖和系統的判斷一致」，不證明姿勢是專家認可的標準動作。
 import { describe, expect, it } from 'vitest';
-import { buildFigure, figureSvg, toPoseFrame, type PoseSpec } from './figure';
+import { buildFigure, figureSvg, markedAngles, toPoseFrame, type PoseSpec } from './figure';
 import { HOW_TO_POSES, type KeyPose } from './howToPoses';
 import { MetricComputer } from '../rules/metrics';
 import { normalizeAction, type ActionDef, type CheckDef } from '../rules/schema';
@@ -177,5 +177,59 @@ describe('關鍵姿勢圖', () => {
     expect(degs(svgOf('pushup', '不要：屁股翹太高'))[0]).toBeLessThan(150);
     // 站著時膝蓋本來就是直的，不標
     expect(degs(svgOf('squat', '站好'))).toEqual([]);
+  });
+
+  const figsOf = (k: KeyPose) => ((Array.isArray(k.pose) ? k.pose : [k.pose]) as PoseSpec[]).map(buildFigure);
+  const EACH = Object.entries(HOW_TO_POSES).flatMap(([id, keys]) => keys.map((k) => ({ id, k, at: `${id} ${k.name}` })));
+
+  it('標的度數＝圖上畫的角度（差 1.5 度以內）＝身體真的角度（差 2.5 度以內）；指定要標的一個都不能少', () => {
+    const bad: string[] = [];
+    for (const { id, k, at } of EACH) {
+      const m = markedAngles(figsOf(k), k.marks);
+      expect(degs(svgOf(id, k.name)), at).toEqual(m.map((x) => x.label));
+      for (const x of m) if (Math.abs(x.label - x.drawn) > 1.5 || Math.abs(x.label - x.real) > 2.5) bad.push(`${at} ${x.key}：標 ${x.label}，圖上 ${x.drawn.toFixed(1)}，真的 ${x.real.toFixed(1)}`);
+      for (const [, b] of k.marks?.arc ?? []) if (!m.some((x) => x.key === b)) bad.push(`${at} ${b}：指定要標，但圖上看到的和真的角度不一樣，沒標出來（要調姿勢）`);
+      if (k.marks?.lean && !m.some((x) => x.key === 'lean')) bad.push(`${at}：指定要標上身前傾，沒標出來`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  // 直接量 SVG 裡畫出來的扇形，不靠程式自己報的數字
+  const wedges = (svg: string) => [...svg.matchAll(/<g class="pf-angle[^"]*">(.*?)<\/g>/gs)].map(([, g]) => {
+    const w = /<path d="M(\S+) (\S+) L(\S+) (\S+) A(\S+) \S+ 0 0 \d (\S+) ([-\d.]+)Z" class="pf-wedge"/.exec(g)?.slice(1).map(Number);
+    const r = /<rect x="(\S+)" y="(\S+)" width="(\S+)" height="(\S+)"/.exec(g)!.slice(1).map(Number);
+    const tag = { x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 }, label = Number(/>(\d+)°</.exec(g)![1]);
+    if (!w) return { label, tag, b: null, drawn: NaN, pts: [] as { x: number; y: number }[] };
+    const [bx, by, x1, y1, R, x2, y2] = w, a1 = Math.atan2(y1 - by, x1 - bx);
+    let d = Math.atan2(y2 - by, x2 - bx) - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    const pts = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ x: bx + R * Math.cos(a1 + d * t), y: by + R * Math.sin(a1 + d * t) }));
+    return { label, tag, b: { x: bx, y: by }, drawn: (Math.abs(d) * 180) / Math.PI, pts: [...pts, { x: bx, y: by }] };
+  });
+  it('拿量角器量 SVG 的扇形，和旁邊的數字一樣；標籤離自己的角最近，不會看成別的關節', () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const { id, k, at } of EACH) {
+      const ws = wedges(svgOf(id, k.name));
+      for (const w of ws.filter((x) => x.b)) {
+        n++;
+        if (Math.abs(w.drawn - w.label) > 2) bad.push(`${at}：標 ${w.label}，扇形是 ${w.drawn.toFixed(1)} 度`);
+        const near = (o: typeof w) => Math.min(...o.pts.map((p) => Math.hypot(p.x - w.tag.x, p.y - w.tag.y)));
+        for (const o of ws) if (o !== w && o.b && near(o) < near(w)) bad.push(`${at}：${w.label}° 的標籤離 ${o.label}° 的角比較近`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(n).toBeGreaterThanOrEqual(60);
+  });
+
+  it('文字寫的度數和圖上標的一樣：「約 90 度」圖上就要有 90（範圍的在範圍內），「不超過 50 度」圖上不能超過', () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const { k, at } of EACH) for (const [part, how] of k.body) {
+      const m = markedAngles(figsOf(k), k.marks), about = /約 (\d+)(?:–(\d+))? 度/.exec(how), max = /不超過 (\d+) 度/.exec(how);
+      if (about) { n++; const lo = Number(about[1]), hi = Number(about[2] ?? about[1]); if (!m.some((x) => x.label >= lo && x.label <= hi)) bad.push(`${at}：${part}${how}，圖上標 ${m.map((x) => x.label).join('、')}`); }
+      if (max && m.some((x) => x.key === 'lean' && x.label > Number(max[1]))) bad.push(`${at}：${part}${how}`);
+    }
+    expect(bad).toEqual([]);
+    expect(n).toBeGreaterThanOrEqual(5);
   });
 });

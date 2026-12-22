@@ -273,15 +273,24 @@ const AUTO: { key: string; pts: (s: 'left' | 'right') => [LandmarkName, Landmark
   { key: 'hip', pts: (s) => [`${s}_shoulder`, `${s}_hip`, `${s}_knee`], when: (hi, p) => hi.has('trunk') && hi.has(`${p}Thigh`) },
   { key: 'shoulder', pts: (s) => [`${s}_hip`, `${s}_shoulder`, `${s}_elbow`], when: (hi, p) => hi.has(`${p}Upper`), min: 60 },
 ];
+/** 弧線的半徑（公尺）：上臂短，肩、肘的弧線畫小一點，兩個扇形才不會疊在一起 */
+const RADIUS: Record<string, number> = { knee: 0.18, hip: 0.18, elbow: 0.145, shoulder: 0.145 };
 /** 平面上量到的夾角（度） */
 function angle2(a: P2, b: P2, c: P2): number {
   const u = { x: a.x - b.x, y: a.y - b.y }, v = { x: c.x - b.x, y: c.y - b.y }, n = Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y);
   return n ? Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / n))) / RAD : 0;
 }
-/** 圖上看到的角度和真的角度差不多，才標度數：關節往鏡頭方向彎時（例：正面看蹲下的膝蓋），圖上的角度會騙人 */
+/** 標籤寫的度數：圖上畫出來的角度，取到 5 度 */
+const labelOf = (m: { a: P2; b: P2; c: P2 }): number => Math.round(angle2(m.a, m.b, m.c) / 5) * 5;
+/**
+ * 這個角度能不能標：拿量角器量圖，和標的數字要一樣（差 1.5 度以內）；身體真的角度也要一樣（差 2.5 度以內）。
+ * 關節往鏡頭方向彎時（例：正面看蹲下的膝蓋），圖上的角度和真的不一樣，標哪一個都會騙人，所以不標。
+ */
+const DRAWN_TOL = 1.5, REAL_TOL = 2.5;
 function faithful(a: P2, b: P2, c: P2, lat?: Vec3): boolean {
   const flat = (p: P2, q: P2) => Math.hypot(p.x - q.x, p.y - q.y) / (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) || 1);
-  return Math.abs(angleIn(a, b, c, lat) - angle2(a, b, c)) <= 10 && flat(a, b) > 0.75 && flat(c, b) > 0.75;
+  const t = labelOf({ a, b, c });
+  return Math.abs(angle2(a, b, c) - t) <= DRAWN_TOL && Math.abs(angleIn(a, b, c, lat) - t) <= REAL_TOL && flat(a, b) > 0.75 && flat(c, b) > 0.75;
 }
 
 /**
@@ -293,15 +302,18 @@ function faithful(a: P2, b: P2, c: P2, lat?: Vec3): boolean {
 function pickArcs(f: Figure, marks: Marks, hi: Set<Part>, max: number): ArcMark[] {
   const out: ArcMark[] = [];
   const has = (b: P2) => out.some((m) => Math.hypot(m.b.x - b.x, m.b.y - b.y) < 0.1);
-  const lat = latOf(f);
-  for (const [a, b, c] of marks.arc ?? []) out.push({ a: f[a], b: f[b], c: f[c], R: 0.19, key: b, z: f[b].z, lat: /_hip$/.test(b) ? lat : undefined });
+  const lat = latOf(f), side = Math.abs(lat.z) > 0.95;
+  // 髖、（側面看時的）肩：看身體側面那個平面的角度；肩膀比髖寬，不然手臂前舉 90 度會量成 88 度
+  const latFor = (b: string) => (/hip$/.test(b) || (side && /shoulder$/.test(b)) ? lat : undefined);
+  for (const [a, b, c] of marks.arc ?? []) if (faithful(f[a], f[b], f[c], latFor(b))) out.push({ a: f[a], b: f[b], c: f[c], R: RADIUS[b.replace(/^\w+?_/, '')], key: b, z: f[b].z, lat: latFor(b) });
   const hp = pt(f, 'midHip'), sp = pt(f, 'midSh'), up = { ...hp, y: hp.y - 0.6 };
   // 上身前傾：指定了 lean，或上身標了顏色、側面看得出前傾（8 度以上）
   const leanDeg = angleAt(up, hp, sp);
   if (marks.lean || (marks.auto !== false && hi.has('trunk') && leanDeg >= 8 && leanDeg <= 60 && faithful(up, hp, sp))) out.push({ a: up, b: hp, c: sp, R: 0.32, key: 'lean', z: hp.z, lean: true });
   const auto: ArcMark[] = [];
   if (marks.auto !== false) for (const j of AUTO) for (const p of ['l', 'r'] as const) {
-    const [a, b, c] = j.pts(SIDE[p]), A = f[a], B = f[b], C = f[c], L = j.key === 'hip' ? lat : undefined, deg = angleIn(A, B, C, L);
+    // 肩：手臂和軀幹的夾角。用「和脊椎平行」的線當基準（肩膀比髖寬，用同側的髖當基準，手臂側平舉會變成 99 度）
+    const [a, b, c] = j.pts(SIDE[p]), B = f[b], C = f[c], A = j.key === 'shoulder' ? add(B, hp, mul(sp, -1)) : f[a], L = latFor(j.key), deg = angleIn(A, B, C, L);
     // 沒標顏色的膝蓋、手肘：明顯彎曲才當參考
     const ref = !j.when(hi, p);
     if (ref && !(j.key === 'knee' && deg <= 150)) continue;
@@ -310,7 +322,7 @@ function pickArcs(f: Figure, marks: Marks, hi: Set<Part>, max: number): ArcMark[
     // 左右兩邊在圖上疊在一起（側面看），只留近的那一邊
     const twin = auto.find((m) => m.key === j.key && Math.hypot(m.b.x - B.x, m.b.y - B.y) < 0.3);
     if (twin) { if (B.z < twin.z && (ref || !twin.ref)) auto.splice(auto.indexOf(twin), 1); else continue; }
-    auto.push({ a: A, b: B, c: C, R: 0.19, key: j.key, z: B.z, ref, lat: L });
+    auto.push({ a: A, b: B, c: C, R: RADIUS[j.key], key: j.key, z: B.z, ref, lat: L });
   }
   auto.sort((x, y) => Number(x.ref ?? false) - Number(y.ref ?? false)); // 標了顏色的先
   const straight = (m: ArcMark) => angleIn(m.a, m.b, m.c, m.lat) >= 165;
@@ -318,6 +330,12 @@ function pickArcs(f: Figure, marks: Marks, hi: Set<Part>, max: number): ArcMark[
   auto.splice(0, auto.length, ...auto.filter((m) => !straight(m) || m === keepStraight));
   for (const m of auto) if (out.length < max && !has(m.b) && !(m.key === 'hip' && out.some((o) => o.lean))) out.push(m);
   return out;
+}
+
+/** 圖上每個有標度數的角：標的數字、圖上畫的角度、身體真的角度（給測試核對用） */
+export function markedAngles(figs: Figure[], marks: Marks = {}): { key: string; label: number; drawn: number; real: number }[] {
+  const hi = new Set(marks.hi ?? []);
+  return figs.flatMap((f) => pickArcs(f, marks, hi, figs.length > 1 ? 2 : 3)).map((m) => ({ key: m.key, label: labelOf(m), drawn: angle2(m.a, m.b, m.c), real: angleIn(m.a, m.b, m.c, m.lat) }));
 }
 
 /** 點到線段的距離（平面） */
@@ -393,13 +411,18 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
   const guides: SafeHtml[] = [], props: SafeHtml[] = [], arcs: SafeHtml[] = [], tags: Rect[] = [];
   // 手舉高、跳起來的動作，圖比較高、整張縮得比較小：度數標籤跟著放大，在手機上和站著的動作差不多大
   const labelScale = Math.max(1, top / 2.2);
-  for (const f of figs) {
+  // 度數標籤也要避開球和球拍
+  const avoid = [...bones];
+  if (marks.ball) { const b = ballAt(figs, marks.ball), c = { x: b.x, y: b.y, z: 0 }; avoid.push({ a: c, b: c, w: b.r * 2 }); }
+  if (marks.racket) for (const f of figs) { const [wr, tip, c] = racketPts(f, marks.racket); avoid.push({ a: wr, b: tip, w: 0.03 }, { a: c, b: c, w: 0.21 }); }
+  const picked = icon ? [] : figs.map((f) => pickArcs(f, marks, hi, figs.length > 1 ? 2 : 3)), shapes = picked.flat().map(arcShape);
+  for (const [n, f] of figs.entries()) {
     if (icon) { if (marks.racket) { const [wr, tip, c] = racketPts(f, marks.racket), ang = Math.atan2(c.y - wr.y, c.x - wr.x) / RAD - 90; props.push(html`${line(wr, tip, 'pf-prop')}<ellipse cx="${r2(c.x)}" cy="${r2(c.y)}" rx="0.075" ry="0.105" transform="rotate(${r2(ang)} ${r2(c.x)} ${r2(c.y)})" class="pf-prop-head"/>`); bones.push({ a: tip, b: c, w: 0.21 }); } continue; }
     for (const [a, b] of marks.line ?? []) guides.push(line(f[a], f[b], 'pf-guide'));
     if (marks.vert) { const p = pt(f, marks.vert); guides.push(line(p, { ...p, y: p.y - 0.75 }, 'pf-guide')); }
-    for (const m of pickArcs(f, marks, hi, figs.length > 1 ? 2 : 3)) {
+    for (const m of picked[n]) {
       if (m.lean) guides.push(line(m.b, m.a, 'pf-guide'));
-      arcs.push(arcSvg(m, tags, bones, g, labelScale));
+      arcs.push(arcSvg(shapes[picked.flat().indexOf(m)], shapes, tags, avoid, g, labelScale));
     }
     if (marks.racket) {
       const [wr, tip, c] = racketPts(f, marks.racket), ang = Math.atan2(c.y - wr.y, c.x - wr.x) / RAD - 90;
@@ -442,35 +465,61 @@ function racketPts(f: Figure, at: LandmarkName): [Vec3, Vec3, Vec3] {
 }
 
 type Rect = { x: number; y: number; w: number; h: number };
-/** 角度：扇形＋弧線，度數放在關節外側的小標籤裡（四捨五入到 5 度，示意用）。
- *  標籤先試角度外側，蓋到別的標籤或手腳就往外推、往旁邊轉一點 */
-function arcSvg(m: ArcMark, placed: Rect[], bones: { a: P2; b: P2; w: number }[], ground: number, k = 1): SafeHtml {
-  const { a, b, c, ref } = m, deg = Math.round(angleIn(a, b, c, m.lat) / 5) * 5;
-  const R = deg >= 170 ? m.R * 0.7 : m.R; // 打直的弧線畫小一點
-  const ua = unit2(a, b), uc = unit2(c, b);
-  const p1 = { x: b.x + ua.x * R, y: b.y + ua.y * R }, p2 = { x: b.x + uc.x * R, y: b.y + uc.y * R };
-  const sweep = ua.x * uc.y - ua.y * uc.x > 0 ? 1 : 0;
-  const arc = `M${r2(p1.x)} ${r2(p1.y)} A${R} ${R} 0 0 ${sweep} ${r2(p2.x)} ${r2(p2.y)}`;
-  const bis = unit2({ x: b.x + ua.x + uc.x, y: b.y + ua.y + uc.y }, b), base = Math.atan2(-bis.y, -bis.x);
-  const t = `${deg}°`, tw = (0.075 * t.length + 0.06) * k, th = 0.19 * k;
-  let best: Rect | null = null, bestScore = -Infinity;
-  for (const d0 of [0.25, 0.32, 0.4]) for (const rot of [0, 30, -30, 60, -60, 90, -90]) {
-    const d = d0 * k;
-    const ang = base + rot * RAD, cx = b.x + Math.cos(ang) * d, cy = b.y + Math.sin(ang) * d;
+/** 一個角度的扇形：頂點、半徑、起點方向、往哪邊轉、轉幾度（都是圖上的） */
+interface ArcShape { m: ArcMark; b: P2; R: number; from: number; sign: 1 | -1; deg: number }
+function arcShape(m: ArcMark): ArcShape {
+  const { a, b, c } = m, deg = angle2(a, b, c), ua = unit2(a, b), uc = unit2(c, b), from = Math.atan2(ua.y, ua.x);
+  let sign: 1 | -1 = ua.x * uc.y - ua.y * uc.x > 0 ? 1 : -1;
+  // 幾乎一直線：兩邊都是 180 度，畫在上面那一邊（下面常常是地面）
+  if (deg > 178.5 && Math.sin(from + (sign * Math.PI) / 2) > 0.02) sign = -sign as 1 | -1;
+  return { m, b, R: deg >= 170 ? m.R * 0.85 : m.R, from, sign, deg };
+}
+/** 弧線上的點：t = 0 是第一根骨頭、1 是第二根 */
+const onArc = (s: ArcShape, t: number, r = s.R) => { const ang = s.from + s.sign * s.deg * t * RAD; return { x: s.b.x + Math.cos(ang) * r, y: s.b.y + Math.sin(ang) * r }; };
+/** 弧線上離標籤最近的點（不取兩端：那裡是手腳） */
+const nearest = (s: ArcShape, p: { x: number; y: number }) => [0.2, 0.35, 0.5, 0.65, 0.8].map((u) => onArc(s, u)).sort((q, w) => Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(w.x - p.x, w.y - p.y))[0];
+/** 一個點離弧線（或關節）多遠 */
+const arcDist = (s: ArcShape, p: { x: number; y: number }) => Math.min(Math.hypot(s.b.x - p.x, s.b.y - p.y), ...[0, 0.17, 0.33, 0.5, 0.67, 0.83, 1].map((t) => { const q = onArc(s, t); return Math.hypot(q.x - p.x, q.y - p.y); }));
+
+/**
+ * 角度：扇形＋弧線，度數放在扇形開口那一邊、弧線外面一點點，看得出是哪個角。
+ * 標籤蓋到別的標籤、手腳、關節，或離別的角比較近時，就往外推、往旁邊轉一點；離弧線遠時用一條細線連起來。
+ */
+function arcSvg(s: ArcShape, all: ArcShape[], placed: Rect[], bones: { a: P2; b: P2; w: number }[], ground: number, k = 1): SafeHtml {
+  const { b, R } = s, half = s.deg / 2, p1 = onArc(s, 0), p2 = onArc(s, 1);
+  const arc = `M${r2(p1.x)} ${r2(p1.y)} A${R} ${R} 0 0 ${s.sign > 0 ? 1 : 0} ${r2(p2.x)} ${r2(p2.y)}`;
+  const base = s.from + s.sign * half * RAD;
+  const t = `${labelOf(s.m)}°`, tw = (0.075 * t.length + 0.06) * k, th = 0.19 * k;
+  let best: Rect | null = null, bestScore = -Infinity, tie = p1;
+  for (const gap of [0.09, 0.13, 0.17, 0.22, 0.28, 0.35, 0.42]) for (const rot of [0, 12, -12, 25, -25, 40, -40, 55, -55, 70, -70, 90, -90, 110, -110, 135, -135, 155, -155, 180]) {
+    // 轉到扇形背面（關節外側）時，從關節算距離
+    const back = Math.abs(rot) > Math.max(half + 45, 110), d = back ? 0.08 * k + gap * k : R + gap * k, ang = base + rot * RAD, cx = b.x + Math.cos(ang) * d, cy = b.y + Math.sin(ang) * d;
     const r = { x: cx - tw / 2, y: cy - th / 2, w: tw, h: th };
     const hitTag = placed.some((o) => r.x < o.x + o.w + 0.02 && o.x < r.x + r.w + 0.02 && r.y < o.y + o.h + 0.02 && o.y < r.y + r.h + 0.02);
-    // 離最近的手腳有多遠（扣掉手腳的粗細和標籤的大小）
-    const clear = Math.min(...bones.map((bn) => segDist({ x: cx, y: cy }, bn.a, bn.b) - bn.w / 2)) - th / 2;
+    // 標籤的邊離最近的手腳有多遠（負的 = 蓋到了）
+    const edge = [-1, -0.5, 0, 0.5, 1].flatMap((u) => [-1, 0, 1].map((v) => ({ x: cx + (u * tw) / 2, y: cy + (v * th) / 2 })));
+    const clear = Math.min(...bones.map((bn) => Math.min(...edge.map((q) => segDist(q, bn.a, bn.b))) - bn.w / 2));
     // 標籤不要跑到地面下面（會碰到圖下面的標題）
     const under = r.y + r.h > ground - 0.01 ? -5 : 0;
     // 標籤不要蓋住關節（手腳線段的端點）：看不到關節，就看不出角度在哪裡
     const onJoint = bones.some((bn) => [bn.a, bn.b].some((p) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h)) ? -8 : 0;
-    const score = (hitTag ? -10 : 0) + under + onJoint + Math.min(clear, 0.02) * 3 - d * 4 - Math.abs(rot) / 200;
-    if (score > bestScore) { bestScore = score; best = r; }
+    // 離別的角比較近：會看成那個角的度數；蓋到別的扇形也不行
+    const own = arcDist(s, { x: cx, y: cy }), others = all.filter((o) => o !== s);
+    const wrongArc = others.some((o) => arcDist(o, { x: cx, y: cy }) < own + 0.03) ? -7 : 0;
+    const onArcOf = others.some((o) => edge.some((q) => Math.hypot(q.x - o.b.x, q.y - o.b.y) < o.R + 0.01)) ? -2 : 0;
+    const outside = back ? -0.75 : Math.abs(rot) > half ? -0.5 : 0;
+    // 連到弧線（在關節外側時連到關節）的細線，不要穿過身體
+    const to = back ? b : nearest(s, { x: cx, y: cy });
+    const cross = [0.25, 0.4, 0.55].filter((u) => bones.some((bn) => segDist({ x: to.x + (cx - to.x) * u, y: to.y + (cy - to.y) * u }, bn.a, bn.b) < bn.w / 2)).length * (back ? 0 : -0.35);
+    const score = (hitTag ? -10 : 0) + under + onJoint + wrongArc + onArcOf + outside + cross + Math.min(clear, 0.015) * 24 - gap * 4 - Math.abs(rot) / 200;
+    if (score > bestScore) { bestScore = score; best = r; tie = to; }
   }
   const r = best!; placed.push(r);
+  // 標籤離弧線遠時，用細線連起來
+  const c = { x: r.x + r.w / 2, y: r.y + r.h / 2 }, near = tie;
+  const far = Math.max(Math.abs(near.x - c.x) - r.w / 2, Math.abs(near.y - c.y) - r.h / 2) > 0.045;
   // 打直（170 度以上）只畫弧線，不塗扇形（半圓塗滿太搶眼）
-  return html`<g class="pf-angle${ref ? ' pf-ref' : ''}">${deg < 170 ? html`<path d="M${r2(b.x)} ${r2(b.y)} L${arc.slice(1)}Z" class="pf-wedge"/>` : ''}<path d="${arc}" class="pf-arc"/><rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(r.w)}" height="${r2(th)}" rx="${r2(th / 2)}" class="pf-tag"/><text x="${r2(r.x + r.w / 2)}" y="${r2(r.y + th / 2 + 0.004 * k)}" font-size="${r2(0.135 * k)}" class="pf-arc-t">${t}</text></g>`;
+  return html`<g class="pf-angle${s.m.ref ? ' pf-ref' : ''}">${s.deg < 170 ? html`<path d="M${r2(b.x)} ${r2(b.y)} L${arc.slice(1)}Z" class="pf-wedge"/>` : ''}<path d="${arc}" class="pf-arc"/>${far ? html`<line x1="${r2(near.x)}" y1="${r2(near.y)}" x2="${r2(c.x)}" y2="${r2(c.y)}" class="pf-lead"/>` : ''}<rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(r.w)}" height="${r2(th)}" rx="${r2(th / 2)}" class="pf-tag"/><text x="${r2(c.x)}" y="${r2(c.y + 0.004 * k)}" font-size="${r2(0.135 * k)}" class="pf-arc-t">${t}</text></g>`;
 }
 function unit2(p: { x: number; y: number }, o: { x: number; y: number }): { x: number; y: number } {
   const x = p.x - o.x, y = p.y - o.y, n = Math.hypot(x, y) || 1;
