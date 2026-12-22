@@ -875,6 +875,8 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 }
 /* 手機：遠距大字用不到（螢幕太小），工具列保持一行 */
 @media (max-width: 600px), (max-height: 500px) { #btn-far { display: none; } }
+/* 手機橫放：卡片要整張看得到才按得準，「不判定」那段不放（和直放的清單一樣） */
+@media (max-height: 500px) { .a-card .lim { display: none; } }
 
 /* 手機（窄）：運動選擇排成清單；對位卡精簡；比較時的選單變小 */
 @media (max-width: 700px) {
@@ -888,7 +890,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .dlg-head { padding: 8px 12px; flex-wrap: wrap; }
   .dlg-head > .row { flex: 0 1 auto; flex-wrap: nowrap; gap: 6px; }
   .dlg-body { padding: 12px; }
-  .dlg-tabs { padding: 6px 8px 0; }
+  .dlg-tabs { padding: 6px 8px 0; } .dlg-tabs button { padding: 0 8px; }
   .box { padding: 12px; }
   .form-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; } .form-grid > *, .box > * { min-width: 0; max-width: 100%; } .box .seg { flex-wrap: wrap; flex: 0 1 auto; } .box select { max-width: 100%; }
   .form-grid > label { margin-top: 10px; font-weight: 700; color: var(--text); }
