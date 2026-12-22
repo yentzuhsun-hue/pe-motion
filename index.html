@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-C08VUILy.js" integrity="sha384-TRWmIOuFaAbYpASgGvD7aPY8sdjuvNb+9xBwsQh9wmzgtgZzEIb5I/LT072RIk24"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-xIiSAR26.js" integrity="sha384-M+ZwbTrgoKdXKz5kTNn6JZVtZK6S7NCu2qehV67kxm2NPEjp9LRpb67skFTyr1fq">
-  <link rel="stylesheet" crossorigin href="./assets/settings-DRNVqpg9.css" integrity="sha384-fZBXALJ1jktahhEjEiMb02TL39i+d6mIc9i2TzoCLj2J966Q4AuVEtzZ4hWRXkc1">
+  <script type="module" crossorigin src="./assets/main-b-whu8rY.js" integrity="sha384-tsHZICUbc1N7b5ixO6v25SBBGqcWSAb91zLyBxt9A7lcQyrPi8nFOkmxfbhoKNQ/"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-CeW3FJeq.js" integrity="sha384-+2ARE3Zw2kUMVQip+AG3pB87SRHRr9B/rutqJ7Bkziq5EJkLkN59dgqrCgHOzHmb">
+  <link rel="stylesheet" crossorigin href="./assets/settings-Cqehgqre.css" integrity="sha384-q01T1HIT7ccCqCd26SdL1jF0hdz3Xoo0lh+Pv4urffgOEizBLxYqoZBdUYUVDbcJ">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -191,12 +191,11 @@
           <div class="card align-card">
             <div id="align-view" class="align-view"></div>
             <div class="align-body">
-              <button id="align-howto" class="howto-chip" aria-haspopup="dialog"><span data-icon="help"></span>怎麼做</button>
               <div id="align-title" class="align-title">準備中</div>
               <div id="align-hint" class="align-hint"></div>
               <div id="align-status" class="align-status" role="status"></div>
               <div class="hold"><i id="align-progress"></i></div>
-              <!-- 鏡頭實際給的值、這台裝置每秒分析幾張（不是要求的值） -->
+              <!-- 鏡頭實際給的值、這台裝置每秒分析幾張（不是要求的值）。分析太慢、會漏掉動作時才顯示；平常在老師的「效能」看 -->
               <div id="align-cam" class="align-cam"></div>
               <div id="align-hand" class="align-hand hidden" role="radiogroup" aria-label="這位同學用哪隻手">
                 <span>這位同學用哪隻手？</span>
@@ -324,6 +323,7 @@
         <div class="hud-bar"><i id="reps-bar"></i></div>
       </div>
       <div id="acts" class="acts">
+        <button id="align-howto" class="act hidden" aria-haspopup="dialog"><span data-icon="help"></span><span class="lbl">怎麼做</span></button>
         <button id="btn-end" class="act"><span data-icon="flag"></span><span class="lbl">結束這組</span></button>
         <button id="btn-reset" class="act"><span data-icon="reset"></span><span class="lbl">重來這組</span></button>
         <button id="btn-replay" class="act" disabled><span data-icon="replay"></span><span class="lbl">重看</span></button>
