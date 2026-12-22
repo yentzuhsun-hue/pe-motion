@@ -183,11 +183,35 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
   real('pxs_lunge_6525491.mp4')('弓箭步，正側面：從站姿開始、站回來的完整一下只有 1 下（開頭已經蹲著、結尾停在最低點）→ 1 下', () => {
     expect(run('pxs_lunge_6525491.mp4', 'lunge').last!.counts.recognized).toBe(1);
   });
-  real('pxs_plank_6023273.mp4')('棒式，正側面、身體一直線 → 每一秒都 A', () => {
-    const r = run('pxs_plank_6023273.mp4', 'plank').last!;
+  it.skipIf(!hasDump('pxs_pushup_4964651.mp4')).each(['pxs_pushup_4964651.mp4', 'pxs_pushup_8435123.mp4'])('伏地挺身，戶外 %s：逐格完整 3 下（結尾第 4 下沒做完）→ 3 下', (f) => {
+    expect(run(f, 'pushup').last!.counts.recognized).toBe(3);
+  });
+  real('pxs_plank_6023273.mp4')('棒式，正側面：膝蓋離地之後身體一直線 → 每一秒都 A', () => {
+    const r = run('pxs_plank_6023273.mp4', 'plank', { from: 1.5 }).last!;
+    expect(r.grades.A).toBeGreaterThanOrEqual(7);
     expect(r.grades.B + r.grades.C).toBe(0);
     expect(gradeSet(r.grades, r.counts.attempts).grade).toBe('A');
   });
+  real('pxs_plank_6286164.mp4')('棒式，正側面撐 19 秒、身體一直線 → 每一秒都 A', () => {
+    const r = run('pxs_plank_6286164.mp4', 'plank').last!;
+    expect(r.grades).toEqual({ A: 19, B: 0, C: 0 });
+  });
+  // 弓箭步 2.1.0：站回來看骨盆高度，不看膝角（站直時膝角常只量到 150–158 度，2.0.0 要超過 160 度，這兩支都是 0 下）
+  it.skipIf(!hasDump('pxs_lunge_8233053.mp4')).each([['pxs_lunge_8233053.mp4', 2, '正面；第 3 下沒站回來'], ['pxs_lunge_31035743.mp4', 3, '斜前方；第 4 下沒站回來']] as const)('弓箭步 %s：逐格完整 %d 下（%s），每 1–4 幀取一幀都一樣', (f, n, _why) => {
+    if (!hasDump(f)) return;
+    for (const every of [1, 2, 3, 4]) expect(run(f, 'lunge', { every }).last!.counts.recognized, `每 ${every} 幀`).toBe(n);
+  });
+  real('pxs_lunge_8233162.mp4')('弓箭步：前後腳不收回來的原地弓箭步（逐格 2 下）不算，教學步驟寫「兩腳收回來站直才算一下」', () => {
+    expect(run('pxs_lunge_8233162.mp4', 'lunge').last!.counts.recognized).toBe(0);
+  });
+  it('弓箭步的非目標影片：誤算不比 2.0.0 多（17 次，其中 2 次「已達成」，都是扣球助跑）', () => {
+    const files = Object.keys(import.meta.glob('../../dev/poses/*.json.gz', { eager: false })).map((f) => f.split('/').pop()!.replace(/\.json\.gz$/, ''))
+      .filter((f) => !f.includes('rerun') && !f.startsWith('ho_') && !f.includes('lunge'));
+    let n = 0; const achieved: string[] = [];
+    for (const f of files) { if (!hasDump(f)) continue; const c = run(f, 'lunge').last?.counts; n += c?.recognized ?? 0; if (c?.achieved) achieved.push(f); }
+    expect(n).toBeLessThanOrEqual(17);
+    expect(achieved.filter((f) => !f.startsWith('pxs_spike'))).toEqual([]);
+  }, 60_000);
   real('pxs_plank_6525496.mp4')('棒式，臀部明顯翹高（逐格圖看得出來）→ 臀部太高、每一秒 B，這組 B', () => {
     const { last, events } = run('pxs_plank_6525496.mp4', 'plank');
     expect(events.some((e) => e.type === 'rep' && e.failed.includes('hip_pike'))).toBe(true);
@@ -197,9 +221,9 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
     expect(run(f, 'vb_serve_over').last!.counts.recognized).toBe(1);
   });
 
-  // 已知問題：先記錄現況，改門檻要擁有者決定（AUDIT 25）
-  real('pxs_lunge_8233053.mp4')('已知問題：弓箭步正面拍，逐格 3 下 → 系統 0 下（站直時膝角只量到 155°，規則要超過 160° 才算站回來）', () => {
-    expect(run('pxs_lunge_8233053.mp4', 'lunge').last!.counts.recognized).toBe(0);
+  // 已知問題：先記錄現況（AUDIT 25）
+  real('pxs_plank_6023268.mp4')('已知問題：棒式開頭 2 秒膝蓋跪著（逐格圖看得到）→ 系統照樣給 A（分不出膝蓋有沒有著地）', () => {
+    expect(run('pxs_plank_6023268.mp4', 'plank', { to: 2.1 }).last!.grades).toEqual({ A: 2, B: 0, C: 0 });
   });
   real('bbshot_s007.webm')('已知問題：籃球跳投（研究用影片、人在遠處）逐格 1 次 → 系統 0 次', () => {
     expect(run('bbshot_s007.webm', 'basketball_shot').last!.counts.recognized).toBe(0);

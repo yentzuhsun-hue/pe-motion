@@ -333,7 +333,8 @@ describe('弓箭步：只靠一份 JSON', () => {
     let last;
     let t = 0;
     for (let k = 0; k < 6; k++) for (const kf of [...rep(k === 5 ? 140 : k === 4 ? 118 : 88, 50)]) {
-      last = eng.update((t += DT), { knee_front: kf, knee_l: kf, knee_r: 175, trunk: 10, feet_gap: 0.6 });
+      // 計次看骨盆高度（站直 1）：真人影片裡膝角 88 度約 0.6、118 度約 0.75、140 度約 0.86
+      last = eng.update((t += DT), { knee_front: kf, knee_l: kf, knee_r: 175, trunk: 10, feet_gap: 0.6, stance_h: Math.min(1, 0.6 + (kf - 88) * 0.005) });
       events.push(...last.events);
     }
     expect(last!.counts).toMatchObject({ attempts: 6, recognized: 5, improve: 1, undetermined: 1 }); // 118 度：有效但不夠低；140 度：幅度太小

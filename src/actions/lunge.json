@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "lunge",
   "name": "弓箭步",
   "category": "體能",
@@ -21,27 +21,28 @@
     "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]}
   },
   "phases": [
-    {"id": "standing", "label": "站立", "transitions": [{"to": "lowering", "metric": "knee_front", "op": "<", "value": 150}]},
+    {"id": "standing", "label": "站立", "transitions": [{"to": "lowering", "metric": "stance_h", "op": "<", "value": 0.92}]},
     {
       "id": "lowering",
       "label": "下降中",
-      "transitions": [{"to": "bottom", "metric": "knee_front", "op": "<", "value": 110}, {"to": "standing", "metric": "knee_front", "op": ">", "value": 160}]
+      "transitions": [{"to": "bottom", "metric": "stance_h", "op": "<", "value": 0.78}, {"to": "standing", "metric": "stance_h", "op": ">", "value": 0.95}]
     },
-    {"id": "bottom", "label": "最低點", "transitions": [{"to": "rising", "metric": "knee_front", "op": ">", "value": 120}]},
+    {"id": "bottom", "label": "最低點", "transitions": [{"to": "rising", "metric": "stance_h", "op": ">", "value": 0.82}]},
     {
       "id": "rising",
       "label": "站起中",
-      "transitions": [{"to": "standing", "metric": "knee_front", "op": ">", "value": 160}, {"to": "bottom", "metric": "knee_front", "op": "<", "value": 110}]
+      "transitions": [{"to": "standing", "metric": "stance_h", "op": ">", "value": 0.95}, {"to": "bottom", "metric": "stance_h", "op": "<", "value": 0.78}]
     }
   ],
   "repRule": {
     "type": "cycle",
-    "metric": "knee_front",
-    "startBelow": 150,
-    "enterBelow": 135,
-    "exitAbove": 160,
+    "metric": "stance_h",
+    "startBelow": 0.92,
+    "enterBelow": 0.8,
+    "exitAbove": 0.95,
     "requires": [
       {"feature": "stance_min", "range": [null, 0.9]},
+      {"feature": "knee_front_min", "range": [null, 150]},
       {"feature": "feet_max", "range": [0.42, null], "ifUnknown": "reject"},
       {"feature": "trunk_max", "range": [null, 75]},
       {"feature": "rep_time", "range": [0.5, null]}
