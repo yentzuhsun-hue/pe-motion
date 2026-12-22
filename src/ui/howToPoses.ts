@@ -167,7 +167,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
 
   bb_layup: [
     {
-      name: '收球', pose: { view: 'side', trunk: [12, 0], rLeg: [[30, 0], [8, 0]], lLeg: [[25, 180], [70, 180], [140, 0]], lArm: [[40, 0], [100, 0]], rArm: [[40, 0], [100, 0]] },
+      name: '收球', pose: { view: 'side', trunk: [12, 0], rLeg: [[30, 0], [8, 0]], lLeg: [[25, 180], [70, 180], [140, 0]], lArm: [[40, 10], [100, 18]], rArm: [[40, -10], [100, -18]] },
       marks: { hi: ['rFore', 'lFore'], ball: { at: 'right_index', dx: 0.06 } },
       body: [['雙手', '合攏，把球收好'], ['腳步', '收球後開始算兩步']],
     },
@@ -278,7 +278,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
     {
       name: '交接棒（側面看）', roles: ['receiver', 'passer'],
       pose: [
-        { view: 'side', dx: 0.75, trunk: [10, 0], rLeg: [[40, 0], [30, 180]], lLeg: [[25, 180], [80, 180], [120, 0]], rArm: [[30, 180], [30, 180], [20, 180]], lArm: [[50, 0], [95, 0]] },
+        { view: 'side', dx: 0.75, trunk: [10, 0], rLeg: [[40, 0], [30, 180]], lLeg: [[25, 180], [80, 180], [120, 0]], rArm: [[45, 180], [45, 180], [35, 180]], lArm: [[50, 0], [95, 0]] },
         { view: 'side', dx: -0.4, trunk: [10, 0], lLeg: [[40, 0], [30, 180]], rLeg: [[25, 180], [80, 180], [120, 0]], lArm: [[45, 0], [45, 0]], rArm: [[40, 180], [80, 0]] },
       ],
       marks: { hi: ['rUpper', 'rFore', 'lUpper', 'lFore'], baton: [1, 'left_wrist'] },

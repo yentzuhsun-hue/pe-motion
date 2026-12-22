@@ -1,0 +1,44 @@
+// 負責：把標準示範做成「動作比較」可以放在參考畫面的片段（和老師示範、學生片段同一種格式，影像用畫的）。
+// 不負責：動畫（stdDemo.ts）、判定（stdDemoRun.ts）、播放（analysis.ts）。
+import type { ActionDef } from '../rules/schema';
+import { clipMarks, type Clip } from './clips';
+import { DEMO_MOVES } from './demoMoves';
+import { paintDemo } from './figurePaint';
+import { buildDemo, demoPoints, demoSize, nameAt } from './stdDemo';
+import { runDemo } from './stdDemoRun';
+import { palette } from './theme/theme';
+
+/** 標準示範只有一個，編號固定；片段的編號從 1 開始，不會撞到 */
+export const STD_ID = -1;
+export const STD_LABEL = '標準示範';
+
+const cache = new Map<string, Clip | null>();
+/** 這個動作的標準示範片段（用手機該放的角度看）。沒有、或照這份規則過不了（匯入的自訂動作改了內容）就回傳 null */
+export function stdClip(a: ActionDef): Clip | null {
+  const key = `${a.id}|${a.ruleVersion ?? ''}|${a.checks.length}`;
+  if (!cache.has(key)) cache.set(key, make(a));
+  return cache.get(key)!;
+}
+
+function make(a: ActionDef): Clip | null {
+  const m = DEMO_MOVES[a.id];
+  if (!m) return null;
+  const d = buildDemo(m, m.cam ?? m.view), run = runDemo(d, a), rep = run.rep;
+  if (!rep) return null;
+  const frames = run.frames.map((f, i) => ({ t: d.frames[i].t, img: null, pose: demoPoints(f), highlight: [], tone: 'info' as const, values: run.values[i] }));
+  const { marks, keyT } = a.repRule?.type === 'hold' ? { marks: [], keyT: m.keyAt } : clipMarks(a, rep.trace, frames, rep.e, []);
+  return {
+    id: STD_ID, owner: 'demo', std: true, actionId: a.id, label: STD_LABEL, n: 1, frames, ...demoSize(run.stage), hand: 'right',
+    verdict: rep.e.verdict, failed: [], marks, keyT, ruleKey: '',
+    paint(g, i, w, h, mirror, shown = 1) {
+      const f = d.frames[i];
+      paintDemo(g, f, d, run.stage, w, h, mirror);
+      // 現在做到哪個姿勢：寫在地面下面，不翻轉
+      const p = palette(), px = Math.min(h * 0.045, w * 0.06);
+      if (px * shown < 9) return; // 畫面太小，字會看不清楚
+      g.save(); g.fillStyle = p.text; g.textAlign = 'center'; g.textBaseline = 'bottom';
+      g.font = `800 ${Math.round(px)}px system-ui, sans-serif`;
+      g.fillText(nameAt(m, f.t), w / 2, h - h * 0.008, w * 0.96); g.restore();
+    },
+  };
+}

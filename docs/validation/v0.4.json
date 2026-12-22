@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T15:33:26.594Z",
+ "generated": "2026-12-22T16:00:17.048Z",
  "split": "dev",
  "rows": [
   {
@@ -246,7 +246,7 @@
    },
    "segmentFp": 1,
    "negativeRuns": 9,
-   "negativeFp": 1,
+   "negativeFp": 0,
    "negativeAchieved": 0,
    "negativeCategories": [
     "多人",
@@ -425,7 +425,7 @@
    "action": "squat",
    "every": 3,
    "truth": 5,
-   "system": 5
+   "system": 6
   },
   {
    "file": "squat_demo_side.webm",

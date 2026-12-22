@@ -212,7 +212,7 @@ test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄�
   await expect(dlg.locator('.pose-card svg.pose-svg').first()).toBeVisible();
   await expect(dlg.locator('.pose-card').nth(1)).toContainText('膝蓋彎到約 90 度');
   await expect(dlg.locator('.pose-card .pf-arc-t').first()).toContainText('°');
-  await expect(dlg).toContainText('開相機之後');
+  await expect(dlg.locator('.howto-std')).toBeVisible(); // 沒開相機也有標準示範動畫
   await expect(dlg.locator('#howto-record')).toHaveCount(0);
   await dlg.locator('#howto-close').tap();
   await expect(dlg).toBeHidden();

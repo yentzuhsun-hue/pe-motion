@@ -22,6 +22,8 @@
     "knee_both": {"fn": "max", "of": ["knee_l", "knee_r"]},
     "stance_h": {"fn": "stanceHeight"},
     "hip_x_img": {"fn": "imgX", "point": "mid_hip"},
+    "l_ankle_x": {"fn": "imgX", "point": "left_ankle"},
+    "r_ankle_x": {"fn": "imgX", "point": "right_ankle"},
     "torso_img": {"fn": "torsoLen"},
     "feet_gap": {"fn": "distance", "points": ["left_ankle", "right_ankle"]},
     "hip_yaw": {"fn": "yaw", "points": ["left_hip", "right_hip"]}
@@ -50,7 +52,9 @@
       {"feature": "stance_min", "range": [null, 0.9]},
       {"feature": "both_min", "range": [null, 145]},
       {"feature": "trunk_max", "range": [null, 75]},
-      {"feature": "travel", "range": [null, 0.5]},
+      {"feature": "travel", "range": [null, 0.8]},
+      {"feature": "l_foot_move", "range": [null, 0.45]},
+      {"feature": "r_foot_move", "range": [null, 0.45]},
       {"feature": "feet_move", "range": [null, 0.26]},
       {"feature": "rep_time", "range": [0.5, null]},
       {"feature": "hip_turn", "range": [null, 90]}
@@ -64,6 +68,10 @@
     "hip_move": {"fn": "range", "metric": "hip_x_img", "window": "rep"},
     "torso_mean": {"fn": "mean", "metric": "torso_img", "window": "rep"},
     "travel": {"fn": "ratio", "a": "hip_move", "b": "torso_mean"},
+    "l_ankle_range": {"fn": "range", "metric": "l_ankle_x", "window": "rep"},
+    "r_ankle_range": {"fn": "range", "metric": "r_ankle_x", "window": "rep"},
+    "l_foot_move": {"fn": "ratio", "a": "l_ankle_range", "b": "torso_mean"},
+    "r_foot_move": {"fn": "ratio", "a": "r_ankle_range", "b": "torso_mean"},
     "feet_move": {"fn": "range", "metric": "feet_gap", "window": "rep"},
     "rep_time": {"fn": "duration", "window": "rep"},
     "hip_turn": {"fn": "turn", "metric": "hip_yaw", "window": "rep"}

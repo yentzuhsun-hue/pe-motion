@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "bb_dribble",
   "name": "運球",
   "category": "籃球",
@@ -15,6 +15,8 @@
   "landmarksRequired": ["mid_hip", "dom_wrist", "best_knee"],
   "metrics": {
     "hand_h": {"fn": "height", "points": ["dom_wrist", "mid_hip"]},
+    "hand_sw": {"fn": "detrend", "of": "hand_h", "ms": 1000},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "off_h": {"fn": "height", "points": ["off_wrist", "mid_hip"]},
     "head": {"fn": "height", "points": ["nose", "mid_ear"]},
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
@@ -24,15 +26,27 @@
     "ball_hip": {"fn": "ballAbove", "point": "mid_hip"}
   },
   "phases": [
-    {"id": "up", "label": "手在上", "transitions": [{"to": "push", "metric": "hand_h", "op": "<", "value": -0.12}]},
-    {"id": "push", "label": "下壓", "transitions": [{"to": "up", "metric": "hand_h", "op": ">", "value": -0.06}]}
+    {"id": "up", "label": "手在上", "transitions": [{"to": "push", "metric": "hand_sw", "op": "<", "value": -0.03}]},
+    {"id": "push", "label": "下壓", "transitions": [{"to": "up", "metric": "hand_sw", "op": ">", "value": 0.03}]}
   ],
-  "repRule": {"type": "cycle", "direction": "up", "metric": "hand_h", "startAbove": -0.15, "enterAbove": -0.08, "exitBelow": -0.2},
+  "repRule": {"type": "cycle", "direction": "up", "metric": "hand_sw", "startAbove": 0.01, "enterAbove": 0.04, "exitBelow": -0.04,
+    "requires": [
+      {"feature": "hand_low", "range": [null, 0.12], "ifUnknown": "reject"},
+      {"feature": "hand_high", "range": [null, 0.4]},
+      {"feature": "off_move", "range": [null, 0.12]},
+      {"feature": "trunk_mean", "range": [null, 60]}
+    ]},
   "features": {
     "ball_top": {"fn": "max", "metric": "ball_hip", "window": "rep"},
     "hand_top": {"fn": "max", "metric": "hand_v", "window": "rep"},
     "dribble_top": {"fn": "coalesce", "of": ["ball_top", "hand_top"]},
-    "beat": {"fn": "duration", "window": "rep"}
+    "beat": {"fn": "duration", "window": "rep"},
+    "hand_low": {"fn": "min", "metric": "hand_h", "window": "rep"},
+    "hand_high": {"fn": "max", "metric": "hand_h", "window": "rep"},
+    "off_top": {"fn": "max", "metric": "off_h", "window": "rep"},
+    "off_low": {"fn": "min", "metric": "off_h", "window": "rep"},
+    "off_move": {"fn": "diff", "a": "off_top", "b": "off_low"},
+    "trunk_mean": {"fn": "mean", "metric": "trunk", "window": "rep"}
   },
   "display": [["hand_h", "運球手高於髖部", "m", -0.6, 0.3], ["knee", "膝角", "°"], ["head", "鼻子高於耳朵", "m", -0.15, 0.1], ["ball_hip", "球高於髖部", "個身高", -0.6, 0.4]],
   "checks": [

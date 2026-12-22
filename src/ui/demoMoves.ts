@@ -1,0 +1,307 @@
+// 負責：每個內建動作的標準示範：哪個姿勢在第幾毫秒。姿勢盡量直接用「怎麼做」的關鍵姿勢圖（howToPoses.ts），示範和圖才會一致。
+// 不負責：怎麼內插、怎麼讓腳不滑動（stdDemo.ts）。
+//
+// 右撇子；左撇子看的時候左右翻轉。每一個都要通過 stdDemo.test.ts：用系統自己的規則跑，被辨識成這個動作、而且「已達成」。
+// 時間照一般人做這個動作的快慢寫，不是量某個人的；不是專家認證的標準動作。
+
+import type { Figure, Leg, PoseSpec } from './figure';
+import { HOW_TO_POSES } from './howToPoses';
+import type { Move, MoveKey, P3, Pose } from './stdDemo';
+
+/** 拿「怎麼做」的某一張圖的姿勢（who = 兩個人時第幾個） */
+function p(id: string, name: string, over: Pose = {}, who = 0): Pose {
+  const k = HOW_TO_POSES[id]?.find((x) => x.name === name);
+  if (!k) throw new Error(`標準示範找不到姿勢：${id}「${name}」`);
+  const { view: _v, dx: _d, air: _a, yaw: _y, ...pose } = (Array.isArray(k.pose) ? k.pose[who] : k.pose) as PoseSpec;
+  return { ...pose, ...over };
+}
+/** 膝蓋彎成 knee 度，腳平放（大腿往前、小腿往後） */
+const legs = (knee: number, spread = 6): { lLeg: Leg; rLeg: Leg } => {
+  const b = 180 - knee, t = b * 0.62, s = b - t;
+  return { lLeg: [[t, -spread], [s, 180 - spread]], rLeg: [[t, spread], [s, 180 + spread]] };
+};
+/** 踮腳（準備離地、剛著地） */
+const toes = (knee: number, down = 45): { lLeg: Leg; rLeg: Leg } => { const l = legs(knee); return { lLeg: [l.lLeg[0], l.lLeg[1], [down, -8]], rLeg: [l.rLeg[0], l.rLeg[1], [down, 8]] }; };
+const BOTH = ['left_foot', 'right_foot'] as const;
+const still = (to: number, from = 0) => [{ from, to, parts: [...BOTH] }];
+const k = (at: number, pose: Pose, name?: string): MoveKey => ({ at, pose, ...(name ? { name } : {}) });
+
+// ── 球 ──
+const G = 9.8;
+const midP = (a: P3, b: P3): P3 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
+/** 兩手中間（手心外面一點點） */
+const inHands = (f: Figure): P3 => { const q = midP(f.left_index, f.right_index); return q; };
+const above = (q: P3, d: number): P3 => ({ ...q, y: q.y - d });
+/** 從 a（t0 毫秒）飛到 b（t1 毫秒）的拋物線 */
+function fly(a: P3, b: P3, t0: number, t1: number, t: number): P3 {
+  const T = (t1 - t0) / 1000, s = (t - t0) / 1000, u = s / T, vy = (b.y - a.y) / T - (G * T) / 2;
+  return { x: a.x + (b.x - a.x) * u, y: a.y + vy * s + (G / 2) * s * s, z: a.z + (b.z - a.z) * u };
+}
+/** 往身體前方 */
+const ahead = (f: Figure, d: number): P3 => { const e = midP(f.left_ear, f.right_ear), v = { x: f.nose.x - e.x, z: f.nose.z - e.z }, n = Math.hypot(v.x, v.z) || 1; return { x: (v.x / n) * d, y: 0, z: (v.z / n) * d }; };
+const plus = (a: P3, b: P3): P3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+
+const STAND: Pose = {};
+/** 低手傳球的準備：手放下、分開 */
+const bumpReady: Pose = { trunk: [18, 0], ...legs(150, 4), lArm: [[4, -10], [22, 10]], rArm: [[4, 10], [22, -10]] };
+
+// ── 跑步（接力）：一個循環 600 毫秒，左右腳交替；手臂和腳相反 ──
+type Arms = Pick<Pose, 'lArm' | 'rArm'>;
+function runKeys(ms: number, phase: 0 | 1, arms: (t: number, swing: Arms) => Pose, names: Record<number, string> = {}): MoveKey[] {
+  const stance: Leg = [[28, 0], [10, 180]], push: Leg = [[6, 180], [26, 180], [105, 0]], back: Leg = [[22, 180], [85, 180], [150, 0]], knee: Leg = [[38, 0], [80, 180], [95, 0]];
+  const F: Pose['lArm'] = [[35, 0], [105, 0]], B: Pose['lArm'] = [[40, 180], [50, 0]], M: Pose['lArm'] = [[5, 0], [75, 0]];
+  return Array.from({ length: Math.floor(ms / 150) + 1 }, (_, i) => {
+    const q = (i + phase * 2) % 4, right = q < 2, a = q % 2 ? push : stance, b = q % 2 ? knee : back, t = i * 150;
+    const swing: Arms = q % 2 ? { lArm: M, rArm: M } : right ? { lArm: F, rArm: B } : { lArm: B, rArm: F };
+    return k(t, { trunk: [10, 0], ...(right ? { rLeg: a, lLeg: b } : { lLeg: a, rLeg: b }), ...swing, ...arms(t, swing) }, names[t]);
+  });
+}
+/** 接力：後面的人（左手拿棒）追上來，前面的人右手往後伸好不動，交棒之後繼續跑 */
+const relay = (id: 'relay_downsweep' | 'relay_upsweep'): Move => {
+  const recv = p(id, '交接棒（側面看）', {}, 0).rArm!, give = p(id, '交接棒（側面看）', {}, 1).lArm!;
+  return {
+    view: 'side', cam: 'rearOblique', keyAt: 2400, roles: ['receiver', 'passer'], follow: 5, recede: { speed: 3.5, from: 10 },
+    keys: runKeys(3300, 0, (t) => (t >= 1200 && t <= 2400 ? { rArm: recv } : {}), { 0: '兩個人都不要減速', 1200: '接棒手：手往後伸好，不要回頭', 2400: '交棒', 2700: '接到之後繼續加速' }),
+    second: { follow: 5, keys: runKeys(3300, 1, (t) => (t >= 2250 && t <= 2550 ? { lArm: give } : {})), behind: -2.3, chaseFrom: 600, give: { from: 1600, at: 2400, to: 2600 } },
+  };
+};
+
+// ── 助跑：左 → 右（大步）→ 左（快速併上）→ 起跳 ──
+const RUN: MoveKey[] = [
+  k(0, { trunk: [10, 0], ...legs(165), lArm: [[20, -10], [50, 0]], rArm: [[20, 10], [50, 0]] }, '準備'),
+  k(270, { trunk: [15, 0], lLeg: [[45, 0], [45, 180], [80, 0]], rLeg: [[8, 180], [18, 180]], lArm: [[30, 180], [20, 0]], rArm: [[40, 0], [80, 0]] }),
+  k(560, { trunk: [16, 0], lLeg: [[28, 0], [2, 180]], rLeg: [[28, 180], [48, 180], [140, 0]], lArm: [[35, 180], [30, 180]], rArm: [[45, 0], [85, 0]] }, '第一步'),
+  k(800, { trunk: [18, 0], lLeg: [[6, 180], [20, 180]], rLeg: [[48, 0], [38, 180], [80, 0]], lArm: [[30, 0], [60, 0]], rArm: [[30, 0], [50, 0]] }),
+  k(1080, { trunk: [22, 0], rLeg: [[44, 0], [6, 0]], lLeg: [[30, 180], [48, 180], [140, 0]], lArm: [[50, 180], [55, 180]], rArm: [[50, 180], [55, 180]] }, '倒數第二步'),
+];
+
+const SPIKE_LAND: MoveKey[] = [
+  k(2130, { trunk: [12, 0], ...toes(158, 60), lArm: [[60, 0], [70, 0]], rArm: [[50, -10], [60, -10]] }),
+  k(2330, p('vb_spike_jump', '落地'), '落地'),
+  k(2900, { trunk: [8, 0], ...legs(165) }),
+];
+
+/** 揮拍（高遠球、切球、殺球共用）：側身 → 手肘往前上方帶 → 最高點 → 收拍 */
+const overhead = (id: 'bd_clear' | 'bd_overhead', side: string): MoveKey[] => {
+  const back: Pick<Pose, 'lLeg' | 'rLeg'> = { lLeg: [[14, -40], [6, 140]], rLeg: [[20, 140], [14, 170]] };
+  const front: Pick<Pose, 'lLeg' | 'rLeg'> = { lLeg: [[20, 180], [28, 180], [140, 0]], rLeg: [[26, 0], [12, 180]] };
+  return [
+    k(0, { trunk: [12, 0], ...legs(150, 14), rArm: [[40, 25], [100, 0]], lArm: [[35, -30], [90, 0]] }, '準備'),
+    k(300, { trunk: [10, 0], ...legs(150, 14), rArm: [[40, 25], [100, 0]], lArm: [[35, -30], [90, 0]] }),
+    k(1350, p(id, side, back), side),
+    k(1550, p(id, side, back)),
+    k(1740, { trunk: [4, 180], chest: 45, hips: 20, turnHead: -45, look: -25, rArm: [[128, 50], [80, 165]], lArm: [[100, -40], [120, -30]], ...back }),
+    k(1840, p(id, '擊球', { rArm: [[165, 0], [172, 0]], ...back, rLeg: [[22, 180], [20, 180], [130, 0]], lLeg: [[14, 0], [4, 180]] }), '擊球'),
+    k(2060, { trunk: [12, 0], chest: -15, rArm: [[95, -10], [100, -15]], lArm: [[30, -30], [50, 0]], rLeg: [[8, 180], [40, 180], [120, 0]], lLeg: [[4, 0], [8, 180]] }),
+    k(2330, p(id, '收拍', front), '收拍'),
+    k(2580, p(id, '收拍', front)),
+    k(3250, { trunk: [12, 0], ...legs(150, 14), rArm: [[40, 25], [100, 0]], lArm: [[35, -30], [90, 0]] }),
+  ];
+};
+
+/** 轉體：中間 → 一邊 → 中間 → 另一邊 → 中間 */
+const twist = (id: 'twist_hips' | 'twist_shoulders', key: 'hips' | 'chest', deg: number, name: string): MoveKey[] => {
+  const c = p(id, '中間'), at = (d: number): Pose => ({ ...c, [key]: d });
+  return [k(0, c, '中間'), k(500, c), k(1150, at(deg), name), k(1350, at(deg)), k(2000, c, '中間'), k(2250, c), k(2900, at(-deg), `${name}（另一邊）`), k(3100, at(-deg)), k(3750, c, '中間'), k(4000, c)];
+};
+
+export const DEMO_MOVES: Record<string, Move> = {
+  relay_downsweep: relay('relay_downsweep'),
+  relay_upsweep: relay('relay_upsweep'),
+  squat: {
+    view: 'oblique', keyAt: 1450, lock: still(3300),
+    keys: [k(0, STAND, '站好'), k(200, STAND), k(1300, p('squat', '最低點'), '最低點'), k(1600, p('squat', '最低點')), k(2700, STAND, '站起來'), k(3100, STAND)],
+  },
+  lunge: {
+    view: 'side', keyAt: 1900, lock: [{ from: 900, to: 2750, parts: [...BOTH] }],
+    keys: [
+      k(0, STAND, '站好'), k(200, STAND),
+      k(520, { trunk: [3, 0], rLeg: [[48, 0], [18, 180], [85, 0]], lLeg: [[4, 180], [6, 180]] }, '往前跨一大步'),
+      k(900, { trunk: [3, 0], rLeg: [[34, 0], [10, 0]], lLeg: [[24, 180], [24, 180], [140, 0]] }),
+      k(1750, p('lunge', '最低點'), '最低點'), k(2050, p('lunge', '最低點')),
+      k(2750, { trunk: [3, 0], rLeg: [[34, 0], [10, 0]], lLeg: [[24, 180], [24, 180], [140, 0]] }, '推回來'),
+      k(3100, { trunk: [3, 0], rLeg: [[44, 0], [30, 180], [85, 0]], lLeg: [[4, 180], [6, 180]] }),
+      k(3450, STAND, '站好'), k(3800, STAND),
+    ],
+  },
+  pushup: {
+    view: 'side', keyAt: 1350, lock: [{ from: 0, to: 9999, parts: [...BOTH, 'hands'] }],
+    keys: [k(0, p('pushup', '撐起來'), '撐起來'), k(250, p('pushup', '撐起來')), k(1250, p('pushup', '最低點'), '最低點'), k(1450, p('pushup', '最低點')), k(2300, p('pushup', '撐起來'), '撐起來'), k(2700, p('pushup', '撐起來'))],
+  },
+  plank: { view: 'side', keyAt: 2000, keys: [k(0, p('plank', '棒式'), '撐住，保持一直線'), k(2000, p('plank', '棒式', { look: 62 })), k(4000, p('plank', '棒式'))] },
+  basketball_defense: {
+    view: 'front', keyAt: 2000, lock: still(9999),
+    keys: [
+      k(0, p('basketball_defense', '防守站姿（正面）'), '防守站姿'), k(1200, p('basketball_defense', '防守站姿（正面）', { trunk: [28, 0], lArm: [[80, -90], [100, -90]] })),
+      k(2400, p('basketball_defense', '防守站姿（正面）', { trunk: [32, 0], rArm: [[80, 90], [100, 90]] })), k(3600, p('basketball_defense', '防守站姿（正面）')),
+    ],
+  },
+  bd_ready: { view: 'front', keyAt: 2000, lock: still(9999), keys: [k(0, p('bd_ready', '準備姿勢（正面）'), '準備姿勢'), k(1200, p('bd_ready', '準備姿勢（正面）', { trunk: [18, 0] })), k(2400, p('bd_ready', '準備姿勢（正面）', { trunk: [14, 0] })), k(3600, p('bd_ready', '準備姿勢（正面）'))], marks: { racket: 'right_wrist' } },
+  tt_ready: { view: 'front', keyAt: 2000, lock: still(9999), keys: [k(0, p('tt_ready', '準備姿勢（正面）'), '準備姿勢'), k(1200, p('tt_ready', '準備姿勢（正面）', { trunk: [23, 0] })), k(2400, p('tt_ready', '準備姿勢（正面）', { trunk: [18, 0] })), k(3600, p('tt_ready', '準備姿勢（正面）'))] },
+  basketball_shot: {
+    ballIn: [0, 1250], view: 'side', keyAt: 1150, lock: [{ from: 0, to: 1020, parts: [...BOTH] }], jump: [{ from: 1030, to: 1400 }],
+    keys: [
+      k(0, { trunk: [8, 0], ...legs(160), rArm: [[8, 20], [40, -35]], lArm: [[8, -20], [40, 35]] }, '準備'), k(200, { trunk: [8, 0], ...legs(160), rArm: [[8, 20], [40, -35]], lArm: [[8, -20], [40, 35]] }),
+      k(700, p('basketball_shot', '屈膝舉球'), '屈膝舉球'),
+      k(960, { trunk: [5, 0], ...toes(165, 60), rArm: [[140, 0], [150, 60]], lArm: [[112, -28], [150, 10]] }),
+      k(1150, p('basketball_shot', '出手'), '出手'), k(1400, p('basketball_shot', '出手')),
+      k(1650, { trunk: [8, 0], ...legs(140), rArm: [[150, 0], [150, 0], [110, 0]], lArm: [[95, -20], [115, 0]] }, '手停在上面'), k(2300, { trunk: [3, 0], ...legs(172) }), k(2600, { trunk: [3, 0], ...legs(172) }),
+    ],
+    ball: (t, at) => {
+      const hold = (q: number): P3 => { const f = at(q); return plus(midP(f.right_index, midP(f.right_index, f.left_index)), { x: 0, y: -0.07, z: 0 }); };
+      return t <= 1150 ? hold(t) : t < 2000 ? (() => { const a = hold(1150); return fly(a, plus(a, plus(ahead(at(1150), 2.2), { x: 0, y: 0.3, z: 0 })), 1150, 2050, t); })() : null;
+    },
+  },
+  bb_layup: {
+    ballIn: [0, 1650], view: 'side', cam: 'oblique', keyAt: 1560, jump: [{ from: 1330, to: 1870, vx: 1.4 }],
+    keys: [
+      k(0, { trunk: [15, 0], ...legs(150), rArm: [[35, 20], [45, 10]], lArm: [[45, -40], [85, 0]] }, '運球'),
+      k(300, { trunk: [15, 0], lLeg: [[6, 0], [20, 180]], rLeg: [[45, 0], [40, 180], [80, 0]], rArm: [[35, 20], [60, 10]], lArm: [[40, -20], [70, 5]] }),
+      k(600, p('bb_layup', '收球', { rLeg: [[32, 0], [4, 0], [95, 0]] }), '收球、第一步（右腳）'),
+      k(850, { trunk: [12, 0], rLeg: [[4, 180], [16, 180]], lLeg: [[45, 0], [35, 180], [80, 0]], lArm: [[45, 10], [105, 18]], rArm: [[45, -10], [105, -18]] }),
+      k(1100, { trunk: [8, 0], lLeg: [[34, 0], [2, 180]], rLeg: [[20, 180], [70, 180], [140, 0]], lArm: [[60, 10], [115, 18]], rArm: [[60, -10], [115, -18]] }, '第二步（左腳）'),
+      k(1330, p('bb_layup', '第二步起跳'), '起跳'),
+      k(1560, p('bb_layup', '出手'), '出手'),
+      k(1800, { trunk: [5, 0], rLeg: [[30, 0], [35, 180], [60, 0]], lLeg: [[15, 0], [25, 180], [55, 0]], rArm: [[140, 0], [150, 0]], lArm: [[60, -10], [70, 0]] }),
+      k(1900, { trunk: [8, 0], ...toes(158, 60), rArm: [[120, 0], [130, 0]], lArm: [[55, -10], [70, 0]] }),
+      k(2100, { trunk: [18, 0], ...legs(125), rArm: [[60, 0], [80, 0]], lArm: [[50, -10], [70, 0]] }, '落地'),
+      k(2700, { trunk: [5, 0], ...legs(170) }),
+    ],
+    ball: (t, at) => {
+      if (t < 380) { const a = at(t).right_index, u = (t % 380) / 380, drop = Math.min(1, 4 * u * (1 - u)); return { ...a, y: a.y * (1 - drop) - 0.11 * drop }; }
+      if (t <= 1100) return inHands(at(t));
+      const one = (q: number): P3 => above(at(q).right_index, 0.09);
+      if (t < 1330) { const u = (t - 1100) / 230, a = inHands(at(t)), b = one(t); return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z }; }
+      return t <= 1560 ? one(t) : t < 2150 ? (() => { const a = one(1560); return fly(a, plus(a, plus(ahead(at(1560), 0.6), { x: 0, y: 0.05, z: 0 })), 1560, 2150, t); })() : null;
+    },
+  },
+  bd_clear: { view: 'side', cam: 'oblique', keyAt: 1840, keys: overhead('bd_clear', '引拍'), marks: { racket: 'right_wrist' } },
+  bd_overhead: { view: 'side', keyAt: 1840, keys: overhead('bd_overhead', '側身準備'), marks: { racket: 'right_wrist' } },
+  bs_pitch: {
+    ballIn: [0, 1900], view: 'front', keyAt: 1880,
+    keys: [
+      k(0, { turnHead: -90, lArm: [[30, 20], [110, 40]], rArm: [[30, -20], [110, -40]] }, '準備'), k(250, { turnHead: -90, lArm: [[30, 20], [110, 40]], rArm: [[30, -20], [110, -40]] }),
+      k(850, p('bs_pitch', '抬腿'), '抬腿'), k(1050, p('bs_pitch', '抬腿')),
+      k(1500, p('bs_pitch', '跨步、拉開'), '跨步、拉開'),
+      k(1700, { hips: -50, chest: -20, turnHead: -70, trunk: [6, -45], lLeg: [[48, -38], [14, -40]], rLeg: [[36, 130], [30, 120], [130, -40]], rArm: [[95, 80], [165, 120]], lArm: [[80, -70], [90, -70]] }),
+      k(1880, { hips: -80, chest: -75, turnHead: -15, trunk: [18, -5], lLeg: [[42, -8], [8, -10]], rLeg: [[42, 170], [45, 170], [140, -10]], rArm: [[112, 25], [130, 10]], lArm: [[50, -60], [90, -20]] }, '出手'),
+      k(2020, { hips: -90, chest: -100, turnHead: 10, trunk: [28, 0], lLeg: [[40, 0], [8, 0]], rLeg: [[42, 180], [55, 180], [148, 0]], rArm: [[75, -5], [80, -15]], lArm: [[50, -60], [90, 0]] }),
+      k(2220, p('bs_pitch', '投出去之後', { hips: -90, chest: -105, turnHead: 15 }), '投出去之後'), k(2500, p('bs_pitch', '投出去之後', { hips: -90, chest: -105, turnHead: 15 })),
+      k(3000, { hips: -90, chest: -90, trunk: [12, 0], lLeg: [[18, 0], [10, 180]], rLeg: [[6, 180], [30, 180], [110, 0]] }), k(3300, { hips: -90, chest: -90, trunk: [8, 0], ...legs(165) }),
+    ],
+    ball: (t, at) => {
+      if (t < 1100) return inHands(at(t));
+      if (t <= 1880) { const f = at(t), u = Math.min(1, (t - 1100) / 200), a = inHands(f), b = f.right_index; return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u }; }
+      const a = at(1880).right_index;
+      return t < 2050 ? fly(a, plus(a, plus(ahead(at(1880), 1.6), { x: 0, y: 0.05, z: 0 })), 1880, 2050, t) : null;
+    },
+  },
+  bb_dribble: {
+    view: 'front', keyAt: 700, lock: still(9999),
+    keys: Array.from({ length: 9 }, (_, i) => k(i * 330, p('bb_dribble', '運球（正面）', i % 2 ? { rArm: [[8, 60], [10, 20]] } : { rArm: [[30, 60], [55, 15]] }), i === 0 ? '手在腰部高度，用手指壓球' : undefined)),
+    ball: (t, at) => { const u = ((t % 660) / 660), a = at(Math.floor(t / 660) * 660 + (u < 0.35 ? u * 660 : u > 0.75 ? u * 660 : 230)).right_index, q = u < 0.35 ? 0 : u > 0.75 ? 0 : 1 - Math.abs((u - 0.55) / 0.2); return { x: a.x, y: (a.y + 0.08) * (1 - q) - 0.11 * q, z: a.z - 0.02 }; },
+  },
+  tt_forehand: {
+    view: 'front', keyAt: 1100, lock: still(9999),
+    keys: [
+      k(0, p('tt_ready', '準備姿勢（正面）'), '準備'), k(200, p('tt_ready', '準備姿勢（正面）')), k(750, p('tt_forehand', '引拍'), '引拍'), k(880, p('tt_forehand', '引拍')),
+      k(1100, { trunk: [18, 0], chest: 0, rArm: [[60, 30], [100, 10]], lArm: [[45, -30], [85, 0]], lLeg: [[40, -45], [8, -95]], rLeg: [[40, 45], [8, 95]] }, '擊球'),
+      k(1300, p('tt_forehand', '收拍'), '收拍'), k(1450, p('tt_forehand', '收拍')), k(2100, p('tt_ready', '準備姿勢（正面）'), '回到準備'), k(2400, p('tt_ready', '準備姿勢（正面）')),
+    ],
+  },
+  twist_hips: { view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_hips', 'hips', 42, '轉骨盆') },
+  twist_shoulders: { view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_shoulders', 'chest', 45, '轉胸口') },
+  vb_approach_side: {
+    view: 'side', keyAt: 1560, jump: [{ from: 1560, to: 2080, vx: 0.6 }],
+    keys: [
+      ...RUN, k(1260, p('vb_approach_side', '併步'), '併步'), k(1430, { trunk: [18, 0], ...legs(140), lArm: [[10, 0], [15, 0]], rArm: [[10, 0], [15, 0]] }),
+      k(1550, { trunk: [8, 0], ...toes(168, 40), lArm: [[120, 0], [130, 0]], rArm: [[120, 0], [130, 0]] }), k(1800, p('vb_approach_side', '起跳'), '起跳'),
+      ...SPIKE_LAND.slice(0, 1), k(2330, p('vb_spike_jump', '落地'), '落地'), k(2900, { trunk: [8, 0], ...legs(165) }),
+    ],
+  },
+  vb_approach_front: {
+    view: 'front', keyAt: 1560, jump: [{ from: 1560, to: 2080, vx: 0.6 }],
+    keys: [
+      ...RUN, k(1260, p('vb_approach_front', '併步（正面）'), '併步'), k(1430, { trunk: [18, 0], ...legs(140, 14), lArm: [[10, 0], [15, 0]], rArm: [[10, 0], [15, 0]] }),
+      k(1550, { trunk: [8, 0], ...toes(168, 40), lArm: [[120, 0], [130, 0]], rArm: [[120, 0], [130, 0]] }), k(1800, p('vb_approach_front', '起跳'), '起跳'),
+      ...SPIKE_LAND.slice(0, 1), k(2330, p('vb_spike_jump', '落地'), '落地'), k(2900, { trunk: [8, 0], ...legs(165) }),
+    ],
+  },
+  vb_spike_jump: {
+    ballIn: [1500, 1860], view: 'side', keyAt: 1840, jump: [{ from: 1560, to: 2100, vx: 0.6 }],
+    keys: [
+      ...RUN, k(1260, p('vb_spike_jump', '準備起跳'), '準備起跳'), k(1430, { trunk: [18, 0], ...legs(140), lArm: [[30, 0], [40, 0]], rArm: [[30, 0], [40, 0]] }),
+      k(1550, { trunk: [5, 0], look: -15, ...toes(168, 40), lArm: [[140, 0], [150, 0]], rArm: [[130, 20], [150, 20]] }, '起跳'),
+      k(1730, { trunk: [4, 180], look: -25, lLeg: [[8, 0], [50, 180], [70, 0]], rLeg: [[4, 0], [55, 180], [70, 0]], lArm: [[150, 0], [155, 0]], rArm: [[120, 140], [150, 175]] }, '拉弓'),
+      k(1840, p('vb_spike_jump', '最高點揮臂', { rArm: [[168, 0], [174, 0]] }), '最高點揮臂'),
+      k(2010, { trunk: [14, 0], lLeg: [[25, 0], [30, 180], [60, 0]], rLeg: [[20, 0], [35, 180], [60, 0]], lArm: [[60, 0], [80, 0]], rArm: [[110, -8], [110, -10]] }),
+      ...SPIKE_LAND,
+    ],
+    ball: (t, at) => { const a = above(at(1840).right_index, 0.06); return t > 1100 && t <= 1840 ? fly(plus(a, plus(ahead(at(1840), 0.35), { x: 0, y: 0.1, z: 0 })), a, 1100, 1840, t) : t > 1840 && t < 2000 ? fly(a, plus(a, plus(ahead(at(1840), 1.5), { x: 0, y: 0.6, z: 0 })), 1840, 2000, t) : null; },
+  },
+  vb_serve_over: {
+    ballIn: [0, 1440], view: 'side', keyAt: 1420,
+    keys: [
+      k(0, { lLeg: [[12, 0], [8, 180]], rLeg: [[15, 180], [5, 0]], lArm: [[45, -5], [85, 10]], rArm: [[45, 10], [100, -10]] }, '準備'), k(250, { lLeg: [[12, 0], [8, 180]], rLeg: [[15, 180], [5, 0]], lArm: [[45, -5], [85, 10]], rArm: [[45, 10], [100, -10]] }),
+      k(700, p('vb_serve_over', '拋球'), '拋球'), k(850, p('vb_serve_over', '拋球')), k(1200, p('vb_serve_over', '拉弓'), '拉弓'),
+      k(1320, { trunk: [3, 0], chest: 15, look: -25, lLeg: [[12, 0], [6, 180]], rLeg: [[15, 180], [8, 180], [70, 0]], lArm: [[80, -10], [85, 0]], rArm: [[135, 95], [150, 150]] }),
+      k(1420, p('vb_serve_over', '擊球', { rArm: [[172, 0], [177, 0]] }), '擊球'),
+      k(1600, { trunk: [16, 0], chest: -10, lLeg: [[14, 0], [6, 180]], rLeg: [[15, 180], [20, 180], [100, 0]], lArm: [[35, -20], [55, 0]], rArm: [[95, -5], [100, -5]] }, '順勢揮下'),
+      k(1900, { trunk: [12, 0], lLeg: [[14, 0], [6, 180]], rLeg: [[15, 180], [20, 180], [100, 0]], lArm: [[30, -20], [55, 0]], rArm: [[45, -10], [55, -10]] }), k(2500, { trunk: [4, 0], lLeg: [[12, 0], [8, 180]], rLeg: [[15, 180], [5, 0]] }),
+    ],
+    ball: (t, at) => {
+      const a = above(at(t).left_index, 0.09), rel = above(at(700).left_index, 0.09), hit = above(at(1420).right_index, 0.07);
+      return t < 700 ? a : t <= 1420 ? fly(rel, hit, 700, 1420, t) : t < 1900 ? fly(hit, plus(hit, plus(ahead(at(1420), 2.2), { x: 0, y: 0.2, z: 0 })), 1420, 1900, t) : null;
+    },
+  },
+  vb_serve_under: {
+    ballIn: [0, 1320], view: 'side', keyAt: 1250,
+    keys: [
+      k(0, p('vb_serve_under', '往後擺', { trunk: [10, 0], rArm: [[8, 90], [10, 0]] }), '準備'), k(250, p('vb_serve_under', '往後擺', { trunk: [10, 0], rArm: [[8, 90], [10, 0]] })),
+      k(850, p('vb_serve_under', '往後擺'), '往後擺'), k(980, p('vb_serve_under', '往後擺')), k(1250, p('vb_serve_under', '擊球'), '擊球'),
+      k(1520, p('vb_serve_under', '送出'), '送出'), k(1800, p('vb_serve_under', '送出')), k(2500, p('vb_serve_under', '送出', { rArm: [[20, 20], [25, 0]] })),
+    ],
+    ball: (t, at) => {
+      const hold = above(at(t).left_index, 0.09), hit = above(at(1250).right_index, 0.06), from = above(at(1100).left_index, 0.09);
+      return t < 1100 ? hold : t <= 1250 ? { x: from.x + (hit.x - from.x) * ((t - 1100) / 150), y: from.y + (hit.y - from.y) * ((t - 1100) / 150), z: hit.z } : t < 1900 ? fly(hit, plus(hit, plus(ahead(at(1250), 2), { x: 0, y: -1.2, z: 0 })), 1250, 2100, t) : null;
+    },
+  },
+  vb_set_height: setMove('vb_set_height', '接球'),
+  volleyball_set: setMove('volleyball_set', '接球點'),
+  volleyball_bump: {
+    ballIn: [800, 1200], view: 'side', cam: 'oblique', keyAt: 1000, lock: still(9999),
+    keys: [
+      k(0, bumpReady, '準備'), k(250, bumpReady),
+      k(650, p('volleyball_bump', '準備（側面）', { lArm: [[40, 18], [40, 18]], rArm: [[40, -18], [40, -18]] }), '手併攏伸直'), k(1000, p('volleyball_bump', '擊球（正面）', legs(145, 4)), '用腿往上送'),
+      k(1250, p('volleyball_bump', '擊球（正面）', { ...legs(160, 4), lArm: [[74, 18], [74, 18]], rArm: [[74, -18], [74, -18]] })), k(1900, bumpReady), k(2300, bumpReady),
+    ],
+    ball: (t, at) => { const f = at(1000), a = above(midP(midP(f.left_elbow, f.left_wrist), midP(f.right_elbow, f.right_wrist)), 0.15); return t <= 1000 ? fly(plus(a, plus(ahead(f, 1.4), { x: 0, y: -0.9, z: 0 })), a, 200, 1000, Math.max(200, t)) : t < 2000 ? fly(a, plus(a, plus(ahead(f, 1.1), { x: 0, y: -0.4, z: 0 })), 1000, 2000, t) : null; },
+  },
+  track_crouch_start: {
+    view: 'side', keyAt: 3150, signals: { marks: 0, set: 1500, signal: 3000 }, lock: [{ from: 0, to: 3080, parts: ['left_foot', 'right_foot', 'hands'] }],
+    keys: [
+      k(0, p('track_crouch_start', '各就位'), '各就位'), k(1500, p('track_crouch_start', '各就位')), k(2100, p('track_crouch_start', '預備'), '預備'), k(3050, p('track_crouch_start', '預備')),
+      k(3330, { trunk: [58, 0], look: 45, lLeg: [[35, 180], [40, 180], [120, 0]], rLeg: [[70, 0], [70, 180], [80, 0]], lArm: [[70, 0], [110, 0]], rArm: [[50, 180], [70, 180]] }, '出發'),
+      k(3560, { trunk: [50, 0], look: 38, lLeg: [[30, 180], [70, 180], [140, 0]], rLeg: [[35, 0], [35, 180], [100, 0]], lArm: [[30, 0], [70, 0]], rArm: [[20, 0], [50, 0]] }),
+      k(3800, { trunk: [45, 0], look: 32, rLeg: [[25, 180], [40, 180], [130, 0]], lLeg: [[72, 0], [50, 180], [80, 0]], lArm: [[45, 180], [70, 180]], rArm: [[65, 0], [105, 0]] }),
+      k(4040, { trunk: [41, 0], look: 28, rLeg: [[25, 180], [75, 180], [140, 0]], lLeg: [[32, 0], [25, 180], [100, 0]], lArm: [[20, 0], [50, 0]], rArm: [[30, 0], [70, 0]] }),
+      k(4300, { trunk: [36, 0], look: 24, lLeg: [[25, 180], [35, 180], [130, 0]], rLeg: [[70, 0], [45, 180], [80, 0]], lArm: [[65, 0], [105, 0]], rArm: [[45, 180], [70, 180]] }), k(5100, { trunk: [30, 0], look: 20, lLeg: [[10, 180], [30, 180], [110, 0]], rLeg: [[25, 0], [10, 180]], lArm: [[30, 0], [70, 0]], rArm: [[20, 180], [40, 0]] }),
+    ],
+  },
+};
+
+/** 上手傳球、舉球：額前接 → 用腿往上推 */
+function setMove(id: 'vb_set_height' | 'volleyball_set', catchName: string): Move {
+  const low: Pose = { trunk: [6, 0], ...legs(150, 10), lArm: [[35, -20], [110, 10]], rArm: [[35, 20], [110, -10]] };
+  return {
+    // 舉球高度要看得到球的最高點；上手傳球不用
+    ...(id === 'volleyball_set' ? { ballIn: [500, 1400] as [number, number] } : {}),
+    view: 'front', keyAt: 1200, lock: still(9999),
+    keys: [k(0, low, '準備'), k(250, low), k(800, p(id, catchName), '額前接球'), k(950, p(id, catchName)), k(1200, p(id, '推出'), '用腿往上推'), k(1500, p(id, '推出')), k(2300, low), k(2700, low)],
+    ball: (t, at) => {
+      const a = above(inHands(at(Math.min(Math.max(t, 800), 1200))), 0.1), up = above(inHands(at(1200)), 0.1), start = above(inHands(at(800)), 0.1);
+      if (t < 800) return fly({ ...start, x: start.x + 0.5, y: start.y - 1 }, start, 0, 800, t);
+      return t <= 1200 ? a : t < 2250 ? fly(up, { ...up, x: up.x - 0.4 }, 1200, 2250, t) : null;
+    },
+  };
+}

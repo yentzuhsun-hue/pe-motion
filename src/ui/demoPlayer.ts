@@ -1,0 +1,79 @@
+// 負責：「怎麼做」最上面的標準示範動畫：重複播放、暫停、慢動作、換角度看。不用開相機、不用先錄影片。
+// 不負責：動畫怎麼算（stdDemo.ts）、怎麼畫（figurePaint.ts）。
+import { DEMO_MOVES } from './demoMoves';
+import { paintDemo } from './figurePaint';
+import { html, setHtml, type SafeHtml } from './html';
+import { ICON } from './icons';
+import { buildDemo, nameAt, stageOf, type Stage, type StdDemo } from './stdDemo';
+import type { View } from './figure';
+
+const VIEWS: [View, string][] = [['side', '側面'], ['front', '正面'], ['oblique', '斜 45 度']];
+/** 播完停一下再從頭（毫秒） */
+const REST_MS = 700;
+
+export const hasDemo = (id: string): boolean => id in DEMO_MOVES;
+
+export function demoHtml(id: string, name: string, mirrored: boolean): SafeHtml | '' {
+  const m = DEMO_MOVES[id];
+  if (!m) return '';
+  const names = [...new Set(m.keys.flatMap((k) => (k.name ? [k.name] : [])))];
+  // 兩個人一前一後，正面看會疊在一起
+  const views = VIEWS.filter(([v]) => !(m.second && v === 'front'));
+  return html`<section class="howto-std">
+    <h3>標準示範（動畫）</h3>
+    <div class="std-stage"><canvas id="std-canvas" role="img" aria-label="${name}的標準示範動畫。順序：${names.join('、')}"></canvas><p id="std-phase" class="std-phase"></p></div>
+    <div class="std-ctl">
+      <button type="button" class="btn" id="std-play"></button>
+      <button type="button" class="btn" id="std-slow" aria-pressed="true">慢動作</button>
+      <span class="seg" role="radiogroup" aria-label="從哪邊看">${views.map(([v, t]) => html`<button type="button" role="radio" data-view="${v}" aria-checked="${v === m.view}">${t}</button>`)}</span>
+    </div>
+    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。</p>
+  </section>`;
+}
+
+/** 開始播。回傳停止的函式（關視窗時呼叫） */
+export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () => void {
+  const m = DEMO_MOVES[id], cv = root.querySelector<HTMLCanvasElement>('#std-canvas');
+  if (!m || !cv) return () => {};
+  const g = cv.getContext('2d')!, phase = root.querySelector<HTMLElement>('#std-phase')!, play = root.querySelector<HTMLButtonElement>('#std-play')!, slow = root.querySelector<HTMLButtonElement>('#std-slow')!;
+  let d: StdDemo, stage: Stage, speed = 0.5, t = 0, last = 0, raf = 0, seen = true, stopped = false, shown = '';
+  // 系統設定成「減少動態效果」：先停在關鍵的那一刻，按了才播
+  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!playing) t = m.keyAt;
+
+  const draw = () => {
+    const i = Math.min(d.frames.length - 1, Math.max(0, Math.round((t / d.ms) * (d.frames.length - 1))));
+    const w = Math.max(1, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))), h = Math.round((w * stage.h) / stage.w), key = `${i}|${w}|${d.view}`;
+    if (key === shown) return;
+    shown = key;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    paintDemo(g, d.frames[i], d, stage, w, h, mirrored);
+    const n = nameAt(m, d.frames[i].t);
+    if (phase.textContent !== n) phase.textContent = n;
+  };
+  const label = () => { setHtml(play, html`<span data-icon>${playing ? ICON.pause : ICON.play}</span>${playing ? '暫停' : '播放'}`); };
+  const run = (now: number) => {
+    if (stopped || !playing || !seen) return;
+    t += Math.min(100, now - last) * speed; last = now;
+    if (t > d.ms + REST_MS * speed) t = 0;
+    draw();
+    raf = requestAnimationFrame(run);
+  };
+  const go = () => { cancelAnimationFrame(raf); last = performance.now(); if (playing && seen && !stopped) raf = requestAnimationFrame(run); };
+  const view = (v: View) => {
+    d = buildDemo(m, v); stage = stageOf(d); shown = '';
+    cv.style.aspectRatio = `${stage.w} / ${stage.h}`;
+    cv.style.setProperty('--ratio', String(stage.w / stage.h));
+    draw();
+  };
+  play.addEventListener('click', () => { playing = !playing; if (playing && t >= d.ms) t = 0; label(); go(); });
+  slow.addEventListener('click', () => { speed = speed === 1 ? 0.5 : 1; slow.setAttribute('aria-pressed', String(speed !== 1)); });
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>('.std-ctl [data-view]')];
+  tabs.forEach((b) => b.addEventListener('click', () => { tabs.forEach((x) => x.setAttribute('aria-checked', String(x === b))); view(b.dataset.view as View); }));
+  // 捲到看不見就不畫（手機一邊開著相機一邊看時省電）
+  const io = new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (seen && !was) go(); });
+  io.observe(cv);
+  const ro = new ResizeObserver(() => draw());
+  view(m.view); label(); ro.observe(cv); go();
+  return () => { stopped = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); };
+}

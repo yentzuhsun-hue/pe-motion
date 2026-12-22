@@ -8,7 +8,7 @@ import type { ActionDef } from '../rules/schema';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip } from './clips';
 import { clipFeedback, type FeedbackLine } from './clipFeedback';
-import { angle3, compareBlockers, fmt, ghostPose, lineAngle, phaseRows, snap, toCanvas, trackPoints, type Pt, type TrackJoint } from './compareTools';
+import { angle3, compareBlockers, facingSign, fmt, ghostPose, lineAngle, phaseRows, snap, toCanvas, trackPoints, type Pt, type TrackJoint } from './compareTools';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_INDEX, SKELETON } from '../pose/landmarks';
 import { ICON } from './icons';
@@ -67,7 +67,10 @@ class ClipPane {
   private draw(): void {
     const c = this.clip, f = c?.frames[this.idx];
     if (!c || !f) return;
-    this.overlay.draw(f.pose, {
+    if (c.paint) {
+      if (this.canvas.width !== c.w || this.canvas.height !== c.h) { this.canvas.width = c.w; this.canvas.height = c.h; }
+      c.paint(this.canvas.getContext('2d')!, this.idx, c.w, c.h, this.mirror, Math.min(this.canvas.clientWidth / c.w, this.canvas.clientHeight / c.h) || 1);
+    } else this.overlay.draw(f.pose, {
       mirror: this.mirror, skeletonOnly: !f.img, minVisibility: 0.5, highlight: f.highlight, highlightTone: f.tone, hand: c.hand,
       showGuide: false, guide: 'tall', guideReady: false, source: this.bm, size: { w: c.w, h: c.h },
     });
@@ -144,6 +147,10 @@ class ClipPane {
 export interface AnalysisHost {
   action(): ActionDef;
   clips(): { student: Clip[]; demo: Clip[] };
+  /** 這個動作的標準示範（電腦畫的動畫），沒有就 null */
+  std(): Clip | null;
+  /** 這位同學的慣用手（動作用不到慣用手時是 right）：標準示範跟著左右翻轉 */
+  hand(): 'right' | 'left';
   /** 比較模式（兩個畫面）或教師模式（一個畫面） */
   compare(): boolean;
   teacher(): boolean;
@@ -177,17 +184,22 @@ export class Analysis {
   /** 使用者自己按過鏡像就不再自動改 */
   private mirrorTouched = { a: false, b: false };
   private placeRaf = 0;
+  /** 參考畫面自動放標準示範（沒有自己選過參考、也沒有錄老師示範時） */
+  private refAuto = true;
+  /** 自動放的標準示範正在重複播；使用者按暫停就不再自動播 */
+  private loopOff = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(private host: AnalysisHost) {
     $('an-play').addEventListener('click', () => this.toggle());
     $('an-prev').addEventListener('click', () => this.step(-1));
     $('an-next').addEventListener('click', () => this.step(1));
+    $('ref-loop').addEventListener('click', () => { this.loopOff = this.playing; this.toggle(); });
     $('an-close').addEventListener('click', () => this.open(null));
     $('an-save').addEventListener('click', () => { const c = this.b.clip ?? this.a.clip; if (c) this.host.onSave(c, c === this.b.clip ? this.b.mirror : this.a.mirror); });
     $<HTMLInputElement>('an-seek').addEventListener('input', (e) => { this.playing = false; this.seek(Number((e.target as HTMLInputElement).value)); this.syncButtons(); });
     $<HTMLSelectElement>('an-speed').addEventListener('change', (e) => { this.speed = Number((e.target as HTMLSelectElement).value); });
     $<HTMLSelectElement>('an-align').addEventListener('change', (e) => { this.align = (e.target as HTMLSelectElement).value as Align; this.nudge = { a: 0, b: 0 }; this.pos = this.alignZero(); this.render(true); });
-    $('an-more').addEventListener('click', () => { const open = $('an-tools').classList.toggle('hidden') === false; $('an-more').setAttribute('aria-expanded', String(open)); if (open) this.renderPhases(); else this.setTool(null); this.host.onChange(); });
+    $('an-more').addEventListener('click', () => { const open = $('an-tools').classList.toggle('hidden') === false; $('transport').classList.toggle('more', open); $('an-more').setAttribute('aria-expanded', String(open)); if (open) this.renderPhases(); else this.setTool(null); this.host.onChange(); });
     $('an-tools').querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => this.setTool(this.tool === b.dataset.tool ? null : (b.dataset.tool as Note['kind']))));
     $('an-clear').addEventListener('click', () => { this.a.clearNotes(); this.b.clearNotes(); this.renderNotes(); });
     $<HTMLSelectElement>('an-track').addEventListener('change', (e) => { const j = (e.target as HTMLSelectElement).value as TrackJoint | ''; this.a.track = j; this.b.track = j; this.a.redraw(); this.b.redraw(); });
@@ -218,11 +230,13 @@ export class Analysis {
 
   /** 學生畫面（右邊）正在看片段，不是即時 */
   get showingClip(): boolean { return this.b.clip !== null; }
+  /** 參考畫面自動重複播標準示範，學生這邊是即時畫面 */
+  private get looping(): boolean { return this.refAuto && !!this.a.clip?.std && !this.b.clip; }
   get active(): boolean { return this.a.clip !== null || this.b.clip !== null; }
 
   /** 打開一個學生片段；null = 回到即時 */
-  open(id: number | null): void { this.bId = id; this.nudge = { a: 0, b: 0 }; this.refresh(); this.pos = this.range().from; this.playing = id !== null; this.render(true); this.tick(); }
-  openRef(id: number | null): void { this.aId = id; this.nudge = { a: 0, b: 0 }; this.refresh(); this.pos = this.range().from; this.render(true); }
+  open(id: number | null): void { this.bId = id; this.nudge = { a: 0, b: 0 }; this.refresh(); this.pos = this.range().from; this.playing = id !== null || (this.looping && !this.loopOff); this.render(true); this.tick(); }
+  openRef(id: number | null): void { if (this.looping) this.playing = false; this.refAuto = false; this.aId = id; this.nudge = { a: 0, b: 0 }; this.refresh(); this.pos = this.range().from; this.render(true); }
 
   /** 量線／量角工具；null = 關掉（畫面恢復可以拖曳曲線、播放） */
   private setTool(t: Note['kind'] | null): void {
@@ -241,26 +255,45 @@ export class Analysis {
   /** 對齊點在共同時間軸上的位置（對齊點 = 0；只有一段時也是 0） */
   private alignZero(): number { const { from, to } = this.range(); return Math.max(from, Math.min(to, 0)); }
 
+  /** 參考畫面要不要左右翻轉（使用者自己按過就不動） */
+  private mirrorRef(): void {
+    const a = this.a.clip, b = this.b.clip;
+    if (!a || this.mirrorTouched.a) return;
+    const other = b ?? (a.std ? { hand: this.host.hand() } : null);
+    let m = this.host.mirrorLive() !== (!!other && a.hand !== other.hand);
+    // 標準示範：側面看時轉成和同學面向同一邊
+    const fa = a.std && b ? facingSign(a.frames, a.w, a.h) : 0, fb = fa && b ? facingSign(b.frames, b.w, b.h) : 0;
+    if (fa && fb) m = fa !== (this.b.mirror ? -fb : fb);
+    if (m === this.a.mirror) return;
+    this.a.mirror = m;
+    $('ref-mirror').setAttribute('aria-pressed', String(m));
+    this.a.redraw();
+  }
+
   private pick(side: 'a' | 'b', v: string): void { const id = v ? Number(v) : null; if (side === 'a') this.openRef(id); else this.open(id); }
 
   /** 片段清單變了（做完一次、換人清掉）：更新選單，已經不存在的片段關掉 */
   refresh(): void {
-    const { student, demo } = this.host.clips();
-    const all = [...demo, ...student], compare = this.host.compare();
+    const { student, demo } = this.host.clips(), compare = this.host.compare(), std = compare ? this.host.std() : null;
+    const all = [...(std ? [std] : []), ...demo, ...student];
+    // 沒選過參考：先放標準示範，不用等老師錄
+    if (compare && std && this.refAuto) this.aId = std.id;
     const find = (id: number | null) => all.find((c) => c.id === id) ?? null;
     const a = compare ? find(this.aId) : null, b = find(this.bId);
-    if (!a) this.aId = null;
+    // 選的參考不在了（清除示範）：下次回到標準示範
+    if (!a) { if (this.aId !== null && compare) this.refAuto = true; this.aId = null; }
     if (!b) this.bId = null;
     if (this.a.clip !== a) this.a.set(a);
     if (this.b.clip !== b) this.b.set(b);
     // 自動鏡像：示範和學生慣用手不同時，把示範左右翻轉，兩邊方向才一致
-    if (a && !this.mirrorTouched.a) this.a.mirror = this.host.mirrorLive() !== (!!b && a.hand !== b.hand);
     if (b && !this.mirrorTouched.b) this.b.mirror = this.host.mirrorLive();
-    const opts = (cur: number | null, first: string) => html`<option value="">${first}</option>${
+    this.mirrorRef();
+    const opts = (cur: number | null, first: string, withStd: boolean) => html`<option value="">${first}</option>${
+      std && withStd ? html`<optgroup label="電腦畫的動畫"><option value="${std.id}" ${std.id === cur ? 'selected' : ''}>${std.label}</option></optgroup>` : ''}${
       demo.length ? html`<optgroup label="老師示範">${demo.map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.label}</option>`)}</optgroup>` : ''}${
       student.length ? html`<optgroup label="這位同學">${[...student].reverse().map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.label}・${VERDICT_LABEL[c.verdict]}</option>`)}</optgroup>` : ''}`;
-    resetHtml($('ref-pick'), opts(this.aId, all.length ? '選一段當參考' : '還沒有片段'));
-    resetHtml($('clip-pick'), opts(this.bId, '即時畫面'));
+    resetHtml($('ref-pick'), opts(this.aId, all.length ? '選一段當參考' : '還沒有片段', true));
+    resetHtml($('clip-pick'), opts(this.bId, '即時畫面', false));
     // 對齊方式：關鍵時刻、開頭，加上兩段都有的動作階段
     const both = [this.a.clip, this.b.clip].filter((c): c is Clip => !!c);
     const phases = both.length ? both[0].marks.map((m) => m.label).filter((l, i, xs) => xs.indexOf(l) === i && both.every((c) => c.marks.some((m) => m.label === l))) : [];
@@ -268,8 +301,10 @@ export class Analysis {
     resetHtml($('an-align'), html`<option value="key" ${this.align === 'key' ? 'selected' : ''}>關鍵時刻</option><option value="start" ${this.align === 'start' ? 'selected' : ''}>開頭</option>${phases.map((l) => html`<option value="${`mark:${l}`}" ${this.align === `mark:${l}` ? 'selected' : ''}>階段：${l}</option>`)}`);
     this.blockers = this.a.clip && this.b.clip && compare ? compareBlockers(this.a.clip, this.b.clip) : [];
     const warn = $('an-warn');
-    warn.textContent = this.blockers.length ? `這兩段的數值不並列比較：${this.blockers.join('；')}。畫面可以並排看，數值請各自看。` : '';
-    warn.classList.toggle('hidden', !this.blockers.length);
+    // 標準示範本來就只看姿勢：不多佔一列（影像會變小），說明寫在「工具」的數值表上
+    const std2 = !!(this.a.clip?.std || this.b.clip?.std);
+    warn.textContent = this.blockers.length && !std2 ? `這兩段的數值不並列比較：${this.blockers.join('；')}。畫面可以並排看，數值請各自看。` : '';
+    warn.classList.toggle('hidden', !this.blockers.length || std2);
     const twoUp = !!(this.a.clip && this.b.clip);
     if (!twoUp) { this.target = 'both'; $<HTMLSelectElement>('an-target').value = 'both'; }
     $<HTMLSelectElement>('an-target').disabled = !twoUp;
@@ -279,19 +314,23 @@ export class Analysis {
     if (!keys.includes(this.metric)) this.metric = keys[0] ?? '';
     resetHtml($('an-metric'), html`${act.display.map(([m, l]) => html`<option value="${m}" ${m === this.metric ? 'selected' : ''}>${l}</option>`)}`);
     $('ref').classList.toggle('empty', !this.a.clip);
+    $('ref').classList.toggle('std', !!this.a.clip?.std);
     $('clip-layer').classList.toggle('hidden', !this.b.clip);
-    $('transport').classList.toggle('hidden', !this.active);
+    // 標準示範自己重複播的時候不佔版面：影像區和還沒有參考時一樣大；暫停鈕在參考畫面的上面
+    $('transport').classList.toggle('hidden', !this.active || this.looping);
     // 選片段的那一列放在影像下面（不蓋在影像上：腳、起跳的那一刻常常就在畫面最下面）
     const tools = !!(this.b.clip || compare || (this.host.teacher() && all.length > 0));
+    $('ref-loop').classList.toggle('hidden', !this.looping);
     $('clip-tools').classList.toggle('hidden', !tools);
     $('clip-tools').parentElement!.classList.toggle('tools-on', tools);
     $('an-close').classList.toggle('hidden', !this.b.clip);
-    $('an-save').classList.toggle('hidden', !this.active);
+    $('an-save').classList.toggle('hidden', !this.active || this.looping);
     document.body.classList.toggle('clip-open', !!this.b.clip);
     this.renderFeedback();
     if (!this.active) this.setTool(null);
     this.renderNotes();
     this.render(true);
+    if (this.looping && !this.playing && !this.loopOff) { this.pos = this.range().from; this.playing = true; this.tick(); this.syncButtons(); }
     this.host.onChange();
   }
 
@@ -319,7 +358,7 @@ export class Analysis {
       const c = this.b.clip, fb = $('an-feedback'), tr = $('transport'), stage = $('clip-tools').parentElement!;
       const inSide = fb.parentElement === stage, r = stage.getBoundingClientRect();
       let fbw = 0;
-      if (c && !fb.classList.contains('hidden') && r.width > 0) {
+      if (c && !fb.classList.contains('hidden') && getComputedStyle(fb).display !== 'none' && r.width > 0) {
         const strip = $('clip-tools').offsetHeight + 12;
         const h = r.height - strip + (inSide ? 0 : fb.offsetHeight + 4);
         fbw = Math.floor(r.width - (h * c.w) / c.h - 8);
@@ -389,6 +428,14 @@ export class Analysis {
       } else {
         const { to } = this.range();
         this.pos += dt;
+        if (this.looping) {
+          // 重複播：播完停一下再從頭。只換參考畫面，不重畫時間軸和曲線（藏著的），把運算留給骨架辨識
+          if (this.pos > to + 700 * this.speed) this.pos = this.range().from;
+          this.mirrorRef(); // 換鏡頭、換成影片、改慣用手時跟著變
+          this.a.show(frameIndexAt(this.a.clip!.frames, this.pos + this.range().offset(this.a.clip!)));
+          this.raf = requestAnimationFrame(run);
+          return;
+        }
         if (this.pos >= to) { this.pos = to; this.playing = false; }
       }
       this.render();
@@ -435,12 +482,14 @@ export class Analysis {
       return [showA ? fmt(r.a, r.unit) : '', showB ? fmt(r.b, r.unit) : ''].filter(Boolean).join(' ｜ ');
     };
     const order = showA && showB ? '每格：參考 ｜ 這一次' : showB ? '只列這一次' : '只列參考';
-    setHtml(el, html`<table class="an-phase-t"><caption>同一階段的數值（${order}）${blocked ? '：拍攝條件不同，不並列' : ''}</caption>
+    setHtml(el, html`<table class="an-phase-t"><caption>同一階段的數值（${order}）${blocked ? (this.a.clip?.std ? '：標準示範是電腦畫的，度數只是示意，不並列' : '：拍攝條件不同，不並列') : ''}</caption>
       <thead><tr><th scope="col">階段</th>${metrics.map(([, l]) => html`<th scope="col">${l}</th>`)}</tr></thead>
       <tbody>${phases.map((ph) => html`<tr><th scope="row">${ph}</th>${metrics.map(([m]) => html`<td>${cell(ph, m)}</td>`)}</tr>`)}</tbody></table>`);
   }
 
   private syncButtons(): void {
+    $('ref-loop').setAttribute('aria-label', this.playing ? '暫停標準示範' : '播放標準示範');
+    setHtml($('ref-loop'), html`<span data-icon>${this.playing ? ICON.pause : ICON.play}</span>`);
     const solo = this.solo();
     setHtml($('an-play'), html`<span data-icon>${this.playing ? ICON.pause : ICON.play}</span>${this.playing ? '暫停' : solo ? `播放${solo === this.a ? '參考' : '這一次'}` : '播放'}`);
     $('ref-mirror').setAttribute('aria-pressed', String(this.a.mirror));
@@ -502,5 +551,5 @@ export class Analysis {
   }
 
   /** 換人、停相機：清掉畫面 */
-  reset(): void { this.playing = false; this.aId = null; this.bId = null; this.mirrorTouched = { a: false, b: false }; this.nudge = { a: 0, b: 0 }; this.refresh(); }
+  reset(): void { this.playing = false; this.refAuto = true; this.aId = null; this.bId = null; this.mirrorTouched = { a: false, b: false }; this.nudge = { a: 0, b: 0 }; this.refresh(); }
 }

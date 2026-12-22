@@ -29,6 +29,7 @@ for (const [w, h] of SIZES) {
       const dlg = page.locator('#howto-dialog');
       await expect(dlg).toBeVisible();
       await noOverflow(page);
+      await dlg.locator('#howto-why').click(); // 細部講解平常收著
       const r = await page.evaluate(() => {
         const d = document.getElementById('howto-dialog')!;
         const tags = [...d.querySelectorAll('.pf-arc-t')].map((t) => t.getBoundingClientRect());

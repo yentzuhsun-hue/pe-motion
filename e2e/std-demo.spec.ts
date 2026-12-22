@@ -1,0 +1,100 @@
+// 驗收：標準示範（電腦畫的動畫）——「怎麼做」裡會動、可以暫停、換角度、慢動作；動作比較不用老師錄就有參考、不擠小影像區。
+// 動畫合不合系統的規則在 src/ui/stdDemo.test.ts。模擬瀏覽器，不是實機。
+import { mkdirSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { expect, hasVideo, noOverflow, openFile, shotDir, test, text, toSetup, waitState } from './helpers';
+
+const SQUAT = 'squat_demo_side.webm';
+/** 畫布現在的樣子（縮小成一串數字比對有沒有在動） */
+const look = (page: Page, sel: string) => page.evaluate((s) => {
+  const cv = document.querySelector<HTMLCanvasElement>(s)!, t = document.createElement('canvas');
+  t.width = 48; t.height = 48;
+  const g = t.getContext('2d')!; g.drawImage(cv, 0, 0, 48, 48);
+  return [...g.getImageData(0, 0, 48, 48).data].filter((_, i) => i % 4 === 0).join(',');
+}, sel);
+/** 畫布上有幾種明顯不同的深淺（空白的畫布只有一種） */
+const tones = async (page: Page, sel: string) => new Set((await look(page, sel)).split(',').map((v) => Math.round(Number(v) / 40))).size;
+
+test('怎麼做：標準示範會動、能暫停、換角度、慢動作，關掉就停', async ({ page, baseURL, browserName }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.click('#btn-howto');
+  const dlg = page.locator('#howto-dialog');
+  await expect(dlg.locator('.howto-std')).toBeVisible();
+  await expect(dlg.locator('.howto-std')).toContainText('不是真人');
+  expect(await tones(page, '#std-canvas')).toBeGreaterThan(1);
+  const a = await look(page, '#std-canvas');
+  await expect.poll(() => look(page, '#std-canvas'), { timeout: 10_000 }).not.toBe(a);
+  await expect.poll(() => text(page, 'std-phase'), { timeout: 10_000 }).toBe('最低點');
+  await dlg.locator('#std-play').click();
+  await expect(dlg.locator('#std-play')).toHaveText('播放');
+  const b = await look(page, '#std-canvas');
+  await page.waitForTimeout(400);
+  expect(await look(page, '#std-canvas')).toBe(b);
+  await dlg.getByRole('radio', { name: '側面' }).click();
+  expect(await look(page, '#std-canvas')).not.toBe(b);
+  await dlg.locator('#std-slow').click();
+  await expect(dlg.locator('#std-slow')).toHaveAttribute('aria-pressed', 'false');
+  for (const h of await dlg.locator('.std-ctl button').evaluateAll((e) => e.map((x) => x.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
+  await noOverflow(page);
+  mkdirSync(shotDir(browserName), { recursive: true });
+  await page.screenshot({ path: `${shotDir(browserName)}/std-demo-howto-phone.png` });
+  await dlg.locator('#howto-close').click();
+  await expect(dlg).toBeHidden();
+});
+
+test('怎麼做：系統設定「減少動態效果」時先停在關鍵姿勢，按了才播', async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.click('#btn-howto');
+  await expect(page.locator('#std-play')).toHaveText('播放');
+  await expect(page.locator('#std-phase')).toHaveText('最低點');
+  const a = await look(page, '#std-canvas');
+  await page.waitForTimeout(500);
+  expect(await look(page, '#std-canvas')).toBe(a);
+  await page.click('#std-play');
+  await expect.poll(() => look(page, '#std-canvas'), { timeout: 10_000 }).not.toBe(a);
+});
+
+test('動作比較：沒有老師示範也有參考，自己重複播、不擠影像；看學生片段時並排、數值不並列', async ({ page, baseURL, browserName }) => {
+  test.skip(!hasVideo(SQUAT), '沒有測試影片');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseURL!);
+  await toSetup(page, '#go-compare');
+  await openFile(page, SQUAT);
+  await expect(page.locator('#ref-pick')).toHaveValue('-1');
+  await expect(page.locator('#transport')).toBeHidden(); // 不佔影像的位置
+  const a = await look(page, '#ref-canvas');
+  await expect.poll(() => look(page, '#ref-canvas'), { timeout: 10_000 }).not.toBe(a);
+  await page.click('#ref-loop');
+  await expect(page.locator('#ref-loop')).toHaveAttribute('aria-label', '播放標準示範');
+  const b = await look(page, '#ref-canvas');
+  await page.waitForTimeout(400);
+  expect(await look(page, '#ref-canvas')).toBe(b);
+  // 影片不是自拍鏡頭：示範不翻轉，和影片裡的人面向同一邊
+  await page.click('#ref-loop');
+  await expect(page.locator('#ref-mirror')).toHaveAttribute('aria-pressed', 'false');
+  mkdirSync(shotDir(browserName), { recursive: true });
+  await page.screenshot({ path: `${shotDir(browserName)}/std-demo-compare-live.png` });
+
+  await page.click('#btn-primary');
+  await page.waitForFunction(() => document.querySelectorAll('#clip-pick optgroup[label=這位同學] option').length >= 1, null, { timeout: 90_000 });
+  await page.click('#btn-primary');
+  await waitState(page, 'paused');
+  const id = await page.locator('#clip-pick optgroup[label=這位同學] option').first().getAttribute('value');
+  await page.selectOption('#clip-pick', id!);
+  await expect(page.locator('#transport')).toBeVisible();
+  await expect(page.locator('#ref-loop')).toBeHidden();
+  await expect(page.locator('#an-warn')).toBeHidden(); // 不多佔一列
+  await page.evaluate(() => { const s = document.querySelector<HTMLInputElement>('#an-seek')!; s.value = '0'; s.dispatchEvent(new Event('input')); });
+  expect(((await text(page, 'an-values')).match(/\d+°/g) ?? []).length).toBeLessThanOrEqual(1); // 只有這一次的數值
+  await page.screenshot({ path: `${shotDir(browserName)}/std-demo-compare-clip.png` });
+  await noOverflow(page);
+  // 選「不要參考」：不會自己跑回來
+  await page.selectOption('#ref-pick', '');
+  await page.selectOption('#clip-pick', ''); // 手機上「即時畫面」在選單裡
+  await expect(page.locator('#ref-pick')).toHaveValue('');
+  await expect(page.locator('#ref')).toHaveClass(/empty/);
+});

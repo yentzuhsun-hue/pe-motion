@@ -1,0 +1,76 @@
+// 負責：找出畫面上被擋到、被切到的字（在瀏覽器裡跑；測試和一次性的檢查腳本共用）。
+// 不負責：按鈕按不按得到（helpers.ts 的 tapProblems）、整頁左右捲（noOverflow）。
+/** 回傳 ['跑出框外 「回即時」 #an-close', …]；空陣列 = 沒有。root = 只看這裡面（開著視窗時給視窗） */
+export function findTextProblems(root = 'body') {
+  const out = new Map(), R = document.querySelector(root);
+  if (!R) return [`找不到 ${root}`];
+  const say = (kind, el, s) => { const k = `${kind} 「${s.trim().slice(0, 24)}」 ${el.id ? '#' + el.id : (el.closest('[id]') ? '#' + el.closest('[id]').id + ' ' : '') + el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '')}`; out.set(k, true); };
+  const css = new Map(), st = (e) => { let c = css.get(e); if (!c) css.set(e, c = getComputedStyle(e)); return c; };
+  // 看不見的、只給螢幕報讀用的不算
+  const shown = (e) => { if (e.checkVisibility && !e.checkVisibility({ contentVisibilityAuto: true })) return false; /* 收起來的 <details> */ for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const c = st(x); if (c.display === 'none' || c.visibility === 'hidden' || Number(c.opacity) < 0.1) return false; if ((c.clipPath !== 'none' && x.offsetWidth <= 2) || (x.offsetWidth <= 1 && x.offsetHeight <= 1 && c.overflow === 'hidden')) return false; } return true; };
+  const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? parseFloat(p[3]) : 1; };
+  const paints = (e) => { const c = st(e); return Number(c.opacity) > 0.1 && (alpha(c.backgroundColor) > 0.15 || c.backgroundImage !== 'none' || /^(IMG|VIDEO|CANVAS)$/.test(e.tagName) || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())); };
+  const lines = [];
+  // 網站的 CSP 擋掉 <style>，用 adoptedStyleSheets 才有效；沒有的話，點不到的浮層會被當成不存在
+  const free = new CSSStyleSheet(); free.replaceSync('*{pointer-events:auto!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, free]; css.clear();
+  try {
+    const w = document.createTreeWalker(R, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const el = n.parentElement;
+      if (!n.data.trim() || !el || /^(SCRIPT|STYLE|OPTION|OPTGROUP|TITLE)$/.test(el.tagName) || el.closest('svg, select, [aria-hidden=true].bg') || !shown(el)) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      const rects = () => [...rg.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+      let rs = rects(); if (!rs.length) continue;
+      // 可以捲的地方（整頁、清單）：捲出去的先捲回來再看
+      const scroller = (() => { for (let x = el.parentElement; x; x = x.parentElement) { const c = st(x); if (/(auto|scroll)/.test(c.overflowY + c.overflowX) && (x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1)) return x; } const d = document.scrollingElement; return d.scrollHeight > innerHeight + 1 ? d : null; })();
+      // scrollIntoView 連 overflow: hidden 的外框也會捲：每一層都記下來，看完全部捲回去
+      const keep = []; if (scroller) { for (let x = el; x; x = x.parentElement) keep.push([x, x.scrollTop, x.scrollLeft]); keep.push([document.scrollingElement, document.scrollingElement.scrollTop, 0]); }
+      if (scroller) { el.scrollIntoView({ block: 'center', inline: 'center' }); rs = rects(); }
+      for (const r of rs) {
+        const s = n.data;
+        // 1 跑出自己的框（按鈕、標籤、有底色或框線的小塊）
+        for (let x = el; x && x !== R.parentElement; x = x.parentElement) {
+          const c = st(x); if (c.display === 'inline' || c.display === 'contents') continue;
+          const box = x.matches('button, a, label, summary, [role=button], [role=radio]') || alpha(c.backgroundColor) > 0.15 || parseFloat(c.borderLeftWidth) > 0, b = x.getBoundingClientRect();
+          const cut = c.overflowX !== 'visible' || c.overflowY !== 'visible', scrolls = /(auto|scroll)/.test(c.overflowX + c.overflowY);
+          if (scrolls) break;
+          if ((box || cut) && (r.left < b.left - 1.5 || r.right > b.right + 1.5)) { say(c.textOverflow === 'ellipsis' ? '被縮成…' : cut ? '左右被切掉' : '跑出框外', el, s); break; }
+          // 文字框比看到的字高（上下各有約兩成的空白）：大字的行高又設得小，框會超出一點，字沒有
+          const pad = 4 + 0.2 * parseFloat(st(el).fontSize);
+          if ((box || cut) && (r.top < b.top - pad || r.bottom > b.bottom + pad)) { say(cut ? '上下被切掉' : '跑出框外（上下）', el, s); break; }
+          if (st(x).position === 'fixed') break;
+        }
+        // 2 超出螢幕
+        if (r.left < -1.5 || r.right > innerWidth + 1.5 || (!scroller && (r.top < -4 || r.bottom > innerHeight + 4))) { say('超出螢幕', el, s); continue; }
+        // 3 被別的東西蓋住
+        for (const f of [0.08, 0.5, 0.92]) {
+          const x = r.left + r.width * f, y = r.top + r.height / 2;
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          const stack = document.elementsFromPoint(x, y);
+          if (!stack.some((q) => q === el || el.contains(q))) continue; // 斜的、圓角外：這一點不在字上
+          if (stack[0].closest('.result') && !el.closest('.result')) continue; // 結果頁本來就蓋住整個影像區
+          for (const top of stack) { if (top === el || top.contains(el) || el.contains(top)) break; if (paints(top)) { say(`被蓋住（上面是 ${top.id || top.className || top.tagName}）`, el, s); break; } }
+        }
+        if (!scroller) lines.push([el, s, r]);
+      }
+      for (const [x, t, l] of keep) { if (x.scrollTop !== t) x.scrollTop = t; if (x.scrollLeft !== l) x.scrollLeft = l; }
+    }
+    // 4 選單：選到的字放不下
+    const g = document.createElement('canvas').getContext('2d');
+    for (const e of R.querySelectorAll('select')) {
+      if (!shown(e) || !e.clientWidth || !e.selectedOptions[0]) continue;
+      const c = st(e); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+      const s = e.selectedOptions[0].textContent.trim(), room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), need = g.measureText(s).width;
+      if (need > room + 1) say(`選單放不下（${Math.round(room)}／${Math.round(need)}）`, e, s);
+    }
+    // 5 單行縮成 …
+    for (const e of R.querySelectorAll('*')) if (st(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && shown(e) && e.textContent.trim() && !e.matches('select')) say('被縮成…', e, e.textContent);
+    // 6 字疊在字上
+    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+      const [a, sa, p] = lines[i], [b, sb, q] = lines[j];
+      if (a === b || a.contains(b) || b.contains(a)) continue;
+      if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 5) say(`疊到「${sb.trim().slice(0, 12)}」`, a, sa);
+    }
+  } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== free); }
+  return [...out.keys()];
+}

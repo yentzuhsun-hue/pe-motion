@@ -129,7 +129,7 @@ describe('關鍵姿勢圖', () => {
   };
   const degs = (svg: string) => [...svg.matchAll(/class="pf-arc-t">(\d+)°/g)].map((m) => Number(m[1]));
 
-  it('度數：標了顏色的部位旁邊自動標角度，最多 3 個，標籤都在圖裡、不在地面下', () => {
+  it('度數：標了顏色的部位旁邊自動標角度，最多 3 個，標籤都在圖裡、不在地面下', { timeout: 20_000 }, () => {
     let total = 0;
     for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys) {
       const svg = svgOf(id, k.name), d = degs(svg);

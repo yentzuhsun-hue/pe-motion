@@ -29,10 +29,27 @@ export function facingOf(frames: { pose: PosePoint[] | null }[], w = 1, h = 1): 
   return { facing: r >= 0.55 ? 'front' : r <= 0.3 ? 'side' : 'oblique', ratio: r };
 }
 
+/** 人在畫面上面向哪邊：1 = 右、-1 = 左、0 = 看不出來（正面、背面）。看腳尖在腳跟的哪一邊 */
+export function facingSign(frames: { pose: PosePoint[] | null }[], w = 1, h = 1): 1 | 0 | -1 {
+  const I = LANDMARK_INDEX;
+  let sum = 0, n = 0;
+  for (const { pose: p } of frames) {
+    if (!p) continue;
+    const L = Math.hypot((p[I.left_shoulder].x - p[I.left_hip].x) * w, (p[I.left_shoulder].y - p[I.left_hip].y) * h);
+    for (const s of ['left', 'right'] as const) {
+      const toe = p[I[`${s}_foot_index`]], heel = p[I[`${s}_heel`]];
+      if (L > 1e-6 && toe.visibility >= 0.5 && heel.visibility >= 0.5) { sum += ((toe.x - heel.x) * w) / L; n++; }
+    }
+  }
+  const m = n ? sum / n : 0;
+  return m > 0.12 ? 1 : m < -0.12 ? -1 : 0;
+}
+
 /** 兩段片段的數值為什麼不能直接並列；空陣列 = 可以 */
 export function compareBlockers(a: Clip, b: Clip): string[] {
   const out: string[] = [];
   if (a.actionId !== b.actionId) return ['不是同一個動作'];
+  if (a.std || b.std) return ['標準示範是電腦畫的，度數只是示意'];
   const ca = a.ctx, cb = b.ctx;
   if (ca && cb && ca.model !== cb.model) out.push('用的模型不同');
   else if (a.ruleKey !== b.ruleKey) out.push('規則或門檻設定不同');

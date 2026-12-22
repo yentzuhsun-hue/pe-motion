@@ -116,7 +116,7 @@ describe('怎麼做：排版', () => {
   it('匯入的自訂動作：只有一句說明，沒有細部講解和參考資料', () => {
     const custom = { ...squat, id: 'my_custom', summary: '自己定義的動作 <b>' };
     expect(String(stepsHtml(custom))).toContain('自己定義的動作 &lt;b&gt;');
-    expect(String(stepsHtml(custom))).not.toContain('howto-brief');
+    expect(String(stepsHtml(custom))).not.toContain('howto-why');
     expect(mistakesHtml(custom)).toBe('');
     expect(sourcesHtml(custom, true)).toBe('');
   });

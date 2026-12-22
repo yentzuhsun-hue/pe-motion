@@ -9,9 +9,11 @@ export async function renderClip(c: Clip, mirror: boolean, onProgress: (p: numbe
   const type = videoType();
   if (!type || c.frames.length < 2) return null;
   const cv = document.createElement('canvas'), size = videoSize(c.w, c.h, 960);
-  const ov = new Overlay(cv);
+  const ov = new Overlay(cv), g = cv.getContext('2d')!;
+  if (c.paint) { cv.width = size.w; cv.height = size.h; }
   const paint = async (i: number) => {
     const f = c.frames[i];
+    if (c.paint) { c.paint(g, i, size.w, size.h, mirror); return; }
     const bm = f.img ? await createImageBitmap(f.img).catch(() => null) : null;
     ov.draw(f.pose, { mirror, skeletonOnly: !bm, minVisibility: 0.5, highlight: f.highlight, highlightTone: f.tone, hand: c.hand, showGuide: false, guide: 'tall', guideReady: false, source: bm, size });
     bm?.close();

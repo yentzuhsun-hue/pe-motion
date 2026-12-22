@@ -1,6 +1,7 @@
 // 負責：「怎麼做」——給完全沒做過的同學：動作步驟（再細一點、為什麼）、常犯的錯、身體怎麼擺（關鍵姿勢圖）、做的時候注意什麼（系統判斷的項目）、手機怎麼放；
 // 有老師示範時可以直接看，沒有時說明怎麼錄。
-// 不負責：錄示範、播放片段（ui/app.ts、ui/analysis.ts）。這裡沒有任何影片：影片有版權，也不能存學生影像。
+// 最上面是標準示範動畫（demoPlayer.ts）：電腦照要點畫的，不用先錄。
+// 不負責：錄示範、播放片段（ui/app.ts、ui/analysis.ts）。這裡沒有任何拍攝的影片：影片有版權，也不能存學生影像。
 //
 // 步驟是一般體育課的教學要點，照每個動作規則裡的檢查項目寫，不改任何判定；不是專家認證的標準動作，以老師示範為準。
 // 細部講解、原因、出處的內容在 ui/howToDetail.ts，這裡只排版。
@@ -10,6 +11,7 @@ import { ICON } from './icons';
 import { buildFigure, figureSvg, isWide, sharedTop } from './figure';
 import { HOW_TO_POSES } from './howToPoses';
 import { detailPrinciples, detailRefs, HOW_TO_DETAIL, PRINCIPLES, REF_KIND_LABEL, REFS, whyBasis, type RefId, type StepDetail } from './howToDetail';
+import { demoHtml, hasDemo, playDemo } from './demoPlayer';
 import { setupDiagram } from './setupGuide';
 import { checkMetric, SEVERITY_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 import { MEASURE_TEXT, measureKind, type MeasureKind } from './units';
@@ -256,15 +258,12 @@ function stepHtml(text: string, d: StepDetail | undefined, order: readonly RefId
     <div class="st-why"><p class="why-head"><b>為什麼</b>${p ? html`<span class="why-p">${p.name}</span>` : ''}${basis ? html`<span class="why-from">根據：${basis} ${refNums(order, from)}</span>` : ''}</p><p>${y.text}</p></div>` : ''}</li>`;
 }
 
-/** 只看步驟（粗體那一句）還是完整講解；這次開著網頁時記得，不存 */
-let brief = false;
-
-/** 步驟＋細部講解。匯入的自訂動作沒有細部講解，只有一句說明，也就沒有「只看步驟」 */
+/** 步驟＋細部講解。一打開只列步驟，細部講解和原因按「看為什麼」才出現（2026-12-23 擁有者要求；每次打開都從只列步驟開始）。匯入的自訂動作沒有細部講解，也就沒有這個按鈕 */
 export function stepsHtml(a: ActionDef): SafeHtml {
   const d = HOW_TO_DETAIL[a.id], order = d ? detailRefs(d) : [];
-  return html`<section><div class="steps-head"><h3>步驟</h3>${d ? html`<button type="button" class="btn" id="howto-brief" aria-pressed="${brief}">只看步驟</button>` : ''}</div>
+  return html`<section><div class="steps-head"><h3>步驟</h3>${d ? html`<button type="button" class="btn" id="howto-why" aria-expanded="false" aria-controls="howto-steps">看為什麼</button>` : ''}</div>
       ${d?.rightHanded ? html`<p class="note">用右手做的寫法；慣用左手的同學，左右相反。</p>` : ''}
-      <ol class="howto-steps${d && brief ? ' brief' : ''}">${howToSteps(a).map((s, i) => stepHtml(s, d?.steps[i], order))}</ol></section>`;
+      <ol id="howto-steps" class="howto-steps${d ? ' brief' : ''}">${howToSteps(a).map((s, i) => stepHtml(s, d?.steps[i], order))}</ol></section>`;
 }
 
 /** 常犯的錯 → 怎麼改（接在姿勢圖後面，「不要這樣」的圖旁邊） */
@@ -293,26 +292,33 @@ export interface HowToOptions {
   disabled?: readonly string[];
   /** 參考資料可不可以點出去（課堂鎖定時不行） */
   links?: boolean;
+  /** 慣用左手、而且這個動作分左右手：標準示範左右翻轉 */
+  mirrored?: boolean;
   /** 這一項系統實際用的門檻（含寬鬆度、老師的設定） */
   targetOf?: (c: CheckDef) => HowToPoint['target'] | null;
   onWatch(id: number): void;
   onRecord(): void;
 }
 
+/** 停掉正在播的標準示範（關視窗、換動作） */
+let stopDemo: () => void = () => {};
+
 export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions): void {
-  let demo: SafeHtml;
+  const std = hasDemo(a.id), mirrored = o.mirrored ?? false;
+  let demo: SafeHtml | '';
   if (o.demos.length) {
     demo = html`<div class="howto-demo">${o.demos.map((d) => html`<button class="btn big primary" data-watch="${d.id}"><span data-icon>${ICON.play}</span>看${d.label}</button>`)}</div>`;
   } else if (o.canRecord) {
-    demo = html`<div class="howto-demo"><p>還沒有老師示範。請老師（或會做的同學）先做一次，大家就能慢動作重看。</p><button class="btn big" id="howto-record"><span data-icon>${ICON.user}</span>錄一次示範</button></div>`;
+    demo = html`<div class="howto-demo"><p>${std ? '想看真人做：請老師（或會做的同學）做一次，大家就能慢動作重看。' : '還沒有老師示範。請老師（或會做的同學）先做一次，大家就能慢動作重看。'}</p><button class="btn big" id="howto-record"><span data-icon>${ICON.user}</span>錄一次示範</button></div>`;
   } else {
-    demo = html`<div class="howto-demo"><p>開相機之後，老師可以先錄一次示範，大家就能慢動作重看。</p></div>`;
+    demo = std ? '' : html`<div class="howto-demo"><p>開相機之後，老師可以先錄一次示範，大家就能慢動作重看。</p></div>`;
   }
   const points = howToPoints(a, o.disabled, o.targetOf);
   const kinds = [...new Set(points.flatMap((p) => (p.kind ? [p.kind] : [])))];
   resetHtml(dlg, html`
   <div class="dlg-head"><h2 id="howto-title">${a.name}：怎麼做</h2><button class="btn" id="howto-close">關閉</button></div>
   <div class="dlg-body howto">
+    ${demoHtml(a.id, a.name, mirrored)}
     ${demo}
     ${stepsHtml(a)}
     ${keyPoses(a)}
@@ -322,14 +328,14 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
       ${kinds.length ? html`<ul class="measure-legend">${kinds.map((k) => html`<li>${MEASURE_TEXT[k]}</li>`)}</ul>` : ''}</section>` : ''}
     <section><h3>手機怎麼放</h3><p>${a.viewHint}</p>${setupDiagram(a)}</section>
     ${sourcesHtml(a, o.links ?? true)}
-    <p class="note">步驟和示意圖是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。系統裡沒有內建示範影片（影片有版權，也不能存同學的影像）。</p>
+    <p class="note">步驟和示意圖是一般體育課的教學要點，不是專家認證的標準動作；以老師的示範和說明為準。${std ? '標準示範是電腦照這些要點算出來的動畫，用系統自己的規則檢查過每一項都做到；不是拍真人的影片。' : ''}</p>
   </div>`);
   dlg.querySelector('#howto-close')!.addEventListener('click', () => dlg.close());
-  const only = dlg.querySelector<HTMLButtonElement>('#howto-brief');
-  only?.addEventListener('click', () => {
-    brief = !brief;
-    only.setAttribute('aria-pressed', String(brief));
-    dlg.querySelector('.howto-steps')!.classList.toggle('brief', brief);
+  const why = dlg.querySelector<HTMLButtonElement>('#howto-why');
+  why?.addEventListener('click', () => {
+    const brief = dlg.querySelector('.howto-steps')!.classList.toggle('brief');
+    why.setAttribute('aria-expanded', String(!brief));
+    why.textContent = brief ? '看為什麼' : '只看步驟';
   });
   // 點圖放大：那一張改成整排寬（手機上度數字太小時看得清楚），再點一次縮回
   dlg.querySelectorAll<HTMLButtonElement>('.pose-zoom').forEach((b) => b.addEventListener('click', () => {
@@ -341,4 +347,7 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
   dlg.querySelectorAll<HTMLButtonElement>('[data-watch]').forEach((b) => b.addEventListener('click', () => { dlg.close(); o.onWatch(Number(b.dataset.watch)); }));
   dlg.querySelector('#howto-record')?.addEventListener('click', () => { dlg.close(); o.onRecord(); });
   if (!dlg.open) dlg.showModal();
+  stopDemo();
+  stopDemo = playDemo(dlg, a.id, mirrored);
+  dlg.addEventListener('close', () => stopDemo(), { once: true });
 }

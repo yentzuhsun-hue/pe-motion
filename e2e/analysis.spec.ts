@@ -61,10 +61,10 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   // 換同學：學生片段沒了，老師示範還在；關掉影片後全部清掉
   await page.tap('#btn-next');
   if (await page.locator('#ask-dialog').isVisible()) await page.getByRole('button', { name: '保留這一組' }).tap();
-  expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual(['老師示範']);
+  expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual(['電腦畫的動畫', '老師示範']);
   await page.tap('#btn-camera');
   await waitState(page, 'off');
-  expect(await page.locator('#ref-pick optgroup').count()).toBe(0);
+  expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual(['電腦畫的動畫']); // 只剩不是拍的標準示範
   expect(outside, '有請求離開自己的網站').toEqual([]);
 });
 

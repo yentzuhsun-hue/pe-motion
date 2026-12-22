@@ -61,16 +61,18 @@ describe('上籃', () => {
 });
 
 describe('運球（rep）', () => {
+  // hand_sw = 手的高度減掉最近 1 秒的中位數（MetricComputer 算；這裡直接給，等於手已經拍了一陣子）
+
   it('原地運球 20 下就是 20 下；手腕有 ±1.5 公分雜訊也一樣', () => {
     const r = rng(4);
     const eng = new RuleEngine(DRIBBLE, { tolerance: 'normal' });
     let last; let t = 0;
     for (let k = 0; k < 20; k++) for (let i = 0; i < 15; i++) {   // 每下 0.5 秒
       const h = -0.03 - 0.25 * (1 - Math.cos((2 * Math.PI * i) / 15)) / 2 + r() * 0.03;
-      last = eng.update((t += 33), { hand_h: h, hand_v: h, off_h: 0, head: -0.02, knee: 145, knee_l: 145, knee_r: 145 });
+      last = eng.update((t += 33), { hand_h: h, hand_sw: h + 0.155, hand_v: h, off_h: 0, head: -0.02, knee: 145, knee_l: 145, knee_r: 145 });
     }
     // 最後一下要等手往下壓回去才算完成
-    for (const h of [-0.15, -0.25]) last = eng.update((t += 33), { hand_h: h, hand_v: h, off_h: 0, head: -0.02, knee: 145, knee_l: 145, knee_r: 145 });
+    for (const h of [-0.15, -0.25]) last = eng.update((t += 33), { hand_h: h, hand_sw: h + 0.155, hand_v: h, off_h: 0, head: -0.02, knee: 145, knee_l: 145, knee_r: 145 });
     expect(last!.repCount).toBe(20);
     expect(last!.violations).toHaveLength(0);
   });
@@ -80,12 +82,31 @@ describe('運球（rep）', () => {
     const ev: EngineEvent[] = []; let t = 0; let last;
     for (let k = 0; k < 4; k++) for (let i = 0; i < 15; i++) {
       const h = 0.15 - 0.4 * (1 - Math.cos((2 * Math.PI * i) / 15)) / 2;
-      last = eng.update((t += 33), { hand_h: h, hand_v: h, off_h: -0.4, head: -0.12, knee: 175 });
+      last = eng.update((t += 33), { hand_h: h, hand_sw: h + 0.05, hand_v: h, off_h: -0.4, head: -0.12, knee: 175 });
       ev.push(...last.events);
     }
     const failed = new Set(ev.flatMap((e) => (e.type === 'rep' ? e.failed : [])));
     expect([...failed]).toEqual(expect.arrayContaining(['high_dribble', 'upright', 'head_down', 'no_guard']));
   });
+});
+
+describe('運球：手的高度不同、不是運球的動作', () => {
+  const run = (hand: (x: number) => number, off: (x: number) => number, mid: number) => {
+    const eng = new RuleEngine(DRIBBLE, { tolerance: 'normal' });
+    const ev: EngineEvent[] = []; let t = 0;
+    for (let k = 0; k < 5; k++) for (let i = 0; i < 15; i++) {
+      const x = (1 - Math.cos((2 * Math.PI * i) / 15)) / 2, h = hand(x);
+      ev.push(...eng.update((t += 33), { hand_h: h, hand_sw: h - mid, hand_v: h, off_h: off(x), head: -0.02, knee: 145, trunk: 20 }).events);
+    }
+    return { reps: ev.filter((e) => e.type === 'rep').length, rejected: ev.filter((e) => e.type === 'rejected').length };
+  };
+  it('手在腰上下 7 公分拍球（站得比較直）也算得到', () => expect(run((x) => 0.07 - 0.14 * x, () => 0.1, 0).reps).toBeGreaterThanOrEqual(4));
+  it('兩手一起大幅擺動（跑步、轉體）不算運球', () => {
+    const r = run((x) => 0.07 - 0.14 * x, (x) => 0.3 * x, 0);
+    expect(r.reps).toBe(0);
+    expect(r.rejected).toBeGreaterThan(0);
+  });
+  it('手一直在腰的上面揮（投籃、揮拍）不算運球', () => expect(run((x) => 0.6 - 0.3 * x, () => 0.1, 0.45).reps).toBe(0));
 });
 
 describe('運球高度：看得到球時用球，看不到用手', () => {
@@ -94,7 +115,7 @@ describe('運球高度：看得到球時用球，看不到用手', () => {
     const ev: EngineEvent[] = []; let t = 0;
     for (let k = 0; k < 4; k++) for (let i = 0; i < 15; i++) {
       const h = -0.03 - 0.25 * (1 - Math.cos((2 * Math.PI * i) / 15)) / 2;
-      ev.push(...eng.update((t += 33), { hand_h: h, hand_v: h, ball_hip: ball(h), off_h: 0, head: -0.02, knee: 145 }).events);
+      ev.push(...eng.update((t += 33), { hand_h: h, hand_sw: h + 0.155, hand_v: h, ball_hip: ball(h), off_h: 0, head: -0.02, knee: 145 }).events);
     }
     return ev.filter((e) => e.type === 'rep').map((e) => e.type === 'rep' && e.features.dribble_top);
   };

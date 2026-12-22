@@ -18,10 +18,12 @@ export type Leg = readonly [Dir, Dir, Dir?];
 
 /** 從哪個方向看：側面（面向右）、側面（面向左）、正面（面向鏡頭）、背面、斜 45 度（面向右前方） */
 export type View = 'side' | 'sideL' | 'front' | 'back' | 'oblique' | 'rearOblique';
-const VIEW_YAW: Record<View, number> = { side: 0, sideL: 180, front: -90, back: 90, oblique: -45, rearOblique: 45 };
+export const VIEW_YAW: Record<View, number> = { side: 0, sideL: 180, front: -90, back: 90, oblique: -45, rearOblique: 45 };
 
 export interface PoseSpec {
   view: View;
+  /** 面向哪裡（度）；有寫就不看 view。標準示範換角度看時用 */
+  yaw?: number;
   /** 上身：[離垂直幾度（往前傾為正）, 傾向哪個方位]；省略 = 站直 */
   trunk?: Dir;
   /** 骨盆、胸口各自相對面向轉幾度（往身體右側為正）：轉髖、轉肩用 */
@@ -60,18 +62,18 @@ function dir(fr: Frame, [down, az]: Dir): Vec3 {
  * 身體各段的長度（公尺）：照一般人體比例表（Drillis & Contini）換算成身高約 170 公分的人。
  * 手舉過頭時肩膀會跟著抬高（肩胛骨上提），最多抬 6 公分；不然「手伸直舉到最高」會比真人矮一截。
  */
-const LEN = { hip: 0.11, shoulder: 0.19, trunk: 0.49, neck: 0.19, upper: 0.31, fore: 0.25, hand: 0.08, thigh: 0.42, shank: 0.42, toe: 0.15, heel: 0.05, sole: 0.066, lift: 0.06 };
+export const LEN = { hip: 0.11, shoulder: 0.19, trunk: 0.49, neck: 0.19, upper: 0.31, fore: 0.25, hand: 0.08, thigh: 0.42, shank: 0.42, toe: 0.15, heel: 0.05, sole: 0.066, lift: 0.06 };
 /** 手自然垂下：離身體一點點（往外 6 度），手肘微彎；貼死在身體旁邊看起來像機器人 */
-const HANG_L: Arm = [[6, -90], [9, -60]];
-const HANG_R: Arm = [[6, 90], [9, 60]];
-const STAND_L: Leg = [[0, -4], [0, 0]];
-const STAND_R: Leg = [[0, 4], [0, 0]];
+export const HANG_L: Arm = [[6, -90], [9, -60]];
+export const HANG_R: Arm = [[6, 90], [9, 60]];
+export const STAND_L: Leg = [[0, -4], [0, 0]];
+export const STAND_R: Leg = [[0, 4], [0, 0]];
 
 export type Figure = Record<LandmarkName, Vec3> & { head: Vec3; ground: number };
 
 /** 照姿勢組出 33 個關鍵點。ground = 地面的 y（腳最低的地方；跳起來時再往下 air） */
 export function buildFigure(p: PoseSpec): Figure {
-  const yaw = VIEW_YAW[p.view];
+  const yaw = p.yaw ?? VIEW_YAW[p.view];
   const pel = frameAt(yaw - (p.hips ?? 0)), sh = frameAt(yaw - (p.chest ?? 0));
   const o: Partial<Figure> = {};
   const midHip: Vec3 = { x: 0, y: 0, z: 0 };
@@ -344,21 +346,13 @@ function segDist(p: { x: number; y: number }, a: P2, b: P2): number {
   return Math.hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
 }
 
-/**
- * 畫一張圖：一個或兩個人、地面、標示。top = 這組圖的高度（公尺，從地面算），讓同一個動作的每張圖比例一樣。
- * 畫法像運動標誌的人形：手腳有粗細、上身是一塊、頭是實心圓；遠的那一側用淺色，要看的部位用藍色。
- * 標了顏色的部位旁邊的關節，自動標上度數（只標圖上看起來準的角度）。
- * class 都加 pf- 開頭：App 的 CSS 已經有 .ref、.seg 這些名字（.ref 會整個藏起來）
- * icon = 動作清單的小圖示：同一個人形，不畫地面、影子、輔助線、度數，裁成正方形、只用一個顏色（CSS 的 --c）。
- */
-export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = '', opt: { icon?: boolean } = {}): SafeHtml {
-  const g = figs[0].ground, e = extent(figs, marks), icon = !!opt.icon;
-  let minX = e.minX - 0.22, maxX = e.maxX + 0.22, y0 = g - top;
-  const hi = new Set(icon ? [] : marks.hi ?? []);
-  const line = (a: P2, b: P2, cls: string, sw?: number) => html`<line x1="${r2(a.x)}" y1="${r2(a.y)}" x2="${r2(b.x)}" y2="${r2(b.y)}" class="${cls}"${sw ? html` stroke-width="${sw}"` : ''}/>`;
+/** 畫身體用的一筆：填滿（有 sw 時加外框線）的路徑，或一個圓。cls 決定顏色：SVG 用 CSS，畫布用 figurePaint.ts */
+export type Shape = { cls: string; sw?: number; /** 有多遠（0 近、1 遠）：動畫的顏色慢慢變，不會突然跳 */ far?: number } & ({ d: string } | { c: P2; r: number });
+/** 身體的每一筆（照遠近排好）、地上的影子、每段骨頭佔的位置（度數標籤要避開）。說明圖和標準示範的動畫用同一套，畫出來才一樣 */
+export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set()): { items: { z: number; shapes: Shape[] }[]; shadows: { cx: number; rx: number }[]; bones: { a: P2; b: P2; w: number }[] } {
   // 遠的先畫、近的蓋在上面
-  const items: { z: number; svg: SafeHtml }[] = [];
-  const shadows: SafeHtml[] = [], bones: { a: P2; b: P2; w: number }[] = [];
+  const items: { z: number; shapes: Shape[] }[] = [];
+  const shadows: { cx: number; rx: number }[] = [], bones: { a: P2; b: P2; w: number }[] = [];
   for (const f of figs) {
     const zMid = (f.left_hip.z + f.right_hip.z) / 2;
     for (const chain of CHAINS) {
@@ -378,7 +372,7 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
       }
       const d = parts.map((p) => knotPath(p.knots));
       // 先畫一圈底色（和卡片同色），再畫本體：手擋在身體前面、兩腳交叉時有一條細縫，分得出前後
-      items.push({ z, svg: html`${d.map((s) => html`<path d="${s}" class="pf-gap" stroke-width="${GAP}"/>`)}${parts.map((p, i) => html`<path d="${d[i]}" class="pf-limb${far ? ' pf-far' : ''}${hi.has(p.k) ? ' pf-hi' : ''}"/>`)}` });
+      items.push({ z, shapes: [...d.map((s): Shape => ({ d: s, cls: 'pf-gap', sw: GAP })), ...parts.map((p, n): Shape => ({ d: d[n], cls: `pf-limb${far ? ' pf-far' : ''}${hi.has(p.k) ? ' pf-hi' : ''}`, far: Math.max(0, Math.min(1, (zz - zMid - 0.01) / 0.07)) }))] });
     }
     // 上身：兩肩、腰、兩髖圍成的一塊（圓角，腰比肩膀窄一點），加一串沿著脊椎的圓（胸口比腰厚），側面看時才有胸、有臀
     const sp = pt(f, 'midSh'), hp = pt(f, 'midHip'), tc = hi.has('trunk') ? ' pf-hi' : '';
@@ -395,19 +389,38 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
     ]);
     bones.push({ a: hp, b: sp, w: 0.21 });
     // 上身的縫比正面看時的腳先畫：腳畫在縫上面、上身下面，接成一塊
-    items.push({ z: zMid + 0.003, svg: html`<path d="${torso}" class="pf-gap" stroke-width="${TORSO_ROUND + GAP}"/><path d="${spine}" class="pf-gap" stroke-width="${GAP}"/>` });
-    items.push({ z: zMid + 0.001, svg: html`<path d="${torso}" class="pf-torso${tc}" stroke-width="${TORSO_ROUND}"/><path d="${spine}" class="pf-limb${tc}"/>` });
+    items.push({ z: zMid + 0.003, shapes: [{ d: torso, cls: 'pf-gap', sw: TORSO_ROUND + GAP }, { d: spine, cls: 'pf-gap', sw: GAP }] });
+    items.push({ z: zMid + 0.001, shapes: [{ d: torso, cls: `pf-torso${tc}`, sw: TORSO_ROUND }, { d: spine, cls: `pf-limb${tc}` }] });
     // 脖子和頭：蓋在上身上面，但手舉到臉前面時手在上面
     const c = f.head, hc = hi.has('head') ? ' pf-hi' : '';
     bones.push({ a: c, b: c, w: HEAD_DRAW * 2 });
     const neck = knotPath([{ p: sp, r: 0.052 }, { p: lerp(sp, c, 0.6), r: 0.04 }]);
-    items.push({ z: Math.min(c.z, zMid) - 0.002, svg: html`<circle cx="${r2(c.x)}" cy="${r2(c.y)}" r="${HEAD_DRAW + GAP / 2}" class="pf-gap-fill"/><path d="${neck}" class="pf-limb${hc}"/><circle cx="${r2(c.x)}" cy="${r2(c.y)}" r="${HEAD_DRAW}" class="pf-head${hc}"/>` });
+    items.push({ z: Math.min(c.z, zMid) - 0.002, shapes: [{ c, r: HEAD_DRAW + GAP / 2, cls: 'pf-gap-fill' }, { d: neck, cls: `pf-limb${hc}` }, { c, r: HEAD_DRAW, cls: `pf-head${hc}` }] });
     // 地上的影子：兩腳中間，跳起來時影子還在地上
     const feet = [f.left_heel, f.left_foot_index, f.right_heel, f.right_foot_index].map((q) => q.x);
     const fx = Math.min(...feet), fX = Math.max(...feet);
-    shadows.push(html`<ellipse cx="${r2((fx + fX) / 2)}" cy="${r2(g)}" rx="${r2((fX - fx) / 2 + 0.2)}" ry="0.035" class="pf-shadow"/>`);
+    shadows.push({ cx: (fx + fX) / 2, rx: (fX - fx) / 2 + 0.2 });
   }
   items.sort((p, q) => q.z - p.z);
+  return { items, shadows, bones };
+}
+
+/**
+ * 畫一張圖：一個或兩個人、地面、標示。top = 這組圖的高度（公尺，從地面算），讓同一個動作的每張圖比例一樣。
+ * 畫法像運動標誌的人形：手腳有粗細、上身是一塊、頭是實心圓；遠的那一側用淺色，要看的部位用藍色。
+ * 標了顏色的部位旁邊的關節，自動標上度數（只標圖上看起來準的角度）。
+ * class 都加 pf- 開頭：App 的 CSS 已經有 .ref、.seg 這些名字（.ref 會整個藏起來）
+ * icon = 動作清單的小圖示：同一個人形，不畫地面、影子、輔助線、度數，裁成正方形、只用一個顏色（CSS 的 --c）。
+ */
+export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = '', opt: { icon?: boolean } = {}): SafeHtml {
+  const g = figs[0].ground, e = extent(figs, marks), icon = !!opt.icon;
+  let minX = e.minX - 0.22, maxX = e.maxX + 0.22, y0 = g - top;
+  const hi = new Set(icon ? [] : marks.hi ?? []);
+  const line = (a: P2, b: P2, cls: string, sw?: number) => html`<line x1="${r2(a.x)}" y1="${r2(a.y)}" x2="${r2(b.x)}" y2="${r2(b.y)}" class="${cls}"${sw ? html` stroke-width="${sw}"` : ''}/>`;
+  const body = bodyShapes(figs, hi), bones = body.bones;
+  const svgOf = (q: Shape) => ('d' in q ? html`<path d="${q.d}" class="${q.cls}"${q.sw ? html` stroke-width="${q.sw}"` : ''}/>` : html`<circle cx="${r2(q.c.x)}" cy="${r2(q.c.y)}" r="${q.r}" class="${q.cls}"/>`);
+  const drawn = body.items.map((it) => html`${it.shapes.map(svgOf)}`);
+  const shadows = body.shadows.map((q) => html`<ellipse cx="${r2(q.cx)}" cy="${r2(g)}" rx="${r2(q.rx)}" ry="0.035" class="pf-shadow"/>`);
   const guides: SafeHtml[] = [], props: SafeHtml[] = [], arcs: SafeHtml[] = [], tags: Rect[] = [];
   // 手舉高、跳起來的動作，圖比較高、整張縮得比較小：度數標籤跟著放大，在手機上和站著的動作差不多大
   const labelScale = Math.max(1, top / 2.2);
@@ -442,7 +455,7 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
     let x0 = Infinity, x1 = -Infinity, ya = Infinity, yb = -Infinity;
     for (const bn of bones) for (const p of [bn.a, bn.b]) { x0 = Math.min(x0, p.x - bn.w / 2); x1 = Math.max(x1, p.x + bn.w / 2); ya = Math.min(ya, p.y - bn.w / 2); yb = Math.max(yb, p.y + bn.w / 2); }
     const side = Math.max(x1 - x0, yb - ya) + 0.16, cx = (x0 + x1) / 2, cy = (ya + yb) / 2;
-    return html`<svg viewBox="${r2(cx - side / 2)} ${r2(cy - side / 2)} ${r2(side)} ${r2(side)}" class="pose-icon" aria-hidden="true" focusable="false">${items.map((it) => it.svg)}${props}</svg>`;
+    return html`<svg viewBox="${r2(cx - side / 2)} ${r2(cy - side / 2)} ${r2(side)} ${r2(side)}" class="pose-icon" aria-hidden="true" focusable="false">${drawn}${props}</svg>`;
   }
   // 度數標籤跑到圖外面時，把畫框撐大（同一個動作的圖，高度比例照舊）
   let y1 = g + 0.08;
@@ -451,14 +464,14 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
   const wide = isWide(figs, marks, top);
   return html`<svg viewBox="${r2(minX)} ${r2(y0)} ${r2(w)} ${r2(h)}" width="${Math.round(w * 100)}" height="${Math.round(h * 100)}" class="pose-svg${wide ? ' wide' : ''}" role="img" aria-label="${label}">
     <line x1="${r2(minX + 0.05)}" y1="${r2(g)}" x2="${r2(maxX - 0.05)}" y2="${r2(g)}" class="pf-ground"/>${shadows}${guides}
-    ${items.map((it) => it.svg)}${props}${arcs}
+    ${drawn}${props}${arcs}
   </svg>`;
 }
 
 const mid = (a: Vec3, b: Vec3): Vec3 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 
 /** 球拍：從手腕沿前臂方向延伸，拍面在最遠的地方 */
-function racketPts(f: Figure, at: LandmarkName): [Vec3, Vec3, Vec3] {
+export function racketPts(f: Figure, at: LandmarkName): [Vec3, Vec3, Vec3] {
   const w = f[at], e = f[at.replace('wrist', 'elbow') as LandmarkName];
   const v = add(w, mul(e, -1)), n = Math.hypot(v.x, v.y) || 1, u = { x: v.x / n, y: v.y / n, z: 0 };
   return [w, add(w, mul(u, 0.28)), add(w, mul(u, 0.38))];

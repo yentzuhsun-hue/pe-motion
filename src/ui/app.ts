@@ -47,8 +47,10 @@ import { pillFor } from './pill';
 import { afterPrimary, allowed, ArmedConfirm, primaryButton, unfinished, type Command, type FlowContext, type PrimaryAction, type State } from './flow';
 import { ask } from './ask';
 import { Analysis } from './analysis';
-import { ClipStore, type Clip, type ClipCheck, type Mark } from './clips';
+import { ClipStore, clipMarks, type Clip, type ClipCheck, type Mark } from './clips';
 import { openHowTo } from './howTo';
+import { actionName } from './actionName';
+import { stdClip } from './stdClip';
 import { about, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { renderClip } from './exportClip';
 import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
@@ -175,6 +177,8 @@ export class App {
   private analysis = new Analysis({
     action: () => this.action,
     clips: () => ({ student: this.clips.of('student', this.action.id), demo: this.clips.of('demo', this.action.id) }),
+    std: () => stdClip(this.action),
+    hand: () => (usesHand(this.action) ? this.settings.hand : 'right'),
     compare: () => this.settings.mode === 'compare',
     mirrorLive: () => this.mirrorLive(),
     teacher: () => this.settings.mode === 'teacher',
@@ -538,6 +542,7 @@ export class App {
       canRecord: live && !this.lock.on && !this.recordingDemo,
       disabled: this.settings.disabledChecks[this.action.id] ?? [],
       links: !this.lock.on,
+      mirrored: usesHand(this.action) && this.settings.hand === 'left',
       targetOf: (c) => {
         const a = this.action, s = this.settings, ov = s.overrides[a.id]?.[c.id];
         const r = effectiveRange(c, s.tolerance, ov, a.tolerance);
@@ -933,8 +938,8 @@ export class App {
     const chip = $('btn-action');
     chip.style.setProperty('--cat', CATEGORY_COLOR[cat]);
     setHtml($('action-icon'), SPORT_ICON[cat]);
-    $('action-name').textContent = this.action.name;
-    $('live-action').textContent = this.action.name;
+    setHtml($('action-name'), actionName(this.action.name));
+    setHtml($('live-action'), actionName(this.action.name));
     setHtml($('align-view'), VIEW_ICON[this.action.view]);
     this.bands.clear();
     this.teacher.reset();
@@ -1365,6 +1370,8 @@ export class App {
     this.updateFraming(now, layers.ball);
     this.overlay.draw(this.pose?.image ?? null, {
       ...layers,
+      // 暫停、休息時中間有一張卡片：角度的牌子先不畫，不然會被卡片蓋掉一半
+      ...(this.state === 'paused' || this.state === 'rest' ? { arcs: [] } : {}),
       showGuide: this.state === 'align',
       guide: this.action.guide ?? 'tall',
       guideReady: this.gate.ready,
@@ -1413,9 +1420,9 @@ export class App {
       ...(v.cut ? { note: { limit: `只錄到前 ${MAX_SET_MS / 60_000} 分鐘`, rotate: '只錄到手機轉向之前', stopped: '中途停了，後面沒錄到' }[v.cut] } : {}),
       name: videoName({ action, who, label: v.label, at: v.at }), onSaved: () => { v.saved = true; },
     }));
-    const clips = [...[...this.clips.of('student', this.action.id)].reverse(), ...this.clips.of('demo', this.action.id)].filter((c) => c.frames.length > 1);
+    const clips = [...[...this.clips.of('student', this.action.id)].reverse(), ...this.clips.of('demo', this.action.id), ...(clip?.std ? [clip] : [])].filter((c) => c.frames.length > 1);
     return [...sets, ...clips.map((c): VideoItem => {
-      const owner = c.owner === 'demo' ? '老師' : who;
+      const owner = c.std ? '標準示範' : c.owner === 'demo' ? '老師' : who;
       return {
         key: `c${c.id}`, label: c.label, ms: c.frames[c.frames.length - 1].t - c.frames[0].t, hasImage: c.frames.some((f) => f.img), who: owner,
         render: (p, signal) => renderClip(c, c === clip && mirror !== undefined ? mirror : this.mirrorLive(), p, signal),
@@ -1706,29 +1713,15 @@ export class App {
   /** 存成可以逐格分析、並排比較的片段（只在記憶體） */
   private addClip(e: Extract<EngineEvent, { type: 'rep' }>, frames: ReplayFrame[]): void {
     if (frames.length < 3) return;
-    const v = this.camera.video, t0 = frames[0].t, t1 = frames[frames.length - 1].t;
-    const marks: Mark[] = [];
-    let keyT = e.t;
-    const eng = this.engine, rule = this.action.repRule;
-    if (eng instanceof TrialEngine && eng.lastTrace) {
-      const L = this.action.eventLabels ?? {};
-      for (const [k, t] of Object.entries(eng.lastTrace.events)) if (t !== undefined && L[k] && t >= t0 && t <= t1) marks.push({ t, label: L[k] });
-      keyT = eng.lastTrace.start;
-    } else if (rule?.type === 'cycle') {
-      // 關鍵時刻 = 計次用的量最低（往下型）或最高（往上型）的那一刻
-      const sign = rule.direction === 'up' ? -1 : 1;
-      let best = Infinity;
-      for (const f of frames) { const x = f.values?.[rule.metric]; if (x !== undefined && f.t >= e.t - e.durationMs && f.t <= e.t && sign * x < best) { best = sign * x; keyT = f.t; } }
-      marks.push({ t: keyT, label: rule.direction === 'up' ? '最高點' : '最低點' });
-      for (const q of this.phaseLog) if (q.t >= t0 && q.t <= t1 && Math.abs(q.t - keyT) > 150 && q.label !== marks[0].label) marks.push(q);
-    }
+    const v = this.camera.video, eng = this.engine;
+    const { marks, keyT } = clipMarks(this.action, eng instanceof TrialEngine ? eng.lastTrace : null, frames, e, this.phaseLog);
     const demo = this.recordingDemo;
     const n = demo ? this.clips.of('demo', this.action.id).length + 1 : e.count;
     const c = this.clips.add({
       owner: demo ? 'demo' : 'student', actionId: this.action.id, label: demo ? `老師示範 ${n}` : `第 ${this.setNo} 組第 ${n} ${this.action.unit}`, n, frames,
       w: v.videoWidth || 1280, h: v.videoHeight || 720, hand: this.settings.hand, verdict: e.verdict, failed: e.failed,
       checks: this.clipChecks(e), skipped: e.skipped, ...(e.reason ? { reason: e.reason } : {}),
-      marks: marks.sort((a, b) => a.t - b.t), keyT, ruleKey: this.ruleInfo().key,
+      marks, keyT, ruleKey: this.ruleInfo().key,
       ctx: { model: this.modelTag(), calib: this.gate.calibration ? this.calibSession : 0, camera: this.camSession, usesPosition: this.guardsCamera() },
     });
     if (demo) {
@@ -2171,7 +2164,7 @@ export class App {
 
   /** 已達成／待改善／無法判定。顏色之外一定有形狀與文字 */
   private countChips(c: FrameResult['counts']): SafeHtml {
-    const chip = (cls: string, icon: SafeHtml, label: string, n: number) => html`<span class="vchip ${cls}"><i>${icon}</i>${label}<b>${n}</b></span>`;
+    const chip = (cls: string, icon: SafeHtml, label: string, n: number) => html`<span class="vchip ${cls}${n ? '' : ' zero'}"><i>${icon}</i><span>${label}</span><b>${n}</b></span>`;
     return html`${chip('achieved', ICON.check, '已達成', c.achieved)}${chip('improve', ICON.bang, '待改善', c.improve)}${chip('undetermined', ICON.question, '無法判定', c.undetermined)}`;
   }
 
@@ -2382,7 +2375,7 @@ export class App {
     $('res-eyebrow').textContent = `${who}・${st === 'done' ? `${this.settings.sets} 組全部完成` : `第 ${this.setNo} 組完成`}`;
     $('res-title').textContent = `辨識到 ${reps} ${unit}`;
     const row = (cls: string, icon: SafeHtml, label: string, n: number, note: string) =>
-      html`<li class="${cls}"><i>${icon}</i><span class="rv-text"><b>${label}</b><small>${note}</small></span><em>${n}</em></li>`;
+      html`<li class="${cls}${n ? '' : ' zero'}"><i>${icon}</i><span class="rv-text"><b>${label}</b><small>${note}</small></span><em>${n}</em></li>`;
     setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '看得到的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到，或沒做完整')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '沒拍到全身，或不像這個動作')}`);
     // 這組的評等：沒有任何一次（例：影片裡沒做到動作）就整塊收起來
     const gradeOn = counts.attempts > 0;

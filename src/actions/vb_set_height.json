@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "vb_set_height",
   "name": "舉球高度",
   "category": "排球",
@@ -20,7 +20,7 @@
     "hands_h": {"fn": "avg", "of": ["hand_l", "hand_r"]}
   },
   "events": {
-    "up": {"detector": "crossAbove", "metric": "ball_head", "value": 0.05, "hysteresis": 0.05},
+    "up": {"detector": "crossAbove", "metric": "ball_head", "value": 0.35, "hysteresis": 0.05},
     "done": {"detector": "timer", "after": "up", "ms": 1800},
     "apex": {"detector": "peak", "metric": "ball_head", "within": ["up-200ms", "done"], "peakStrict": true}
   },

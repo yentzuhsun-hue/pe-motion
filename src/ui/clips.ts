@@ -4,6 +4,8 @@
 // 不負責：播放與畫面（analysis.ts）、存成影片（exportClip.ts、videoDialog.ts，只有使用者自己按才會發生）。
 import type { ReplayFrame } from '../capture/replay';
 import type { Range } from '../rules/engine';
+import type { ActionDef } from '../rules/schema';
+import type { TrialTrace } from '../rules/trial';
 import type { UnconfirmedReason, Verdict } from '../rules/verdict';
 
 export interface Mark { t: number; label: string }
@@ -33,6 +35,10 @@ export interface Clip {
   ruleKey: string;
   /** 拍攝條件：不同的片段可以並排看畫面，但數值不並列（compareTools.ts 的 compareBlockers） */
   ctx?: ClipCtx;
+  /** 標準示範（電腦畫的動畫，不是拍的；stdClip.ts） */
+  std?: true;
+  /** 沒有影像、自己畫的片段：把第 i 幀畫在 w × h 的畫布上。shown = 畫布 1 像素在螢幕上是幾個像素（太小就不寫字） */
+  paint?: (g: CanvasRenderingContext2D, i: number, w: number, h: number, mirror: boolean, shown?: number) => void;
 }
 
 export interface ClipCheck {
@@ -88,6 +94,24 @@ export class ClipStore {
     for (const c of this.list) for (const f of c.frames) if (f.img) seen.add(f.img);
     return [...seen].reduce((s, b) => s + b.size, 0);
   }
+}
+
+/** 片段的動作階段和對齊用的關鍵時刻。一次一次做的動作用事件；來回的動作用計次那個量最低（往下型）或最高（往上型）的那一刻，再加上 phases（逐幀記下的階段） */
+export function clipMarks(a: ActionDef, trace: TrialTrace | null, frames: ReplayFrame[], e: { t: number; durationMs: number }, phases: Mark[]): { marks: Mark[]; keyT: number } {
+  const t0 = frames[0].t, t1 = frames[frames.length - 1].t, marks: Mark[] = [], rule = a.repRule;
+  let keyT = e.t;
+  if (trace) {
+    const L = a.eventLabels ?? {};
+    for (const [k, t] of Object.entries(trace.events)) if (t !== undefined && L[k] && t >= t0 && t <= t1) marks.push({ t, label: L[k] });
+    keyT = trace.start;
+  } else if (rule?.type === 'cycle') {
+    const sign = rule.direction === 'up' ? -1 : 1;
+    let best = Infinity;
+    for (const f of frames) { const x = f.values?.[rule.metric]; if (x !== undefined && f.t >= e.t - e.durationMs && f.t <= e.t && sign * x < best) { best = sign * x; keyT = f.t; } }
+    marks.push({ t: keyT, label: rule.direction === 'up' ? '最高點' : '最低點' });
+    for (const q of phases) if (q.t >= t0 && q.t <= t1 && Math.abs(q.t - keyT) > 150 && q.label !== marks[0].label) marks.push(q);
+  }
+  return { marks: marks.sort((x, y) => x.t - y.t), keyT };
 }
 
 /** 某個量的曲線：時間以關鍵時刻為 0（毫秒） */

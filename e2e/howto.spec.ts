@@ -1,4 +1,4 @@
-// 驗收：「怎麼做」的細部講解——只看步驟、參考資料、課堂鎖定不能點出去、四種主題的對比度、放大文字。
+// 驗收：「怎麼做」的細部講解——先只列步驟、按了才有原因、參考資料、課堂鎖定不能點出去、四種主題的對比度、放大文字。
 // 內容齊不齊、根據標得對不對在 src/ui/howToDetail.test.ts；全部動作的排版在 figures.spec.ts。模擬瀏覽器，不是實機。
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
@@ -11,28 +11,31 @@ async function open(page: Page, base: string): Promise<void> {
   await expect(page.locator('#howto-dialog')).toBeVisible();
 }
 
-test('怎麼做：每一步有細部講解和原因；「只看步驟」收起來，關掉再開還記得', async ({ page, baseURL }) => {
+test('怎麼做：一打開只列步驟；按「看為什麼」才有細部講解和原因，關掉再開又只列步驟', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, baseURL!);
-  const dlg = page.locator('#howto-dialog'), only = dlg.locator('#howto-brief');
+  const dlg = page.locator('#howto-dialog'), why = dlg.locator('#howto-why');
   await expect(dlg.locator('.st-main')).toHaveCount(4);
-  await expect(dlg.locator('.st-more')).toHaveCount(4);
-  await expect(dlg.locator('.st-why')).toHaveCount(4);
-  await expect(dlg.locator('.st-why').first()).toContainText('根據：力學原理');
-  await expect(dlg.locator('.howto-mistakes li')).toHaveCount(3);
-  expect((await only.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const h = async () => (await dlg.locator('.howto-steps').boundingBox())!.height, full = await h();
-  await only.click();
-  await expect(only).toHaveAttribute('aria-pressed', 'true');
+  await expect(dlg.locator('.st-main').first()).toBeVisible();
   await expect(dlg.locator('.st-more').first()).toBeHidden();
   await expect(dlg.locator('.st-why').first()).toBeHidden();
-  await expect(dlg.locator('.st-main')).toHaveCount(4);
-  expect(await h()).toBeLessThan(full / 2);
+  await expect(why).toHaveText('看為什麼');
+  await expect(dlg.locator('.howto-mistakes li')).toHaveCount(3);
+  expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const h = async () => (await dlg.locator('.howto-steps').boundingBox())!.height, brief = await h();
+  await why.click();
+  await expect(why).toHaveAttribute('aria-expanded', 'true');
+  await expect(why).toHaveText('只看步驟');
+  await expect(dlg.locator('.st-more:visible')).toHaveCount(4);
+  await expect(dlg.locator('.st-why:visible')).toHaveCount(4);
+  await expect(dlg.locator('.st-why').first()).toContainText('根據：力學原理');
+  expect(await h()).toBeGreaterThan(brief * 2);
+  await why.click();
+  await expect(dlg.locator('.st-why').first()).toBeHidden();
+  await why.click();
   await dlg.locator('#howto-close').click();
   await page.click('#btn-howto');
   await expect(dlg.locator('.st-more').first()).toBeHidden();
-  await dlg.locator('#howto-brief').click();
-  await expect(dlg.locator('.st-more').first()).toBeVisible();
 });
 
 test('參考資料：平常收起來，打開是另開分頁的 https 連結；打開講解本身不連外', async ({ page, baseURL }) => {
@@ -62,7 +65,7 @@ for (const t of ['light', 'outdoor', 'court', 'contrast']) test(`怎麼做：自
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.addInitScript((x) => localStorage.setItem('pe-motion.settings', JSON.stringify({ themeVersion: 2, theme: x })), t);
   await open(page, baseURL!);
-  await page.evaluate(() => { document.querySelectorAll<HTMLDetailsElement>('#howto-dialog details').forEach((d) => { d.open = true; }); return Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))); });
+  await page.evaluate(() => { document.getElementById('howto-why')!.click(); document.querySelectorAll<HTMLDetailsElement>('#howto-dialog details').forEach((d) => { d.open = true; }); return Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))); });
   const r = await new AxeBuilder({ page }).include('#howto-dialog').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(r.violations.map((v) => `${v.id}：${v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`.slice(0, 200)).join('｜')}`)).toEqual([]);
 });
@@ -72,7 +75,7 @@ for (const [w, h] of [[320, 568], [390, 844]]) test(`怎麼做：文字放大 20
   await open(page, baseURL!);
   const wide = await page.evaluate(() => {
     const d = document.getElementById('howto-dialog')!;
-    d.querySelectorAll('details').forEach((x) => { x.open = true; });
+    document.getElementById('howto-why')!.click(); d.querySelectorAll('details').forEach((x) => { x.open = true; });
     const els = [...d.querySelectorAll<HTMLElement>('*')].filter((e) => !(e instanceof SVGElement)), fs = els.map((e) => parseFloat(getComputedStyle(e).fontSize));
     els.forEach((e, i) => e.style.setProperty('font-size', `${fs[i] * 2}px`, 'important'));
     return [...d.querySelectorAll<HTMLElement>('.howto-steps *, .howto-mistakes *, .howto-src *, .steps-head *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => `${e.className || e.tagName} ${e.textContent!.slice(0, 12)}`).slice(0, 5);

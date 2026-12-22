@@ -1,6 +1,6 @@
 # 驗證結果 v0.4（第四階段 P0-5）
 
-> 由 `npm run validate`（`src/validation/report.test.ts`）照 [validation/dataset.json](../validation/dataset.json) 產生。產生日期 2026-12-22。
+> 由 `npm run validate`（`src/validation/report.test.ts`）照 [validation/dataset.json](../validation/dataset.json) 產生。產生日期 2026-12-23。
 
 ## 先說清楚
 
@@ -28,7 +28,7 @@
 | 過肩投球 | 1（1） | 100% / 100% / 100% | — | 0.00 | 100% | 0 | 0 | 0（2） | 0 | — |
 | 弓箭步 | 沒有 | — | — | — | — | — | 0 | 2（5） | 0 | — |
 | 伏地挺身 | 1（1） | 100% / 100% / 100% | 100% / 100% / 100% | 0.00 | 0% | 0 | 0 | 0（6） | 0 | 0.30 秒 / 0.42 秒（5 下） |
-| 深蹲 | 6（3） | 96% / 100% / 98% | 100% / 100% / 100% | 0.17 | 0% | 0 | 1 | 1（9） | 0 | -0.11 秒 / 0.00 秒（14 下） |
+| 深蹲 | 6（3） | 96% / 100% / 98% | 100% / 100% / 100% | 0.17 | 0% | 0 | 1 | 0（9） | 0 | -0.11 秒 / 0.00 秒（14 下） |
 | 起跳扣球 | 沒有 | — | — | — | — | — | 0 | 0（1） | 0 | — |
 | 低手傳球 | 沒有 | — | — | — | — | — | 0 | 3（4） | 0 | — |
 | 上手傳球 | 沒有 | — | — | — | — | — | 0 | 1（4） | 0 | — |
@@ -65,7 +65,6 @@
 - cdc_half_squat.webm：標註 2、系統 2（品質無法判定 0）
 - squat_frontal_raise.webm：標註 6、系統 7（品質無法判定 0）
 - squat_frontal_raise.webm 9.6–10.8 秒（甩壺鈴）被算成 1 下
-- bb_dribbling.webm（運球、走動、多人）被算成 1 次
 
 **低手傳球**
 
@@ -152,7 +151,7 @@
 | kb_racked_squat.webm | 深蹲 | 2 | 5 | 5 |
 | kb_racked_squat.webm | 深蹲 | 3 | 5 | 5 |
 | kb_racked_squats_side.webm | 深蹲 | 2 | 5 | 5 |
-| kb_racked_squats_side.webm | 深蹲 | 3 | 5 | 5 |
+| kb_racked_squats_side.webm | 深蹲 | 3 | 5 | 6 |
 | squat_demo_side.webm | 深蹲 | 2 | 2 | 2 |
 | squat_demo_side.webm | 深蹲 | 3 | 2 | 2 |
 | pushups_interval.webm | 伏地挺身 | 2 | 5 | 5 |

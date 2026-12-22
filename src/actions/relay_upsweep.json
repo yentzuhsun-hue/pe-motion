@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "relay_upsweep",
   "name": "接力（上挑式）",
   "category": "田徑",
@@ -122,8 +122,8 @@
       "id": "too_close",
       "label": "兩人距離過近",
       "feature": "spacing",
-      "range": [1.5, null],
-      "slack": 0.3,
+      "range": [1.1, null],
+      "slack": 0.2,
       "cue": "兩人太近了，接棒的人早一點起跑",
       "praise": "交接距離剛好，很好！",
       "severity": "form",
