@@ -106,19 +106,22 @@ test('手機轉向：鏡頭畫面的寬高對調後，畫布跟著變、不變�
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#canvas')!).objectFit)).toBe('contain');
 });
 
-test('鏡頭模式也能存成檔案前先說明；取消就不存', async ({ page, baseURL }) => {
+test('看片段時存影片：先看得到說明和預覽；關掉就不存', async ({ page, baseURL }) => {
   await fakeCamera(page, V(SQUAT), baseURL!);
   await page.goto(baseURL!);
   await openFile(page, SQUAT);
   await page.tap('#btn-detail');
   await page.tap('#btn-primary');
   await page.waitForFunction(() => document.querySelectorAll('#clip-pick optgroup option').length >= 1, null, { timeout: 90_000 });
+  await expect(page.locator('#an-save')).toBeHidden(); // 還沒選片段：沒有東西可以存
   await page.evaluate(() => { const s = document.querySelector<HTMLSelectElement>('#clip-pick')!; s.value = s.querySelector<HTMLOptionElement>('optgroup option')!.value; s.dispatchEvent(new Event('change')); });
   let downloads = 0; page.on('download', () => downloads++);
-  await page.tap('#an-more'); // 存到裝置收在「工具」裡
-  await page.tap('#an-save');
-  expect(await text(page, 'ask-dialog')).toMatch(/只存在這台裝置，不會上傳/);
-  await page.getByRole('button', { name: '不要存' }).tap();
-  await page.waitForTimeout(500);
+  await page.tap('#an-save'); // 直接在片段下面，不用再打開「工具」
+  await expect(page.locator('#vd-who')).toContainText('App 不會上傳');
+  await expect(page.locator('#video-dialog')).toContainText('想存整組'); // 沒開「錄下整組」時告訴他去哪裡開
+  await expect(page.locator('#vd-save')).toBeEnabled({ timeout: 30_000 });
+  await page.tap('#vd-close');
+  await expect(page.locator('#video-dialog')).toBeHidden();
+  await expect(page.locator('#video-dialog > *'), '關掉就清空，不留影片').toHaveCount(0); // 瀏覽器晚一點點才送 close 事件，要等
   expect(downloads).toBe(0);
 });

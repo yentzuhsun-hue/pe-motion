@@ -59,6 +59,8 @@ export interface Settings {
   classesUsedAt: number;
   /** 延遲重播與重看上一次：畫面只暫存在記憶體幾秒，不寫入、不上傳 */
   replay: boolean;
+  /** 錄下整組：做完可以存成影片。預設關，要用的人自己打開 */
+  recordSet: boolean;
   /** 延遲畫面落後幾秒（2–30） */
   replayDelaySec: number;
   /** 配色版本：2 起預設改為淺色；舊版存的「深色球場」只在第一次載入時轉成淺色一次 */
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   currentClass: '',
   classesUsedAt: 0,
   replay: true,
+  recordSet: false,
   replayDelaySec: 6,
   themeVersion: THEME_VERSION,
 };
@@ -134,7 +137,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     minVisibility: g('minVisibility', num(0.1, 0.95)), overrides, disabledChecks, minConfidence: g('minConfidence', num(0.3, 0.95)),
     classHeightCm: g('classHeightCm', num(100, 200)), audioExtraMs: g('audioExtraMs', nullable(num(0, 2000))),
     classes, currentClass: classes.some((c) => c.name === cur) ? cur : '', classesUsedAt: g('classesUsedAt', num(0, 4e12)),
-    replay: g('replay', bool), replayDelaySec: g('replayDelaySec', num(2, 30, true)), themeVersion: THEME_VERSION,
+    replay: g('replay', bool), recordSet: g('recordSet', bool), replayDelaySec: g('replayDelaySec', num(2, 30, true)), themeVersion: THEME_VERSION,
   };
 }
 

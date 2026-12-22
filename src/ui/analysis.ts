@@ -286,6 +286,7 @@ export class Analysis {
     $('clip-tools').classList.toggle('hidden', !tools);
     $('clip-tools').parentElement!.classList.toggle('tools-on', tools);
     $('an-close').classList.toggle('hidden', !this.b.clip);
+    $('an-save').classList.toggle('hidden', !this.active);
     document.body.classList.toggle('clip-open', !!this.b.clip);
     this.renderFeedback();
     if (!this.active) this.setTool(null);

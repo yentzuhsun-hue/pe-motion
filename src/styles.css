@@ -225,6 +225,7 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .stepper-box output b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-lg); cursor: pointer; }
 .switch-row .field-label { font-size: var(--fs-md); color: var(--text); }
+.switch-row .field-label small { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; color: var(--muted); }
 .more-settings { border-top: 1px solid var(--line); padding-top: 4px; }
 .more-settings summary { min-height: var(--tap-lg); display: flex; align-items: center; font-weight: 800; cursor: pointer; color: var(--muted); }
 .more-settings summary::before { content: "▸"; margin-right: 8px; } .more-settings[open] summary::before { content: "▾"; }
@@ -262,6 +263,8 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .status-pill i { width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--tone); color: var(--bg); }
 .status-pill i svg { stroke-width: 2.6; }
 .status-pill.wait { --tone: var(--info); } .status-pill.align { --tone: var(--form); } .status-pill.ready { --tone: var(--pass); }
+/* 錄影中：紅色實心圓點＋文字，不閃（練習時眼角一直閃會分心） */
+.status-pill.rec { --tone: var(--safety); }
 .status-pill.live { --tone: var(--pass); } .status-pill.paused { --tone: var(--info); } .status-pill.done { --tone: var(--pass); } .status-pill.error { --tone: var(--safety); }
 .status-pill.paused i, .status-pill.wait i { border-radius: 5px; }
 .status-pill.error i { border-radius: 3px; }
@@ -298,6 +301,8 @@ body[data-mode="compare"][data-solo="ref"] .stage, body[data-mode="compare"][dat
 /* 比較：一直標示哪一邊是參考、哪一邊是學生 */
 .pane-tag { flex: none; display: inline-grid; place-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; background: var(--text); color: var(--bg); }
 .clip-tools .pane-tag { margin-right: auto; }
+/* 手機直放：多了「存影片」，選單的字縮小一點，才看得到完整的「第 1 組第 3 下・已達成」 */
+@media (max-width: 480px) { .clip-tools select { font-size: 14px; padding: 0 4px 0 8px; } .clip-tools .pbtn.wide { padding: 0 9px; } }
 /* 選片段那一列、比較時參考畫面的選單：放在影像外面一條，不蓋在影像上（腳、起跳那一刻常常就在畫面最下面） */
 /* 畫布是替換元素：只設 bottom 不會縮，要直接給高度 */
 .stage { --strip: calc(var(--tap) + 12px); }
@@ -445,6 +450,7 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .rep-num { font-size: 15px; font-weight: 800; color: var(--pass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rep-num.no { color: var(--form); }
 .rep-num > span { white-space: nowrap; }
+.res-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; } .res-head .btn { flex: none; }
 .res-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }
 
 /* ─────────── 下方操作 ─────────── */
@@ -738,6 +744,23 @@ h3.gap { margin-top: 18px; }
 .ask-dialog { width: min(480px, 94vw); }
 .ask { padding: 22px; } .ask h2 { margin: 0 0 8px; font-size: var(--fs-xl); } .ask p { margin: 0 0 18px; line-height: 1.6; font-size: var(--fs-md); }
 .ask-actions { display: grid; gap: 10px; } .ask-actions .btn { width: 100%; }
+/* 存影片：先看一遍再存。預覽不超過畫面高的三分之一多一點，小手機上按鈕也不用捲 */
+.vd { display: grid; gap: 12px; } .vd > * { margin: 0; } .vd h2, .vd p { margin: 0; }
+.vd-pick { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); } .vd-pick select { width: 100%; min-width: 0; height: var(--tap); font-weight: 700; }
+.vd-box { position: relative; border-radius: 14px; overflow: hidden; background: var(--stage-bg); } .vd-box video { display: block; width: 100%; height: min(35vh, 320px); object-fit: contain; }
+.vd .ask-actions { grid-template-columns: 1fr 1fr; } .vd #vd-save, .vd #vd-share.hidden + #vd-close { grid-column: 1 / -1; } .vd .ask-actions .btn { padding-inline: 8px; }
+.vd-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; font-weight: 700; color: var(--text); background: var(--surface-2); }
+.vd-wait progress { width: min(240px, 60vw); accent-color: var(--pass); }
+.vd .vd-info { font-weight: 800; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .vd .vd-info:empty, .vd .vd-msg:empty { display: none; }
+.vd .vd-msg { font-size: var(--fs-sm); font-weight: 700; }
+/* 橫放的手機：左邊影片、右邊說明和按鈕，「儲存」不用捲就看得到 */
+@media (max-height: 520px) and (min-width: 600px) {
+  #video-dialog { width: min(780px, 94vw); }
+  .vd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); gap: 8px 16px; padding: 14px 18px; align-items: start; }
+  .vd > * { grid-column: 2; } .vd > h2 { grid-column: 1; grid-row: 1; } .vd > .vd-pick { grid-column: 2; grid-row: 1; }
+  .vd > .vd-box { grid-column: 1; grid-row: 2 / span 5; } .vd-box video { height: calc(100dvh - 110px); }
+  .vd .note { font-size: var(--fs-xs); line-height: 1.45; } .vd .ask-actions { gap: 6px; } .vd .ask-actions .btn { min-height: var(--tap); padding: 4px 8px; font-size: 15px; }
+}
 .btn.big.danger { background: var(--surface); }
 
 /* 老師示範校正結果 */
@@ -828,7 +851,8 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 }
 @media (max-width: 700px), (max-height: 520px) {
   dialog:not(.page) { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
-  .ask-dialog:not(.page) { height: auto; width: min(480px, 94vw); margin: auto; border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 0; }
+  /* fit-content：height 寫 auto 的話，瀏覽器會把對話框拉滿整個螢幕，下面空一塊 */
+  .ask-dialog:not(.page) { height: fit-content; max-height: calc(100dvh - 16px); width: min(480px, 94vw); margin: auto; border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 0; }
 }
 
 /* 手機直放（窄而且直）：比較時上下兩個畫面；可以只看一邊 */
@@ -973,6 +997,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   /* 平板：其他操作（暫停、對位時才出現）一排在上；次數在左、主要按鈕在右 */
   /* 主要按鈕那一欄最寬 380：計數卡（次數＋評等並排）才放得下，評等方塊不會凸出卡片 */
   .bar { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-areas: "acts acts" "count main"; align-items: center; column-gap: 14px; row-gap: 8px; padding: 10px 12px calc(10px + var(--sab)); }
+  body:is([data-state="rest"], [data-state="done"]) .bar { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
   .acts { justify-content: flex-end; }
   .act { flex: 0 1 auto; }
   .primary-btn { min-height: 72px; }
@@ -1000,6 +1025,8 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 /* 夠寬（≥1200）：次數、其他操作、主要按鈕排成一列，影像區留得最多 */
 @media (min-width: 1200px) and (min-height: 501px) {
   .bar { grid-template-columns: auto minmax(0, 1fr) minmax(320px, 400px); grid-template-areas: "count acts main"; }
+  /* 一組做完：按鈕是「開始第 2 組」，字比較長，400 放不下，「下一位」會被切掉 */
+  body:is([data-state="rest"], [data-state="done"]) .bar { grid-template-columns: auto minmax(0, 1fr) minmax(320px, 500px); }
   /* 一列排開時，計數卡裡次數、評等、組數三個並排 */
   .count { grid-template-columns: auto auto auto; grid-template-areas: "big last side"; }
   /* 「上一下 膝角 約 45°」放在徽章右邊（兩行），卡片不用為它多長一行 */

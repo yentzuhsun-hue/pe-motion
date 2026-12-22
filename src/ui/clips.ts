@@ -1,7 +1,7 @@
 // 負責：動作片段（學生最近幾次、老師示範）的暫存與清除，以及片段裡的關鍵時刻、曲線資料。
 // 隱私：只在記憶體。學生片段在換人、換動作、停相機、離開頁面時全部丟掉；老師示範留到停相機、按「清除示範」或離開頁面。
 //       開「只看骨架」時，所有片段的影像立刻丟掉，只留骨架座標。
-// 不負責：播放與畫面（analysis.ts）、存成檔案（exportClip.ts，只有老師主動按才會發生）。
+// 不負責：播放與畫面（analysis.ts）、存成影片（exportClip.ts、videoDialog.ts，只有使用者自己按才會發生）。
 import type { ReplayFrame } from '../capture/replay';
 import type { Range } from '../rules/engine';
 import type { UnconfirmedReason, Verdict } from '../rules/verdict';

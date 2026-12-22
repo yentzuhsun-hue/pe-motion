@@ -49,7 +49,9 @@ import { Analysis } from './analysis';
 import { ClipStore, type Clip, type ClipCheck, type Mark } from './clips';
 import { openHowTo } from './howTo';
 import { about, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
-import { exportClip } from './exportClip';
+import { renderClip } from './exportClip';
+import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
+import { openVideos, videoName, type VideoItem } from './videoDialog';
 import { TeacherPanel } from './teacherPanel';
 import { PerfMonitor } from '../perf/monitor';
 import { SubjectGuard } from '../pose/subjectGuard';
@@ -167,6 +169,8 @@ export class App {
   private armed = new ArmedConfirm();
   /** 片段：學生最近幾次與老師示範（只在記憶體） */
   private clips = new ClipStore();
+  /** 整組錄影（練習設定的「錄下整組」）：只在記憶體，按「存影片」才會變成檔案 */
+  private setRec = new SetRecorder();
   private analysis = new Analysis({
     action: () => this.action,
     clips: () => ({ student: this.clips.of('student', this.action.id), demo: this.clips.of('demo', this.action.id) }),
@@ -174,7 +178,7 @@ export class App {
     mirrorLive: () => this.mirrorLive(),
     teacher: () => this.settings.mode === 'teacher',
     onChange: () => { if (this.ready) this.updatePanel(); },
-    onSave: (c, m) => void this.saveClip(c, m),
+    onSave: (c, m) => void this.openVideo(c, m),
     band: (m) => this.bandFor(m),
   });
   /** 下一次有效動作存成老師示範，不列入學生紀錄 */
@@ -249,6 +253,7 @@ export class App {
     const moved = safeHttps(MOVED_TO);
     if (moved) { setHtml($('moved'), html`<b>網站搬家了</b>：新網址 <a href="${moved}" rel="noopener noreferrer">${moved}</a>。這個舊網址會再保留一段時間；班級名單、設定、自訂動作<b>不會自動搬過去</b>，需要的請在新網址重新設定。`); $('moved').classList.remove('hidden'); }
     this.clips.onChange = () => { this.analysis.refresh(); this.syncReplayButtons(); };
+    this.setRec.onChange = () => { if (this.ready) this.updatePanel(); };
     // 重新整理一律回首頁（nav.ts）：不會停在即時分析，也不會自動開相機
     this.nav = new Nav({ leave: (f, t) => this.leaveScreen(f, t), entered: (sc, f) => this.enteredScreen(sc, f) });
     setNav(this.nav);
@@ -542,6 +547,16 @@ export class App {
     });
   }
 
+  /** 「錄下整組」：瀏覽器不能錄就不顯示；鎖定時不能改、也不錄 */
+  private renderRecordSwitch(): void {
+    const on = this.settings.recordSet && !this.lock.on;
+    $('record-field').classList.toggle('hidden', !videoType());
+    const box = $<HTMLInputElement>('set-record');
+    box.checked = on; box.disabled = this.lock.on;
+    $('record-note').textContent = this.lock.on ? '課堂鎖定時不錄影' : `做完可以存成影片，一組最多 ${MAX_SET_MS / 60_000} 分鐘；沒存就清掉`;
+    $('off-text').textContent = on && videoType() ? '只在這台裝置處理，不上傳。錄影沒按儲存就清掉。' : '只在這台裝置處理，不上傳、不自動存影片。';
+  }
+
   /** 練習設定頁：動作、站位圖、組數次數、語音、主要按鈕（換動作、換學生、改設定之後都要更新） */
   private renderSetup(): void {
     const a = this.action;
@@ -551,6 +566,7 @@ export class App {
     $('set-sets').querySelector('b')!.textContent = `${this.settings.sets} 組`;
     $('set-reps').querySelector('b')!.textContent = `${this.settings.reps} ${a.unit}`;
     $<HTMLInputElement>('set-voice').checked = this.settings.voice;
+    this.renderRecordSwitch();
     document.querySelectorAll<HTMLButtonElement>('#voice-rate button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.rate === this.settings.voiceRate)));
     $('setup-title').textContent = { live: '即時分析', file: '影片分析', compare: '動作比較' }[this.intent];
     // 影片分析：主要按鈕換成「選影片」，相機變成次要
@@ -819,6 +835,10 @@ export class App {
   /** 影像與片段：student = 只清這位學生的；all = 連老師示範一起清 */
   private releaseImages(scope: 'student' | 'all'): void {
     this.clearReplay();
+    this.setRec.clear();
+    // 「存影片」視窗還開著的話（例：離開太久自動停止），裡面那一支也要清掉
+    const vd = $<HTMLDialogElement>('video-dialog');
+    if (vd.open) vd.close();
     if (scope === 'all') this.clips.clearAll(); else this.clips.clearStudent();
     this.analysis.reset();
   }
@@ -1051,6 +1071,7 @@ export class App {
       this.record ??= this.report.begin(this.studentLabel(), this.action, this.who(), { hand: usesHand(this.action) ? this.settings.hand : undefined, rule: this.ruleInfo() });
       this.report.startSet(this.record, no, this.settings.reps);
     }
+    this.beginRecording(no);
     this.engine.reset();
     this.coach.reset();
     this.lastResult = null;
@@ -1066,6 +1087,7 @@ export class App {
     this.restMessage = this.coach.endSet(this.setNo, { set: r?.set, key: this.record?.rule?.key, achieved: r?.counts.achieved, checks: this.checksById });
     if (this.record) { this.report.closeSet(this.record, this.setNo, status); this.report.persist(); }
     this.starter.cancel();
+    this.setRec.finish();
     this.state = this.setNo >= this.settings.sets ? 'done' : 'rest';
     if (this.state === 'done') this.speaker.say('全部完成，辛苦了！');
     this.renderWho();
@@ -1075,9 +1097,30 @@ export class App {
   /**
    * 這一組做到一半時，換人、換動作、換設定、停相機之前先問：保留、不要、或回去繼續。
    * 回傳 false = 使用者選擇回去，呼叫的人要取消那個操作。
+   * 有錄整組而且還沒存：接著問要不要存（keepsVideos = 這個操作不會清掉影片，不用問）。
    */
-  private async settleSet(what: string): Promise<boolean> {
+  private async settleSet(what: string, keepsVideos = false): Promise<boolean> {
+    return (await this.settleReps(what)) && (keepsVideos || (await this.settleVideos(what)));
+  }
+
+  /** 錄好的整組影片還沒存，接下來就要清掉了：先問一次 */
+  private async settleVideos(what: string): Promise<boolean> {
+    if (this.setRec.pending) await this.setRec.pending;
+    const n = this.setRec.unsaved;
+    if (!n || this.lock.on) return true;
+    const a = await ask('影片還沒存', `${this.studentLabel()} 有 ${n} 組錄影還沒存。${what}之後就清掉，找不回來。`, [
+      { id: 'save', label: '先存影片', tone: 'primary' }, { id: 'drop', label: '不用存，清掉', tone: 'danger' },
+    ], '回去');
+    if (a === 'drop') return true;
+    const seq = this.openSeq;
+    if (a === 'save') await this.openVideo();
+    // 看完、存好就接著做原本要做的事；還有沒存的、或視窗開著時已經自動停止，就留下來
+    return a === 'save' && !this.setRec.unsaved && seq === this.openSeq;
+  }
+
+  private async settleReps(what: string): Promise<boolean> {
     if (!unfinished(this.flow())) {
+      this.setRec.discard();
       this.starter.cancel();
       // 開始了但一次都還沒做：不留空的紀錄
       if (this.record && (this.state === 'running' || this.state === 'paused')) this.report.discardSet(this.record, this.setNo);
@@ -1094,6 +1137,7 @@ export class App {
     ], '回去繼續');
     if (!a) { this.updatePanel(); return false; }
     if (this.record) { if (a === 'save') this.report.closeSet(this.record, this.setNo, 'saved'); else this.report.discardSet(this.record, this.setNo); this.report.persist(); }
+    if (a === 'save') this.setRec.finish(); else this.setRec.discard();
     return true;
   }
 
@@ -1164,6 +1208,7 @@ export class App {
     this.clips.clearStudent();
     this.analysis.open(null);
     if (this.record) this.report.startSet(this.record, this.setNo, this.settings.reps);
+    this.beginRecording(this.setNo);
     if (this.state === 'running' || this.state === 'paused') { this.camera.restartFile(false); this.state = 'running'; }
   }
 
@@ -1225,13 +1270,15 @@ export class App {
     requestAnimationFrame((t) => this.loop(t));
     if (now - this.lastLoopAt > 1000) this.frameClock.touch(); // 是網頁自己卡住（例：第一次推論），不是鏡頭凍住
     this.lastLoopAt = now;
+    if (this.state !== 'running') this.setRec.idle();
     if (this.busy || this.state === 'error' || this.state === 'loading' || this.state === 'off') return;
     if (this.tracker.contextLost) { void this.recoverModel(now); return; }
     if (this.cameraStalled()) return;
     this.syncFile();
     this.checkShape();
     // 老師在看片段、而且沒有人在做：不必一直推論
-    if (this.analysis.showingClip && this.state !== 'running') return;
+    // 先回到整個畫面：即時畫面如果還放大著，會從片段下面那一排按鈕後面露出來
+    if (this.analysis.showingClip && this.state !== 'running') { this.resetFraming(); return; }
     const video = this.camera.video;
     let fresh = false;
 
@@ -1253,28 +1300,17 @@ export class App {
     const frameT = this.frameClock.timeOf(video) ?? now;
     if (fresh) { this.ballDet?.offer(video, frameT); this.process(now); }
     if (fresh && this.settings.replay) this.captureReplay(video, frameT);
+    if (fresh && this.setRec.recording && this.state === 'running') this.recordFrame(video, frameT, now);
     const replaying = this.drawReplay(frameT, now);
     if (replaying || fresh) this.perf.render.tick(now);
     if (replaying && fresh) this.trackLoad(now, performance.now() - t0);
     if (replaying || !fresh) return; // 沒有新畫面就不重畫，省電
 
-    const others = (this.action.numPoses ?? 1) > 1 && this.pose ? (this.pose.people ?? []).slice(1).map((pp) => pp.image) : [];
-    const arcs = this.pose && !this.lost && this.state !== 'align'
-      ? this.settings.mode === 'student' ? this.coachArcs(this.pose.image, this.lastValues) : this.detailArcs(this.pose.image, this.lastValues)
-      : [];
-    if (arcs.length) this.noteArcs();
-    const ball = this.ballDet ? this.ballTrack.at(frameT) : null;
-    this.updateFraming(now, ball);
+    const layers = this.liveLayers(frameT, this.pose?.image ?? null);
+    if (layers.arcs.length) this.noteArcs();
+    this.updateFraming(now, layers.ball);
     this.overlay.draw(this.pose?.image ?? null, {
-      arcs,
-      others,
-      ball,
-      mirror: this.mirrorLive(),
-      skeletonOnly: this.settings.skeletonOnly,
-      minVisibility: this.settings.minVisibility,
-      highlight: this.lastCoach.highlight,
-      highlightTone: this.lastCoach.tone,
-      hand: this.settings.hand,
+      ...layers,
       showGuide: this.state === 'align',
       guide: this.action.guide ?? 'tall',
       guideReady: this.gate.ready,
@@ -1284,6 +1320,68 @@ export class App {
     this.trackLoad(now, performance.now() - t0);
     // 回饋延遲：這一幀拍下 → 骨架與提示都更新完
     if (!this.camera.isFile && this.frameClock.source !== 'none') this.perf.latency.push(performance.now() - frameT);
+  }
+
+  /** 即時畫面疊在影像上的東西：骨架、角度、球。螢幕上的和錄下來的用同一份 */
+  private liveLayers(frameT: number, pose: PosePoint[] | null) {
+    const s = this.settings;
+    return {
+      arcs: pose && !this.lost && this.state !== 'align'
+        ? s.mode === 'student' ? this.coachArcs(pose, this.lastValues) : this.detailArcs(pose, this.lastValues)
+        : [],
+      others: (this.action.numPoses ?? 1) > 1 && this.pose ? (this.pose.people ?? []).slice(1).map((pp) => pp.image) : [],
+      ball: this.ballDet ? this.ballTrack.at(frameT) : null,
+      mirror: this.mirrorLive(), skeletonOnly: s.skeletonOnly, minVisibility: s.minVisibility,
+      highlight: this.lastCoach.highlight, highlightTone: this.lastCoach.tone, hand: s.hand,
+    };
+  }
+
+  // ───────────── 錄下整組 ─────────────
+
+  /** 要不要錄：練習設定打開了、瀏覽器能錄。輕量模式錄小一點（處理器同時要分析和壓影片）。鎖定時不錄（學生不能存，錄了也只是清掉）；老師示範有自己的片段 */
+  private beginRecording(no: number): void {
+    if (this.settings.recordSet && !this.lock.on && !this.demo && !this.recordingDemo && videoType()) this.setRec.begin(no, this.tracker.maxFps ? 960 : 1280);
+    else this.setRec.discard();
+  }
+
+  private recordFrame(video: HTMLVideoElement, frameT: number, now: number): void {
+    // 用沒有平滑的座標，和重播一樣：影片會被停格、慢放，平滑造成的慢半拍看得出來
+    const a = this.action, pose = this.lost ? null : this.pose?.raw?.image ?? this.pose?.image ?? null;
+    this.setRec.frame({ el: video, w: video.videoWidth, h: video.videoHeight }, pose, this.liveLayers(frameT, pose),
+      `${a.name}　第 ${this.setNo} 組　${this.lastResult?.repCount ?? 0} ${a.unit}`, now);
+  }
+
+  /** 可以存的影片：整組（新的在前）、這位同學最近幾次、老師示範 */
+  private videoItems(clip?: Clip, mirror?: boolean): VideoItem[] {
+    const who = this.studentLabel(), action = this.action.name;
+    const sets = [...this.setRec.videos].reverse().map((v): VideoItem => ({
+      key: `s${v.id}`, label: v.label, blob: v.blob, ms: v.ms, hasImage: v.hasImage, who,
+      ...(v.cut ? { note: { limit: `只錄到前 ${MAX_SET_MS / 60_000} 分鐘`, rotate: '只錄到手機轉向之前', stopped: '中途停了，後面沒錄到' }[v.cut] } : {}),
+      name: videoName({ action, who, label: v.label, at: v.at }), onSaved: () => { v.saved = true; },
+    }));
+    const clips = [...[...this.clips.of('student', this.action.id)].reverse(), ...this.clips.of('demo', this.action.id)].filter((c) => c.frames.length > 1);
+    return [...sets, ...clips.map((c): VideoItem => {
+      const owner = c.owner === 'demo' ? '老師' : who;
+      return {
+        key: `c${c.id}`, label: c.label, ms: c.frames[c.frames.length - 1].t - c.frames[0].t, hasImage: c.frames.some((f) => f.img), who: owner,
+        render: (p, signal) => renderClip(c, c === clip && mirror !== undefined ? mirror : this.mirrorLive(), p, signal),
+        name: videoName({ action, who: owner, label: c.label, at: new Date() }),
+      };
+    })];
+  }
+
+  /** 「存影片」視窗。clip = 正在看的那一段；沒有就先選剛做完的整組 */
+  private async openVideo(clip?: Clip, mirror?: boolean): Promise<void> {
+    if (this.blocked()) return;
+    if (this.setRec.pending) await this.setRec.pending;
+    const items = this.videoItems(clip, mirror);
+    if (!items.length) return;
+    this.pauseForDialog();
+    await openVideos($<HTMLDialogElement>('video-dialog'), {
+      items, ...(clip ? { first: `c${clip.id}` } : {}),
+      ...(this.setRec.videos.length || !videoType() ? {} : { hint: '想存整組：到練習設定打開「錄下整組」，下一次就會從頭錄到尾。' }),
+    });
+    this.updatePanel();
   }
 
   private restarts = 0;
@@ -1603,21 +1701,13 @@ export class App {
 
   /** 老師示範：下一次有效動作存成示範片段，不列入任何學生的紀錄 */
   private async startDemoClip(): Promise<void> {
-    if (!(await this.settleSet('錄老師示範'))) return;
+    if (!(await this.settleSet('錄老師示範', true))) return;
     this.record = null;
     this.setNo = 1;
     this.recordingDemo = true;
     this.toAlign();
     this.speaker.say('老師示範，請做一次', true);
     this.updatePanel();
-  }
-
-  private async saveClip(c: Clip, mirror: boolean): Promise<void> {
-    const who = c.owner === 'demo' ? '老師示範' : `${this.studentLabel()} 的影像`;
-    const ok = await ask('存到這台裝置？', `會把「${c.label}」存成一支影片檔，裡面有${who}${c.frames.some((f) => f.img) ? '' : '（只有骨架，沒有影像）'}。檔案只存在這台裝置，不會上傳；之後要由你保管和刪除。`, [{ id: 'save', label: '存成影片檔', tone: 'primary' }], '不要存');
-    if (!ok) return;
-    const res = await exportClip(c, mirror).catch((err) => { console.error(err); return 'unsupported' as const; });
-    if (res === 'unsupported') await ask('這個瀏覽器不能存影片', '請改用 Chrome 或 Edge，或用螢幕錄影。', [], '知道了');
   }
 
   private playLastClip(): void {
@@ -2156,7 +2246,9 @@ export class App {
     };
     // 顯示卡被瀏覽器收走、正在等恢復：不是「可以開始」
     const gpuWait = this.tracker.contextLost && this.recoverFrom !== null && st !== 'off' && st !== 'error';
-    const [text, icon, tone] = gpuWait ? ['系統恢復中', 'delay', 'wait'] as [string, keyof typeof ICON, string] : map[st];
+    // 有在錄就寫「錄影中」（錄就是在分析），一直看得到；不能讓同學不知道。錄滿、轉向停了就變回「分析中」
+    const rec = st === 'running' && this.setRec.recording;
+    const [text, icon, tone] = gpuWait ? ['系統恢復中', 'delay', 'wait'] as [string, keyof typeof ICON, string] : rec ? ['錄影中', 'rec', 'rec'] as [string, keyof typeof ICON, string] : map[st];
     const key = `${text}|${tone}`;
     if (key === this.pillKey) return;
     this.pillKey = key;
@@ -2225,6 +2317,7 @@ export class App {
     $('result').classList.toggle('hidden', !show);
     $('res-replay').classList.toggle('hidden', !(this.settings.replay && this.lastClip));
     $('res-detail').classList.toggle('hidden', this.lock.on);
+    $('res-video').classList.toggle('hidden', this.lock.on || !videoType() || !(this.setRec.videos.length || this.setRec.pending || this.clips.of('student', this.action.id).length));
     if (!show) {
       // 收起來就清掉（上面有前一位的座號）：換人之後不會留在看不到的地方
       if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend', 'res-grade-title', 'res-grade-note', 'res-grade-counts']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
@@ -2302,7 +2395,7 @@ export class App {
       range: (c) => effectiveRange(c, s.tolerance, s.overrides[a.id]?.[c.id], a.tolerance), band: (m) => this.bandFor(m),
       ruleVersion: ruleVersion(a), ruleKey: this.ruleInfo().key, toleranceLabel: { beginner: '初學', normal: '一般', advanced: '進階' }[s.tolerance],
       quality: { points: pts, switches: this.guard.switches, cameraMoving: this.camMovingSince !== null, calibrated: a.needs?.calibration ? !!this.gate.calibration : null, people: a.numPoses ?? 1 },
-      perf: this.perf.snapshot(now, { ball: !!this.ballDet, basis: this.camera.isFile ? 'none' : this.frameClock.source as 'capture' | 'display' | 'callback' | 'none', bufferBytes: this.replayBuf.bytes() + this.clips.bytes() }),
+      perf: this.perf.snapshot(now, { ball: !!this.ballDet, basis: this.camera.isFile ? 'none' : this.frameClock.source as 'capture' | 'display' | 'callback' | 'none', bufferBytes: this.replayBuf.bytes() + this.clips.bytes() + this.setRec.bytes }),
       model: this.modelText, camera: this.camInfo().text, rejected: this.lastRejected, tooSlow: this.tooSlow(now),
     });
   }
@@ -2360,6 +2453,7 @@ export class App {
     tap('btn-unlock', () => this.openClass());
     tap('btn-delay', () => this.toggleDelay());
     tap('btn-replay', () => this.playLastClip());
+    tap('res-video', () => void this.openVideo());
     tap('res-replay', () => this.playLastClip());
     tap('res-detail', () => this.showDetail());
     // 首頁三個入口 → 練習設定（預設值都帶好，再按一下就開相機）
@@ -2397,6 +2491,10 @@ export class App {
       if (!this.settings.voice) this.speaker.stop();
       this.coach.opts = { ...this.coach.opts, voice: this.settings.voice };
       this.save(); this.syncMute();
+    });
+    $('set-record').addEventListener('change', () => {
+      if (!this.lock.on) { this.settings.recordSet = $<HTMLInputElement>('set-record').checked; this.save(); }
+      this.renderRecordSwitch();
     });
     // 說話速度：學生自己調（剛學聽慢一點、熟了快一點），不影響判斷，鎖定時也可以
     document.querySelectorAll<HTMLButtonElement>('#voice-rate button').forEach((b) => b.addEventListener('click', () => {
@@ -2472,6 +2570,7 @@ export class App {
       clearTimeout(hiddenTimer);
       if (document.visibilityState === 'visible') { this.frameClock.touch(); this.sweep(); return; }
       this.clearReplay();
+      this.setRec.idle();
       if (this.state === 'running' && !this.camera.isFile) void this.runPrimary('pause');
       hiddenTimer = setTimeout(() => this.autoStop(), CONFIG.privacy.hiddenStopMs);
     });
@@ -2544,8 +2643,9 @@ export class App {
   private autoStop(): void {
     if (document.visibilityState === 'visible' || this.state === 'off') return;
     if (this.record) { if (unfinished(this.flow())) this.report.closeSet(this.record, this.setNo, 'saved'); this.report.persist(); }
+    const lost = this.setRec.unsaved > 0 || this.setRec.active;
     this.shutdown(); this.freshStudent(); this.showOff();
-    const msg = '離開太久，已自動停止相機。紀錄還在。';
+    const msg = `離開太久，已自動停止相機。紀錄還在${lost ? '，沒存的影片已經清掉' : ''}。`;
     $('align-status').textContent = msg;
     this.setNotice(msg); // 回到練習設定頁時看得到為什麼停了
   }
@@ -2558,6 +2658,7 @@ export class App {
     this.replayShown?.bm.close();
     this.replayShown = null;
     this.clips.stripImages();
+    this.setRec.dropImages();
     this.overlay.clear();
   }
 
@@ -2565,7 +2666,7 @@ export class App {
 
   private async startDemo(): Promise<void> {
     if (this.blocked()) return;
-    if (!(await this.settleSet('老師示範校正'))) return;
+    if (!(await this.settleSet('老師示範校正', true))) return;
     this.record = null;
     this.setNo = 1;
     this.demo = [];

@@ -1,14 +1,14 @@
-// 負責：老師主動按「存到這台裝置」時，把記憶體裡的片段重新畫成一支影片檔下載。這是唯一會把影像寫出記憶體的地方。
-// 不負責：詢問與說明（app.ts 先用對話框確認）。檔案只下載到本機，不上傳。
+// 負責：把記憶體裡的一個片段（學生的某一次、老師示範）重新畫成影片。照原本的速度畫一遍，幾秒的片段要等幾秒。
+// 不負責：儲存、分享與說明（videoDialog.ts，只有使用者自己按才會發生）。
 import type { Clip } from './clips';
 import { Overlay } from './overlay';
-import { download } from './report';
+import { canvasStream, videoSize, videoType } from './setRecorder';
 
-export async function exportClip(c: Clip, mirror: boolean): Promise<'ok' | 'unsupported'> {
-  const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t));
-  const cv = document.createElement('canvas');
-  if (!type || !cv.captureStream || c.frames.length < 2) return 'unsupported';
-  const size = { w: Math.min(960, c.w), h: Math.round((Math.min(960, c.w) * c.h) / c.w) };
+/** onProgress：0–1；signal：關掉視窗、換一段時停下來。回傳 null = 這個瀏覽器不能錄，或中途取消 */
+export async function renderClip(c: Clip, mirror: boolean, onProgress: (p: number) => void = () => {}, signal?: AbortSignal): Promise<Blob | null> {
+  const type = videoType();
+  if (!type || c.frames.length < 2) return null;
+  const cv = document.createElement('canvas'), size = videoSize(c.w, c.h, 960);
   const ov = new Overlay(cv);
   const paint = async (i: number) => {
     const f = c.frames[i];
@@ -17,21 +17,23 @@ export async function exportClip(c: Clip, mirror: boolean): Promise<'ok' | 'unsu
     bm?.close();
   };
   await paint(0);
-  const rec = new MediaRecorder(cv.captureStream(30), { mimeType: type, videoBitsPerSecond: 4_000_000 });
+  const { stream, push } = canvasStream(cv);
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4_000_000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise<void>((r) => { rec.onstop = () => r(); });
   rec.start();
-  const t0 = c.frames[0].t, wall = performance.now();
-  for (let i = 0; i < c.frames.length; i++) {
+  const t0 = c.frames[0].t, span = Math.max(1, c.frames[c.frames.length - 1].t - t0), wall = performance.now();
+  for (let i = 0; i < c.frames.length && !signal?.aborted; i++) {
     await paint(i);
+    push();
+    onProgress((c.frames[i].t - t0) / span);
     const wait = (c.frames[Math.min(i + 1, c.frames.length - 1)].t - t0) - (performance.now() - wall);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   }
-  await new Promise((r) => setTimeout(r, 150));
-  rec.stop();
+  if (!signal?.aborted) await new Promise((r) => setTimeout(r, 150));
+  if (rec.state !== 'inactive') rec.stop();
   await stopped;
-  const ext = type.includes('mp4') ? 'mp4' : 'webm';
-  download(`pe-motion-${c.actionId}-${c.label.replace(/\s+/g, '')}.${ext}`, new Blob(chunks, { type: type.split(';')[0] }));
-  return 'ok';
+  stream.getTracks().forEach((t) => t.stop());
+  return signal?.aborted ? null : new Blob(chunks, { type: (rec.mimeType || type).split(';')[0] });
 }

@@ -8,6 +8,8 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const [base, out] = process.argv.slice(2), site = new URL(base).host, only = process.env.ONLY; // ONLY=報告：只跑名稱含這個字的流程，不寫檔
+// E2E_SOFT=1：不用顯示卡，App 走輕量模式（和 playwright.config.ts 一樣，原因也寫在那裡）
+const SOFT = !!process.env.E2E_SOFT;
 const CANARY = 'ZQXCANARY701'; // 不會自然出現的記號：當成班級與代號輸入，再到瀏覽器送出的位元組裡找
 const CAM = resolve('node_modules/.perf/cam.mjpeg'), VIDEO = 'dev/videos/kb_goblet_squat.webm';
 const open = async (p) => { await p.goto(base); await p.waitForTimeout(1500); };
@@ -48,7 +50,11 @@ const FLOWS = [
   ['影片匯入、片段分析、存成影片檔', async (p) => {
     await open(p); await file(p); await p.click('#btn-detail'); await p.click('#btn-primary'); await p.waitForFunction(() => document.querySelectorAll('#clip-pick optgroup option').length >= 1, null, { timeout: 90000 });
     await p.evaluate(() => { const s = document.querySelector('#clip-pick'); s.value = s.querySelector('optgroup option').value; s.dispatchEvent(new Event('change')); });
-    await p.click('#an-more'); await p.click('#an-save'); const d = p.waitForEvent('download', { timeout: 60000 }); await p.locator('#ask-dialog button').first().click(); await d;
+    await p.click('#an-save'); await p.waitForSelector('#vd-save:not([disabled])', { timeout: 60000 }); const d = p.waitForEvent('download', { timeout: 60000 }); await p.click('#vd-save'); await d;
+  }],
+  ['錄下整組、存成影片檔', async (p) => {
+    await open(p); await toSetup(p); await p.click('#record-field'); await home(p); await file(p); await p.click('#btn-primary'); await reps(p, 1); await pause(p); await p.click('#btn-end'); await st(p, 'rest');
+    await p.click('#res-video'); await p.waitForSelector('#vd-save:not([disabled])', { timeout: 60000 }); const d = p.waitForEvent('download', { timeout: 60000 }); await p.click('#vd-save'); await d;
   }],
   ['課後報告：三種內容、兩種格式', async (p) => { await open(p); await file(p); await p.click('#btn-primary'); await reps(p, 1); await pause(p); await p.click('#btn-end'); await st(p, 'rest'); await leave(p); await home(p); await report(p); }],
   ['下載離線版', async (p) => { await open(p); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.click('#btn-help'); const b = p.locator('#off-dl'); if (await b.isVisible({ timeout: 8000 }).catch(() => false)) { await b.click(); await p.waitForFunction(() => /這台裝置可以離線使用/.test(document.getElementById('help-dialog').textContent), null, { timeout: 200000 }); } else await p.waitForTimeout(3000); }],
@@ -66,8 +72,8 @@ const rows = [];
 /** 跑一個流程、讀它的網路紀錄 */
 async function once(name, run, deep) {
   const dir = mkdtempSync(join(tmpdir(), 'pe-net-')), log = join(dir, 'net.json'); let err = '', csp = 0, voice = '';
-  const b = await chromium.launch({ channel: 'chrome', args: [`--log-net-log=${log}`, `--net-log-capture-mode=${deep ? 'Everything' : 'IncludeSensitive'}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${CAM}`, '--autoplay-policy=no-user-gesture-required', '--disable-component-update'] });
-  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true }), p = await ctx.newPage();
+  const b = await chromium.launch({ channel: 'chrome', args: [`--log-net-log=${log}`, `--net-log-capture-mode=${deep ? 'Everything' : 'IncludeSensitive'}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${CAM}`, '--autoplay-policy=no-user-gesture-required', '--disable-component-update', ...(SOFT ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])] });
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...(SOFT ? { storageState: { cookies: [], origins: [{ origin: new URL(base).origin, localStorage: [{ name: 'pe-motion.device', value: JSON.stringify({ gpuFailures: 1, lastFailureAt: Date.now() }) }] }] } } : {}) }), p = await ctx.newPage();
   const seen = []; let gpu = 0; p.on('console', (m) => { if (/CONTEXT_LOST|顯示卡資源還沒恢復/.test(m.text())) gpu++; if (/Content Security Policy/.test(m.text())) { csp++; const u = /https?:\/\/[^\s'"]+/.exec(m.text()); if (u) seen.push(u[0]); } });
   try { await run(p); voice = await p.evaluate(() => { const v = speechSynthesis.getVoices().filter((x) => x.lang.startsWith('zh')); return `本機 ${v.filter((x) => x.localService).length}、雲端 ${v.filter((x) => !x.localService).length}`; }).catch(() => ''); } catch (e) { err = String(e).split('\n')[0].slice(0, 160); if (only) console.error(String(e.stack ?? e).split('\n').slice(0, 12).join('\n')); }
   await p.waitForTimeout(6000); // MediaPipe 的使用統計會晚幾秒才送
