@@ -81,6 +81,7 @@ export class PoseTracker {
    */
   private second: PoseLandmarker | null = null;
   private maskCanvas: HTMLCanvasElement | null = null;
+  private frameCanvas: HTMLCanvasElement | null = null;
 
   /**
    * 瀏覽器把顯示卡資源收走了（睡眠喚醒、分頁隱藏、顯示卡重設）。
@@ -173,7 +174,7 @@ export class PoseTracker {
     this.lastTs = ts;
     let res: PoseLandmarkerResult;
     const first = this.stage === 'first', t0 = first ? performance.now() : 0;
-    try { res = this.landmarker.detectForVideo(video, ts); this.errors = 0; }
+    try { res = this.landmarker.detectForVideo(this.delegate === 'CPU' ? this.exactFrame(video) : video, ts); this.errors = 0; }
     catch (e) {
       // 顯示卡重設後 wasm 的記憶體可能已經壞掉，之後每一幀都會出錯：標記起來重新載入，不要讓例外一直冒出來
       if (this.errors++ === 0) { console.warn('姿態推論出錯，準備重新載入模型', e); if (this.delegate === 'GPU') noteGpuFailure(); }
@@ -213,6 +214,25 @@ export class PoseTracker {
     return { image, world: w, visibility: vis, raw: { image: rawImage, world: rawWorld }, people };
   }
 
+  /**
+   * 處理器模式：先把畫面畫成「真的是 videoWidth × videoHeight」的圖，再交給模型。
+   * Chrome 把鏡頭畫面縮小時（例如太慢自動降解析度，而鏡頭沒有剛好那個大小），只改標示的大小，上傳到貼圖的還是原本的大小。
+   * MediaPipe 的處理器模式照標示的大小讀貼圖，只會讀到左上角一塊：關鍵點全部錯位、次數一直是 0（2026-12-22 實測，docs/GPU.md）。
+   * 顯示卡模式用比例取樣，不受影響，所以不多畫這一次。
+   */
+  private exactFrame(video: HTMLVideoElement): HTMLCanvasElement {
+    const c = (this.frameCanvas ??= document.createElement('canvas')), W = video.videoWidth, H = video.videoHeight;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    c.getContext('2d', { alpha: false })!.drawImage(video, 0, 0, W, H);
+    return c;
+  }
+
+  /** 畫布裡留著最後一張畫面：停止相機、釋放模型時清掉 */
+  private wipeCanvases(): void {
+    for (const c of [this.frameCanvas, this.maskCanvas]) if (c) c.width = c.height = 0;
+    this.frameCanvas = this.maskCanvas = null;
+  }
+
   /** 把已偵測到的人蓋掉，在剩下的畫面再找一個人 */
   private findAnother(video: HTMLVideoElement, found: PersonPose[]): PersonPose | null {
     const W = video.videoWidth, H = video.videoHeight;
@@ -244,6 +264,7 @@ export class PoseTracker {
   private loadSeq = 0;
   /** 停止相機時：用一張空白圖蓋掉顯示卡貼圖裡的最後一張畫面。模型留著，下次開比較快 */
   blank(): void {
+    this.wipeCanvases();
     if (!this.landmarker || this.contextLost) return;
     const c = document.createElement('canvas'); c.width = 64; c.height = 64;
     c.getContext('2d')!.fillRect(0, 0, 64, 64);
@@ -254,6 +275,7 @@ export class PoseTracker {
   /** 結束課堂、離開頁面：模型與它的顯示卡資源全部釋放 */
   close(): void {
     this.loadSeq++;
+    this.wipeCanvases();
     for (const x of [this.landmarker, this.second]) { try { x?.close(); } catch { /* 已經失效 */ } }
     this.landmarker = null; this.second = null; this.glCanvases = []; this.contextLost = false; this.smoother.reset();
     this.setStage('idle');

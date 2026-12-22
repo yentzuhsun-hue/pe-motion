@@ -9,8 +9,8 @@ test.skip(() => !hasVideo(CAM), '沒有測試影片');
 test.use({ viewport: { width: 412, height: 690 }, hasTouch: true });
 
 /** 假裝有前、後兩個鏡頭，並記下每次要的是哪一邊 */
-async function twoCameras(page: Page, baseURL: string, file = CAM): Promise<void> {
-  await fakeCamera(page, V(file), baseURL);
+async function twoCameras(page: Page, baseURL: string): Promise<void> {
+  await fakeCamera(page, V(CAM), baseURL);
   await page.addInitScript(() => {
     const md = MediaDevices.prototype, gum = md.getUserMedia;
     md.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'front', label: '前鏡頭', groupId: '' }, { kind: 'videoinput', deviceId: 'back', label: '後鏡頭', groupId: '' }] as MediaDeviceInfo[];
@@ -177,8 +177,26 @@ test('鏡頭暫時被拿走（來電、別的 App 開相機：track mute）：�
   expect(await page.evaluate(() => (window as unknown as { __stream: MediaStream }).__stream.getVideoTracks()[0].readyState)).toBe('live');
 });
 
+// 太慢時 App 會自動把鏡頭解析度減半。輕量模式以前在這之後只看得到畫面左上角：關鍵點錯位、一直說「往後退一步」、次數停在 0
+test('輕量模式：做到一半鏡頭畫面變小，次數照樣數得到', async ({ page, baseURL, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright 的 WebKit 不會更新 canvas 串流的尺寸，無法模擬');
+  await page.addInitScript(() => localStorage.setItem('pe-motion.device', JSON.stringify({ gpuFailures: 1, lastFailureAt: Date.now() })));
+  await fakeCamera(page, V(CAM), baseURL!);
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.tap('#btn-open');
+  await waitState(page, 'align');
+  await page.waitForFunction(() => /按「開始」/.test(document.getElementById('align-status')?.textContent ?? ''), null, { timeout: 60_000 });
+  await page.tap('#btn-primary');
+  await waitState(page, 'running');
+  await page.evaluate(() => (window as unknown as { __stream: MediaStream }).__stream.getVideoTracks()[0].applyConstraints({ width: { ideal: 360 }, height: { ideal: 640 } }));
+  await page.waitForFunction(() => (document.getElementById('video') as HTMLVideoElement).videoWidth === 360);
+  const before = Number(await text(page, 'reps'));
+  await expect.poll(async () => Number(await text(page, 'reps')), { timeout: 60_000 }).toBeGreaterThanOrEqual(before + 3);
+});
+
 test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄老師示範，錄好在這裡看', async ({ page, baseURL }) => {
-  await twoCameras(page, baseURL!, 'cdc_half_squat.webm'); // 要真的數到一下：CAM 那支在輕量模式（小模型）看不清楚腳踝，數不到
+  await twoCameras(page, baseURL!);
   await page.goto(baseURL!);
   await toSetup(page);
   await page.tap('#btn-howto');
