@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-b-whu8rY.js" integrity="sha384-tsHZICUbc1N7b5ixO6v25SBBGqcWSAb91zLyBxt9A7lcQyrPi8nFOkmxfbhoKNQ/"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-CeW3FJeq.js" integrity="sha384-+2ARE3Zw2kUMVQip+AG3pB87SRHRr9B/rutqJ7Bkziq5EJkLkN59dgqrCgHOzHmb">
-  <link rel="stylesheet" crossorigin href="./assets/settings-Cqehgqre.css" integrity="sha384-q01T1HIT7ccCqCd26SdL1jF0hdz3Xoo0lh+Pv4urffgOEizBLxYqoZBdUYUVDbcJ">
+  <script type="module" crossorigin src="./assets/main-iMmlX_SO.js" integrity="sha384-BDvYp0M4beRUWzHkNF8PULkG2HzOOLi0RaVAuONyt4dj4RYT96sW5thaJU6Z49hA"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-pMUVG5wa.js" integrity="sha384-VBLOTOzRLe+kT7VAgZVIr2A+tjk6QyQix9Bdxodofjt+HSMvzg7dQL7G/vyxjN6r">
+  <link rel="stylesheet" crossorigin href="./assets/settings-DB9oaDOx.css" integrity="sha384-TohCPRVdwXNEnJc4cHK3jZ6Kr+tH8S9vuwOTkNoXe/khX9sEneE9McyiZZOpoSQL">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -55,7 +55,7 @@
         <h2 id="quick-title" class="sec-title">常用動作</h2>
         <div id="home-actions" class="quick-list"></div>
       </section>
-      <p class="privacy"><span data-icon="lock"></span>畫面只在這台裝置處理：不上傳、不辨識身分，影像只暫存在記憶體。結果僅供學習參考，不是評分依據。</p>
+      <p class="privacy"><span data-icon="lock"></span>畫面只在這台裝置處理：不上傳、不辨識身分，影像只暫存在記憶體，你自己按「存影片」才會變成檔案。結果僅供學習參考，不是評分依據。</p>
     </div>
   </section>
 
@@ -108,6 +108,7 @@
         </div>
       </div>
       <label class="field switch-row"><span class="field-label">語音提示</span><span class="switch"><input id="set-voice" type="checkbox" /></span></label>
+      <label id="record-field" class="field switch-row"><span class="field-label">錄下整組<small id="record-note"></small></span><span class="switch"><input id="set-record" type="checkbox" aria-describedby="record-note" /></span></label>
       <div class="field">
         <span class="field-label" id="rate-label">說話速度</span>
         <div id="voice-rate" class="seg" role="radiogroup" aria-labelledby="rate-label">
@@ -132,7 +133,7 @@
         <button id="btn-open" class="primary-btn"><span data-icon="camera"></span><span>開啟相機</span></button>
         <button id="btn-source" class="btn big"><span data-icon="film"></span><span>用影片</span></button>
       </div>
-      <p id="off-note" class="privacy small"><span data-icon="lock"></span>只在這台裝置處理，不上傳、不存影片。</p>
+      <p id="off-note" class="privacy small"><span data-icon="lock"></span><span id="off-text">只在這台裝置處理，不上傳、不自動存影片。</span></p>
     </footer>
   </section>
 
@@ -177,6 +178,7 @@
         <div id="clip-tools" class="clip-tools hidden">
           <span class="pane-tag only-compare">學生</span>
           <select id="clip-pick" aria-label="要看的片段"></select>
+          <button id="an-save" class="pbtn" aria-label="存影片" title="存影片"><span data-icon="download"></span></button>
           <button id="clip-mirror" class="pbtn" aria-label="片段左右翻轉" title="左右翻轉" aria-pressed="false"><span data-icon="mirror"></span></button>
           <button class="pbtn pane-solo only-compare" data-solo="me" aria-label="只看學生畫面" title="只看這一邊" aria-pressed="false"><span data-icon="expand"></span></button>
           <button id="an-close" class="pbtn wide hidden">回即時</button>
@@ -225,7 +227,8 @@
         <section id="result" class="result hidden" aria-labelledby="res-title" tabindex="-1">
           <div class="res-inner">
             <p id="res-eyebrow" class="eyebrow"></p>
-            <h2 id="res-title" class="res-title"></h2>
+            <!-- 存影片放在標題旁邊：一做完就看得到，不用往下捲 -->
+            <div class="res-head"><h2 id="res-title" class="res-title"></h2><button id="res-video" class="btn big"><span data-icon="download"></span>存影片</button></div>
             <!-- 這組的評等：一半以上 C → C；沒有 C 而且一半以上 A → A；其餘 B -->
             <div id="res-grade" class="res-grade hidden">
               <span class="rg-letter"></span>
@@ -278,7 +281,6 @@
             <label class="sel only-compare">對齊<select id="an-align"><option value="key">關鍵時刻</option><option value="start">開頭</option></select></label>
             <button id="an-unnudge" class="pbtn wide hidden">回到對齊點</button>
             <label class="sel">曲線<select id="an-metric"></select></label>
-            <button id="an-save" class="pbtn wide" title="存到這台裝置"><span data-icon="download"></span>存到裝置</button>
             <button id="an-rules" class="pbtn wide">規則與門檻</button>
           </div>
           <p class="an-note">量線、量角量的是<b>畫面上的 2D 角度</b>：會受拍攝方向影響，不等於關節真實角度。點在關節附近會自動吸附。疊上的參考骨架以髖部對齊、依軀幹長度縮放，只用來看姿勢差異。</p>
@@ -366,6 +368,7 @@
   <dialog id="demo-dialog" aria-label="老師示範校正結果"></dialog>
   <dialog id="howto-dialog" class="howto-dialog" aria-labelledby="howto-title"></dialog>
   <dialog id="observe-dialog" aria-label="老師觀察記錄"></dialog>
+  <dialog id="video-dialog" class="ask-dialog" aria-labelledby="video-title"></dialog>
   <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title"></dialog>
   <!-- 練習中換人：把設定頁的「誰在練習」整組搬進來用，關掉再搬回去（同一組控制項，換人一定先問） -->
   <dialog id="who-sheet" class="ask-dialog sheet-dlg" aria-labelledby="who-sheet-title">
