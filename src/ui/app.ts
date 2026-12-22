@@ -2182,12 +2182,11 @@ export class App {
     const last = rn?.nums[rn.nums.length - 1];
     el.classList.toggle('hidden', !last || last.n !== rn?.total);
     if (!rn || !last) return;
-    const head = '上一下', val = `${rn.spec.short} 約 ${about(last.deg)}°`;
-    // 分成兩段：窄的時候只在「上一下」後面換行，不會斷成「…約／45°」
-    if (el.textContent !== `${head} ${val}`) {
-      const a = document.createElement('span'), b = document.createElement('span');
-      a.textContent = head; b.textContent = val;
-      el.replaceChildren(a, ' ', b);
+    // 分成三段，只在段和段之間換行，不會斷成「…約／45°」。手機直放時「上一下」收起來（rn-head）
+    const parts: [string, string][] = [['rn-head', '上一下'], ['rn-k', rn.spec.short], ['rn-v', `約 ${about(last.deg)}°`]];
+    if (el.textContent !== parts.map((x) => x[1]).join(' ')) {
+      const spans = parts.map(([cls, text]) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; return sp; });
+      el.replaceChildren(spans[0], ' ', spans[1], ' ', spans[2]);
     }
     el.classList.toggle('no', last.ok === false);
   }

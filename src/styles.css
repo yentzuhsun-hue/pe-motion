@@ -795,15 +795,22 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   /* 工具那一列最小可以是 0：放不下時縮的是工具（在裡面捲），不是蓋到下面的按鈕 */
   body[data-mode="compare"]:not([data-solo]) .layout { grid-template-rows: minmax(110px, 1fr) minmax(150px, 1fr) minmax(0, auto); }
   body[data-mode="compare"] .align-card .align-hint { display: none; }
-  /* 手機直放的計數卡要省高度（影像才是主角）：卡片內距收小；「上一下 膝角 約 45°」放在徽章右邊，不另起一行 */
-  .count { gap: 6px 14px; padding: 8px 12px 15px; }
-  .count .big > span { font-size: 54px; }
-  .last-rep { display: flex; align-items: center; gap: 10px; }
-  .rep-num { min-width: 0; font-size: 14px; line-height: 1.2; white-space: normal; }
+  /* 手機直放：影像優先（擁有者 2026-12-21：「影像大」）。次數、評等字母、第幾組與三種結果排成一列，不加卡片外框。
+     「到位」等字收起來（只剩字母；意思在報讀文字、一組做完的結果裡），角度前面的「上一下」也收起來 */
+  .count { grid-template-columns: auto auto auto minmax(0, 1fr); grid-template-areas: "big grade sub num" "big grade chips chips"; gap: 4px 12px; padding: 2px 4px 10px; border-radius: 0; background: none; box-shadow: none; }
+  .hud-bar { left: 4px; right: 4px; bottom: 2px; }
+  .count .big { align-self: center; }
+  .count .big > span { font-size: 52px; } .count .big > small { font-size: 15px; }
+  .last-rep, .count-side { display: contents; }
+  #rep-grade { grid-area: grade; align-self: center; padding: 0; background: none; box-shadow: none; }
+  .rg-text, .rn-head { display: none; }
+  .hud-sub { grid-area: sub; align-self: end; gap: 6px; }
+  #rep-num { grid-area: num; align-self: end; min-width: 0; font-size: 13px; line-height: 1.2; white-space: normal; }
+  #count-chips { grid-area: chips; align-self: start; flex-wrap: nowrap; gap: 4px; }
+  .dots { gap: 4px; } .dots i { width: 8px; height: 8px; }
   .count-side .vchip { font-size: 0; gap: 4px; padding: 2px 9px 2px 3px; } .count-side .vchip b { font-size: 17px; } .count-side .vchip i { width: 20px; height: 20px; }
-  /* 評等徽章和次數一樣高：字母 52、旁邊寫「到位」等 */
-  .rg-letter { width: 52px; height: 52px; border-radius: 15px; font-size: 35px; }
-  .rg-text b { font-size: 20px; }
+  /* 評等字母和次數一樣高 */
+  .rg-letter { width: 50px; height: 50px; border-radius: 15px; font-size: 34px; }
   /* 重看時：下面的次數、暫停時的「結束這組／重來這組」先收起來（即時畫面被片段蓋住，用不到），讓影像和建議有地方放 */
   body.clip-open .count, body.clip-open .acts { display: none; }
   /* 播放列排成一行：「速度」兩個字收起來（選單裡就寫著 0.5×） */
@@ -815,15 +822,14 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
    狀態改到上方第二行，從返回鍵右邊排到最右邊（只有這種寬度多一行） */
 @media (max-width: 380px) { #an-play { font-size: 0; gap: 0; padding: 0; min-width: var(--tap); } }
 @media (max-width: 380px) and (orientation: portrait) {
-  .count { column-gap: 10px; padding-inline: 10px; }
-  .count .big > span { font-size: 48px; } .count .big > small { font-size: 16px; }
-  /* 第幾組和三種結果擠在同一行（320 寬也放得下），不折成兩行 */
-  .count-side { flex-wrap: nowrap; gap: 8px; } .hud-sub { gap: 6px; font-size: 13px; } .dots { gap: 4px; } .dots i { width: 8px; height: 8px; }
-  .count-side .vchips { flex-wrap: nowrap; gap: 4px; } .count-side .vchip { padding-right: 7px; }
-  .last-rep { gap: 8px; } .rep-num { font-size: 13px; }
-  .rep-grade { gap: 8px; padding-right: 12px; }
-  .rg-letter { width: 46px; height: 46px; border-radius: 14px; font-size: 31px; }
-  .rg-text b { font-size: 17px; }
+  /* 320 寬、次數兩位數（棒式 10–60 秒很常見）時，三種結果也要整排放得下 */
+  .count { column-gap: 8px; }
+  .count .big > span { font-size: 44px; } .count .big > small { font-size: 13px; }
+  #count-chips { gap: 3px; }
+  .count-side .vchip { gap: 2px; padding: 2px 6px 2px 2px; } .count-side .vchip b { font-size: 15px; } .count-side .vchip i { width: 18px; height: 18px; }
+  /* 「第 1 組」幾個字只留給報讀軟體（圓點還在），角度字才放得下 */
+  #sets-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rg-letter { width: 44px; height: 44px; border-radius: 13px; font-size: 30px; }
   .side-btn { width: 76px; }
 }
 @media (max-width: 359px) {
@@ -846,10 +852,9 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .bar { gap: 8px; padding-top: 8px; }
   .primary-btn, .side-btn { min-height: 56px; }
   .act { min-height: 48px; }
-  .count { padding: 6px 10px 13px; row-gap: 4px; }
+  .count { padding: 0 4px 9px; row-gap: 3px; }
   .count .big > span { font-size: 44px; }
   .rg-letter { width: 44px; height: 44px; border-radius: 13px; font-size: 30px; }
-  .rg-text b { font-size: 17px; }
   .start-card { min-height: 76px; } .start-card.main { min-height: 92px; }
   .setup-svg { width: 72px; height: 72px; }
 }
@@ -928,14 +933,24 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .primary-btn { min-height: 72px; }
   .side-btn { width: 96px; min-height: 72px; font-size: 15px; }
   .bar-main { gap: 12px; } .acts { gap: 10px; }
-  .count { column-gap: 22px; padding: 10px 18px 18px; }
-  .hud-bar { left: 18px; right: 18px; }
-  .rg-letter { width: 68px; height: 68px; border-radius: 19px; font-size: 46px; }
-  .rg-text small { font-size: 14px; } .rg-text b { font-size: 24px; }
+  /* 影像優先：卡片內距收小、次數字 9vh → 8vh、評等字母 60 */
+  .count { column-gap: 20px; row-gap: 6px; padding: 6px 16px 14px; }
+  .count .big > span { font-size: clamp(52px, 8vh, 110px); }
+  .hud-bar { left: 16px; right: 16px; bottom: 5px; }
+  .rg-letter { width: 60px; height: 60px; border-radius: 17px; font-size: 40px; }
+  .rg-text small { font-size: 14px; } .rg-text b { font-size: 22px; }
   /* 三種結果只留圖示和數字（和手機一樣），第幾組和三個結果排一行 */
   .count-side { flex-wrap: nowrap; }
   .count-side .vchip { font-size: 0; gap: 5px; padding: 3px 11px 3px 4px; } .count-side .vchip b { font-size: 19px; } .count-side .vchip i { width: 22px; height: 22px; }
   .setup-svg { width: 120px; height: 120px; }
+}
+/* 平板橫放（960–1199 寬，例如 1024×768）：計數卡左邊夠寬，次數、評等、右邊三行（第幾組／三種結果／角度）排成一列，不用兩行 */
+@media (min-width: 960px) and (max-width: 1199px) and (min-height: 501px) {
+  .count { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "big grade sub" "big grade chips" "big grade num"; row-gap: 4px; }
+  .last-rep, .count-side { display: contents; }
+  .count .big { align-self: center; }
+  #rep-grade { grid-area: grade; align-self: center; }
+  .hud-sub { grid-area: sub; } #count-chips { grid-area: chips; flex-wrap: nowrap; } #rep-num { grid-area: num; }
 }
 /* 夠寬（≥1200）：次數、其他操作、主要按鈕排成一列，影像區留得最多 */
 @media (min-width: 1200px) and (min-height: 501px) {
@@ -943,7 +958,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   /* 一列排開時，計數卡裡次數、評等、組數三個並排 */
   .count { grid-template-columns: auto auto auto; grid-template-areas: "big last side"; }
   /* 「上一下 膝角 約 45°」放在徽章右邊（兩行），卡片不用為它多長一行 */
-  .last-rep { display: flex; align-items: center; gap: 12px; } .rep-num { line-height: 1.25; } .rep-num > span { display: block; }
+  .last-rep { display: flex; align-items: center; gap: 12px; } .rep-num { line-height: 1.25; } .rep-num .rn-head { display: block; }
   /* 第幾組在上、三種結果在下（只有圖示和數字，和平板、手機一樣）；卡片窄一點，暫停時的三個按鈕才排得成一排 */
   .count-side { display: grid; gap: 6px; }
 }
