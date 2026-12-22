@@ -14,13 +14,16 @@ describe('判定', () => {
     expect(j(ids)).toBe('achieved');
     expect(j(ids, ['depth'])).toBe('improve');
   });
-  it('沒有問題，但看得到的太少：不說達成', () => {
+  it('照看得到的項目判：看到一半以上而且都做到就是達成，不到一半才是無法判定', () => {
     // 只算「安全＋動作」：膝蓋內夾 30、前傾 20、深度 20；左右不對稱是「細節」，看不看得到都不影響
     expect(j(['depth', 'asymmetry'])).toBe('undetermined');
-    expect(j(['trunk_lean', 'depth'])).toBe('undetermined');          // 40 / 70：側面拍看不到兩邊膝蓋，不說達成
+    expect(j(['trunk_lean', 'depth'])).toBe('achieved');              // 40 / 70：側面拍看不到兩邊膝蓋，照看得到的判（沒評到的另外寫出來）
+    expect(j(['trunk_lean', 'depth'], ['depth'])).toBe('improve');
+    expect(j(['depth'], ['depth'])).toBe('improve');                  // 20 / 70：看得到的那一項沒做到，不需要看到其他項目才能說
     expect(j(['knee_valgus', 'depth', 'trunk_lean'])).toBe('achieved'); // 70 / 70
   });
-  it('不能確認是這個動作：一律無法判定，不管項目過不過', () => expect(j(ids, [], 'unconfirmed')).toBe('undetermined'));
+  it('不能確認是這個動作：無法判定，不管項目過不過', () => expect(j(ids, [], 'unconfirmed')).toBe('undetermined'));
+  it('整個人都拍到了、只是沒做完整：待改善', () => expect(judge('unconfirmed', scoreRep(A.checks, new Set(ids), new Set()), A.checks, true)).toBe('improve'));
   it('只有「細節」沒做到：仍然是已達成', () => {
     const checks = A.checks.map((c) => (c.id === 'depth' ? { ...c, severity: 'polish' as const } : c));
     expect(judge('recognized', scoreRep(checks, new Set(ids), new Set(['depth'])), checks)).toBe('achieved');

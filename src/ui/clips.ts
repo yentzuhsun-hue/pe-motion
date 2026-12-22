@@ -24,6 +24,8 @@ export interface Clip {
   checks?: ClipCheck[];
   /** 無法判定的原因（沒有確認是這個動作時） */
   reason?: UnconfirmedReason;
+  /** 這個角度沒評到的檢查 */
+  skipped?: string[];
   marks: Mark[];
   /** 對齊用的關鍵時刻（拍攝時間） */
   keyT: number;

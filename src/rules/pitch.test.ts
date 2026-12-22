@@ -140,6 +140,17 @@ describe('過肩投球', () => {
     expect(ev.some((e) => e.type === 'violation')).toBe(false);
   });
 
+  it('五個特徵都看得到、只做到一個：說出少了什麼（待改善），不算次數、不給等第、不糾正其他項目', () => {
+    const eng = createEngine(PITCH, { tolerance: 'normal', hand: 'right' }), ev: EngineEvent[] = [];
+    let last;
+    series(with_({ front: [[0, 0.1], [1500, 0.3], [2600, 0.1]], stride: [[0, 0.05]], knee_up: [[0, -0.42]], trunk: [[0, 4]] })).forEach((v, i) => { last = eng.update(1000 + i * DT, v); ev.push(...last.events); });
+    expect(last!.counts).toEqual({ attempts: 1, recognized: 0, achieved: 0, improve: 1, undetermined: 0 });
+    const e = ev.find((x) => x.type === 'partial');
+    expect(e).toMatchObject({ kind: 'unconfirmed', verdict: 'improve', grade: null, evidence: { known: 5, met: 1, need: 2 } });
+    expect(e && 'lacking' in e && e.lacking).toHaveLength(2);
+    expect(ev.some((x) => x.type === 'violation')).toBe(false);
+  });
+
   it('手舉高再放下（2.5 秒放下，不是投球）：不算', () => {
     const r = run(series({ dom_up: [[0, -0.45], [800, 0.3], [1600, 0.3], [4100, -0.45]], elbow_up: [[0, -0.3], [800, 0.1], [1600, 0.1], [4100, -0.3]], leg: [[0, 0.85]], trunk: [[0, 4]] }, 4500));
     expect(r).toHaveLength(0);

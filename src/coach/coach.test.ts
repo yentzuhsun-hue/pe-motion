@@ -167,6 +167,23 @@ describe('正向回饋', () => {
     expect(end(coach, 2, setOf(5, 0))).toBe(`比上一組進步：${C('depth').praise}下一組注意：${C('knee_valgus').cue}`);
   });
 
+  const partial = (o: object): EngineEvent => ({ ...(rep(0) as object), type: 'partial', partial: true, kind: 'unconfirmed', grade: null, ...o }) as unknown as EngineEvent;
+  it('沒做完整、不算次數的一下：說沒算、要怎麼改；沒拍到全身才說無法判定', () => {
+    const say = (o: object) => make().coach.onFrame(0, frame([], [partial(o)]), byId).text;
+    expect(say({ verdict: 'improve', reason: 'small' })).toBe('這下沒算，動作再做完整一點');
+    expect(say({ verdict: 'improve', reason: 'evidence', lacking: ['前腳往前跨'] })).toBe('這下沒算，要做到：前腳往前跨');
+    expect(say({ verdict: 'undetermined', reason: 'unseen' })).toBe('無法判定，全身入鏡再做一次');
+  });
+  it('一組裡沒做完整的比算次數的多：組間提醒這件事；只有一兩下（調整站姿）不提', () => {
+    const { coach } = make(), small = () => frame([], [partial({ verdict: 'improve', reason: 'small' })]);
+    for (let i = 0; i < 4; i++) coach.onFrame(i * 3000, small(), byId);
+    coach.onFrame(12_000, frame([], [rep(1)]), byId);
+    expect(end(coach, 1, setOf(1, 0))).toBe('下一組注意：動作再做完整一點');
+    for (let i = 1; i <= 5; i++) coach.onFrame(20_000 + i * 3000, frame([], [rep(i)]), byId);
+    coach.onFrame(40_000, small(), byId); coach.onFrame(43_000, small(), byId);
+    expect(end(coach, 2, setOf(5, 0))).not.toContain('完整');
+  });
+
   it('看不清楚的一下：只說無法判定，不糾正', () => {
     const { coach } = make();
     const out = coach.onFrame(0, frame([], [rep(1, [], ['trunk_lean'])]), byId);

@@ -17,7 +17,7 @@ function body(feetY: number): PosePoint[] {
   return p;
 }
 const frames = (feetY = 0.9) => Array.from({ length: 20 }, (_, i) => ({ t: i * 33, img: null, pose: body(feetY), highlight: [], tone: 'good' as const }));
-const clip = (o: Partial<Clip> & { checks: ClipCheck[] }): Pick<Clip, 'verdict' | 'checks' | 'reason' | 'frames' | 'keyT'> => ({ verdict: 'improve', frames: frames(), keyT: 300, ...o });
+const clip = (o: Partial<Clip> & { checks: ClipCheck[] }): Pick<Clip, 'verdict' | 'checks' | 'reason' | 'frames' | 'keyT' | 'skipped'> => ({ verdict: 'improve', frames: frames(), keyT: 300, ...o });
 
 describe('攻擊步伐（正面）重看一次', () => {
   const a = act('vb_approach_front');
@@ -63,6 +63,15 @@ describe('攻擊步伐（正面）重看一次', () => {
     expect(lines.map((l) => l.title)).toEqual([safety.label, form.label]);
     expect(lines.map((l) => l.kind)).toEqual(['focus', 'fail']);
   });
+  it('這個角度沒評到的項目要寫出來（細節類不寫）；無法判定時不寫', () => {
+    const sq = act('squat'), ok: ClipCheck = { id: 'depth', status: 'pass', range: [null, 100] };
+    const lines = clipFeedback(sq, clip({ verdict: 'achieved', skipped: ['knee_valgus', 'asymmetry'], checks: [ok] }));
+    const l = lines.find((x) => x.kind === 'unseen')!;
+    expect(l.title).toBe('這個角度沒評到');
+    expect(l.text).toContain(sq.checks.find((c) => c.id === 'knee_valgus')!.label);
+    expect(l.text).not.toContain(sq.checks.find((c) => c.id === 'asymmetry')!.label);
+    expect(clipFeedback(sq, clip({ verdict: 'undetermined', skipped: ['knee_valgus'], checks: [ok] })).some((x) => x.kind === 'unseen')).toBe(false);
+  });
   it('做到很多項：最多列兩句稱讚（優先的在前），其他合成一句', () => {
     const sq = act('squat');
     const lines = clipFeedback(sq, clip({ verdict: 'achieved', checks: sq.checks.map((c) => ({ id: c.id, status: 'pass' as const, range: c.range })) }));
@@ -80,6 +89,7 @@ describe('學生看得到的字', () => {
       const out = [
         ...clipFeedback(a, clip({ checks: all('fail'), frames: frames(1.3) })),
         ...clipFeedback(a, clip({ verdict: 'achieved', checks: all('pass') })),
+        ...clipFeedback(a, clip({ verdict: 'achieved', checks: [], skipped: a.checks.map((c) => c.id) })),
         ...(['small', 'unseen', 'evidence', undefined] as const).flatMap((reason) => clipFeedback(a, clip({ verdict: 'undetermined', checks: [], ...(reason ? { reason } : {}) }))),
       ];
       for (const l of out) for (const s of [l.title, l.text, l.detail ?? '']) for (const w of BANNED) if (s.includes(w)) throw new Error(`${path}：「${s}」含有「${w}」`);

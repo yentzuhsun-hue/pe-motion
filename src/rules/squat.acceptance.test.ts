@@ -11,6 +11,7 @@ import { squatCurve, squatFrame, rng, type SquatPose } from './fixtures/squatPos
 import { MetricComputer, missingPoints } from './metrics';
 import type { ActionDef } from './schema';
 import { scoreRep } from './score';
+import { judge } from './verdict';
 
 const SQUAT = squat as unknown as ActionDef;
 const DT = 1000 / 30;
@@ -202,18 +203,20 @@ describe('深蹲：看不清楚時安靜跳過', () => {
     expect(last.repCount).toBe(10);
     expect(steps.every((s) => s.missing.length === 0)).toBe(true);           // 不會跳出「請讓鏡頭看到」
     expect(steps.every((s) => s.r.violations.length === 0)).toBe(true);
-    expect(steps.every((s) => !s.cue.text || s.cue.tone === 'good' || s.cue.tone === 'info')).toBe(true); // 不糾正；只說「無法判定」
-    expect(last.counts).toMatchObject({ recognized: 10, achieved: 0, undetermined: 10 });
+    expect(steps.every((s) => !s.cue.text || s.cue.tone === 'good' || s.cue.tone === 'info')).toBe(true); // 看不到的不糾正
+    expect(last.counts).toMatchObject({ recognized: 10, achieved: 10, undetermined: 0 }); // 照看得到的前傾、深度判；膝蓋對齊列為沒評到
     expect(steps.some((s) => s.r.checks.some((c) => c.id === 'knee_valgus' && c.status === 'fail'))).toBe(false);
     const rep = events.find((e) => e.type === 'rep')!;
     expect(rep.type === 'rep' && rep.skipped).toEqual(expect.arrayContaining(['knee_valgus', 'asymmetry']));
   });
 
-  it('遮一隻腳只剩前傾與深度（覆蓋 40 / 80）：學生看到「無法判定」，不說達成；再少就連教師分數都不給', () => {
+  it('遮一隻腳只剩前傾與深度（覆蓋 40 / 80）：照這兩項判；只剩一項就不給分數、也不說達成', () => {
     const { last } = run(reps(3, { extra: () => hideLeftFoot(0.05) }));
-    expect(last.lastRep!.verdict).toBe('undetermined');
+    expect(last.lastRep!.verdict).toBe('achieved');
     expect(last.lastRep!.score.coverage).toBeCloseTo(0.5);
-    expect(scoreRep(SQUAT.checks, new Set(['depth']), new Set()).score).toBeNull();
+    const one = scoreRep(SQUAT.checks, new Set(['depth']), new Set());
+    expect(one.score).toBeNull();
+    expect(judge('recognized', one, SQUAT.checks)).toBe('undetermined');
   });
 
   it('可信度介於兩道門檻之間：算得出來、照常計數，但不拿來下判斷', () => {

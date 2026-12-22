@@ -7,7 +7,8 @@
 //   A 到位：看得到的項目全部做到。
 //   B 大致做到：安全項目都做到，最多一項動作要求沒做到（細節沒做到也算 B）。
 //   C 再練習：有安全項目沒做到，或兩項以上動作要求沒做到。
-//   沒有等第：這一次「無法判定」（看不到、不確定是不是這個動作）——不猜。
+//   沒有等第：這一次「無法判定」（看不到、不確定是不是這個動作）——不猜；
+//   動作沒做完整、不計入次數的那幾下也不給（調整站姿時的小動作會被切出來，給 C 會拉低整組）。
 // 一組的等第（不用平均：平均會讓一半以上有安全問題的一組還拿 B）：
 //   C：有等第的次數裡，一半以上是 C（CONFIG.grade.setCShare）。
 //   A：一個 C 都沒有，而且一半以上是 A（setAShare）。安全要求一次沒做到，這組就不是 A。
@@ -26,7 +27,7 @@ export const GRADES: readonly Grade[] = ['A', 'B', 'C'];
 export const GRADE_LABEL: Record<Grade, string> = { A: '到位', B: '大致做到', C: '再練習' };
 /** 每一下的等第是什麼意思 */
 export const GRADE_REP_NOTE: Record<Grade, string> = {
-  A: '這一下的要求全部做到',
+  A: '看得到的要求全部做到',
   B: '還有一個地方可以更好',
   C: '安全要求沒做到，或兩個以上地方要改',
 };
@@ -37,9 +38,9 @@ export const GRADE_SET_NOTE: Record<Grade, string> = {
   C: '這組有一半以上要再練習',
 };
 
-/** 一下的等第。看得不夠清楚、不確定是不是這個動作（無法判定）時是 null */
-export function gradeRep(verdict: Verdict, items: Pick<ScoreItem, 'severity' | 'status'>[]): Grade | null {
-  if (verdict === 'undetermined') return null;
+/** 一下的等第。看得不夠清楚、不確定是不是這個動作（無法判定），或沒做完整、不計入次數（partial）時是 null */
+export function gradeRep(verdict: Verdict, items: Pick<ScoreItem, 'severity' | 'status'>[], partial = false): Grade | null {
+  if (partial || verdict === 'undetermined') return null;
   const fails = items.filter((i) => i.status === 'fail');
   if (fails.some((i) => i.severity === 'safety')) return 'C';
   const form = fails.filter((i) => i.severity === 'form').length;

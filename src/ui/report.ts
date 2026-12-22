@@ -18,6 +18,8 @@ export interface RepRecord {
   kind?: AttemptKind;
   verdict?: Verdict;
   reason?: UnconfirmedReason;
+  /** 看得到、但沒做出來的動作特徵 */
+  lacking?: string[];
   /** 有評到的權重 ÷ 總權重（判定覆蓋率） */
   coverage?: number;
   /** 量測來源（例：運球高度用「球」還是「手」） */
@@ -81,7 +83,7 @@ export const KEEP_MS = 8 * 3600_000;
 const N = num(-1e9, 1e9), T = num(0, 4e12), L = text(60);
 const ids = arr(ident, 40);
 const repShape = obj({ t: T, set: num(1, 99, true), n: num(0, 9999, true), partial: bool, failed: ids }, {
-  kind: one('recognized', 'unconfirmed'), verdict: one('achieved', 'improve', 'undetermined'), reason: one('small', 'unseen', 'evidence'), coverage: num(0, 1),
+  kind: one('recognized', 'unconfirmed'), verdict: one('achieved', 'improve', 'undetermined'), reason: one('small', 'unseen', 'evidence'), lacking: arr(text(40), 4), coverage: num(0, 1),
   sources: rec(IDENT, text(48), 20), skipped: ids, score: nullable(num(0, 100)), grade: one('A', 'B', 'C'), cls: ident, classConf: num(0, 1), measures: rec(IDENT, N, 40),
 });
 const studentShape = obj({
@@ -417,7 +419,7 @@ export class SessionReport {
     // 所有動作出現過的量，各自一欄
     const fieldCols: { aid: string; f: StudentRecord['fields'][number] }[] = [];
     for (const s of this.students) for (const f of s.fields) if (!fieldCols.some((c) => c.aid === s.actionId && c.f.feature === f.feature)) fieldCols.push({ aid: s.actionId, f });
-    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '評等', '判定方式', '無法判定原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
+    const head: Cell[] = [...(this.anon ? ['學生代號'] : ['班級', '座號/代號']), '動作', '組', '組的狀態', '第幾次', this.anon ? '開始後第幾分鐘' : '時間', '有效辨識', '判定', '評等', '判定方式', '沒算或無法判定的原因', '待改善項目', '判定覆蓋率', '分數（教師參考）', '類別', '類別信心度（附註）', '沒評到的項目（附註）', '量測來源', ...(this.anon ? [] : ['慣用手']), '規則版本', '規則指紋', '寬鬆度', '程式版本'];
     for (const c of fieldCols) { head.push(`${c.f.label}${c.f.unit ? `（${c.f.unit}）` : ''}`); if (c.f.heightCm) head.push(`${c.f.label}（公分，推估）`); }
     const rows: Cell[][] = [head];
     for (const s of this.anon ? this.students : this.sortedStudents()) for (const r of s.reps) {
@@ -425,7 +427,7 @@ export class SessionReport {
         ...(this.anon ? [s.label] : [s.klass ?? '', s.seat !== undefined ? numCell(s.seat) : s.label]), s.actionName, numCell(r.set), SET_STATUS_LABEL[s.sets.find((x) => x.no === r.set)?.status ?? 'running'], r.partial ? '' : numCell(r.n),
         this.anon ? numCell(Math.max(0, Math.floor((r.t - this.startedAt) / 60_000))) : new Date(r.t).toLocaleTimeString('zh-TW', { hour12: false }),
         r.partial ? '否' : '是', VERDICT_LABEL[verdictOf(r)], r.grade ?? '', isObserved(s) ? '老師觀察（不開相機）' : '系統', r.reason ? REASON_LABEL[r.reason] : '',
-        r.failed.map((id) => this.checkLabel(s.actionId, id)).join('、'),
+        [...(r.lacking ?? []).map((x) => `少了：${x}`), ...r.failed.map((id) => this.checkLabel(s.actionId, id))].join('、'),
         pctCell(r.coverage), numCell(r.score),
         r.cls ? s.classLabels[r.cls] ?? r.cls : '', numCell(r.classConf, 2),
         (r.skipped ?? []).map((id) => this.checkLabel(s.actionId, id)).join('、'),

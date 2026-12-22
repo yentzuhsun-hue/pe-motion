@@ -78,7 +78,7 @@ export class TeacherPanel {
     const o = r?.lastRep ?? null;
     const ev = o?.evidence;
     set('t-last', !o ? html`<p class="muted">做完一次就會出現</p>` : html`<div class="t-verdict ${o.verdict}">${VERDICT_LABEL[o.verdict]}</div>
-      <p class="note">${o.kind === 'recognized' ? '有效辨識' : `無法確認是不是${a.name}：${REASON_LABEL[o.reason ?? 'evidence']}`}${ev ? `・動作特徵 ${ev.met}／${ev.known} 項成立（至少 ${ev.need} 項）` : ''}${o.sources ? `・量測來源：${Object.values(o.sources).map((x) => SOURCE_LABEL[x] ?? x).join('、')}` : ''}</p>`);
+      <p class="note">${o.kind === 'recognized' ? '有效辨識' : `無法確認是不是${a.name}：${REASON_LABEL[o.reason ?? 'evidence']}`}${ev ? `・動作特徵 ${ev.met}／${ev.known} 項成立（至少 ${ev.need} 項）` : ''}${o.lacking ? `・少了：${o.lacking.join('、')}` : ''}${o.sources ? `・量測來源：${Object.values(o.sources).map((x) => SOURCE_LABEL[x] ?? x).join('、')}` : ''}</p>`);
     set('checks', checksHtml(d, o));
     const cov = o ? Math.round(o.score.coverage * 100) : null;
     const miss = o ? o.skipped.map((id) => a.checks.find((x) => x.id === id)?.label ?? id) : [];

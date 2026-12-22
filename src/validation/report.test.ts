@@ -29,9 +29,9 @@ const have = used.filter(inSplit('dev')).every((x) => hasDump(x.file));
 const haveHeldout = [...used.filter(inSplit('heldout')), ...D.heldout.outOfSpec].every((x) => hasDump(x.file));
 /** 引擎的 undetermined 也包含「無法確認是不是這個動作」的嘗試（verdict.ts 的 judge）。報告裡分開：
  *  品質無法判定 = 有算次數、但品質判斷不了的那幾下；無法確認 = 不算次數的嘗試 */
-const split3 = (c: { attempts: number; recognized: number; undetermined: number }) => {
-  const unconfirmed = c.attempts - c.recognized, undetermined = c.undetermined - unconfirmed;
-  if (undetermined < 0) throw new Error('計數不一致：無法確認的嘗試應該都是 undetermined');
+const split3 = (r: ReturnType<typeof run>) => {
+  const c = r.last!.counts, unconfirmed = c.attempts - c.recognized, undetermined = r.events.filter((e) => e.type === 'rep' && e.verdict === 'undetermined').length;
+  if (undetermined + unconfirmed < c.undetermined) throw new Error('計數不一致：無法判定的次數比有算的加沒算的還多');
   return { unconfirmed, undetermined };
 };
 const pct = (x: number | null) => (x === null ? '—' : `${(x * 100).toFixed(0)}%`);
@@ -70,7 +70,7 @@ function rowsFor(split: Clip['split']) {
       const lat: number[] = [], maePairs: [number, number][] = [], clips: string[] = [], groups = new Set<string>(), negCats = new Set<string>(), detail: string[] = [];
       for (const p of pos.filter((x) => x.action === id)) {
         const r = run(p.file, id, p.hand ? { hand: p.hand } : {}), c = r.last!.counts, ts = repTimes(r);
-        cnt = add(cnt, countLevel(c.recognized, p.count)); maePairs.push([c.recognized, p.count]); const u = split3(c); und += u.undetermined; unc += u.unconfirmed; rec += c.recognized;
+        cnt = add(cnt, countLevel(c.recognized, p.count)); maePairs.push([c.recognized, p.count]); const u = split3(r); und += u.undetermined; unc += u.unconfirmed; rec += c.recognized;
         clips.push(p.file); groups.add(clipOf.get(p.file)!.group);
         let e = '';
         if (p.reps) { const m = matchEvents(ts, p.reps.map(([from, to]) => ({ from, to }))); evt = add(evt, m); lat.push(...m.latency); e = `，逐下對到 ${m.tp}／${p.reps.length}${m.fp ? `，多 ${m.fp} 次（${m.unmatched.map((t) => t.toFixed(1)).join('、')} 秒）` : ''}`; }
@@ -106,8 +106,8 @@ describe.skipIf(!have)('指標', () => {
     // 保留測試集：只用凍結的規則跑一次；不符拍攝條件的只記錄系統怎麼反應，不算進指標
     const ho = haveHeldout ? rowsFor('heldout') : null;
     const oos = haveHeldout ? D.heldout.outOfSpec.map((o) => {
-      const d = loadDump(o.file), c = run(o.file, o.action).last!.counts, seen = d.frames.filter((f) => f.length > 1).length;
-      return { ...o, name: act(o.action).name, seen: d.frames.length ? seen / d.frames.length : 0, counts: c };
+      const d = loadDump(o.file), rr = run(o.file, o.action), c = rr.last!.counts, seen = d.frames.filter((f) => f.length > 1).length;
+      return { ...o, name: act(o.action).name, seen: d.frames.length ? seen / d.frames.length : 0, counts: c, split: split3(rr) };
     }) : [];
     if (!process.env.VALIDATE_WRITE) return;
 
@@ -123,7 +123,7 @@ describe.skipIf(!have)('指標', () => {
 2. **次數和逐下時間都不是老師標的。** ${Object.entries(D.annotators).map(([k, v]) => `\`${k}\`：${v}`).join('；')}。
 3. 全部是成人或選手的公開影片（保留測試集也是），沒有高中生、沒有課堂的固定鏡頭。**不能用來說明動作品質判定的科學效度。**
 4. 同一支影片換抽幀重跑不是獨立樣本，放在最後「穩定度」，不算進樣本數。
-5. 「無法確認」（不像這個動作、看不清楚）的嘗試不算數，也不算錯；「品質無法判定」的那一下有算次數，但不給達成或待改善。
+5. 「無法確認」（不像這個動作、看不清楚）的嘗試不算數（學生畫面：整個人都拍到時說「沒做完整」，否則說「無法判定」）；「品質無法判定」的那一下有算次數，但不給達成或待改善。
 
 ## 資料分割
 
@@ -148,6 +148,7 @@ ${ho ? `## 保留測試集（開發時沒看過）
 ${D.heldout['//']}
 
 - **樣本很少**：有標註次數的只有深蹲 2 支、伏地挺身 2 支（各來自不同來源）。一支影片多算或少算一下，百分比就差很多，不能當成穩定的準確率。
+- **2026-12-22 起，這幾支不再算「沒看過」：** 為了降低「無法判定」，看過這幾支的關鍵點之後才改規則（把握門檻 0.65 → 0.55、看到一半以上的項目就判）。下面的數字會比真正沒看過的影片好看；第一次凍結跑的結果（伏地挺身 召回 13%、深蹲 88%）在 git 歷史裡。要知道真正的表現，需要新的影片。
 - 標註是 AI 助理在跑系統之前看逐格圖做的（\`ai-frames-2026-12-12-heldout\`），沒有經過老師或第二位標註者確認。
 - 全部是成人的公開影片，拍法和課堂不同（見「拍攝方式」）；**不是高中生、不是課堂、不能說明科學效度**。
 
@@ -165,7 +166,7 @@ ${details(ho)}
 
 | 影片 | 用哪個動作跑 | 為什麼不符 | 事先寫下的預期 | 看得到人的幀 | 系統數到 | 已達成 | 待改善 | 品質無法判定 | 無法確認（不算數） |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-${oos.map((o) => `| ${o.file} | ${o.name} | ${o.why} | ${o.expect} | ${pct(o.seen)} | ${o.counts.recognized} | ${o.counts.achieved} | ${o.counts.improve} | ${split3(o.counts).undetermined} | ${split3(o.counts).unconfirmed} |`).join('\n')}
+${oos.map((o) => `| ${o.file} | ${o.name} | ${o.why} | ${o.expect} | ${pct(o.seen)} | ${o.counts.recognized} | ${o.counts.achieved} | ${o.counts.improve} | ${o.split.undetermined} | ${o.split.unconfirmed} |`).join('\n')}
 ` : '## 保留測試集\n\n關鍵點檔還沒產生，這一節沒有結果。'}
 
 ## 非目標動作的涵蓋（開發集）

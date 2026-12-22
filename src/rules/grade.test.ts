@@ -107,7 +107,7 @@ describe('引擎：每一下帶等第，FrameResult 有這組的等第統計', (
   /** 一次深蹲：170 → minAngle → 170（和 engine.test.ts 一樣的合成膝角） */
   const repSeq = (minAngle: number, n = 40) => Array.from({ length: n }, (_, i) => 170 - (170 - minAngle) * (1 - Math.cos((2 * Math.PI * i) / n)) / 2).concat([170, 170]);
 
-  it('有等第的次數 = 已達成 + 待改善；無法判定的那幾下沒有等第；蹲不夠低是 B', () => {
+  it('只有算次數、判得出來的有等第；沒做完整的那一下是待改善、沒有等第；蹲不夠低是 B', () => {
     const eng = new RuleEngine(SQUAT, { tolerance: 'normal' });
     const seq = [170, ...repSeq(85), ...repSeq(122), ...repSeq(134, 70)];
     let last;
@@ -118,9 +118,9 @@ describe('引擎：每一下帶等第，FrameResult 有這組的等第統計', (
     });
     const g = last!.grades, n = last!.counts;
     expect(n.attempts).toBe(3);
-    expect(g.A + g.B + g.C).toBe(n.achieved + n.improve);
-    expect(reps.filter((x) => x === null)).toHaveLength(n.undetermined);
-    expect(reps[1]).toBe('B');
+    expect(n).toMatchObject({ recognized: 2, improve: 2, undetermined: 0 });
+    expect(g.A + g.B + g.C).toBe(2);
+    expect(reps).toEqual(['A', 'B', null]);
     eng.reset();
     expect(eng.update(99_999, {}).grades).toEqual({ A: 0, B: 0, C: 0 });
   });

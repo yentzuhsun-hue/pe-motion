@@ -300,7 +300,7 @@ export class Analysis {
     const el = $('an-feedback'), c = this.b.clip;
     const lines = c && c.owner === 'student' ? clipFeedback(this.host.action(), c) : [];
     el.classList.toggle('hidden', !lines.length);
-    const mark = (l: FeedbackLine) => (l.kind === 'pass' ? ICON.check : l.kind === 'framing' ? ICON.camera : l.kind === 'none' ? ICON.question : l.tone === 'safety' ? ICON.cross : ICON.bang);
+    const mark = (l: FeedbackLine) => (l.kind === 'pass' ? ICON.check : l.kind === 'framing' ? ICON.camera : l.kind === 'none' || l.kind === 'unseen' ? ICON.question : l.tone === 'safety' ? ICON.cross : ICON.bang);
     // 最需要改善的那一項分三行：哪一項 → 下一次怎麼做 → 量到多少、目標多少
     const body = (l: FeedbackLine) => l.kind === 'focus'
       ? html`<span class="fb-step">最需要改善</span><b>${l.title}</b><span class="fb-next">下一次：${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}`

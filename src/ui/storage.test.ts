@@ -27,6 +27,12 @@ describe('設定', () => {
     expect(s.overrides).toEqual({ squat: { depth: [null, 90] } }); expect(s.disabledChecks).toEqual({ squat: ['depth'] }); expect(Object.getPrototypeOf(s.overrides)).toBe(Object.prototype);
   });
   it.each(['{', '[]', 'null', '5', '"x"', '['.repeat(500)])('整份是 %j：全部用預設值，不會當掉', (x) => { L.set(CK, x); expect(loadSettings()).toEqual(DEFAULT_SETTINGS); });
+  it('把握門檻：存的是舊預設 0.65 就換成新預設一次；老師調過的數字、換過之後再調回 0.65 都不動', () => {
+    const load = (o: object) => { L.set(CK, JSON.stringify(o)); return loadSettings().minConfidence; };
+    expect(load({ minConfidence: 0.65 })).toBe(DEFAULT_SETTINGS.minConfidence);
+    expect(load({ minConfidence: 0.7 })).toBe(0.7);
+    expect(load({ ...DEFAULT_SETTINGS, minConfidence: 0.65 })).toBe(0.65);
+  });
   it('空間不足：回報存不進去，不丟例外', () => { L.setItem = () => { throw new DOMException('', 'QuotaExceededError'); }; expect(saveSettings(DEFAULT_SETTINGS)).toBe(false); });
   it(`班級名單 ${CLASS_KEEP_DAYS} 天沒用：真的從 storage 刪掉`, () => {
     const now = Date.now(), s = { ...DEFAULT_SETTINGS, classes: [{ name: '701', size: 30 }], currentClass: '701', classesUsedAt: now - CLASS_KEEP_DAYS * 86400_000 + 1000 };

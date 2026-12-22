@@ -30,10 +30,11 @@ describe('次數：和逐格數的比', () => {
   });
 });
 
-describe('看不清楚就是「無法判定」，不猜', () => {
-  real('kb_racked_squats_side.webm')('側面拍的深蹲：看不到兩邊膝蓋，次數照算、品質一律無法判定、不糾正', () => {
+describe('照看得到的判，看不到的不猜', () => {
+  real('kb_racked_squats_side.webm')('側面拍的深蹲：看不到兩邊膝蓋，照看得到的前傾和深度判，膝蓋對齊列為沒評到、不糾正', () => {
     const r = run('kb_racked_squats_side.webm', 'squat');
-    expect(r.last!.counts).toMatchObject({ recognized: 5, achieved: 0, improve: 0, undetermined: 5 });
+    expect(r.last!.counts).toMatchObject({ recognized: 5, achieved: 5, improve: 0, undetermined: 0 });
+    for (const e of r.events) if (e.type === 'rep') expect(e.skipped).toContain('knee_valgus');
     expect(r.events.filter((e) => e.type === 'violation')).toEqual([]);
   });
 
@@ -161,10 +162,10 @@ describe('評等 A／B／C：真人影片', () => {
     expect(gradeSet(last!.grades, last!.counts.attempts).grade).toBe('C');
   });
 
-  real('kb_racked_squats_side.webm')('側面拍的深蹲：品質都無法判定 → 沒有等第，這組也不給', () => {
+  real('kb_racked_squats_side.webm')('側面拍的深蹲：看得到的前傾和深度都做到 → A（膝蓋對齊沒評到，畫面上會另外寫）', () => {
     const r = run('kb_racked_squats_side.webm', 'squat').last!;
-    expect(r.grades).toEqual({ A: 0, B: 0, C: 0 });
-    expect(gradeSet(r.grades, r.counts.attempts)).toMatchObject({ grade: null, why: 'few' });
+    expect(r.grades).toEqual({ A: 5, B: 0, C: 0 });
+    expect(gradeSet(r.grades, r.counts.attempts)).toMatchObject({ grade: 'A' });
   });
 });
 

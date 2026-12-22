@@ -22,7 +22,7 @@ test('練習中：上一下有評等字母、畫面跟著人放大；頁面不�
   await untilReps(page, 1);
   await expect(page.locator('#rep-grade')).toBeVisible();
   expect(await page.locator('#rep-grade .rg-letter').textContent()).toMatch(/^[ABC—]$/);
-  expect(await page.locator('#rep-grade').getAttribute('aria-label')).toMatch(/上一下(評等 [ABC]|無法判定)/); // 深蹲的單位是「下」
+  expect(await page.locator('#rep-grade').getAttribute('aria-label')).toMatch(/上一下(評等 [ABC]|沒做完整|無法判定)/); // 深蹲的單位是「下」
   await page.waitForFunction(() => document.body.dataset.zoom === 'on', null, { timeout: 10_000 });
   await page.waitForTimeout(2500);
   expect(await zoom(page)).toBeGreaterThan(1.5);

@@ -1727,7 +1727,7 @@ export class App {
     const c = this.clips.add({
       owner: demo ? 'demo' : 'student', actionId: this.action.id, label: demo ? `老師示範 ${n}` : `第 ${this.setNo} 組第 ${n} ${this.action.unit}`, n, frames,
       w: v.videoWidth || 1280, h: v.videoHeight || 720, hand: this.settings.hand, verdict: e.verdict, failed: e.failed,
-      checks: this.clipChecks(e), ...(e.reason ? { reason: e.reason } : {}),
+      checks: this.clipChecks(e), skipped: e.skipped, ...(e.reason ? { reason: e.reason } : {}),
       marks: marks.sort((a, b) => a.t - b.t), keyT, ruleKey: this.ruleInfo().key,
       ctx: { model: this.modelTag(), calib: this.gate.calibration ? this.calibSession : 0, camera: this.camSession, usesPosition: this.guardsCamera() },
     });
@@ -1900,7 +1900,7 @@ export class App {
         if (this.record && !this.recordingDemo) {
           this.record.reps.push({
             t: Date.now(), set: this.setNo, n: e.type === 'rep' ? e.count : 0, partial: e.partial,
-            kind: e.kind, verdict: e.verdict, coverage: +e.score.coverage.toFixed(2), ...(e.reason ? { reason: e.reason } : {}), ...(e.sources ? { sources: e.sources } : {}),
+            kind: e.kind, verdict: e.verdict, coverage: +e.score.coverage.toFixed(2), ...(e.reason ? { reason: e.reason } : {}), ...(e.lacking ? { lacking: e.lacking } : {}), ...(e.sources ? { sources: e.sources } : {}),
             failed: e.failed, skipped: e.skipped, score: e.partial ? null : e.score.score, ...(e.grade ? { grade: e.grade } : {}),
             ...(e.class ? { cls: e.class, classConf: e.classConf } : {}),
             measures: Object.fromEntries((this.action.reportFields ?? []).map((f) => [f.feature, e.features[f.feature]]).filter(([, v]) => typeof v === 'number')),
@@ -2342,6 +2342,8 @@ export class App {
     el.classList.toggle('hidden', !show);
     if (!show || !o) { if (!show) this.gradeKey = ''; return; }
     const g = o.grade;
+    // 沒有等第的兩種：沒做完整（不算次數）、無法判定
+    const none = o.verdict === 'improve' ? '沒做完整' : '無法判定';
     const key = `${this.setNo}|${r!.counts.attempts}|${g}`;
     if (key === this.gradeKey) return;
     const fresh = this.gradeKey !== '';
@@ -2351,9 +2353,9 @@ export class App {
     el.className = `rep-grade g-${g ?? 'none'}`;
     el.querySelector('.rg-letter')!.textContent = g ?? '—';
     el.querySelector('.rg-text small')!.textContent = prev;
-    el.querySelector('.rg-text b')!.textContent = g ? GRADE_LABEL[g] : '無法判定';
-    el.setAttribute('aria-label', g ? `${prev}評等 ${g}，${GRADE_LABEL[g]}：${GRADE_REP_NOTE[g]}` : `${prev}無法判定，不評等`);
-    el.title = g ? `${prev}：${g} ${GRADE_LABEL[g]}（${GRADE_REP_NOTE[g]}）` : `${prev}無法判定，不評等`;
+    el.querySelector('.rg-text b')!.textContent = g ? GRADE_LABEL[g] : none;
+    el.setAttribute('aria-label', g ? `${prev}評等 ${g}，${GRADE_LABEL[g]}：${GRADE_REP_NOTE[g]}` : `${prev}${none}，不評等`);
+    el.title = g ? `${prev}：${g} ${GRADE_LABEL[g]}（${GRADE_REP_NOTE[g]}）` : `${prev}${none}，不評等`;
     // 新的一下才跳一下（剛打開、切換狀態不跳）
     if (fresh) { void el.offsetWidth; el.classList.add('pop'); }
   }
@@ -2366,7 +2368,7 @@ export class App {
     $('res-video').classList.toggle('hidden', this.lock.on || !videoType() || !(this.setRec.videos.length || this.setRec.pending || this.clips.of('student', this.action.id).length));
     if (!show) {
       // 收起來就清掉（上面有前一位的座號）：換人之後不會留在看不到的地方
-      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend', 'res-grade-title', 'res-grade-note', 'res-grade-counts']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
+      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend', 'res-grade-title', 'res-grade-note', 'res-grade-counts', 'res-unseen']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
       return;
     }
     const who = this.studentLabel();
@@ -2381,7 +2383,7 @@ export class App {
     $('res-title').textContent = `辨識到 ${reps} ${unit}`;
     const row = (cls: string, icon: SafeHtml, label: string, n: number, note: string) =>
       html`<li class="${cls}"><i>${icon}</i><span class="rv-text"><b>${label}</b><small>${note}</small></span><em>${n}</em></li>`;
-    setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '這一次的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '這幾次沒辦法判斷，不算對錯')}`);
+    setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '看得到的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到，或沒做完整')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '沒拍到全身，或不像這個動作')}`);
     // 這組的評等：沒有任何一次（例：影片裡沒做到動作）就整塊收起來
     const gradeOn = counts.attempts > 0;
     $('res-grade').classList.toggle('hidden', !gradeOn);
@@ -2394,6 +2396,10 @@ export class App {
     $('res-grade-note').textContent = sg.grade
       ? GRADE_SET_NOTE[sg.grade]
       : `評得到的只有 ${sg.graded} ${u}，要至少 ${Math.min(CONFIG.grade.minReps, this.settings.reps)} ${u}、而且佔一半以上才評等`;
+    // 整組大多沒評到的項目（細節類除外）：寫出來，不能讓人以為也做到了
+    const set = this.lastResult?.set, un = this.action.checks.filter((c) => c.severity !== 'polish' && set?.items.some((i) => i.id === c.id && i.evaluated * 2 < set.scored));
+    $('res-unseen').textContent = un.length ? `這個角度沒評到：${un.map((c) => c.label).join('、')}。想看這${un.length > 1 ? '幾' : ''}項：${VIEW_LABEL[this.action.view]}站、全身入鏡。` : '';
+    $('res-unseen').classList.toggle('hidden', !un.length);
     $('res-grade-counts').textContent = sg.graded ? `每一${u}：${countsText(sg.counts)}` : '';
     $('res-msg').textContent = this.restMessage;
     $('res-msg').closest('.res-advice')!.classList.toggle('hidden', !this.restMessage);

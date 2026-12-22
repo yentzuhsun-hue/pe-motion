@@ -101,11 +101,19 @@ describe('深蹲計數', () => {
     expect(events.filter((e) => e.type === 'violation' && e.check.id === 'depth')).toHaveLength(2);
   });
 
-  it('只微微彎膝：算一次嘗試、列為無法判定，不糾正', () => {
+  it('只微微彎膝：不算次數，說沒做完整（待改善、沒有等第），不糾正其他項目', () => {
     const { last, events } = runSquat([170, ...rep(134, 70)]);
-    expect(last.counts).toEqual({ attempts: 1, recognized: 0, achieved: 0, improve: 0, undetermined: 1 });
-    expect(events.find((e) => e.type === 'partial')).toMatchObject({ reason: 'small', verdict: 'undetermined' });
+    expect(last.counts).toEqual({ attempts: 1, recognized: 0, achieved: 0, improve: 1, undetermined: 0 });
+    expect(last.repCount).toBe(0);
+    expect(events.find((e) => e.type === 'partial')).toMatchObject({ reason: 'small', verdict: 'improve', grade: null });
     expect(events.some((e) => e.type === 'violation')).toBe(false);
+  });
+
+  it('只微微彎膝、而且有兩成以上的時間沒拍到全身：不知道是沒做還是沒拍到，仍然是無法判定', () => {
+    const eng = new RuleEngine(SQUAT, { tolerance: 'normal' });
+    let last;
+    [170, ...rep(134, 70)].forEach((k, i) => { last = eng.update(i * DT, { knee: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1 }, i % 3 === 0 ? ['left_ankle'] : []); });
+    expect(last!.counts).toMatchObject({ attempts: 1, improve: 0, undetermined: 1 });
   });
 
   it('有計次但不夠深（105 度）：算一次並回報深度不足', () => {
@@ -337,7 +345,7 @@ describe('弓箭步：只靠一份 JSON', () => {
       last = eng.update((t += DT), { knee_front: kf, knee_l: kf, knee_r: 175, trunk: 10, feet_gap: 0.6, stance_h: Math.min(1, 0.6 + (kf - 88) * 0.005) });
       events.push(...last.events);
     }
-    expect(last!.counts).toMatchObject({ attempts: 6, recognized: 5, improve: 1, undetermined: 1 }); // 118 度：有效但不夠低；140 度：幅度太小
+    expect(last!.counts).toMatchObject({ attempts: 6, recognized: 5, improve: 2, undetermined: 0 }); // 118 度：有效但不夠低；140 度：幅度太小、不算次數
     expect(events.filter((e) => e.type === 'partial')).toHaveLength(1);
   });
 });

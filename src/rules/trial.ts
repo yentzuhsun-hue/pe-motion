@@ -361,12 +361,15 @@ export class TrialEngine {
 
     const score = scoreRep(active, evaluated, failed);
     const ev = this.evidence();
+    // 特徵看得到、只差一個就夠：說得出少了什麼 → 待改善，不計入次數（可能只是揮揮手）。看不到、或差很多：無法判定
+    const lacking = ev && ev.met < ev.need && ev.known >= ev.need && ev.met >= Math.max(1, ev.need - 1) ? ev.lacking.slice(0, 2) : [];
     const kind: AttemptKind = ev && ev.met < ev.need ? 'unconfirmed' : 'recognized';
-    const verdict = judge(kind, score, active);
+    const verdict = judge(kind, score, active, lacking.length > 0);
     const sources = Object.fromEntries(Object.entries(this.action.features ?? {}).filter(([, f]) => f.fn === 'coalesce' && this.usedSource.has(f)).map(([n, f]) => [n, this.usedSource.get(f)!]));
     if (kind === 'recognized') this.trials++;
     const o: RepOutcome = {
-      partial: kind === 'unconfirmed', kind, verdict, grade: gradeRep(verdict, score.items), ...(kind === 'unconfirmed' ? { reason: 'evidence' as const } : {}), ...(ev ? { evidence: ev } : {}),
+      partial: kind === 'unconfirmed', kind, verdict, grade: gradeRep(verdict, score.items, kind === 'unconfirmed'), ...(kind === 'unconfirmed' ? { reason: 'evidence' as const } : {}),
+      ...(ev ? { evidence: { known: ev.known, met: ev.met, need: ev.need } } : {}), ...(lacking.length ? { lacking } : {}),
       ...(Object.keys(sources).length ? { sources } : {}), failed: [...failed], skipped: active.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
       score, durationMs: this.endT - this.startT, features, rejectedBy: [],
       measured: Object.fromEntries(active.filter((c) => evaluated.has(c.id)).map((c) => [c.id, [features[c.feature!]!, features[c.feature!]!]])),
@@ -380,7 +383,7 @@ export class TrialEngine {
     // 違規事件依嚴重度排序：coach 只講第一個
     viol.sort((x, y) => SEVERITY_RANK[x.check.severity] - SEVERITY_RANK[y.check.severity]);
     // 無法判定時不糾正動作，只記在 failed 給老師看
-    if (verdict !== 'undetermined') for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
+    if (verdict !== 'undetermined' && !lacking.length) for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
     this.lastRep = o;
     this.attempts.push({ kind, verdict, grade: o.grade });
     if (kind === 'unconfirmed') { events.push({ type: 'partial', t, ...o }); return; }
@@ -389,17 +392,18 @@ export class TrialEngine {
     this.setScore = summarizeSet(this.scores);
   }
 
-  private evidence(): RepOutcome['evidence'] {
+  private evidence(): { known: number; met: number; need: number; lacking: string[] } | undefined {
     const d = this.action.identify;
     if (!d) return undefined;
     let known = 0, met = 0;
+    const lacking: string[] = [];
     for (const q of d.evidence) {
       const v = this.feature(q.feature);
       if (v === undefined) continue;
       known++;
-      if (inRange(v, q.range)) met++;
+      if (inRange(v, q.range)) met++; else lacking.push(q.label);
     }
-    return { known, met, need: d.need };
+    return { known, met, need: d.need, lacking };
   }
 
   /** 被 trigger.accept 丟掉的次數（開發驗證與測試用） */

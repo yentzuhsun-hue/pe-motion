@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "pushup",
   "name": "伏地挺身",
   "category": "體能",
@@ -57,12 +57,14 @@
     "startBelow": 134,
     "enterBelow": 125,
     "exitAbove": 140,
-    "requires": [{"feature": "incline_min", "range": [55, null], "ifUnknown": "reject"}, {"feature": "trunk_min", "range": [45, null]}]
+    "requires": [{"feature": "incline_min", "range": [55, null], "ifUnknown": "reject"}, {"feature": "trunk_min", "range": [45, null]},
+      {"feature": "rep_time", "range": [0.5, null]}]
   },
   "features": {
     "depth": {"fn": "min", "metric": "elbow", "window": "rep"},
     "incline_min": {"fn": "min", "metric": "body_incline", "window": "rep"},
-    "trunk_min": {"fn": "min", "metric": "trunk", "window": "rep"}
+    "trunk_min": {"fn": "min", "metric": "trunk", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
   },
   "display": [["elbow", "肘角", "°"], ["body_offset", "髖部偏離", "", -0.3, 0.3], ["neck", "頭頸角", "°"]],
   "checks": [

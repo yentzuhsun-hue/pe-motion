@@ -3,15 +3,15 @@
 //       人沒有整個拍進畫面時，說手機怎麼放；其他沒做到的項目排在最後（一次只專心改一項）。
 // 文字來源：動作定義裡每項檢查的 label、cue、praise（老師看得到、可以改），加上拍攝位置的固定句子（framing.ts）。
 // 不負責：判定（引擎已經判完，存在片段裡）、畫面（analysis.ts）。
-// 學生畫面不出現「推估」「信心」「偵測失敗」「看不清楚」；沒評到的項目不列給學生（只在教師數據與報告）。
+// 學生畫面不出現「推估」「信心」「偵測失敗」「看不清楚」。結果只看拍得到的項目，所以沒評到的（細節類除外）要寫出來，不能讓人以為也做到了。
 import type { Clip } from './clips';
 import { FRAMING_TEXT, framingIssues } from './framing';
 import { rangeText, unitOf } from './units';
 import { SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 
 export interface FeedbackLine {
-  /** focus = 最需要改善的那一項、fail = 其他沒做到的、pass = 做到了、framing = 手機的位置、none = 這一次沒有結果 */
-  kind: 'focus' | 'fail' | 'pass' | 'framing' | 'none';
+  /** focus = 最需要改善的那一項、fail = 其他沒做到的、pass = 做到了、framing = 手機的位置、none = 這一次沒有結果、unseen = 這個角度沒評到的 */
+  kind: 'focus' | 'fail' | 'pass' | 'framing' | 'none' | 'unseen';
   /** 顏色與圖示：safety／form／polish = 沒做到（依嚴重程度），good = 做到了，info = 拍攝位置或沒有結果 */
   tone: Severity | 'good' | 'info';
   title: string;
@@ -38,7 +38,7 @@ function valueText(a: ActionDef, c: CheckDef, v: number): { v: string; unit: str
 /** 做得好最多列幾句（其他合成「另外 N 項也做到了」），重看時字不要太多 */
 const MAX_PRAISE = 2;
 
-export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks' | 'reason' | 'frames' | 'keyT'>): FeedbackLine[] {
+export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks' | 'reason' | 'frames' | 'keyT' | 'skipped'>): FeedbackLine[] {
   const byId = new Map(a.checks.map((c) => [c.id, c]));
   const items = (clip.checks ?? []).map((x) => ({ x, c: byId.get(x.id) })).filter((y): y is { x: NonNullable<Clip['checks']>[number]; c: CheckDef } => !!y.c);
   const detail = (c: CheckDef, value: number | undefined, range: [number | null, number | null], fail: boolean) => {
@@ -61,6 +61,8 @@ export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks'
   // 2–4. 最需要改善的一項：名稱、下一次怎麼做、量到多少和目標
   const [worst, ...rest] = fails;
   if (worst) lines.push({ kind: 'focus', tone: worst.c.severity, title: worst.c.label, text: worst.c.cue, detail: detail(worst.c, worst.x.value, worst.x.range, true) });
+  const unseen = clip.verdict === 'undetermined' ? [] : a.checks.filter((c) => c.severity !== 'polish' && clip.skipped?.includes(c.id));
+  if (unseen.length) lines.push({ kind: 'unseen', tone: 'info', title: '這個角度沒評到', text: `${unseen.map((c) => c.label).join('、')}。想看這${unseen.length > 1 ? '幾' : ''}項：${VIEW_LABEL[a.view]}站、全身入鏡。` });
   // 拍攝位置：下一次拍的時候手機怎麼放（拍不好，結果也不準）
   for (const f of framingIssues(clip.frames, a, clip.keyT)) lines.push({ kind: 'framing', tone: 'info', title: '手機的位置', text: FRAMING_TEXT[f.issue] });
   // 其他沒做到的：放最後，一次只專心改一項

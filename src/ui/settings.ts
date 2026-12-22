@@ -65,10 +65,14 @@ export interface Settings {
   replayDelaySec: number;
   /** 配色版本：2 起預設改為淺色；舊版存的「深色球場」只在第一次載入時轉成淺色一次 */
   themeVersion?: number;
+  ruleDefaultsVersion?: number;
 }
 
 const KEY = 'pe-motion.settings';
 const THEME_VERSION = 2;
+/** 判定規則的預設值換過幾次；裝置上存的是舊預設、老師沒改過時，跟著換成新的 */
+const RULE_DEFAULTS_VERSION = 2;
+const OLD_MIN_CONFIDENCE = 0.65;
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'student',
@@ -104,6 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   recordSet: false,
   replayDelaySec: 6,
   themeVersion: THEME_VERSION,
+  ruleDefaultsVersion: RULE_DEFAULTS_VERSION,
 };
 
 /** 班級名單多久沒用就自動刪除（大約一學期） */
@@ -137,7 +142,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     minVisibility: g('minVisibility', num(0.1, 0.95)), overrides, disabledChecks, minConfidence: g('minConfidence', num(0.3, 0.95)),
     classHeightCm: g('classHeightCm', num(100, 200)), audioExtraMs: g('audioExtraMs', nullable(num(0, 2000))),
     classes, currentClass: classes.some((c) => c.name === cur) ? cur : '', classesUsedAt: g('classesUsedAt', num(0, 4e12)),
-    replay: g('replay', bool), recordSet: g('recordSet', bool), replayDelaySec: g('replayDelaySec', num(2, 30, true)), themeVersion: THEME_VERSION,
+    replay: g('replay', bool), recordSet: g('recordSet', bool), replayDelaySec: g('replayDelaySec', num(2, 30, true)), themeVersion: THEME_VERSION, ruleDefaultsVersion: RULE_DEFAULTS_VERSION,
   };
 }
 
@@ -156,6 +161,8 @@ export function loadSettings(now = Date.now()): Settings {
   // 舊版預設是深色球場；升級後轉成新的淺色預設一次，之後老師改回深色就尊重他的選擇
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   if (!(Number(o.themeVersion) >= THEME_VERSION) && o.theme === 'court') o.theme = 'light';
+  // 0.65 → 0.55（2026-12-22，見 config.ts）：沒改過的裝置跟著換；老師自己調成別的數字就不動
+  if (!(Number(o.ruleDefaultsVersion) >= RULE_DEFAULTS_VERSION) && o.minConfidence === OLD_MIN_CONFIDENCE) o.minConfidence = CONFIG.rules.defaultMinConfidence;
   const s = sanitizeSettings(raw);
   if (s.classes.length && !s.classesUsedAt) s.classesUsedAt = now;
   if (s.classes.length && now - s.classesUsedAt > CLASS_KEEP_DAYS * 86400_000) { s.classes = []; s.currentClass = ''; s.classesUsedAt = 0; saveSettings(s); } // 過期就真的刪掉，不只是不顯示

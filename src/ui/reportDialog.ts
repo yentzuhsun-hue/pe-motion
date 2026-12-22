@@ -75,7 +75,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
       <div class="stat"><b class="mid">${tot.improve}</b><span>▲ 待改善</span></div>
       <div class="stat"><b>${tot.undetermined}</b><span>○ 無法判定</span></div>
     </div>
-    <p class="note">只以班級座號或暱稱標示，不含任何影像。僅供學習參考，不是評分依據。有效辨識 = 確認是這個動作；無法判定 = 看不清楚或不能確認，不代表做錯。</p>
+    <p class="note">只以班級座號或暱稱標示，不含任何影像。僅供學習參考，不是評分依據。有效辨識 = 確認是這個動作；待改善 = 看得到的要求有沒做到的（包含動作沒做完整、不算次數的）；無法判定 = 沒拍到全身或不能確認是這個動作，不代表做錯。</p>
     ${obsTot ? html`<p class="box observed-box"><b>老師觀察記錄（不開相機）</b>：${obsTot.students} 位、${obsTot.attempts} 下（做到了 ${obsTot.achieved}、待改善 ${obsTot.improve}）。這是老師用眼睛看的，<b>不算進上面的系統判定</b>，也不和系統結果比較。${obsStats.length ? `常見待改善：${obsStats.slice(0, 3).map((x) => `${x.label} ${x.fails} 次`).join('、')}。` : ''}</p>` : ''}
     ${mixed.size ? html`<p class="warn-box">⚠ ${[...mixed].join('、')}這堂課用過不同的規則設定（寬鬆度、校正或檢查項目不同）。指紋不同的分數與達成比例不能直接比較。</p>` : ''}
 

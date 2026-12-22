@@ -6,7 +6,7 @@
 // - 安全類一律即時講；形式類可選「做完一組再講」。
 // - 完成與進步要有正向回饋：做到的一下報數、上一下的問題這一下改正了就稱讚；
 //   同一項檢查在兩組都評到夠多次、而且規則設定相同，達成率明顯提高才說進步（不比總分）。
-// - 看不清楚就說「無法判定」，不猜、不糾正。
+// - 看不清楚就說「無法判定」，不猜、不糾正。整個人都拍到了、只是幅度太小：說「這下沒算，動作再做完整一點」。
 // - 用具體動作語言，不評論身體；學生看得到的字不提信心度、推估、偵測。
 
 import { CONFIG } from '../config';
@@ -55,6 +55,9 @@ export function voiceStatus(): string {
   return r.noLocal ? '這台裝置沒有本機的中文語音，所以不出聲（雲端語音會把文字送出去，不使用）。可以在系統設定下載中文語音。' : '語音清單還沒載入。';
 }
 
+/** 整個人都拍到了、但這一下沒做完整時，說怎麼改 */
+export const shortText = (lacking?: readonly string[]): string => (lacking?.length ? `要做到：${lacking.join('、')}` : '動作再做完整一點');
+
 export class Speaker implements Voice {
   enabled = true;
   /** 語音速度（設定的「慢／一般／快」） */
@@ -86,6 +89,9 @@ type RepEvent = Extract<EngineEvent, { type: 'rep' | 'partial' }>;
 export class Coach {
   private lastSaid = new Map<string, number>();
   private lastCueAt = -Infinity;
+  /** 這組沒做完整、不算次數的那幾下：要怎麼改 → 幾次；算次數的有幾下 */
+  private shortTally = new Map<string, number>();
+  private counted = 0;
   /** 連續幾下無法判定 */
   private unclear = 0;
   private current: CoachOutput = { text: '', tone: 'info', highlight: [] };
@@ -136,13 +142,16 @@ export class Coach {
 
   private onRep(t: number, e: RepEvent, checksById: Map<string, CheckDef>): void {
     if (e.type === 'partial') {
+      const how = e.verdict === 'improve' ? shortText(e.lacking) : '';
+      if (how) this.shortTally.set(how, (this.shortTally.get(how) ?? 0) + 1);
       if (t >= this.currentUntil) {
-        const text = e.reason === 'small' ? '無法判定，動作再做完整一點' : '無法判定，全身入鏡再做一次';
+        const text = how ? `這${this.unit === '秒' ? '次' : this.unit}沒算，${how}` : e.reason === 'small' ? '無法判定，動作再做完整一點' : '無法判定，全身入鏡再做一次';
         this.current = { text, tone: 'info', highlight: [] };
         this.currentUntil = t + CONFIG.coach.goodCueMs;
       }
       return;
     }
+    this.counted++;
     this.unclear = e.verdict === 'undetermined' ? this.unclear + 1 : 0;
     if (e.verdict !== 'undetermined') for (const id of e.failed) { const c = checksById.get(id); if (c) this.tally(c); }
     // 上一下沒做到、這一下有評到而且通過 → 稱讚那一項
@@ -206,10 +215,12 @@ export class Coach {
     const progress = this.progress(o.set?.items ?? [], o.key ?? '', o.checks);
     // 幾乎都無法判定時不說「很穩」：不知道就不評
     const steady = o.achieved === undefined || o.achieved > 0 ? '動作很穩，繼續保持！' : '';
-    const tip = items.length ? `下一組注意：${items[0].check.cue}` : progress ? '' : steady;
+    // 沒做完整的比算次數的還多：先講這個（安全的還是最先）。只有一兩下不講，可能只是在調整站姿
+    const short = [...this.shortTally].filter(([, n]) => n >= CONFIG.coach.setTipMinCount && n > this.counted).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const tip = short && items[0]?.check.severity !== 'safety' ? `下一組注意：${short}` : items.length ? `下一組注意：${items[0].check.cue}` : progress ? '' : steady;
     const msg = [progress, tip].filter(Boolean).join('');
     if (o.set) this.prevSet = { key: o.key ?? '', items: o.set.items };
-    this.setTally.clear();
+    this.setTally.clear(); this.shortTally.clear(); this.counted = 0;
     this.prevFailed.clear();
     this.say(`第 ${setNo} 組完成。${msg}`, true);
     this.current = { text: '', tone: 'good', highlight: [] };
@@ -234,7 +245,7 @@ export class Coach {
 
   /** 重設這組（R）或重新對位：清掉提示與本組統計，保留上一組的結果 */
   reset(): void {
-    this.unclear = 0; this.lastSaid.clear(); this.setTally.clear(); this.prevFailed.clear(); this.lastCueAt = -Infinity;
+    this.unclear = 0; this.lastSaid.clear(); this.setTally.clear(); this.shortTally.clear(); this.counted = 0; this.prevFailed.clear(); this.lastCueAt = -Infinity;
     this.current = { text: '', tone: 'info', highlight: [] }; this.currentUntil = 0;
   }
 

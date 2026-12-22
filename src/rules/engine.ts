@@ -52,6 +52,8 @@ export interface RepOutcome {
   reason?: UnconfirmedReason;
   /** 辨識證據：看得清楚的項數、成立的項數、需要幾項（動作有寫 identify 時） */
   evidence?: { known: number; met: number; need: number };
+  /** 看得到、但沒做出來的動作特徵（例：空中出手手高過肩膀）；有這個就是「待改善」、不計入次數 */
+  lacking?: string[];
   /** coalesce 的量實際用了哪個來源（例：運球高度用球還是用手） */
   sources?: Record<string, string>;
   failed: string[];
@@ -140,7 +142,7 @@ interface Acc {
 const newAcc = (): Acc => ({ active: 0, confident: 0, failed: false, t0: Infinity, t1: -Infinity, surfaced: false, recent: [], sMin: Infinity, sMax: -Infinity });
 
 /** 一次動作裡的一幀 */
-export interface Sample { t: number; values: Record<string, number | undefined>; conf: Record<string, number> }
+export interface Sample { t: number; values: Record<string, number | undefined>; conf: Record<string, number>; /** 計數要用的部位這一幀都看得到 */ full?: boolean }
 /** 一次動作最多留幾幀（蹲著不動很久時避免越積越多；60 FPS 約 50 秒） */
 const MAX_REP_SAMPLES = 3000;
 
@@ -309,15 +311,17 @@ export class RuleEngine {
     const reason: UnconfirmedReason | undefined = !reached ? 'small' : id.unseen.length ? 'unseen' : ev && ev.met < ev.need ? 'evidence' : undefined;
     const kind: AttemptKind = reason ? 'unconfirmed' : 'recognized';
     const score = scoreRep(this.checks, evaluated, failed);
-    const verdict = judge(kind, score, this.checks);
-    if (verdict !== 'undetermined') {
+    // 整個人都拍到了、也沒有不像這個動作的地方，只是幅度太小：看得出來是沒做完整，直接說待改善（仍然不計入次數）
+    const small = reason === 'small' && !id.unseen.length && win.samples.filter((q) => q.full).length >= C.fullBodyShare * win.samples.length;
+    const verdict = judge(kind, score, this.checks, small);
+    if (verdict !== 'undetermined' && !small) {
       viol.sort((x, y) => SEVERITY_RANK[x.check.severity] - SEVERITY_RANK[y.check.severity]);
       for (const x of viol) events.push({ type: 'violation', check: x.check, value: x.value, t });
     }
     this.win = null;
     this.acc.clear();
     return {
-      partial: kind === 'unconfirmed', kind, verdict, grade: gradeRep(verdict, score.items), ...(reason ? { reason } : {}), ...(ev ? { evidence: ev } : {}),
+      partial: kind === 'unconfirmed', kind, verdict, grade: gradeRep(verdict, score.items, kind === 'unconfirmed'), ...(reason ? { reason } : {}), ...(ev ? { evidence: ev } : {}),
       ...(Object.keys(sources).length ? { sources } : {}),
       failed: [...failed], skipped: this.checks.filter((c) => !evaluated.has(c.id)).map((c) => c.id),
       score, durationMs, features, rejectedBy: id.unseen, measured,
@@ -388,7 +392,7 @@ export class RuleEngine {
       if (inPhase && !this.win) this.openWindow(t);
       else if (!inPhase && this.win) { this.win = null; this.acc.clear(); } // 中途離開姿勢，這不滿一秒不評
     }
-    if (this.win) { this.win.samples.push({ t, values, conf }); if (this.win.samples.length > MAX_REP_SAMPLES) this.win.samples.shift(); }
+    if (this.win) { this.win.samples.push({ t, values, conf, full: missing.length === 0 }); if (this.win.samples.length > MAX_REP_SAMPLES) this.win.samples.shift(); }
 
     // 3. 逐幀檢查（含連續幀去抖動）與彙總量累計
     const checks: CheckState[] = [];

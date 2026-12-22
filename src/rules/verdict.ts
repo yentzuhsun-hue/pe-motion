@@ -3,7 +3,10 @@
 //
 // 兩個問題分開回答：
 //   1. 這是不是一次目標動作？（kind：recognized = 有效辨識；unconfirmed = 像，但證據不夠）
-//   2. 做得好不好？（verdict）只有 recognized 而且看得夠清楚才回答，否則一律「無法判定」。
+//   2. 做得好不好？（verdict）看得到的項目就判；看得到的太少、不確定是不是這個動作，才是「無法判定」。
+//      - 看得到的「安全＋動作」項目有一項沒做到 → 待改善（其他項目看不看得到都一樣）。
+//      - 看得到的都做到，而且看到一半以上 → 已達成。沒評到的項目另外列出來，不當作做到。
+//      - 整個人都拍到了，只是動作沒做完整（幅度太小、少了一個關鍵動作）→ 待改善，但不計入次數、不給等第。
 // 動作做得不標準（蹲不夠低、投完沒前傾）只影響第 2 題，不能讓這一次消失。
 
 import { CONFIG } from '../config';
@@ -21,14 +24,19 @@ export const REASON_LABEL: Record<UnconfirmedReason, string> = {
   small: '動作幅度太小', unseen: '關鍵部位看不清楚', evidence: '動作特徵不足',
 };
 
-/** 品質判定：有把握的項目太少就不下結論；沒問題也要看夠多「安全＋動作」項目才說達成 */
-export function judge(kind: AttemptKind, score: RepScore, checks: CheckDef[]): Verdict {
-  if (kind !== 'recognized' || score.score === null) return 'undetermined';
+/**
+ * 品質判定。
+ * short = 整個人都拍到了、但動作沒做完整：幅度太小，或少了一個關鍵動作（例：揮拍手沒有高過鼻子）。由引擎決定；這一下不計入次數，也不給等第。
+ */
+export function judge(kind: AttemptKind, score: RepScore, checks: CheckDef[], short = false): Verdict {
+  if (short) return 'improve';
+  if (kind !== 'recognized') return 'undetermined';
   const major = checks.filter((c) => c.severity !== 'polish');
   // 只有「細節」類檢查的動作：用全部項目
   const pool = major.length ? major : checks;
   const st = new Map(score.items.map((i) => [i.id, i.status]));
   if (pool.some((c) => st.get(c.id) === 'fail')) return 'improve';
+  if (score.score === null) return 'undetermined';
   const total = pool.reduce((s, c) => s + checkWeight(c), 0);
   const seen = pool.filter((c) => st.get(c.id) === 'pass').reduce((s, c) => s + checkWeight(c), 0);
   return total > 0 && seen / total >= CONFIG.score.achievedCoverage ? 'achieved' : 'undetermined';

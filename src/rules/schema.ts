@@ -257,7 +257,7 @@ export interface ActionDef {
   trigger?: TriggerDef;
   /**
    * 選填：確認「真的是這個動作」的證據。看得清楚的證據裡至少 need 項成立才算有效辨識；
-   * 不夠 = 無法確認（算一次嘗試，列為無法判定）。每一項都不是必要條件，所以某一項做不標準不會讓這一次消失。
+   * 都看得到、只差一項 = 待改善，說出少了什麼（不計入次數）；看不到、或差很多 = 無法確認（算一次嘗試，列為無法判定）。每一項都不是必要條件，所以某一項做不標準不會讓這一次消失。
    */
   identify?: { need: number; evidence: { feature: string; range: [number | null, number | null]; label: string }[] };
   /** 規則版本：改門檻或判斷方式時要加號；不同版本的結果不能直接比較 */
