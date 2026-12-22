@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.5.3**：`gh-pages` 提交 `a928749`，由 `main` 的 `24a7865` 建置，2026-12-16 擁有者確認後部署（「Update official site」）。上一版是 v0.5.2（`gh-pages` 的 `5475bf0`）。
+目前是 **v0.7.0**：`gh-pages` 提交 `b6f1470`，由 `main` 的 `1452fe8` 建置，2026-12-22 擁有者確認後部署（「推送正式網站」）。上一版是 v0.5.3（`gh-pages` 的 `a928749`）。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -109,6 +109,12 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
 
+### v0.7.0 上正式網址（2026-12-22）
+
+- 擁有者確認後（「推送正式網站」），`gh-pages` 從 `a928749`（v0.5.3）換成 `b6f1470`（v0.7.0，`main` 的 `1452fe8`）。v0.6.0 沒有單獨上過正式網址，這次一起帶上。換了 11 個檔案，模型和 WASM 沒有變。
+- **回到 v0.5.3**：在 `gh-pages` 用 `git revert b6f1470` 再推送。部署前在本機試過：裝置上存著 v0.5.3 → 自動換成 v0.7.0 → 再換回 v0.5.3，設定都還在。
+- 部署前後的檢查結果在 [AUDIT.md](../AUDIT.md) 第 26 節。
+
 ### v0.5.3 上正式網址（2026-12-16）
 
 - 擁有者確認後（「Update official site」），`gh-pages` 從 `5475bf0`（v0.5.2）換成 `a928749`（v0.5.3，`main` 的 `24a7865`）。測試網址同一份程式。換了 10 個檔案（程式、樣式、頁面、`sw.js` 的離線清單；MediaPipe 的輔助程式只改了引用的檔名），模型和 WASM 沒有變。
@@ -130,7 +136,7 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 ### v0.6.0：只到測試網址（2026-12-21）
 
 - **測試網址**：專案擁有者同意後推送到 `main`（`48a80cb`），Cloudflare 自動更新，`https://pe-motion.pages.dev/` 是 0.6.0（`48a80cb`）。在電腦版 Chrome 確認：網頁打得開、離線用的 Service Worker 註冊成功、沒有錯誤；深蹲「怎麼做」有 4 張圖（含「不要：膝蓋往內夾」）和放大鈕。沒有開鏡頭，**沒有在手機上試**。
-- **正式網址停在 v0.5.3**：`gh-pages` 提交 `a928749`（由 `main` 的 `24a7865` 建置）。v0.6.0 不動 `gh-pages`；要更新正式網址，專案擁有者確認後才做。
+- **正式網址當時停在 v0.5.3**（`gh-pages` 的 `a928749`）。2026-12-22 直接換成 v0.7.0，見上面。
 - **回到上一版**：測試網址在 Cloudflare 主控台的部署紀錄選 `f829355` 那一次「回復到這一次部署」（v0.5.3 加上當時還沒發布的示意圖改畫法）；正式網址不用動。
 
 ### v0.5.0 介面改版：只到測試網址（2026-12-13）
@@ -200,6 +206,8 @@ npm run security        # 秘密資訊掃描與 npm audit
 npm run build           # 模型核對不過就不會建置
 npm run test:e2e
 ```
+
+要分兩條線同時跑時，用影片或模型的測試（包括 `headers`）只能放在同一條線。兩條線同時用顯示卡，Mac 的顯示卡會中斷，測試會失敗（2026-12-22 發生過）。
 
 把 `dist/` 的內容放到 `gh-pages` 分支。部署後跑：
 
