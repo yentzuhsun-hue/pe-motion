@@ -9,7 +9,7 @@
 export type EngineStage = 'idle' | 'model' | 'init' | 'first' | 'ready' | 'lost' | 'failed';
 export const STAGE_LABEL: Record<EngineStage, string> = {
   idle: '還沒載入',
-  model: '下載並核對模型',
+  model: '下載並核對檔案',
   init: '準備推論引擎',
   first: '第一次分析畫面',
   ready: '分析中',
@@ -55,6 +55,10 @@ export function noteGpuFailure(now = Date.now()): DeviceRecord {
 export function noteFirstInference(ms: number, delegate: 'GPU' | 'CPU', now = Date.now()): void {
   const d = readDevice(); d.lastFirst = { ms: Math.round(ms), delegate, at: now }; write(d);
 }
+/** 第一次推論多快以內，可以在練習設定頁就先跑（那時網頁會停一下，太久會像當掉） */
+export const QUICK_FIRST_MS = 2500;
+/** 這台裝置上次用同一種方式的第一次推論夠快嗎；沒有紀錄（第一次用）就當作不知道 = 不夠快 */
+export const quickFirst = (d: DeviceRecord, delegate: 'GPU' | 'CPU'): boolean => !!d.lastFirst && d.lastFirst.delegate === delegate && d.lastFirst.ms < QUICK_FIRST_MS;
 export function forgetDevice(): void { try { safeStorage()?.removeItem(KEY); } catch { /* 沒有 */ } }
 
 /** 這台裝置最近顯示卡出過問題嗎 */

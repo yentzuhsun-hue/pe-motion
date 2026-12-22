@@ -79,7 +79,7 @@ test('首頁到相機授權：用預設值兩下（即時分析 → 開啟相機
   await page.click('#btn-open');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(1);
   await expect(page.locator('#align-title')).toHaveText('請允許使用鏡頭');
-  await expect(page.locator('#live-status')).toContainText('沒辦法開始');
+  await expect(page.locator('#live-status')).toContainText('不能開始');
   // 拒絕後按返回：回到練習設定，不會卡在即時分析
   await page.click('#btn-live-back');
   await expect.poll(() => page.evaluate(() => document.body.dataset.screen)).toBe('setup');

@@ -2,7 +2,7 @@
 // 不能證明的：學校裝置上顯示卡多常出問題（只有開發用的一台 Mac 的紀錄，見 docs/GPU.md）。
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
-import { chooseDelegate, FAILURE_MEMORY_DAYS, GpuEpisodes, readDevice, recentGpuTrouble, warningsFor } from './device';
+import { chooseDelegate, FAILURE_MEMORY_DAYS, GpuEpisodes, QUICK_FIRST_MS, quickFirst, readDevice, recentGpuTrouble, warningsFor } from './device';
 
 const DAY = 86400_000, now = 1_800_000_000_000;
 const store = (v: unknown) => ({ getItem: () => (typeof v === 'string' ? v : JSON.stringify(v)) });
@@ -52,5 +52,15 @@ describe('相容性提醒', () => {
     expect(warningsFor(caps, { gpuFailures: 0, lastFailureAt: 0 }, now)).toEqual([]);
     const w = warningsFor({ ...caps, renderer: 'ANGLE (Intel Inc., Intel(R) Iris(TM) Plus Graphics, OpenGL)', software: true, cores: 2 }, { gpuFailures: 2, lastFailureAt: now - DAY }, now);
     expect(w).toHaveLength(4);
+  });
+});
+
+describe('在練習設定頁就先暖機', () => {
+  const d = (ms: number, delegate: 'GPU' | 'CPU') => ({ gpuFailures: 0, lastFailureAt: 0, lastFirst: { ms, delegate, at: now } });
+  it('上次用同一種方式而且夠快才做；沒有紀錄、太慢、換了方式都不做', () => {
+    expect(quickFirst(d(QUICK_FIRST_MS - 1, 'GPU'), 'GPU')).toBe(true);
+    expect(quickFirst(d(QUICK_FIRST_MS, 'GPU'), 'GPU')).toBe(false);
+    expect(quickFirst(d(300, 'CPU'), 'GPU')).toBe(false);
+    expect(quickFirst({ gpuFailures: 0, lastFailureAt: 0 }, 'GPU')).toBe(false);
   });
 });

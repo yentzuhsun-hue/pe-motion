@@ -13,24 +13,51 @@ export async function sha256Hex(buf: BufferSource): Promise<string> {
 
 export class AssetLoadError extends Error { override name = 'AssetLoadError'; }
 
-async function get(url: string, cache: RequestCache): Promise<ArrayBuffer> {
+/** 已經拿到幾個位元組（解壓縮之後的大小） */
+export type OnBytes = (got: number) => void;
+export const assetBytes = (path: string): number => FILES.get(path)?.bytes ?? 0;
+
+async function get(url: string, cache: RequestCache, onBytes?: OnBytes): Promise<ArrayBuffer> {
   const file = url.split('/').pop();
   let res: Response;
   try { res = await fetch(url, { cache, credentials: 'omit', redirect: 'error' }); } catch { throw new AssetLoadError(`${file} 下載不到`); }
   if (res.status === 409) throw new IntegrityError(`${file} 內容不符，沒有使用`); // Service Worker 已經核對過
   if (!res.ok) throw new AssetLoadError(`${file} 下載失敗（${res.status}）`);
-  return res.arrayBuffer();
+  // 有 Service Worker 時一次拿整個檔案：進度由它說；檔案已經在裝置裡的話，一塊一塊讀反而多花約 0.5 秒（模擬慢手機實測）
+  if (!onBytes || !res.body || navigator.serviceWorker?.controller) return res.arrayBuffer();
+  const parts: Uint8Array<ArrayBuffer>[] = [], r = res.body.getReader();
+  let got = 0, last = 0;
+  try {
+    for (let x = await r.read(); !x.done; x = await r.read()) {
+      parts.push(x.value); got += x.value.byteLength;
+      if (Date.now() - last > 200) { last = Date.now(); onBytes(got); }
+    }
+  }
+  catch { throw new AssetLoadError(`${file} 下載中斷`); }
+  return new Blob(parts).arrayBuffer();
 }
 
-/** 下載並核對。第一次不對時略過瀏覽器快取再抓一次，還是不對就不用 */
-export async function loadVerified(path: string, base: string): Promise<Uint8Array<ArrayBuffer>> {
+/** 有 Service Worker 時，它要整個檔案核對完才交出來，網頁這邊看不到進度；由它另外告訴網頁（sw.template.js 的 tell） */
+function listenWorker(path: string, onBytes: OnBytes): () => void {
+  const sw = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
+  if (!sw) return () => {};
+  const on = (e: MessageEvent) => { const d = e.data as { type?: unknown; url?: unknown; got?: unknown } | null; if (d?.type === 'asset' && d.url === path && typeof d.got === 'number') onBytes(d.got); };
+  sw.addEventListener('message', on);
+  return () => sw.removeEventListener('message', on);
+}
+
+/** 下載並核對。第一次不對時略過瀏覽器快取再抓一次，還是不對就不用。onBytes：給進度用 */
+export async function loadVerified(path: string, base: string, onBytes?: OnBytes): Promise<Uint8Array<ArrayBuffer>> {
   const f = FILES.get(path);
   if (!f) throw new IntegrityError(`${path} 不在清單裡`);
   // 網址帶內容雜湊：Service Worker 照這個雜湊核對；舊版網頁遇到新版 Service Worker 時也不會拿到別版的模型。主機會忽略這個參數
   const url = new URL(path, base); url.searchParams.set('sha256', f.sha256);
-  for (const cache of ['default', 'reload'] as const) {
-    const buf = await get(url.href, cache);
-    if (buf.byteLength === f.bytes && (await sha256Hex(buf)) === f.sha256) return new Uint8Array(buf);
-  }
+  const stop = onBytes ? listenWorker(path, onBytes) : () => {};
+  try {
+    for (const cache of ['default', 'reload'] as const) {
+      const buf = await get(url.href, cache, onBytes);
+      if (buf.byteLength === f.bytes && (await sha256Hex(buf)) === f.sha256) return new Uint8Array(buf);
+    }
+  } finally { stop(); }
   throw new IntegrityError(`${path} 內容不符，沒有使用`);
 }

@@ -48,6 +48,19 @@ function respond(f, buf) {
   return new Response(buf, { headers: h });
 }
 
+/** 大檔案邊下載邊告訴網頁進度（只有數字，沒有內容）：整個檔案核對完才會交出去，網頁自己看不到下載到哪裡 */
+async function tell(f, got) { for (const c of await self.clients.matchAll()) if (c.url.startsWith(SCOPE.href)) c.postMessage({ type: 'asset', url: f.url, got }); }
+async function readAll(res, f) {
+  if (!isBig(f) || !res.body) return res.arrayBuffer();
+  const parts = [], r = res.body.getReader();
+  let got = 0, last = 0;
+  for (let x = await r.read(); !x.done; x = await r.read()) {
+    parts.push(x.value); got += x.value.byteLength;
+    if (Date.now() - last > 200) { last = Date.now(); void tell(f, got); }
+  }
+  return new Blob(parts).arrayBuffer();
+}
+
 /** 下載並核對；不對就略過瀏覽器快取再試一次，還是不對就丟例外 */
 async function fetchVerified(f, hash = f.hash, size = f.size) {
   for (const cache of ['no-cache', 'reload']) {
@@ -55,7 +68,7 @@ async function fetchVerified(f, hash = f.hash, size = f.size) {
     const res = await fetch(abs(f.url), { cache, credentials: 'omit', redirect: 'follow' });
     if (res.redirected && !res.url.startsWith(SCOPE.href)) throw new Error(`${f.url} 被轉到網站外面，不下載`);
     if (!res.ok) throw new Error(`${f.url} 下載失敗（${res.status}）`);
-    const buf = await res.arrayBuffer();
+    const buf = await readAll(res, f);
     if (await matches(buf, hash, size)) return buf;
   }
   throw Object.assign(new Error(`${f.url} 內容不符（網站可能剛更新，請幾分鐘後再試）`), { mismatch: true });

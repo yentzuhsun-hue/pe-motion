@@ -4,8 +4,8 @@
 import { PoseLandmarker, type PoseLandmarkerResult } from '@mediapipe/tasks-vision';
 import { CONFIG } from '../config';
 import type { Vec3 } from '../kinematics';
-import { loadVerified } from '../security/assets';
-import { prepareVision } from '../security/vision';
+import { assetBytes, loadVerified } from '../security/assets';
+import { prepareVision, WASM } from '../security/vision';
 import { noteFirstInference, noteGpuFailure, SLOW_FIRST_MS, type EngineStage } from './device';
 import { PoseSmoother } from './smoother';
 import type { OneEuroParams } from './oneEuro';
@@ -63,6 +63,9 @@ export class PoseTracker {
   /** 現在在哪一段：下載核對模型 → 準備引擎 → 第一次推論 → 分析中（或：被收走、停止） */
   stage: EngineStage = 'idle';
   onStage: ((s: EngineStage) => void) | null = null;
+  /** 模型和引擎檔案一起下載了多少（0–1） */
+  progress = 0;
+  onProgress: ((p: number) => void) | null = null;
   /** 這次載入各段花的毫秒數（給診斷頁與效能面板） */
   timings: { model?: number; init?: number; first?: number } = {};
   /** 每秒最多推論幾次；0 = 不限（輕量模式 15） */
@@ -110,7 +113,8 @@ export class PoseTracker {
       // 只理會現在用的模型；舊模型關掉時的事件不算
       c.addEventListener('webglcontextlost', () => {
         if (!this.glCanvases.includes(c)) return;
-        if (!this.contextLost && this.delegate === 'GPU') noteGpuFailure();
+        // 網頁在背景時被收走是手機在省資源，不是這台顯示卡有問題：不記，免得之後 30 天都改用輕量模式
+        if (!this.contextLost && this.delegate === 'GPU' && document.visibilityState !== 'hidden') noteGpuFailure();
         this.contextLost = true; this.setStage('lost');
       });
       canvases.push(c);
@@ -121,7 +125,11 @@ export class PoseTracker {
     let t0 = performance.now();
     this.setStage('model');
     let model: Uint8Array<ArrayBuffer>;
-    try { model = await loadVerified(`models/pose_landmarker_${variant}.task`, base()); }
+    // 模型和引擎（WASM，最大的檔案）同時下載。以前先下載完模型才開始下載引擎，而且引擎那一段沒有說在下載，看起來像卡住
+    const path = `models/pose_landmarker_${variant}.task`, got = { model: 0, wasm: 0 }, total = assetBytes(path) + assetBytes(WASM);
+    const note = (k: 'model' | 'wasm') => (n: number) => { got[k] = Math.max(got[k], n); if (seq === this.loadSeq) { this.progress = Math.min(1, (got.model + got.wasm) / total); this.onProgress?.(this.progress); } };
+    this.progress = 0;
+    try { [model] = await Promise.all([loadVerified(path, base(), note('model')), prepareVision(base(), note('wasm')).then(() => note('wasm')(assetBytes(WASM)))]); }
     catch (e) { this.setStage('failed'); throw e; }
     this.timings.model = Math.round(performance.now() - t0);
     t0 = performance.now();
@@ -184,11 +192,7 @@ export class PoseTracker {
     }
     if (first) {
       // 第一次推論：顯示卡要編譯、上傳很多東西，這一步最容易卡住（開發用的 Intel Mac 就是卡在這裡）
-      const ms = performance.now() - t0;
-      this.timings.first = Math.round(ms);
-      noteFirstInference(ms, this.delegate);
-      if (ms > SLOW_FIRST_MS && this.delegate === 'GPU') noteGpuFailure();
-      this.setStage(this.contextLost ? 'lost' : 'ready');
+      this.firstDone(performance.now() - t0);
     }
     const img = res.landmarks[0];
     const world = res.worldLandmarks[0];
@@ -212,6 +216,20 @@ export class PoseTracker {
       if (extra) people.push(extra);
     }
     return { image, world: w, visibility: vis, raw: { image: rawImage, world: rawWorld }, people };
+  }
+
+  private firstDone(ms: number): void {
+    this.timings.first = Math.round(ms);
+    noteFirstInference(ms, this.delegate);
+    if (ms > SLOW_FIRST_MS && this.delegate === 'GPU') noteGpuFailure();
+    this.setStage(this.contextLost ? 'lost' : 'ready');
+  }
+
+  /** 暖機：等相機打開的時候，先用一張空白圖跑一次。第一次特別慢（編譯、上傳），相機一有畫面就不用再等 */
+  warm(): void {
+    if (this.stage !== 'first' || !this.landmarker || this.contextLost) return;
+    const t0 = performance.now();
+    if (this.blank()) this.firstDone(performance.now() - t0);
   }
 
   /**
@@ -262,15 +280,17 @@ export class PoseTracker {
   }
 
   private loadSeq = 0;
-  /** 停止相機時：用一張空白圖蓋掉顯示卡貼圖裡的最後一張畫面。模型留著，下次開比較快 */
-  blank(): void {
+  /** 停止相機時：用一張空白圖蓋掉顯示卡貼圖裡的最後一張畫面。模型留著，下次開比較快。回傳有沒有真的跑完 */
+  blank(): boolean {
     this.wipeCanvases();
-    if (!this.landmarker || this.contextLost) return;
+    if (!this.landmarker || this.contextLost) return false;
+    let ok = true;
     const c = document.createElement('canvas'); c.width = 64; c.height = 64;
     c.getContext('2d')!.fillRect(0, 0, 64, 64);
     this.lastTs++;
-    try { this.landmarker.detectForVideo(c, this.lastTs); this.second?.detect(c); } catch { /* 顯示卡資源已經沒了，畫面也就沒了 */ }
+    try { this.landmarker.detectForVideo(c, this.lastTs); this.second?.detect(c); } catch { ok = false; /* 顯示卡資源已經沒了，畫面也就沒了 */ }
     this.smoother.reset(); this.lastVideoTime = -1;
+    return ok;
   }
   /** 結束課堂、離開頁面：模型與它的顯示卡資源全部釋放 */
   close(): void {

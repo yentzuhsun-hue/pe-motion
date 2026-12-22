@@ -49,3 +49,26 @@ describe('送進模型的畫面', () => {
     }
   });
 });
+
+describe('先暖機（開相機前用空白圖跑第一次）', () => {
+  const ready = (t: PoseTracker) => { t.stage = 'first'; return t; };
+  it('跑一次就好，記下花了多久；之後第一張真的畫面照樣分析', () => {
+    const { t, seen, next } = setup('CPU');
+    ready(t).warm();
+    expect(seen).toHaveLength(1);
+    expect([seen[0].w, seen[0].h]).toEqual([64, 64]); // 空白小圖，不是鏡頭畫面
+    expect(t.stage).toBe('ready');
+    expect(t.timings.first).toBeGreaterThanOrEqual(0);
+    t.warm();
+    expect(seen).toHaveLength(1);
+    expect(next()).not.toBe('same');
+    expect(seen[1]).toMatchObject({ w: 720, h: 1280 });
+  });
+  it('還沒載入好、顯示卡被收走、跑到一半出錯：不當成準備好了', () => {
+    const a = setup('CPU').t; a.stage = 'init'; a.warm(); expect(a.stage).toBe('init');
+    const b = ready(setup('GPU').t); b.contextLost = true; b.warm(); expect(b.stage).toBe('first');
+    const c = ready(setup('GPU').t);
+    (c as unknown as { landmarker: unknown }).landmarker = { detectForVideo: () => { throw new Error('lost'); }, close: () => {} };
+    c.warm(); expect(c.stage).toBe('first'); expect(c.timings.first).toBeUndefined();
+  });
+});

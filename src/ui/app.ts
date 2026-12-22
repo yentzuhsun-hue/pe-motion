@@ -10,7 +10,7 @@ import { Starter, WebAudioBeeper } from '../coach/starter';
 import { FrameClock } from '../capture/frameClock';
 import { CONFIG } from '../config';
 import { autoModel, PoseTracker, type ModelVariant, type PoseOutput } from '../pose/landmarker';
-import { chooseDelegate, forgetDevice, GpuEpisodes, LIGHT_MAX_FPS, readDevice } from '../pose/device';
+import { chooseDelegate, forgetDevice, GpuEpisodes, LIGHT_MAX_FPS, quickFirst, readDevice } from '../pose/device';
 import { AlignGate, blockingMissing, type AlignOutput } from '../pose/alignGate';
 import { PLACEMENT_TEXT, placementCue, SteadyCue, type Calibration, type Placement, type PlacementResult } from '../pose/calibration';
 import { framingNeeds } from './framing';
@@ -43,6 +43,7 @@ import { openReport } from './reportDialog';
 import { openDemoResult } from './demoDialog';
 import { tuneFromDemo } from '../rules/demoTune';
 import { openHelp } from './help';
+import { pillFor } from './pill';
 import { afterPrimary, allowed, ArmedConfirm, primaryButton, unfinished, type Command, type FlowContext, type PrimaryAction, type State } from './flow';
 import { ask } from './ask';
 import { Analysis } from './analysis';
@@ -328,7 +329,7 @@ export class App {
     if (sc === 'live' && this.state === 'off') { this.nav.go('setup', true); return; }
     if (this.lock.on && (sc === 'records' || sc === 'settings' || sc === 'pick')) { this.nav.home(); return; }
     if (sc === 'home') this.renderHomePage();
-    if (sc === 'setup') this.renderSetup();
+    if (sc === 'setup') { this.renderSetup(); this.warmUp(); }
     // 用上一頁／下一頁回到整頁的畫面：內容重新畫（關掉時已經清掉）
     const page: Partial<Record<Screen, [string, () => void]>> = {
       records: ['report-dialog', () => this.openReport()], settings: ['settings-dialog', () => void this.openSettings()],
@@ -632,6 +633,13 @@ export class App {
     this.pose = null;
     this.lastSeen = -Infinity;
     this.updatePanel();
+    clearTimeout(this.warmTimer);
+    const n = this.action.numPoses ?? 1, fresh = this.poseNeeded(n) || this.tracker.stage === 'first';
+    this.tracker.onStage = this.tracker.onProgress = null;
+    // 相機和分析引擎同時準備，不排隊。相機先失敗時，引擎的錯誤不用另外報
+    let camReady = false;
+    const pose = this.readyPose(n, () => !camReady && !stale() && this.state === 'loading');
+    pose.catch(() => {});
     try {
       if (file) {
         this.setAlign('打開影片中…', '', '');
@@ -646,18 +654,25 @@ export class App {
         this.cameras = list;
       }
       if (stale()) return;
+      camReady = true;
       this.frameClock.attach(this.camera.video);
       this.restarts = 0;
       this.camera.onEnded = () => { if (!this.camera.isFile && this.state !== 'off') this.fail(Object.assign(new Error('鏡頭中斷'), { name: 'NotReadableError' })); };
       this.camera.onMute = (m) => this.onCamMute(m);
-      if (!this.tracker.loaded || this.tracker.contextLost || this.tracker.numPoses !== (this.action.numPoses ?? 1)) {
+      if (fresh) {
         this.loadPhase = 'model';
-        this.setAlign('載入姿態模型中…', '', '第一次需要下載，之後會比較快');
-        this.tracker.onStage = (st) => {
-          if (st === 'init') this.setAlign('準備分析引擎…', '', this.tracker.maxFps ? '輕量模式：用 CPU 分析，每秒較少張' : '');
-          else if (st === 'first') this.setAlign('第一次分析畫面…', '', '這一步最久，慢的裝置可能要 10 秒以上；畫面停住是正常的');
+        this.updatePanel();
+        const show = () => {
+          if (stale()) return;
+          const st = this.tracker.stage, pct = Math.round(this.tracker.progress * 100);
+          if (st === 'model') this.setAlign(pct > 0 && pct < 100 ? `下載分析檔案… ${pct}%` : '下載分析檔案…', '', '第一次需要下載，之後會比較快', '', this.tracker.progress);
+          else if (st === 'init') this.setAlign('啟動分析引擎…', '', '');
+          else if (st === 'first') this.setAlign('快好了…', '', '第一次比較久，畫面停一下是正常的');
         };
-        await this.loadPose(this.pickModel(), this.action.numPoses ?? 1);
+        this.tracker.onStage = this.tracker.onProgress = show;
+        show();
+        await pose;
+        this.tracker.onStage = this.tracker.onProgress = null;
         if (stale()) return;
         this.perf.infer.reset(); this.warmup = 15;
       }
@@ -726,7 +741,7 @@ export class App {
       if (a === 'report') { this.openReport(); return; }
     }
     this.shutdown();
-    this.tracker.close();
+    this.closePose();
     this.clearSession();
     this.showOff();
   }
@@ -752,7 +767,7 @@ export class App {
   }
 
   private async factoryReset(): Promise<void> {
-    this.shutdown(); this.tracker.close();
+    this.shutdown(); this.closePose();
     SessionReport.markCleared();
     this.report.destroy();
     removeAllCustom(); this.lock.forget(); forgetDevice();
@@ -846,11 +861,49 @@ export class App {
   /** 這次為什麼用這種推論方式（給效能面板與診斷頁） */
   private engineWhy = '';
   /** 依設定與這台裝置的顯示卡紀錄選推論方式，再載入模型。輕量 = CPU 推論、每秒最多 15 次 */
-  private async loadPose(variant: ModelVariant, n: number = this.action.numPoses ?? 1): Promise<void> {
-    const c = chooseDelegate(this.settings.engine, readDevice());
+  private loadPose(variant: ModelVariant, n: number = this.action.numPoses ?? 1): Promise<void> {
+    const c = chooseDelegate(this.settings.engine, readDevice()), key = `${variant}|${n}|${c.delegate}`;
+    if (this.posing?.key === key) return this.posing.p; // 同樣的正在準備（例：設定頁先開始了）：等同一個，不要從頭來
     this.tracker.maxFps = c.light ? LIGHT_MAX_FPS : 0;
     this.engineWhy = c.why;
-    await this.tracker.load(variant, n, c.delegate);
+    const p: Promise<void> = this.tracker.load(variant, n, c.delegate).finally(() => { if (this.posing?.p === p) this.posing = null; });
+    this.posing = { key, p };
+    return p;
+  }
+  /** 正在準備的分析引擎 */
+  private posing: { key: string; p: Promise<void> } | null = null;
+  private closePose(): void { this.posing = null; this.tracker.close(); }
+  private poseNeeded(n: number): boolean { return !this.tracker.loaded || this.tracker.contextLost || this.tracker.numPoses !== n; }
+
+  private warmTimer = 0;
+  /**
+   * 練習設定頁：先在背景把分析引擎下載、啟動好，不開相機。
+   * 以前全部排在按「開啟相機」之後，每次都要在「準備分析引擎」等好幾秒。
+   * 省流量模式、拿不到 WebGL 的裝置不先做（後者只能用老師觀察記錄，用不到引擎）。
+   */
+  private warmUp(): void {
+    clearTimeout(this.warmTimer);
+    // 晚一點點：換頁的畫面先出來；連續換動作時只準備最後一個
+    this.warmTimer = window.setTimeout(() => {
+      const n = this.action.numPoses ?? 1;
+      if (this.state !== 'off' || this.nav.screen !== 'setup' || document.visibilityState !== 'visible' || !this.poseNeeded(n)) return;
+      if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData || !PoseTracker.gpuAvailable()) return;
+      this.loadPose(this.pickModel(), n).then(() => {
+        // 上次夠快的裝置：趁沒有人在操作時連暖機也先做。不知道多快的等按了「開啟相機」再做，那時畫面上有說明
+        const go = () => { if (this.state === 'off' && this.nav.screen === 'setup' && quickFirst(readDevice(), this.tracker.delegate)) this.tracker.warm(); };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 300);
+      }).catch((e) => console.warn('先準備分析引擎沒有成功，開相機時會再試', (e as Error)?.message ?? e));
+    }, 250);
+  }
+
+  /** 開相機、開影片時：引擎準備好，並且趁等相機的時候先暖機 */
+  private async readyPose(n: number, waiting: () => boolean): Promise<void> {
+    if (this.poseNeeded(n)) await this.loadPose(this.pickModel(), n);
+    if (this.poseNeeded(n)) await this.loadPose(this.pickModel(), n); // 準備到一半被關掉（例：結束課堂）：再來一次
+    if (this.tracker.stage !== 'first' || !waiting()) return; // 相機已經有畫面就不用暖機，直接分析真的畫面比較快
+    if (!quickFirst(readDevice(), this.tracker.delegate)) $('align-status').textContent = '第一次比較久，畫面停一下是正常的。瀏覽器詢問時，請按「允許」';
+    await new Promise((r) => setTimeout(r, 30)); // 讓上面的字先畫出來，暖機時網頁會停一下
+    if (waiting()) this.tracker.warm();
   }
 
   private pickModel(): ModelVariant {
@@ -1248,7 +1301,8 @@ export class App {
       seatSel.value = String(this.seat);
     }
     const label = this.studentLabel();
-    $('live-who').textContent = label;
+    const kl = this.roster();
+    setHtml($('live-who'), kl ? html`<small>${kl.name}</small> <span>${this.seat}號</span>` : html`${label}`);
     $('btn-who').setAttribute('aria-label', `換人：目前是 ${label}`);
     this.renderSetup();
   }
@@ -1923,7 +1977,7 @@ export class App {
       // 新的一次「顯示卡出問題」。同一次開啟網頁出問題超過上限就不再自動重試：不無限重試、不自動重新整理
       if (!this.gpuEpisodes.next()) {
         this.camera.stop();
-        this.tracker.close();
+        this.closePose();
         this.fail(Object.assign(new Error('顯示卡一直出問題'), { name: 'GpuUnstableError' }));
         return;
       }
@@ -2237,18 +2291,10 @@ export class App {
 
   /** 上方的狀態：載入、等授權、對位、分析中、暫停、休息、完成、錯誤——文字＋圖示＋顏色，不只靠顏色 */
   private renderPill(st: State, c: FlowContext): void {
-    const map: Record<State, [string, keyof typeof ICON, string]> = {
-      off: ['相機關著', 'stop', 'idle'],
-      loading: [this.loadPhase === 'permission' ? '等待相機授權' : this.loadPhase === 'file' ? '開啟影片中' : '載入模型中', 'delay', 'wait'],
-      align: [this.recordingDemo ? '錄老師示範' : c.canStart ? '可以開始' : '對位中', 'user', c.canStart ? 'ready' : 'align'],
-      running: ['分析中', 'play', 'live'], paused: ['暫停', 'pause', 'paused'],
-      rest: ['休息', 'check', 'done'], done: ['完成', 'check', 'done'], error: ['沒辦法開始', 'bang', 'error'],
-    };
-    // 顯示卡被瀏覽器收走、正在等恢復：不是「可以開始」
-    const gpuWait = this.tracker.contextLost && this.recoverFrom !== null && st !== 'off' && st !== 'error';
-    // 有在錄就寫「錄影中」（錄就是在分析），一直看得到；不能讓同學不知道。錄滿、轉向停了就變回「分析中」
-    const rec = st === 'running' && this.setRec.recording;
-    const [text, icon, tone] = gpuWait ? ['系統恢復中', 'delay', 'wait'] as [string, keyof typeof ICON, string] : rec ? ['錄影中', 'rec', 'rec'] as [string, keyof typeof ICON, string] : map[st];
+    const [text, icon, tone] = pillFor(st, {
+      engine: this.loadPhase === 'model', demo: !!this.recordingDemo, canStart: c.canStart,
+      recording: this.setRec.recording, gpuWait: this.tracker.contextLost && this.recoverFrom !== null,
+    });
     const key = `${text}|${tone}`;
     if (key === this.pillKey) return;
     this.pillKey = key;
@@ -2568,14 +2614,15 @@ export class App {
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     document.addEventListener('visibilitychange', () => {
       clearTimeout(hiddenTimer);
-      if (document.visibilityState === 'visible') { this.frameClock.touch(); this.sweep(); return; }
+      if (document.visibilityState === 'visible') { this.frameClock.touch(); this.sweep(); if (this.nav.screen === 'setup') this.warmUp(); return; }
       this.clearReplay();
       this.setRec.idle();
       if (this.state === 'running' && !this.camera.isFile) void this.runPrimary('pause');
-      hiddenTimer = setTimeout(() => this.autoStop(), CONFIG.privacy.hiddenStopMs);
+      // 相機沒開：先準備好的分析引擎也放掉，不在背景佔記憶體；回到練習設定會再準備
+      hiddenTimer = setTimeout(() => { if (this.state === 'off') this.closePose(); else this.autoStop(); }, CONFIG.privacy.hiddenStopMs);
     });
     // 離開頁面：不管現在是什麼狀態（包含還在等授權），相機、影像、模型全部釋放
-    window.addEventListener('pagehide', () => { this.shutdown(); this.tracker.close(); this.showOff(false); });
+    window.addEventListener('pagehide', () => { this.shutdown(); this.closePose(); this.showOff(false); });
     // 從上一頁快取回來（iPhone Safari 常見）：相機已經關了，不要停在即時分析
     window.addEventListener('pageshow', (e) => { if (e.persisted && this.state === 'off') this.nav.leaveLive(); });
     // 別的分頁按了「清除全部學生資料」：這裡也清掉
@@ -2770,8 +2817,10 @@ export class App {
     this.busy = true;
     try {
       if ((prev.cameraId !== s.cameraId || prev.facing !== s.facing) && this.state !== 'off' && !this.camera.isFile) await this.startCamera();
-      if ((prev.model !== s.model || prev.engine !== s.engine) && this.tracker.loaded) {
-        this.degradeLevel = 0; await this.loadPose(this.pickModel(), this.tracker.numPoses); this.warmup = 15; this.workMs = 0;
+      if ((prev.model !== s.model || prev.engine !== s.engine) && (this.tracker.loaded || this.posing)) {
+        this.degradeLevel = 0;
+        if (this.state === 'off') { this.closePose(); this.warmUp(); } // 沒在用：關掉舊的，回到練習設定或開相機時用新的設定載入
+        else { await this.loadPose(this.pickModel(), this.tracker.numPoses); this.warmup = 15; this.workMs = 0; }
       }
     } catch (e) { this.fail(e); }
     finally { this.busy = false; }

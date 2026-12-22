@@ -51,7 +51,7 @@ function staticPage(): SafeHtml {
     <tr><th>動作規則</th><td>${[...builtinActions().values()].length} 個內建動作</td></tr>
   </tbody></table></section>
   <section aria-labelledby="h-test"><h2 id="h-test">短測試（${TEST_SEC} 秒）</h2>
-    <p class="note">分段量：下載並核對模型 → 準備推論引擎 → 第一次分析畫面 → 之後每秒分析幾張。開發用的 Intel Mac 上，顯示卡出問題都卡在「第一次分析畫面」。出錯就停下來，不會自動重試。</p>
+    <p class="note">分段量：下載並核對檔案 → 準備推論引擎 → 第一次分析畫面 → 之後每秒分析幾張。開發用的 Intel Mac 上，顯示卡出問題都卡在「第一次分析畫面」。出錯就停下來，不會自動重試。</p>
     <div class="row">
       <label>分析方式 <select id="d-delegate"><option value="GPU">顯示卡</option><option value="CPU">輕量（CPU，每秒最多 ${LIGHT_MAX_FPS} 張）</option></select></label>
       <button class="btn primary" id="d-camera">用相機測</button>

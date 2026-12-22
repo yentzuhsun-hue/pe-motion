@@ -253,14 +253,18 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 /* ─────────── D／E 即時分析 ─────────── */
 #live { flex-direction: column; height: 100vh; height: 100dvh; padding: 0 var(--sar) 0 var(--sal); }
 .live-top { flex: none; display: flex; align-items: center; gap: 2px; min-height: 56px; padding: calc(2px + var(--sat)) 6px 2px; }
-.live-head { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 4px; }
+/* 左邊這一格至少留得下四個字的狀態（.status-pill）；不夠寬時是「誰在練習」那一顆縮，不會疊在一起 */
+.live-head { flex: 1 0 98px; min-width: 0; width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 4px; }
 .live-head b { max-width: 100%; font-size: var(--fs-lg); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.who-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); max-width: 38vw; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; cursor: pointer; }
-.who-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.who-chip { flex: 0 1 auto; min-width: var(--tap); justify-content: center; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); max-width: 38vw; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; cursor: pointer; }
+.who-chip > [data-icon] { flex: none; }
+.who-chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#live-who small { font-size: inherit; }
 .who-chip [data-icon] svg { width: 18px; height: 18px; }
 #who-slot { margin-bottom: 18px; }
-.status-pill { --tone: var(--dim); display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 1px 10px 1px 5px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; color: var(--text); background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--tone); }
-.status-pill i { width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--tone); color: var(--bg); }
+.status-pill { --tone: var(--dim); max-width: 100%; min-width: 0; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 1px 10px 1px 5px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; color: var(--text); background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--tone); }
+.status-pill > span { overflow: hidden; text-overflow: ellipsis; }
+.status-pill i { flex: none; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--tone); color: var(--bg); }
 .status-pill i svg { stroke-width: 2.6; }
 .status-pill.wait { --tone: var(--info); } .status-pill.align { --tone: var(--form); } .status-pill.ready { --tone: var(--pass); }
 /* 錄影中：紅色實心圓點＋文字，不閃（練習時眼角一直閃會分心） */
@@ -858,6 +862,13 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 /* 手機直放（窄而且直）：比較時上下兩個畫面；可以只看一邊 */
 @media (max-width: 700px) and (orientation: portrait) {
   .live-top { min-height: 52px; }
+  .live-top .icon-btn { width: var(--tap); }
+  .live-head { padding: 0 2px; }
+  .who-chip { padding: 0 8px; }
+  /* 有班級時分兩行（101／12號），座號一定看得完整；圖示收起來 */
+  #live-who:has(small) { display: grid; justify-items: center; line-height: 1.2; }
+  #live-who small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+  .who-chip:has(small) > [data-icon] { display: none; }
   /* 對位時的小按鈕排成一列（圖示在字上面），不要多佔一排把影像擠小 */
   body[data-state="align"] .acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
   body[data-state="align"] .act { flex-direction: column; gap: 3px; min-width: 0; min-height: 56px; padding: 4px 0; font-size: 13px; line-height: 1.15; }
@@ -903,7 +914,9 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .rg-letter { width: 44px; height: 44px; border-radius: 13px; font-size: 30px; }
   .side-btn { width: 76px; }
 }
+@media (max-width: 374px) and (orientation: portrait) { .who-chip { gap: 2px; padding: 0 5px; } .who-chip [data-icon] svg { width: 16px; height: 16px; } }
 @media (max-width: 359px) {
+  .who-chip { max-width: 84px; }
   .live-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-columns: auto; row-gap: 2px; align-items: center; }
   .live-head { display: contents; }
   .live-top > .back { grid-row: 1 / span 2; grid-column: 1; }
@@ -936,8 +949,10 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
      右欄不會比畫面高，不用在欄裡再捲（以前暫停時次數被切掉） */
   body[data-screen="live"] #live { display: grid; grid-template-columns: minmax(0, 1fr) 156px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top rail" "layout rail" "acts rail"; background: linear-gradient(var(--line), var(--line)) calc(100% - 156px) 0 / 1px 100% no-repeat; }
   .live-top { grid-area: top; min-height: 44px; padding: calc(2px + var(--sat)) 4px 2px 0; }
-  .live-head { flex-direction: row; align-items: center; gap: 8px; }
-  .live-head b { font-size: 17px; }
+  /* 動作名稱和狀態排成一列：狀態一定完整，名稱太長就縮 */
+  .live-head { flex: 1 0 150px; flex-direction: row; align-items: center; gap: 8px; }
+  .live-head b { flex: 0 1 auto; min-width: 0; font-size: 17px; }
+  .status-pill { flex: none; }
   .icon-btn { width: var(--tap); height: var(--tap); }
   .layout { grid-area: layout; padding: 0 0 6px 4px; }
   body[data-mode="compare"] .layout { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "ref stage" "transport transport"; }
