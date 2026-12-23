@@ -55,7 +55,7 @@ test('首頁、練習設定、選動作、怎麼做、說明、紀錄、設定',
   await page.click('#btn-howto');
   bad.push(...await check(page, '怎麼做', '#howto-dialog'));
   await page.click('#howto-why');
-  bad.push(...await check(page, '怎麼做（看為什麼）', '#howto-dialog'));
+  bad.push(...await check(page, '怎麼做（看詳細）', '#howto-dialog'));
   await page.click('#howto-close');
   await page.click('#btn-action');
   bad.push(...await check(page, '選動作', '#picker-dialog'));

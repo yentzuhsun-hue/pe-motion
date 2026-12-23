@@ -258,10 +258,10 @@ function stepHtml(text: string, d: StepDetail | undefined, order: readonly RefId
     <div class="st-why"><p class="why-head"><b>為什麼</b>${p ? html`<span class="why-p">${p.name}</span>` : ''}${basis ? html`<span class="why-from">根據：${basis} ${refNums(order, from)}</span>` : ''}</p><p>${y.text}</p></div>` : ''}</li>`;
 }
 
-/** 步驟＋細部講解。一打開只列步驟，細部講解和原因按「看為什麼」才出現（2026-12-23 擁有者要求；每次打開都從只列步驟開始）。匯入的自訂動作沒有細部講解，也就沒有這個按鈕 */
+/** 步驟＋細部講解。一打開只列步驟，細部講解和原因按「看詳細」才出現（2026-12-23 擁有者要求；每次打開都從只列步驟開始）。匯入的自訂動作沒有細部講解，也就沒有這個按鈕 */
 export function stepsHtml(a: ActionDef): SafeHtml {
   const d = HOW_TO_DETAIL[a.id], order = d ? detailRefs(d) : [];
-  return html`<section><div class="steps-head"><h3>步驟</h3>${d ? html`<button type="button" class="btn" id="howto-why" aria-expanded="false" aria-controls="howto-steps">看為什麼</button>` : ''}</div>
+  return html`<section><div class="steps-head"><h3>步驟</h3>${d ? html`<button type="button" class="btn" id="howto-why" aria-expanded="false" aria-controls="howto-steps">看詳細</button>` : ''}</div>
       ${d?.rightHanded ? html`<p class="note">用右手做的寫法；慣用左手的同學，左右相反。</p>` : ''}
       <ol id="howto-steps" class="howto-steps${d ? ' brief' : ''}">${howToSteps(a).map((s, i) => stepHtml(s, d?.steps[i], order))}</ol></section>`;
 }
@@ -335,7 +335,7 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
   why?.addEventListener('click', () => {
     const brief = dlg.querySelector('.howto-steps')!.classList.toggle('brief');
     why.setAttribute('aria-expanded', String(!brief));
-    why.textContent = brief ? '看為什麼' : '只看步驟';
+    why.textContent = brief ? '看詳細' : '收起';
   });
   // 點圖放大：那一張改成整排寬（手機上度數字太小時看得清楚），再點一次縮回
   dlg.querySelectorAll<HTMLButtonElement>('.pose-zoom').forEach((b) => b.addEventListener('click', () => {

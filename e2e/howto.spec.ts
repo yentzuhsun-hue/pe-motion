@@ -11,7 +11,7 @@ async function open(page: Page, base: string): Promise<void> {
   await expect(page.locator('#howto-dialog')).toBeVisible();
 }
 
-test('怎麼做：一打開只列步驟；按「看為什麼」才有細部講解和原因，關掉再開又只列步驟', async ({ page, baseURL }) => {
+test('怎麼做：一打開只列步驟；按「看詳細」才有細部講解和原因，關掉再開又只列步驟', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, baseURL!);
   const dlg = page.locator('#howto-dialog'), why = dlg.locator('#howto-why');
@@ -19,13 +19,13 @@ test('怎麼做：一打開只列步驟；按「看為什麼」才有細部講�
   await expect(dlg.locator('.st-main').first()).toBeVisible();
   await expect(dlg.locator('.st-more').first()).toBeHidden();
   await expect(dlg.locator('.st-why').first()).toBeHidden();
-  await expect(why).toHaveText('看為什麼');
+  await expect(why).toHaveText('看詳細');
   await expect(dlg.locator('.howto-mistakes li')).toHaveCount(3);
   expect((await why.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const h = async () => (await dlg.locator('.howto-steps').boundingBox())!.height, brief = await h();
   await why.click();
   await expect(why).toHaveAttribute('aria-expanded', 'true');
-  await expect(why).toHaveText('只看步驟');
+  await expect(why).toHaveText('收起');
   await expect(dlg.locator('.st-more:visible')).toHaveCount(4);
   await expect(dlg.locator('.st-why:visible')).toHaveCount(4);
   await expect(dlg.locator('.st-why').first()).toContainText('根據：力學原理');

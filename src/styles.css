@@ -126,10 +126,9 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .std-ctl .btn { min-height: var(--tap); } .std-ctl .btn [data-icon] { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
 .std-ctl .btn[aria-pressed="true"] { color: var(--pass); box-shadow: inset 0 0 0 2px var(--pass); }
 .howto-steps { margin: 0; padding-left: 1.6em; display: grid; gap: 16px; font-size: 17px; line-height: 1.5; }
-/* 一打開只列步驟；細部講解和原因按「看為什麼」才出現 */
+/* 一打開只列步驟；細部講解和原因按「看詳細」才出現，展開後按鈕是「收起」 */
 .steps-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: 6px; } .steps-head h3 { margin: 0; }
 #howto-why { min-height: var(--tap); padding: 0 14px; font-size: 15px; }
-#howto-why[aria-expanded="true"] { color: var(--pass); border-color: var(--pass); box-shadow: inset 0 0 0 1px var(--pass); }
 .howto-steps.brief { gap: 8px; } .howto-steps.brief :is(.st-more, .st-why) { display: none; }
 .howto-steps > li::marker { font-weight: 800; color: var(--pass); }
 .howto-steps p { margin: 0; }
