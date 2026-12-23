@@ -2,7 +2,7 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/)。規則版本另外記在每個動作檔的 `ruleVersion`。
 
-## 還沒發布
+## 0.10.1（2026-12-23）火柴人的手腕、內旋和外旋看得出來
 
 ### 變更：火柴人的手腕、內旋和外旋看得出來
 
