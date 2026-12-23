@@ -1,6 +1,7 @@
 // 負責：課後報告的資料紀錄、統計（通過率、次數、前三名問題、時間軸）、CSV 與 PNG 匯出。
 // 不負責：影像——報告只有數字與事件，不含任何畫面。學生只以座號或暱稱標示。
 
+import { JUMP_ACTION } from './jumpHeight';
 import type { ActionDef } from '../rules/schema';
 import { WRIST_FEATURE, WRIST_FIELD } from '../hands/wrist';
 import { REASON_LABEL, VERDICT_LABEL, type AttemptKind, type UnconfirmedReason, type Verdict } from '../rules/verdict';
@@ -389,6 +390,7 @@ export class SessionReport {
       if (list[0].fields.some((f) => f.heightCm)) {
         out.push(`${name}：「個身高」是以學生對位時站直的身高像素比換算；公分 = 個身高 × 全班平均身高 ${this.classHeightCm} 公分，是推估值（個人身高差、鏡頭透視都會影響）。`);
       }
+      if (aid === JUMP_ACTION) out.push(`${name}：學生畫面用學生自己填的身高換算公分，那個身高沒有存下來；這裡一律用全班平均身高，兩邊的公分可能不同。`);
       if (aid === 'track_crouch_start') {
         out.push('蹲踞式起跑・反應時間：以鏡頭拍攝時間與嗶聲實際輸出時間相減，誤差約一幀（30 FPS 約 ±0.033 秒、60 FPS 約 ±0.017 秒），未扣除鏡頭本身的感光延遲。');
         out.push(this.audioExtraMs === null

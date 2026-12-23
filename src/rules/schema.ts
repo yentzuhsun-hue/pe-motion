@@ -112,6 +112,11 @@ export type FeatureDef =
   | { fn: 'valueAt'; metric: string; at: EventRef }
   /** 視窗內的最大值 − 視窗開始那一刻的值（例：起跳高度 = 髖部最高點 − 起跳前的髖部高度） */
   | { fn: 'rise'; metric: string; window: [EventRef, EventRef] }
+  /**
+   * 視窗內最後一段「不動」的中位數：連續 holdMs 毫秒，最大值和最小值差不到 within，when 的條件也都符合（例：跳之前站直的髖部高度）。
+   * 沒有不動的一段就沒有值，不拿動作中的值代替
+   */
+  | { fn: 'still'; metric: string; window: [EventRef, EventRef]; holdMs: number; within: number; when?: { metric: string; range: [number | null, number | null] }[] }
   /** 從 from 到 to 幾秒；to 比 from 早時為負（例：雙臂上擺比起跳早多少） */
   | { fn: 'timeBetween'; from: EventRef; to: EventRef }
   /** 視窗內某個重複事件發生幾次（例：助跑步數） */
@@ -259,7 +264,7 @@ export interface ActionDef {
    * 選填：確認「真的是這個動作」的證據。看得清楚的證據裡至少 need 項成立才算有效辨識；
    * 都看得到、只差一項 = 待改善，說出少了什麼（不計入次數）；看不到、或差很多 = 無法確認（算一次嘗試，列為無法判定）。每一項都不是必要條件，所以某一項做不標準不會讓這一次消失。
    */
-  identify?: { need: number; evidence: { feature: string; range: [number | null, number | null]; label: string }[] };
+  identify?: { need: number; /** 證據一項都量不到時，要學生怎麼做（例：先站直不動，再往上跳）；省略 = 請他全身入鏡 */ hint?: string; evidence: { feature: string; range: [number | null, number | null]; label: string }[] };
   /** 規則版本：改門檻或判斷方式時要加號；不同版本的結果不能直接比較 */
   ruleVersion?: string;
   /** 事件的中文名稱（時間軸標記用） */
@@ -514,7 +519,7 @@ export function validateAction(raw: unknown): string[] {
   }
 
   const features = a.features ?? {};
-  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'turn', 'sameSide', 'vsClass', 'coalesce'];
+  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'still', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'turn', 'sameSide', 'vsClass', 'coalesce'];
   for (const [name, f] of Object.entries(features)) {
     if (!FNS.includes(f.fn)) { errs.push(`feature ${name} 的 fn 錯誤`); continue; }
     const where = `feature ${name}`;

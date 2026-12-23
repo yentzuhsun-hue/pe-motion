@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.10.1**：`gh-pages` 提交 `427abb3`，由 `main` 的 `44a0ada` 建置，2026-12-23 擁有者確認後部署（「現在更新」）。上一版是 v0.10.0（`gh-pages` 的 `6d9bc43`）。
+目前是 **v0.11.0**：`gh-pages` 提交 `aa43ea5`，由 `main` 的 `bef6ce0` 建置，2026-12-23 擁有者確認後部署（「先測試，再正式」）。上一版是 v0.10.1（`gh-pages` 的 `427abb3`）。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,13 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.11.0 上正式網址（2026-12-23）
+
+- 擁有者說「放到網站」，選「先測試，再正式」，並同意放上手部模型。`gh-pages` 從 `427abb3`（v0.10.1）換成 `aa43ea5`（v0.11.0，`main` 的 `bef6ce0`）。多一個模型檔 `models/hand_landmarker.task`（7.5 MB），選投籃時才會用到。
+- **回到 v0.10.1**：在 `gh-pages` 用 `git revert aa43ea5` 再推送。部署前在本機試過：裝置上存著 v0.10.1 → 自動換成 v0.11.0 → 再換回 v0.10.1，設定都還在。
+- **電腦上有別的測試在跑時，一個檔案一組地跑**，被打斷只重跑那一組。伺服器要自己開、自己管，每組開跑前先確認它回 200；讓 Playwright 開的伺服器，在中途被停掉後會留下來，只回空白，後面的測試全部失敗。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 41、42 節。
 
 ### v0.10.1 上正式網址（2026-12-23）
 

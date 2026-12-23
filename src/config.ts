@@ -195,8 +195,10 @@ export const CONFIG = {
     /** 踏步：腳比地面高出 swingThreshold 算在空中，回到 contactThreshold 以內算踩地（尚未用真實助跑影片驗證） */
     swingThreshold: 0.05,
     contactThreshold: 0.025,
-    /** 兩次踏步之間最短間隔（濾掉同一步的抖動） */
+    /** 同一隻腳兩次踩地之間最短間隔（濾掉同一步的抖動） */
     minStrikeGapMs: 120,
+    /** 兩隻腳踩地差不到這麼久，算同時踩（一步）。排球扣球最後兩步只差約 0.1 秒，不能用上面那個間隔，會少算一步 */
+    minFeetGapMs: 50,
     /** 開始事件後等結束事件的預設上限 */
     defaultMaxMs: 2500,
     /** valueAt 找最接近的那一幀，最多可以差多少 */

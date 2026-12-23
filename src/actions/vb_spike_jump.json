@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.0.1",
   "id": "vb_spike_jump",
   "name": "起跳扣球",
   "category": "排球",

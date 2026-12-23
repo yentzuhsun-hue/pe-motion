@@ -16,7 +16,7 @@ import { setupDiagram } from './setupGuide';
 import { checkMetric, SEVERITY_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 import { MEASURE_TEXT, measureKind, type MeasureKind } from './units';
 
-/** 內建 27 個動作的步驟（3–5 步，一步一句）。匯入的自訂動作沒有，改用動作的一句說明 */
+/** 內建 28 個動作的步驟（3–5 步，一步一句）。匯入的自訂動作沒有，改用動作的一句說明 */
 export const HOW_TO_STEPS: Record<string, string[]> = {
   squat: [
     '雙腳與肩同寬站好，腳尖稍微朝外。',
@@ -41,6 +41,13 @@ export const HOW_TO_STEPS: Record<string, string[]> = {
     '一隻腳往前跨一大步。',
     '身體直直往下降：後腳膝蓋往地板靠近，前腳膝蓋約成直角，上身保持直立。',
     '前腳推地，兩腳收回來站直才算一下，換腳再做。',
+  ],
+  vertical_jump: [
+    '雙腳與肩同寬，站直不動一下。這是量高度的起點。',
+    '膝蓋彎、屁股往後蹲下去，雙臂同時往後擺。',
+    '不要停，馬上用力蹬地，雙臂往上甩，往正上方跳。',
+    '落在原來的地方，膝蓋彎曲，順勢緩衝。',
+    '站直，等系統報幾公分，再跳下一次。',
   ],
   basketball_defense: [
     '雙腳張開，比肩膀寬。',
@@ -163,7 +170,8 @@ export const HOW_TO_STEPS: Record<string, string[]> = {
     '球越高越好，球的最高點也要在畫面裡。',
   ],
   vb_spike_jump: [
-    '助跑到起跳點，最後一步併上來，身體側開。',
+    '先站好看球。球從舉球員手上出來，才開始助跑。',
+    '助跑由慢到快：第一步小、第二步大，最後一步馬上併上來，身體側開。',
     '雙臂先往後再往上擺，側身起跳。',
     '在空中轉正，到最高時手臂伸直揮臂；腹部收緊，不要過度後仰。',
     '面向球網落地，膝蓋彎曲，順勢緩衝。',

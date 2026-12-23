@@ -43,7 +43,7 @@ describe('每一下的等第', () => {
   });
 
   it('每個動作：全部做到是 A、只錯一項細節或一項動作要求是 B、錯一項安全是 C（同一種錯，不同動作同一個等第）', () => {
-    expect(ACTIONS.length).toBe(27);
+    expect(ACTIONS.length).toBe(28);
     for (const a of ACTIONS) {
       expect(repOf(a.checks, []), a.id).toEqual({ verdict: 'achieved', grade: 'A' });
       for (const c of a.checks) {

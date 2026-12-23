@@ -167,7 +167,7 @@ export function listActions(): ActionDef[] {
   const map = new Map(builtinActions());
   for (const { def } of loadCustom().rules) map.set(def.id, def);
   // 依分類排序（體能 → 籃球 → 排球 → 桌球 → 羽球），同分類內依下列順序，其餘照名稱
-  const order = ['squat', 'pushup', 'plank', 'lunge', 'bb_layup', 'bb_dribble', 'basketball_shot', 'basketball_defense', 'vb_approach_front', 'vb_approach_side', 'vb_spike_jump', 'vb_set_height', 'volleyball_bump', 'volleyball_set', 'tt_ready', 'tt_forehand', 'bd_overhead', 'bd_ready', 'bd_clear', 'track_crouch_start', 'relay_upsweep', 'relay_downsweep'];
+  const order = ['squat', 'pushup', 'plank', 'lunge', 'vertical_jump', 'bb_layup', 'bb_dribble', 'basketball_shot', 'basketball_defense', 'vb_approach_front', 'vb_approach_side', 'vb_spike_jump', 'vb_set_height', 'volleyball_bump', 'volleyball_set', 'tt_ready', 'tt_forehand', 'bd_overhead', 'bd_ready', 'bd_clear', 'track_crouch_start', 'relay_upsweep', 'relay_downsweep'];
   const cat = (a: ActionDef) => CATEGORIES.indexOf(a.category ?? '體能');
   const idx = (a: ActionDef) => { const i = order.indexOf(a.id); return i < 0 ? 999 : i; };
   return [...map.values()].sort((x, y) => cat(x) - cat(y) || idx(x) - idx(y) || x.name.localeCompare(y.name, 'zh-Hant'));

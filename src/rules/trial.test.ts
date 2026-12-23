@@ -107,6 +107,29 @@ describe('起跳扣球：自動切出一次評量', () => {
   });
 });
 
+describe('still：最後一段不動的高度', () => {
+  const DEF = normalizeAction({ ...(spike as unknown as ActionDef), features: { ...(spike as unknown as ActionDef).features, stand: { fn: 'still', metric: 'hip', window: ['takeoff-3000ms', 'takeoff'], holdMs: 300, within: 0.02, when: [{ metric: 'knee', range: [155, null] }] } } } as ActionDef);
+  /** hip、knee 是時間（相對起跳，毫秒）→ 值；起跳前 1200 毫秒開始有資料 */
+  const go = (hip: (t: number) => number, knee: (t: number) => number, gap = (_t: number) => false) => {
+    const eng = createEngine(DEF, { tolerance: 'normal' }) as TrialEngine; let out: number | undefined, n = 0;
+    for (const f of jumpSeries({ ...GOOD, strikes: [] })) {
+      const t = f.t - 1500;
+      if (gap(t)) continue;
+      for (const e of eng.update(f.t, { ...f.values, ...(t < 0 ? { hip: hip(t), knee: knee(t) } : {}) }).events) if (e.type === 'rep' || e.type === 'partial') { out = e.features.stand; n++; }
+    }
+    return { out, n };
+  };
+
+  it('站直不動 → 蹲 → 跳：拿站直那一段，不是蹲的', () => {
+    const r = go((t) => (t < -400 ? 0.5 : 0.5 - 0.1 * (1 + t / 400)), (t) => (t < -400 ? 172 : 100));
+    expect(r.n).toBe(1);
+    expect(r.out).toBeCloseTo(0.5, 2);
+  });
+  it('蹲著停住不算站直：膝蓋要直', () => expect(go(() => 0.4, () => 100)).toEqual({ out: undefined, n: 1 }));
+  it('一直在動、沒有停：沒有值，不拿動作中的高度代替', () => expect(go((t) => 0.5 + 0.1 * Math.sin(t / 60), () => 172)).toEqual({ out: undefined, n: 1 }));
+  it('中間斷掉的畫面不能接起來當成「不動」', () => expect(go(() => 0.5, () => 172, (t) => t < -1250 || (t > -1000 && t < -150)).out).toBeUndefined());
+});
+
 describe('攻擊步伐', () => {
   it('三步助跑、最後一步短而快、雙腳併上：步數 3，100 分', () => {
     const { trials } = run(SIDE, GOOD);
@@ -116,6 +139,20 @@ describe('攻擊步伐', () => {
     expect(t.features.tempo!).toBeLessThan(0.9);
     expect(t.features.penult_len!).toBeCloseTo(0.45, 2);
     expect(t.score.score).toBe(100);
+  });
+
+  it('最後兩步只差約 0.1 秒（正確的併步）：還是算 3 步，不會說最後一步太慢', () => {
+    for (const fps of [30, 60]) for (const gap of [70, 100, 130]) {
+      const { trials } = run(SIDE, { ...GOOD, fps, strikes: [500, 1100, 1100 + gap] }), t = trials[0];
+      if (t.type !== 'rep') throw new Error();
+      expect(t.features.steps, `${fps} FPS，差 ${gap} 毫秒`).toBe(3);
+      expect(t.failed, `${fps} FPS，差 ${gap} 毫秒`).toEqual([]);
+    }
+  });
+
+  it('兩腳同時踩地：算一步', () => {
+    const { trials } = run(SIDE, { ...GOOD, strikes: [500, 1100, 1110] });
+    expect(trials[0].type === 'rep' && trials[0].features.steps).toBe(2);
   });
 
   it('只踏兩步就起跳：提示步數不足', () => {

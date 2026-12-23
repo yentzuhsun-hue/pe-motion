@@ -8,7 +8,7 @@ import type { Clip } from './clips';
 import { DEMO_MOVES } from './demoMoves';
 import { handFrame, LEN, racketOf, turnArrow, type Figure } from './figure';
 import { mix, tagSpot } from './figurePaint';
-import { buildDemo, nameAt, pchip, stageOf, type StdDemo } from './stdDemo';
+import { buildDemo, nameAt, pchip, stageOf, type StdDemo, netOf, sceneOf, type DemoFrame } from './stdDemo';
 import { runDemo } from './stdDemoRun';
 
 const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
@@ -159,11 +159,55 @@ describe('手腕和手臂的轉動', () => {
     expect(dir('out')).toBe(1);
   });
 
+  it('扣球：球離開舉球員的手之後，人才開始往前走', () => {
+    const d = demoOf('vb_spike_jump'), hip = (f: DemoFrame) => (f.figs[0].left_hip.x + f.figs[0].right_hip.x) / 2;
+    const out = d.frames.find((f) => { const m = f.mate!; return f.t > 300 && f.ball && Math.min(dist(f.ball, m.left_index), dist(f.ball, m.right_index)) > 0.45; })!;
+    const go = d.frames.find((f) => Math.abs(hip(f) - hip(d.frames[0])) > 0.05)!;
+    expect(d.frames[0].ball, '一開始就看得到球').not.toBeNull();
+    expect(out.t).toBeLessThan(go.t);
+    expect(d.move.keys.find((k) => k.name === '開始助跑')!.at).toBeGreaterThan(d.move.keys.find((k) => k.name === '球舉出來了')!.at);
+    // 球打到的那一刻，球在手上
+    const hit = d.frames.reduce((a, b) => (Math.abs(b.t - d.move.keyAt) < Math.abs(a.t - d.move.keyAt) ? b : a));
+    expect(dist(hit.ball!, hit.figs[0].right_index)).toBeLessThan(0.25);
+  });
+
+  it('扣球：舉球員在右手扣球手的右邊、同一側的球網前；球過得了網，人不碰網', () => {
+    const d = demoOf('vb_spike_jump'), key = d.frames.find((f) => f.t >= d.move.keyAt)!, net = netOf(d)!, hips = (f: Figure) => ({ x: (f.left_hip.x + f.right_hip.x) / 2, z: (f.left_hip.z + f.right_hip.z) / 2 });
+    // 側面：往右跑，鏡頭在扣球手的右邊（z 小 = 靠近鏡頭）
+    expect(hips(key.mate!).z).toBeLessThan(hips(key.figs[0]).z - 2);
+    expect(hips(key.mate!).x).toBeLessThan(net.foot.x - 0.3);
+    // 畫在靠近鏡頭這一側：腳比較低、人比較大
+    const s = sceneOf(d, key).mate!;
+    expect(s.left_heel.y).toBeGreaterThan(0.1);
+    expect(s.left_heel.y - s.head.y).toBeGreaterThan(key.mate!.left_heel.y - key.mate!.head.y);
+    for (const f of d.frames) for (const n of LANDMARK_NAMES) expect(f.figs[0][n].x, `${Math.round(f.t)} 毫秒 ${n} 碰到網`).toBeLessThan(net.foot.x);
+    const after = d.frames.filter((f) => f.t > d.move.keyAt && f.ball), over = after.find((f) => f.ball!.x > net.foot.x - 0.15)!;
+    expect(-over.ball!.y - 0.11, '球的下緣要高過網').toBeGreaterThan(d.move.net!.top);
+  });
+
+  it('扣球助跑：步伐由慢到快、第二步最大，踩著的腳不滑動', () => {
+    for (const id of ['vb_spike_jump', 'vb_approach_side', 'vb_approach_front']) {
+      const d = demoOf(id), [a, b, c] = d.move.plant!, near = (t: number) => d.frames.reduce((p, q) => (Math.abs(q.t - t) < Math.abs(p.t - t) ? q : p));
+      const off = d.move.jump![1].from, go = d.move.keys.find((k) => k.name === '開始助跑')!.at, close = d.move.keys.find((k) => k.name === '最後一步：馬上併上')!.at;
+      const steps = [a.to - go, b.to - b.from, close - c.from];
+      expect(steps[1], id).toBeLessThan(steps[0] * 0.8);
+      expect(steps[2], id).toBeLessThan(steps[1] * 0.6);
+      expect(off - c.from, `${id} 倒數第二步踩地到離地：研究平均 380 毫秒`).toBeCloseTo(380, 0);
+      const ahead = (f: Figure, s: 'left' | 'right') => { const y = (d.yaw * Math.PI) / 180, p = f[`${s}_foot_index`]; return p.x * Math.cos(y) + p.z * Math.sin(y); };
+      const first = ahead(near(b.from).figs[0], 'left') - ahead(near(go).figs[0], 'right'), second = ahead(near(c.from).figs[0], 'right') - ahead(near(b.from).figs[0], 'left');
+      expect(second, id).toBeGreaterThan(first * 1.5);
+      for (const q of [a, b, c]) {
+        const hop = d.move.jump![0], fs = d.frames.filter((f) => f.t >= q.from + 20 && f.t <= Math.min(q.to, q === b ? hop.from : off) - 20).map((f) => ahead(f.figs[0], q.foot));
+        expect(Math.max(...fs) - Math.min(...fs), `${id} ${q.foot} 滑動`).toBeLessThan(0.03);
+      }
+    }
+  });
+
   it('壓腕看得出來：投籃、扣球出手後，手腕往掌心彎 60 度以上；出手前往手背彎', () => {
     const bent = (id: string, t: number) => { const f = demoOf(id).frames[Math.round((t / 1000) * 30)].figs[0], q = handFrame(f, 'right'), a = unit(sub(f.right_wrist, f.right_elbow)); return (Math.sign(dotOf(a, q.n)) * -1 * Math.acos(Math.min(1, dotOf(a, q.h))) * 180) / Math.PI; };
     expect(bent('basketball_shot', 1300)).toBeGreaterThan(60);
     expect(bent('basketball_shot', 700)).toBeLessThan(-50);
-    expect(bent('vb_spike_jump', 1933)).toBeGreaterThan(45);
+    expect(bent('vb_spike_jump', DEMO_MOVES.vb_spike_jump.keyAt + 93)).toBeGreaterThan(45);
     // 排球發球要「手腕固定」
     expect(Math.abs(bent('vb_serve_over', 1433))).toBeLessThan(12);
   });

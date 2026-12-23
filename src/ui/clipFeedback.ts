@@ -51,7 +51,7 @@ export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks'
   const lines: FeedbackLine[] = [];
   // 沒做到的：最嚴重的在前
   const fails = clip.verdict === 'undetermined' ? [] : items.filter((y) => y.x.status === 'fail').sort((p, q) => SEVERITY_RANK[p.c.severity] - SEVERITY_RANK[q.c.severity]);
-  if (clip.verdict === 'undetermined' && !fails.length) lines.push({ kind: 'none', tone: 'info', title: '這一次沒有結果', text: NO_RESULT(clip.reason ?? '', VIEW_LABEL[a.view]) });
+  if (clip.verdict === 'undetermined' && !fails.length) lines.push({ kind: 'none', tone: 'info', title: '這一次沒有結果', text: clip.reason === 'evidence' && a.identify?.hint ? `${a.identify.hint}，系統才會給結果。` : NO_RESULT(clip.reason ?? '', VIEW_LABEL[a.view]) });
   // 1. 做得好：先說（檢查名稱寫的是問題「助跑步數不足」，所以不當標題，只說稱讚的話）；優先的在前，最多兩句
   if (clip.verdict !== 'undetermined') {
     const passes = items.filter((y) => y.x.status === 'pass').sort((p, q) => SEVERITY_RANK[p.c.severity] - SEVERITY_RANK[q.c.severity]);

@@ -9,7 +9,7 @@ import { HOW_TO_POSES } from './howToPoses';
 /** 用第幾張（從 0 算）當圖示；沒列的用第 1 張。挑一眼看得出是什麼動作的那張 */
 export const ICON_FRAME: Readonly<Record<string, number>> = {
   squat: 1, lunge: 1, bb_layup: 2, bd_clear: 1, bd_overhead: 1, bs_pitch: 1, track_crouch_start: 1,
-  twist_hips: 1, twist_shoulders: 1, vb_serve_over: 2, vb_serve_under: 1, vb_spike_jump: 1,
+  vertical_jump: 1, twist_hips: 1, twist_shoulders: 1, vb_serve_over: 2, vb_serve_under: 1, vb_spike_jump: 1,
 };
 
 const cache = new Map<string, SafeHtml | null>();

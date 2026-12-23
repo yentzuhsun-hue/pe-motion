@@ -111,6 +111,40 @@ describe('不算進評等的提醒（投籃的手腕）', () => {
   it('設定「做完一組再講」：不即時講', () => expect(make('setEnd').coach.remind(0, '手腕往下壓')).toBe(false));
 });
 
+describe('每一次報一個數字（原地跳高的公分）', () => {
+  const mk = (formTiming: 'live' | 'setEnd' = 'live', hint = '') => {
+    const v = new FakeVoice();
+    return { v, coach: new Coach({ voice: true, formTiming }, v, '次', undefined, '', (e) => (e.type === 'rep' ? `約 ${30 + e.count} 公分` : undefined), hint) };
+  };
+
+  it('代替報次數，畫面也顯示', () => {
+    const { v, coach } = mk();
+    expect(coach.onFrame(0, frame([], [rep(1)]), byId)).toMatchObject({ text: '約 31 公分', tone: 'good' });
+    expect(v.said).toEqual([['約 31 公分', false]]);
+  });
+
+  it('同時有動作提示：合成一句唸（分兩句的話，後面那句會被丟掉），畫面留給提示', () => {
+    const { v, coach } = mk();
+    const bad = rep(1, ['trunk_lean']);
+    const out = coach.onFrame(0, frame([], [{ type: 'violation', check: C('trunk_lean'), value: 0, t: 0 }, bad]), byId);
+    expect(v.said.map((x) => x[0])).toEqual([`約 31 公分。${C('trunk_lean').cue}`]);
+    expect(out.text).toBe(C('trunk_lean').cue);
+  });
+
+  it('上一次沒做到、這一次做到：公分後面接稱讚', () => {
+    const { v, coach } = mk('setEnd');
+    coach.onFrame(0, frame([], [rep(1, ['trunk_lean'])]), byId);
+    coach.onFrame(5000, frame([], [rep(2)]), byId);
+    expect(v.said[1][0]).toBe(`約 32 公分。${C('trunk_lean').praise ?? GENERIC_PRAISE}`);
+  });
+
+  it('沒先站直（證據一項都量不到）：說沒算、要怎麼做，不是叫他全身入鏡', () => {
+    const none = { ...rep(0), type: 'partial', partial: true, kind: 'unconfirmed', verdict: 'undetermined', grade: null, reason: 'evidence', evidence: { known: 0, met: 0, need: 1 } } as EngineEvent;
+    expect(mk('live', '先站直不動，再往上跳').coach.onFrame(0, frame([], [none]), byId).text).toBe('這次沒算，先站直不動，再往上跳');
+    expect(mk().coach.onFrame(0, frame([], [none]), byId).text).toBe('無法判定，全身入鏡再做一次');
+  });
+});
+
 describe('正向回饋', () => {
   it('乾淨的一下：報數並顯示「好！第 N 下」', () => {
     const { coach, v } = make();

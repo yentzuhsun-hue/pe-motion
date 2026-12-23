@@ -26,6 +26,8 @@ export const REFS = {
   usatt: { kind: 'manual', title: '美國桌球協會 桌球教學手冊', url: 'https://archive.teamusa.com/usa-table-tennis/membership/-/media/usatt%20instructors_guide.pdf', note: '準備姿勢（第 17 頁）、正手攻球（第 18 頁）。' },
   fivb2: { kind: 'manual', title: '國際排球總會（FIVB）教練手冊 Level II', url: 'https://www.fivb.com/wp-content/uploads/2024/03/Coaches_Manual_Level_II_EN.pdf', note: '扣球、發球、舉球的技術重點（第 36–47 頁）。對象是競技選手。' },
   volleyCanada: { kind: 'manual', title: '加拿大排球協會：扣球基本動作（斜線）', url: 'https://volleyball.ca/uploads/Development/Coach/Skills/One_page_desc./DEV/English/Attacking_Basics_-_Basic_Mechanics_cross_court_for_e_module_skill_description.pdf', note: '一頁的分解說明：左腳踩在右腳前面，髖部側開、左肩在前起跳；用腹部帶動轉體，落地時肩膀正對球網。沒有寫要轉幾度。' },
+  uvicSpike: { kind: 'manual', title: '加拿大維多利亞大學體育師資課程：扣球助跑', url: 'https://web.uvic.ca/~thopper/Unitplan452/netwall2000/MikeKirklan/spikeapproach.html', note: '舉球員把球舉出去之後，才開始助跑。學生教案，不是正式課本。' },
+  usavSpike: { kind: 'manual', title: '美國排球協會：Karch Kiraly 談攻擊的助跑', url: 'https://usavolleyball.org/resource/pro-tips-for-attacking-middle-blockers/', note: '助跑由慢到快：前面像走路，後面才爆發、踩穩、起跳。寫給中間攻擊手。' },
   soVolley: { kind: 'manual', title: '特殊奧運（Special Olympics）排球教練手冊，2008', url: 'https://media.specialolympics.org/soi/files/sports/Volleyball+Coaching+Guide.pdf', note: '發球、低手傳球、舉球的教法與常見錯誤（第 45–63 頁）。給初學者用。' },
   fiba: { kind: 'manual', title: '國際籃球總會（FIBA）WABC 教練手冊', url: 'https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf', note: '防守站姿、滑步、雙手位置（第 19、26 頁）。' },
   uvicBall: { kind: 'manual', title: '加拿大維多利亞大學體育師資課程：上籃與運球', url: 'https://web.uvic.ca/~thopper/iweb09/SammiDerek/Site/Lay-up_Dirbbling_Videos.html', note: '運球用指腹、抬頭、另一手護球；上籃時同一側的膝蓋和手一起抬。學生教案，不是正式課本。' },
@@ -47,8 +49,12 @@ export const REFS = {
   bullock: { kind: 'study', title: 'Bullock 等（2020）肩髖分離與投球，Int J Sports Phys Ther', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7727427/', note: '32 位 14–19 歲投手，前腳著地時肩髖約差 48 度。站著轉體的練習沒有找到研究。' },
   bezodis: { kind: 'study', title: 'Bezodis 等（2019）短跑起跑的生物力學回顧，Sports Med', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6684547', note: '文獻回顧，對象多是選手。也說沒有一種預備姿勢對所有人都最好。' },
   iino: { kind: 'study', title: 'Iino & Kojima（2009）桌球正手拉球的動作，J Sports Sci', url: 'https://pubmed.ncbi.nlm.nih.gov/19746298/', note: '9 位進階、8 位中階男選手；量的是拉下旋球，不是一般攻球。只讀到摘要。' },
+  hsieh: { kind: 'study', title: 'Hsieh 等：扣球助跑起跳的地面反作用力，ISBS', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4581/4268', note: '5 位大學女選手。從倒數第二步踩地到離地，平均 0.38 秒。' },
   fuchs: { kind: 'study', title: 'Fuchs 等（2019）女子排球扣球起跳的動作，J Sci Med Sport', url: 'https://pubmed.ncbi.nlm.nih.gov/30630741/', note: '15 位菁英女選手。助跑的步伐和膝蓋伸直的速度，和跳得多高有關。只讀到摘要。' },
   sarvestan: { kind: 'study', title: 'Sarvestan 等（2020）青少年選手成功與失誤的扣球，J Sports Sci', url: 'https://pubmed.ncbi.nlm.nih.gov/32965184/', note: '13 位青少年菁英選手。成功的扣球，起跳前擺臂和膝、髖伸直都比較快。只讀到摘要。' },
+  jumpTest: { kind: 'manual', title: 'Topend Sports：垂直跳測驗', url: 'https://topendsports.com/testing/tests/vertical-jump.htm', note: '可以先蹲、可以擺臂；至少跳三次，取最好的一次，每次之間休息約 2 分鐘。那一頁是用滯空時間算高度，和這裡的量法不同。' },
+  aderinola: { kind: 'study', title: 'Aderinola 等（2023）用一支手機量跳躍高度，IEEE OJEMB', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10249733/', note: '16 位成人。單支手機、每秒 30 張，和測力板比平均少約 2 公分，單次可能差到 7 公分。用的模型和這裡不同。' },
+  aleksic: { kind: 'study', title: 'Aleksic 等（2024）手機骨架和測力板量跳躍，Life', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11677309/', note: '12 位成人。從站直開始量，會包含踮腳的高度，和從離地開始量的數字不一樣。用的模型和這裡不同。' },
   hara: { kind: 'study', title: 'Hara 等（2008）擺臂和下蹲對跳躍的作用，Hum Mov Sci', url: 'https://pubmed.ncbi.nlm.nih.gov/18674837/', note: '只有 5 位受試者。擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。只讀到摘要。' },
   onate: { kind: 'study', title: 'Oñate 等（2005）看影片學落地，Am J Sports Med', url: 'https://pubmed.ncbi.nlm.nih.gov/15827359/', note: '有運動習慣的大學生，摘要沒有寫幾位。看自己的影片學落地，膝蓋彎得比較多，著地的力也比較小。' },
   ridgwayPass: { kind: 'study', title: 'Ridgway & Hamilton：高、低技巧球員的低手傳球，ISBS', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/2336', note: '7 位國高中女生、7 位大學女生。技巧好的人手臂少擺約 10 度。作者說選手的做法不一定適合初學者。' },
@@ -88,6 +94,16 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
       { more: '用整個腳掌把地板往下踩，胸口和屁股一起上來，邊站邊吐氣。', why: w('reaction', '你把地板往下踩，地面就把你往上推。') },
     ],
     mistakes: [['膝蓋往內夾', '想像用兩隻腳把地板往左右撐開，膝蓋就會跟著往外。'], ['屁股先起來，胸口還在下面', '站起來時想著胸口先往上，兩個一起到。'], ['腳跟離地', '重心往後坐一點，先蹲淺一點，做得穩再加深。']],
+  },
+  vertical_jump: {
+    steps: [
+      { more: '兩腳平踩，眼睛看前方，手自然放下，數「一、二」再跳。沒有先站直，系統就不知道你從哪裡開始跳。', refs: ['aleksic'], why: w('game', '高度是從站直量到最高點，所以踮腳的高度也算在裡面。', 'aleksic') },
+      { more: '蹲到自己最好發力的深度就好，不用蹲到底。腳跟踩著，胸口不要整個趴下去。', why: w('stretch', '先往下蹲、再往上跳，比蹲著停住才跳更有力。', 'hara') },
+      { more: '手從後面經過身體旁邊，一路甩到頭上，腳踝、膝蓋、髖部一起伸直。', why: w('reaction', '你用力蹬地，地面就把你往上推。擺臂和先蹲再跳各有幫助，一起做跳得最高。', 'hara') },
+      { more: '兩腳一起落地，前腳掌先碰地，膝蓋和髖部再彎下去。往前跳，公分會不準。', why: w('cushion', '膝蓋彎下去，停下來的時間變長，著地的力就比較小。', 'onate') },
+      { more: '測驗常跳三次、取最好的一次。每次中間休息一下，不要急著連跳。', refs: ['jumpTest'], why: w(null, '用手機量，單次可能差到幾公分。多跳幾次，只和自己比。', 'aderinola') },
+    ],
+    mistakes: [['還沒站直就跳', '落地後先站直不動，聽到公分再跳下一次。'], ['蹲下去停住才跳', '往下、往上連在一起，像彈簧一樣。'], ['越跳越往前', '在地上貼一條線，跳完看腳有沒有回到線上。']],
   },
   pushup: {
     steps: [
@@ -265,8 +281,8 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
     rightHanded: true,
     steps: [
       { more: '先走一次，記住從哪裡開始、在哪裡起跳。', why: w('game', '起點固定，每次才會剛好跳在一樣的位置。') },
-      { more: '節奏是「慢、快、快」：第一步小、找方向，第二步大，最後一步馬上併上。', why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
-      { more: '腳跟先著地，再滾到前腳掌。左腳踩在右腳前面一點，身體自然側開。', refs: ['volleyCanada'], why: w('momentum', '腳快速踩住地面，往前的速度停下來，才變成往上跳。') },
+      { more: '節奏是「慢、快、快」：第一步小、找方向，第二步大，最後一步馬上併上。', refs: ['usavSpike'], why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
+      { more: '腳跟先著地，再滾到前腳掌。左腳踩在右腳前面一點，身體自然側開。', refs: ['volleyCanada'], why: w('momentum', '往前的速度停下來，才變成往上跳。研究裡的大學選手，從踩地到離地只有約 0.4 秒。', 'hsieh') },
       { more: '手臂先往後擺到底，再一起往上甩。膝蓋和髖部跟著快速伸直。', why: w('stretch', '研究裡，擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。', 'hara') },
     ],
     mistakes: [['助跑到一半停下來再跳', '先用走的練節奏，走順了再跑。'], ['只用腳跳，手沒有擺', '原地練：手往後、蹲、手往上、跳。'], ['跳起來一直往前飄', '最後一步踩短、踩快，用腳跟煞住。']],
@@ -276,7 +292,7 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
     rightHanded: true,
     steps: [
       { more: '先走一次，記住從哪裡開始、在哪裡起跳。', why: w('game', '起點固定，每次才會剛好跳在一樣的位置。') },
-      { more: '節奏是「慢、快、快」：第一步小、找方向，後面越來越快。', why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
+      { more: '節奏是「慢、快、快」：第一步小、找方向，後面越來越快。', refs: ['usavSpike'], why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
       { more: '第二步跨大的時候，兩隻手臂往後擺到底，身體自然蹲低。', why: w('stretch', '先蹲低、手往後擺，再往上跳，會比直接往上跳得高。', 'hara') },
       { more: '左腳踩在右腳前面一點，側身起跳；手臂往上甩，膝蓋和髖部快速伸直。', refs: ['volleyCanada'], why: w('momentum', '青少年選手的研究裡，成功的扣球，擺臂和膝、髖伸直都比較快。', 'sarvestan') },
     ],
@@ -314,12 +330,13 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
   vb_spike_jump: {
     rightHanded: true,
     steps: [
-      { more: '左腳最後併上，踩在右腳前面一點，身體自然側開。兩腳幾乎同時踩穩，蹲低。', refs: ['volleyCanada'], why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
+      { more: '太早跑，會跑到球的下面，只能停下來等。眼睛先看舉球員的手，再看球往哪裡飛。', refs: ['uvicSpike'], why: w('game', '球出來了，才知道要跑到哪裡、什麼時候跳。') },
+      { more: '前面像走路，後面才加速。左腳踩在右腳前面一點，兩腳幾乎同時踩穩，蹲低。', refs: ['usavSpike', 'volleyCanada'], why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
       { more: '兩手往後擺到底，再用力往上甩。側身跳起來：左肩在前，左手指向球，右手往後拉開。', refs: ['volleyCanada'], why: w('stretch', '擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。', 'hara') },
       { more: '在空中從側身轉正：肚子出力，髖部先轉、肩膀跟著轉，右手最後揮過去，在右肩前上方打。', refs: ['fivb2', 'volleyCanada'], why: w('chain', '側身起跳才有轉的空間；轉體把腿和腰的力量傳到手，不是只靠手臂。', 'volleyCanada') },
       { more: '兩腳一起落地，前腳掌先碰地，膝蓋和髖部再彎下去。', why: w('cushion', '膝蓋彎下去，停下來的時間變長，著地的力就比較小。', 'onate') },
     ],
-    mistakes: [['手臂太晚擺，跳不高', '最後一步踩下去時，手就開始往上甩。'], ['膝蓋直直落地', '想像落地不要讓別人聽到聲音，輕輕蹲下去。'], ['正面起跳，只有手臂在打', '左腳踩前面一點，側身跳，再用轉身帶動右手。']],
+    mistakes: [['球還沒舉出來就先跑', '等球離開舉球員的手，再踏第一步。'], ['膝蓋直直落地', '想像落地不要讓別人聽到聲音，輕輕蹲下去。'], ['正面起跳，只有手臂在打', '左腳踩前面一點，側身跳，再用轉身帶動右手。']],
   },
   volleyball_bump: {
     steps: [

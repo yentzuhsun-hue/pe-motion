@@ -82,6 +82,31 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
     },
   ],
 
+  vertical_jump: [
+    {
+      name: '站直', pose: { view: 'front' },
+      body: [['腳', '與肩同寬，平踩在地上'], ['身體', '站直不動，眼睛看前方']],
+      verify: ['drift'],
+    },
+    {
+      name: '蹲下擺臂', pose: { view: 'side', trunk: [38, 0], look: 6, ...legs(95, 0), lArm: [[48, 180], [40, 180]], rArm: [[48, 180], [40, 180]] },
+      marks: { hi: ['rUpper', 'rFore', 'rThigh'], arc: [['right_hip', 'right_knee', 'right_ankle']] },
+      body: [['膝蓋', '彎曲，準備往上跳'], ['雙臂', '往身體後面擺'], ['腳跟', '還踩在地上']],
+      verify: ['no_dip'],
+    },
+    {
+      name: '最高點', pose: { view: 'side', trunk: [2, 0], air: 0.5, look: -10, lArm: [[168, 0], [172, 0]], rArm: [[168, 0], [172, 0]], lLeg: [[3, 0], [8, 180], [22, 0]], rLeg: [[3, 0], [8, 180], [22, 0]] },
+      marks: { hi: ['rUpper', 'rFore', 'trunk'] },
+      body: [['雙臂', '往上甩，帶著身體'], ['身體', '伸直，往正上方跳'], ['腳', '蹬完地，腳尖朝下']],
+      verify: ['no_arms', 'drift'],
+    },
+    {
+      name: '落地', pose: { view: 'side', trunk: [28, 0], ...legs(110, 0), lArm: [[50, 0], [70, 0]], rArm: [[50, 0], [70, 0]] },
+      marks: { hi: ['rThigh', 'rShank'], arc: [['right_hip', 'right_knee', 'right_ankle']] },
+      body: [['膝蓋', '彎曲，順勢緩衝'], ['腳', '兩腳一起，落在原來的地方']],
+      verify: ['stiff_landing', 'drift'],
+    },
+  ],
   pushup: [
     {
       name: '撐起來', pose: { view: 'side', trunk: [71, 0], look: 60, lArm: [[0, 0], [0, 0], [90, 0], [0, 0], 0], rArm: [[0, 0], [0, 0], [90, 0], [0, 0], 0], lLeg: [[71.5, 180], [71.5, 180], [25, 0]], rLeg: [[71.5, 180], [71.5, 180], [25, 0]] },

@@ -242,6 +242,25 @@ export class TrialEngine {
         return a === undefined || b === undefined ? undefined : (b - a) / 1000;
       }
       case 'valueAt': { const t = this.ref(f.at); return t === undefined ? undefined : this.valueAt(f.metric, t, minConf); }
+      case 'still': {
+        const a = this.ref(f.window[0]), b = this.ref(f.window[1]);
+        if (a === undefined || b === undefined) return undefined;
+        const ok = (s: Sample) => (f.when ?? []).every((q) => { const v = s.values[q.metric]; return v !== undefined && (q.range[0] === null || v >= q.range[0]) && (q.range[1] === null || v <= q.range[1]); });
+        const ss = this.samples(a, b, f.metric, minConf).filter(ok);
+        // 從最後面往前找：第一段夠長、又不動的
+        for (let j = ss.length - 1; j > 0; j--) {
+          let lo = ss[j].values[f.metric]!, hi = lo;
+          for (let i = j - 1; i >= 0; i--) {
+            const v = ss[i].values[f.metric]!;
+            lo = Math.min(lo, v); hi = Math.max(hi, v);
+            if (hi - lo > f.within || ss[i + 1].t - ss[i].t > CONFIG.rules.maxRateGapMs) break;
+            if (ss[j].t - ss[i].t < f.holdMs) continue;
+            const vs = ss.slice(i, j + 1).map((s) => s.values[f.metric]!).sort((x, y) => x - y);
+            return vs[Math.floor(vs.length / 2)];
+          }
+        }
+        return undefined;
+      }
       case 'rise': {
         const a = this.ref(f.window[0]), b = this.ref(f.window[1]);
         if (a === undefined || b === undefined) return undefined;

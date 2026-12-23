@@ -146,6 +146,38 @@ describe('肩髖分離（轉肩／轉髖）', () => {
   }, 180_000);
 });
 
+describe('原地跳高：從站直算起的髖部高度', () => {
+  // 陸軍示範（一位成人，正面，每秒 30 張）：影片裡是跳完才站直，所以把那兩段倒著播，變成「站直 → 跳 → 落地」。
+  // 倒著播的是真人的關鍵點和真的雜訊，但蹲下和落地的樣子對調了，所以只驗證高度，不驗證動作的對錯。
+  const back = (f: string, from: number, to: number) => {
+    const d = loadDump(f);
+    const fr = d.frames.filter((x) => x[0] >= from && x[0] <= to).map((x) => [to - x[0], ...x.slice(1)]).reverse();
+    const z = fr[fr.length - 1];
+    for (let i = 1; i <= 36; i++) fr.push([z[0] + i * 33.4, ...z.slice(1)]); // 片段在落地後太早結束：最後一格停住，讓評量收得完
+    return { ...d, frames: fr };
+  };
+  real('army_squat_jump.webm')('同一下，每秒 30／15／10 張、取不同的張：高度差不到 0.01 個身高（約 1.5 公分）', () => {
+    for (const [from, to, want] of [[17_400, 23_300, 0.2], [27_900, 33_800, 0.183]] as const) {
+      const got: number[] = [];
+      for (const [every, offset] of [[1, 0], [2, 0], [2, 1], [3, 0], [3, 1], [3, 2]]) {
+        const r = replay(back('army_squat_jump.webm', from, to), act('vertical_jump'), { every, offset });
+        expect(r.calibrated).toBe(true);
+        const e = r.events.filter((x) => x.type === 'rep');
+        expect(e, `每 ${every} 張取一張`).toHaveLength(1);
+        if (e[0].type === 'rep') got.push(e[0].features.jump!);
+      }
+      expect(Math.max(...got) - Math.min(...got)).toBeLessThan(0.01);
+      for (const v of got) expect(Math.abs(v - want)).toBeLessThan(0.01);
+    }
+  });
+
+  real('burpee.webm')('沒有先站直不動（波比跳、投籃、上籃…）：不給高度、不算次數', () => {
+    // 慢動作的扣球影片（pxs_spike_*）不放：放慢 4 倍後，「不動 0.3 秒」沒有意義，而且那真的是一次跳躍
+    const files = ['burpee.webm', 'bbshot_s001.webm', 'bbshot_s004.webm', 'pxs_layup_5192157.mp4', 'bsb_olmos_480p.webm', 'bsb_ryu_480p.webm', 'bsb_wjohnson.webm', 'relay_evd_001.webm', 'kb_goblet_squat.webm', 'lunge_forward.webm', 'pxs_bbdef_6249627.mp4'];
+    for (const f of files) if (hasDump(f)) expect(run(f, 'vertical_jump', { pxPerHeight: loadDump(f).h * 0.6 }).events.filter((e) => e.type === 'rep').length, f).toBe(0);
+  });
+});
+
 describe('評等 A／B／C：真人影片', () => {
   // 只證明等第和「已達成／待改善／無法判定」一致、規則照寫的算；沒有老師打的等第可比，不代表等第正確。
   real('pushups_interval.webm')('伏地挺身 5 下都做到 → 5 個 A，這組 A', () => {

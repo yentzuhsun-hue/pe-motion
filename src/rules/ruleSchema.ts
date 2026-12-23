@@ -36,7 +36,7 @@ const agg = (k: string) => obj({ fn: fn(k), metric: ident, window: win });
 const feature = variant<unknown>('fn', {
   min: agg('min'), max: agg('max'), mean: agg('mean'), range: agg('range'), turn: agg('turn'),
   duration: obj({ fn: fn('duration'), window: win }), valueAt: obj({ fn: fn('valueAt'), metric: ident, at: when }),
-  rise: obj({ fn: fn('rise'), metric: ident, window: win }), timeBetween: obj({ fn: fn('timeBetween'), from: when, to: when }),
+  rise: obj({ fn: fn('rise'), metric: ident, window: win }), still: obj({ fn: fn('still'), metric: ident, window: win, holdMs: num(100, 3000), within: num(0.0001, 100_000) }, { when: arr(obj({ metric: ident, range }), 6) }), timeBetween: obj({ fn: fn('timeBetween'), from: when, to: when }),
   count: obj({ fn: fn('count'), event: ident, window: win }), interval: obj({ fn: fn('interval'), event: ident, index: num(-20, -1, true), before: when }),
   deltaAt: obj({ fn: fn('deltaAt'), metric: ident, event: ident, index: num(-20, -1, true), before: when }, { abs: bool }),
   ratio: obj({ fn: fn('ratio'), a: ident, b: ident }), coalesce: obj({ fn: fn('coalesce'), of: list }),
@@ -81,7 +81,7 @@ export const actionShape = obj({
   phases: arr(obj({ id: ident, label, transitions: arr(obj({ to: ident, metric: ident, op: one('<', '>'), value: val }), 12) }), 12),
   repRule, events: rec(IDENT, event, 30),
   trigger: obj({ start: ident, end: ident, preRollMs: ms, cooldownMs: ms }, { endPlusMs: ms, maxMs: ms, requires: arr(mq, 12), accept: arr(fq, 12) }),
-  identify: obj({ need: num(1, 12, true), evidence: arr(obj({ feature: ident, range, label }), 12, 1) }),
+  identify: obj({ need: num(1, 12, true), evidence: arr(obj({ feature: ident, range, label }), 12, 1) }, { hint: label }),
   ruleVersion: match(/^[0-9A-Za-z][0-9A-Za-z.\-]{0,19}$/, '規則版本格式錯誤（例：1.0.0）'), eventLabels: rec(IDENT, label, 30),
   science: obj({
     teaching: arr(note, 20), measures: arr(note, 20), thresholds: arr(obj({ check: ident, basis: one('literature', 'teaching', 'video'), note }), 24),

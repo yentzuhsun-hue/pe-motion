@@ -238,6 +238,13 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .stepper-box { display: grid; grid-template-columns: var(--tap-lg) minmax(0, 1fr) var(--tap-lg); align-items: center; border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--surface); }
 .step-btn { height: var(--tap-lg); border: 0; background: none; font-size: 24px; font-weight: 700; color: var(--pass); }
 .stepper-box output { display: grid; justify-items: center; min-width: 0; padding: 4px 2px; line-height: 1.15; text-align: center; }
+.body-box .body-in { display: flex; align-items: baseline; justify-content: center; gap: 4px; min-width: 0; }
+/* 選擇器寫到 .body-cm：後面的 input[type=number] 有外框和左右留白，會把第三個數字切掉 */
+.body-box input.body-cm { width: 3em; padding: 0; min-height: var(--tap); border: 0; background: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.body-box input::-webkit-inner-spin-button, .body-box input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.body-box input::placeholder { color: var(--muted); opacity: 1; }
+.body-box b { font-weight: 700; color: var(--muted); }
+.res-body { display: grid; gap: 6px; } .res-body .note { margin: 0; } .res-body .body-box { max-width: 15em; }
 .stepper-box output small { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
 .stepper-box output b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-lg); cursor: pointer; }
@@ -480,6 +487,8 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 /* 練習中：上一下的角度 */
 .rep-num { font-size: 15px; font-weight: 800; color: var(--pass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rep-num.no { color: var(--form); }
+/* 原地跳高：公分是主角，字放大 */
+.rep-num.jump { color: var(--text); } .rep-num.jump .rn-v { font-size: 1.7em; line-height: 1.1; }
 .rep-num > span { white-space: nowrap; }
 .res-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; } .res-head .btn { flex: none; }
 .res-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); }
@@ -1023,6 +1032,8 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .count-side .vchip { font-size: 0; gap: 3px; padding: 3px 7px 3px 5px; } .count-side .vchip b { font-size: 15px; } .count-side .vchip i { width: 16px; height: 16px; padding: 2px; }
   /* 右欄只有 156 寬、390 高：三種結果排一行、角度字小一點，計數卡才不會蓋到下面的按鈕 */
   .count { row-gap: 4px; } .rep-num { font-size: 13px; }
+  /* 「上一次 約 33 公分」排成一行會超出右欄，這裡只留公分 */
+  .rep-num.jump .rn-head { display: none; }
   .count-side .vchip { padding: 3px 6px 3px 4px; }
   .rg-letter { width: 40px; height: 40px; border-radius: 12px; font-size: 27px; } .rg-text b { font-size: 15px; }
   .acts { grid-area: acts; flex-wrap: nowrap; gap: 6px; padding: 0 0 calc(6px + var(--sab)) 4px; }

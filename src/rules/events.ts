@@ -44,7 +44,8 @@ export class FeetState {
   private recent: { t: number; d: number; a?: number; b?: number }[] = [];
   private lastLanding = -Infinity;
   private foot: ('contact' | 'swing' | null)[] = [null, null];
-  private lastStrike = -Infinity;
+  /** 左、右腳上一次踩地 */
+  private lastStrike = [-Infinity, -Infinity];
   takeoffs: number[] = [];
   /** 每次起跳時最後離地的是哪隻腳：0 = metrics[0]（左）、1 = metrics[1]（右）、-1 = 分不出來 */
   takeoffFeet: number[] = [];
@@ -109,7 +110,10 @@ export class FeetState {
       const d = h - g;
       if (d > C.swingThreshold) this.foot[i] = 'swing';
       else if (d < C.contactThreshold) {
-        if (this.foot[i] === 'swing' && t - this.lastStrike >= C.minStrikeGapMs) { this.strikes.push(t); this.lastStrike = t; }
+        if (this.foot[i] === 'swing' && t - this.lastStrike[i] >= C.minStrikeGapMs) {
+          if (t - this.lastStrike[1 - i] >= C.minFeetGapMs) this.strikes.push(t);
+          this.lastStrike[i] = t;
+        }
         this.foot[i] = 'contact';
       }
     });
@@ -128,7 +132,7 @@ export class FeetState {
   }
 
   reset(): void {
-    this.ground.reset(); this.airborne = false; this.airRun = []; this.foot = [null, null]; this.lastStrike = -Infinity;
+    this.ground.reset(); this.airborne = false; this.airRun = []; this.foot = [null, null]; this.lastStrike = [-Infinity, -Infinity];
     this.recent = []; this.lastLanding = -Infinity;
     this.takeoffs = []; this.landings = []; this.strikes = []; this.takeoffFeet = [];
   }

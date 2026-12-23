@@ -51,6 +51,7 @@ import { ClipStore, clipMarks, type Clip, type ClipCheck, type Mark } from './cl
 import { openHowTo } from './howTo';
 import { actionName } from './actionName';
 import { stdClip } from './stdClip';
+import { BODY_MAX, BODY_MIN, bodyNote, JUMP_ACTION, JUMP_FEATURE, jumpBarsHtml, jumpSet, jumpText, parseBody, toCm } from './jumpHeight';
 import { about, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { renderClip } from './exportClip';
 import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
@@ -176,6 +177,8 @@ export class App {
   private handKey = '';
   /** 這堂課確認過的慣用手（標籤 → 手），只在記憶體；同一位同學回來時不用再問 */
   private handMemory = new Map<string, 'right' | 'left'>();
+  /** 原地跳高換算公分用的身高：只放在記憶體，不寫進設定、紀錄、報告 */
+  private bodyMemory = new Map<string, number>();
   private armed = new ArmedConfirm();
   /** 片段：學生最近幾次與老師示範（只在記憶體） */
   private clips = new ClipStore();
@@ -763,7 +766,7 @@ export class App {
   private clearSession(): void {
     this.report.destroy();
     this.report = new SessionReport();
-    this.handMemory.clear();
+    this.handMemory.clear(); this.bodyMemory.clear();
     this.nick = '1號'; this.studentNo = 1; this.seat = 1;
     this.freshStudent();
     if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') this.toAlign();
@@ -939,7 +942,8 @@ export class App {
     this.engine = createEngine(this.action, this.engineOptions());
     this.metricComp = new MetricComputer(this.action.metrics);
     this.people = new PeopleTracker(this.action.roles?.names ?? [], this.action.roles?.assign ?? 'nearFirst');
-    this.coach = new Coach({ voice: this.settings.voice, formTiming: this.settings.formTiming }, this.speaker, this.action.unit, this.action.announce, VIEW_LABEL[this.action.view]);
+    this.coach = new Coach({ voice: this.settings.voice, formTiming: this.settings.formTiming }, this.speaker, this.action.unit, this.action.announce, VIEW_LABEL[this.action.view],
+      this.isJump ? (e) => this.jumpNote(e) : undefined, this.action.identify?.hint);
     this.freshStudent();
     if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') { void this.ensurePoses(); void this.ensureBall(); void this.ensureHands(); this.toAlign(); }
     const cat = categoryOf(this.action);
@@ -1022,7 +1026,37 @@ export class App {
     finally { this.busy = false; }
   }
 
+  private get isJump(): boolean { return this.action.id === JUMP_ACTION; }
+
+  /** 換算公分用的身高：這位同學自己填的，沒填用全班平均 */
+  private get bodyCm(): number { return this.bodyMemory.get(this.studentLabel()) ?? this.settings.classHeightCm; }
+
+  /** 跳完那一次要報的話。這時候這一次還沒寫進紀錄，紀錄裡最高的就是「之前最高」 */
+  private jumpNote(e: Extract<EngineEvent, { type: 'rep' | 'partial' }>): string | undefined {
+    const v = e.features[JUMP_FEATURE];
+    if (e.type !== 'rep' || v === undefined || this.demo || this.recordingDemo) return undefined;
+    return jumpText(v, this.record ? jumpSet(this.record.reps, this.setNo).best : null, this.bodyCm);
+  }
+
+  private setBody(v: number | null): void {
+    if (v === null) this.bodyMemory.delete(this.studentLabel());
+    else this.bodyMemory.set(this.studentLabel(), Math.min(BODY_MAX, Math.max(BODY_MIN, v)));
+    this.syncBody();
+    this.updatePanel();
+  }
+
+  /** 練習設定、結果頁各有一個身高欄位，內容一樣。正在打字的那一格不動 */
+  private syncBody(): void {
+    $('body-field').classList.toggle('hidden', !this.isJump);
+    const own = this.bodyMemory.get(this.studentLabel());
+    document.querySelectorAll<HTMLInputElement>('input.body-cm').forEach((i) => {
+      i.placeholder = String(this.settings.classHeightCm);
+      if (i !== document.activeElement) i.value = own === undefined ? '' : String(own);
+    });
+  }
+
   private syncHand(): void {
+    this.syncBody();
     const used = usesHand(this.action);
     const locked = this.state === 'running' || this.state === 'paused';
     $('hand-field').classList.toggle('hidden', !used);
@@ -2346,6 +2380,8 @@ export class App {
   /** 練習中計數旁邊：「上一下 膝角 約 55°」 */
   private renderRepNum(st: State): void {
     const el = $('rep-num');
+    el.classList.toggle('jump', this.isJump);
+    if (this.isJump) { this.renderJump(st, el); return; }
     if (this.action.needs?.wristSnap) { this.renderWrist(st, el); return; }
     const rn = st === 'running' || st === 'paused' ? this.repNums() : null;
     // 最近的這一下沒有數字（看不到關節、分析太慢）就不顯示，不留著前一下的
@@ -2359,6 +2395,16 @@ export class App {
       el.replaceChildren(spans[0], ' ', spans[1], ' ', spans[2]);
     }
     el.classList.toggle('no', last.ok === false);
+  }
+
+  /** 原地跳高，計數旁邊：「上一次 約 36 公分」。這一次沒量到就不顯示，不留著前一次的 */
+  private renderJump(st: State, el: HTMLElement): void {
+    const last = (st === 'running' || st === 'paused') && this.record && !this.demo && !this.recordingDemo ? jumpSet(this.record.reps, this.setNo).last : null;
+    el.classList.toggle('hidden', !last);
+    el.classList.remove('no');
+    if (!last) return;
+    const parts: [string, string][] = [['rn-head', '上一次'], ['rn-k', '約'], ['rn-v', `${toCm(last.rise, this.bodyCm)} 公分`]];
+    if (el.textContent !== parts.map((x) => x[1]).join(' ')) el.replaceChildren(...parts.flatMap(([cls, text], i) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; return i ? [' ', sp] : [sp]; }));
   }
 
   /** 投籃，計數旁邊：「上一下 手腕 有壓下去」。沒看清楚、不確定的那一下不顯示 */
@@ -2424,7 +2470,7 @@ export class App {
     const rn = this.repNums();
     const grades = this.lastResult?.grades ?? { A: 0, B: 0, C: 0 };
     const sg = gradeSet(grades, counts.attempts, this.settings.reps);
-    const key = JSON.stringify([st, this.setNo, reps, counts, grades, this.restMessage, who, rn?.nums, rn?.target, rn?.slow, this.wristNote()]);
+    const key = JSON.stringify([st, this.setNo, reps, counts, grades, this.restMessage, who, rn?.nums, rn?.target, rn?.slow, this.wristNote(), this.isJump && [this.bodyCm, this.bodyMemory.has(this.studentLabel())]]);
     if (key === this.resultKey) return;
     this.resultKey = key;
     const unit = this.action.unit;
@@ -2456,16 +2502,21 @@ export class App {
     $('res-msg').textContent = this.restMessage;
     $('res-msg').closest('.res-advice')!.classList.toggle('hidden', !this.restMessage);
     // 每一下的角度：沒有數字（別的動作、都沒評到）就整塊收起來
+    const js = this.isJump && this.record && !this.demo && !this.recordingDemo ? jumpSet(this.record.reps, this.setNo) : null;
     const has = !!rn && rn.nums.length > 0;
-    $('res-reps').classList.toggle('hidden', !has && !rn?.slow);
+    $('res-reps').classList.toggle('hidden', !has && !rn?.slow && !js?.best);
     const slowNote = rn?.slow ? `有 ${rn.slow} 下這台裝置分析得太慢，可能漏掉最低點，沒有列出角度。` : '';
     const trend = [has ? trendText(rn.nums, rn.spec) : null, slowNote].filter(Boolean).join('') || null;
-    if (rn) $('res-reps-title').textContent = `${rn.spec.label}（約）`;
-    setHtml($('res-reps-chart'), has ? repBarsHtml(rn.nums, rn.spec, rn.target) : html``);
+    const top = js?.best ? toCm(js.best.rise, this.bodyCm) : null;
+    $('res-reps').classList.toggle('jump', !!js);
+    $('res-reps-title').textContent = top !== null ? `這組最高：約 ${top} 公分` : rn ? `${rn.spec.label}（約）` : '';
+    setHtml($('res-reps-chart'), js?.best ? jumpBarsHtml(js, this.bodyCm) : has ? repBarsHtml(rn.nums, rn.spec, rn.target) : html``);
+    $('res-body').classList.toggle('hidden', top === null);
+    $('res-body-note').textContent = top !== null ? bodyNote(this.bodyMemory.get(this.studentLabel()) ?? null, this.settings.classHeightCm) : '';
     $('res-reps-trend').textContent = trend ?? '';
     $('res-reps-trend').classList.toggle('hidden', !trend);
     const gradeSay = !gradeOn ? '' : sg.grade ? `這組評等 ${sg.grade}，${GRADE_LABEL[sg.grade]}。` : '這組先不評等。';
-    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：${gradeSay}已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}${trend ?? ''}${wrist}`;
+    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：${gradeSay}已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${top !== null ? `最高約 ${top} 公分。` : ''}${this.restMessage}${trend ?? ''}${wrist}`;
   }
 
   /** 教師數據：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */
@@ -2623,6 +2674,13 @@ export class App {
       this.setMode(m);
       this.renderSetup();
     }));
+    document.querySelectorAll<HTMLInputElement>('input.body-cm').forEach((i) => {
+      // 打到一半（例：只打了 1、16）不換算，打完整了才算；離開欄位時把不合理的數字清掉
+      i.addEventListener('input', () => { const v = parseBody(i.value); if (v !== null || i.value === '') this.setBody(v); });
+      i.addEventListener('blur', () => { this.syncBody(); });
+      i.addEventListener('keydown', (e) => { if (e.key === 'Enter') i.blur(); });
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-body]').forEach((b) => b.addEventListener('click', () => this.setBody(this.bodyCm + Number(b.dataset.body))));
     document.querySelectorAll<HTMLButtonElement>('#hand button, #align-hand button').forEach((b) => b.addEventListener('click', () => { b.blur(); this.setHand(b.dataset.hand as 'right' | 'left'); }));
 
     // 影片檔

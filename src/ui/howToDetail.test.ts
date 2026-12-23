@@ -15,7 +15,7 @@ const lines = (id: string): string[] => {
 const refLines = Object.values(REFS).flatMap((r) => [r.title, r.note]);
 
 describe('怎麼做：細部講解', () => {
-  it('27 個內建動作都有，而且和步驟一對一', () => {
+  it('28 個內建動作都有，而且和步驟一對一', () => {
     expect(Object.keys(HOW_TO_DETAIL).sort()).toEqual(ALL.map((a) => a.id).sort());
     for (const [id, d] of ENTRIES) expect(d.steps.length, id).toBe(HOW_TO_STEPS[id].length);
   });

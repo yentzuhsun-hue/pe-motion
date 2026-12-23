@@ -28,6 +28,8 @@ export interface Body {
   keys: MoveKey[];
   /** 這段時間腳（手）固定在地上不滑動 */
   lock?: { from: number; to: number; parts: Fixed[] }[];
+  /** 這段時間哪隻腳踩著（助跑）。沒寫就看哪隻腳比較低：步子快的時候會認錯，人會往後滑 */
+  plant?: { from: number; to: number; foot: 'left' | 'right' }[];
   /** 跳起來：起跳、落地的時間；vx = 在空中往前移動的速度（公尺／秒） */
   jump?: { from: number; to: number; vx?: number }[];
   /** 鏡頭跟著跑：人留在畫面中間，地面往後退（公尺／秒） */
@@ -50,8 +52,15 @@ export interface Move extends Body {
   ballIn?: [number, number];
   /** 球的半徑（公尺）；省略 = 籃球、排球 0.11 */
   ballR?: number;
-  /** 球的位置：at(t) = 那一刻的人。沒有球就回傳 null */
-  ball?: (t: number, at: (t: number) => Figure) => P3 | null;
+  /** 球的位置：at(t) = 那一刻的人，mate(t) = 那一刻的隊友。沒有球就回傳 null */
+  ball?: (t: number, at: (t: number) => Figure, mate: (t: number) => Figure) => P3 | null;
+  /**
+   * 隊友（扣球的舉球員）：讓人看懂什麼時候該動。畫得很淡，不判定、不標角度。
+   * 站在第一個人 keyAt 那一刻的前方 ahead、右方 right 公尺；turn = 比第一個人往左多轉幾度
+   */
+  mate?: Body & { ahead: number; right: number; turn: number; /** 腳邊寫的字 */ name: string };
+  /** 球網：在第一個人 keyAt 那一刻的前方 ahead 公尺、上緣 top 公尺高 */
+  net?: { ahead: number; top: number };
   /** 第二個人（接力的傳棒手）：behind = 起點離第一個人多遠（公尺，負的 = 後面）；從 chaseFrom 開始追，give.at 那一刻手剛好搆得到前面那個人的手（追多近由手臂長度算出來） */
   second?: Body & { behind: number; chaseFrom: number; give: { from: number; at: number; to: number } };
   roles?: string[];
@@ -60,8 +69,8 @@ export interface Move extends Body {
   /** 起跑口令的時間（各就位、預備、槍響） */
   signals?: Record<string, number>;
 }
-export interface DemoFrame { t: number; figs: Figure[]; ball: P3 | null; baton?: [P3, P3] }
-export interface StdDemo { frames: DemoFrame[]; view: View; yaw: number; ms: number; move: Move }
+export interface DemoFrame { t: number; figs: Figure[]; ball: P3 | null; baton?: [P3, P3]; mate?: Figure }
+export interface StdDemo { frames: DemoFrame[]; view: View; yaw: number; ms: number; move: Move; /** 第一個人 keyAt 那一刻髖部在哪裡：隊友、球、球網的遠近從這裡算 */ at0: P3 }
 
 const RAD = Math.PI / 180, G = 9.8;
 export const DEMO_FPS = 30;
@@ -195,8 +204,8 @@ function animate(b: Body, times: number[], yaw: number, fps: number): Figure[] {
       hold = null;
     } else {
       // 著地的腳：另一隻明顯比較低才換過去
-      const other: 'left' | 'right' = stance === 'left' ? 'right' : 'left';
-      if (prevAir || low(other) > low(stance) + 0.012) { if (prevAir ? low(other) > low(stance) : true) stance = other; hold = null; }
+      const other: 'left' | 'right' = stance === 'left' ? 'right' : 'left', set = b.plant?.find((q) => t >= q.from && t < q.to);
+      if (set) { if (prevAir || set.foot !== stance) { stance = set.foot; hold = null; } } else if (prevAir || low(other) > low(stance) + 0.012) { if (prevAir ? low(other) > low(stance) : true) stance = other; hold = null; }
       const toe = f[`${stance}_foot_index`];
       if (hold) off = { x: hold.x - toe.x, z: hold.z - toe.z };
       else hold = { x: toe.x + off.x, y: 0, z: toe.z + off.z };
@@ -253,34 +262,68 @@ function relay(s: NonNullable<Move['second']>, first: Figure[], times: number[],
   return { figs, baton };
 }
 
+/** 隊友：自己動自己的，站的位置照第一個人擊球那一刻（ref）算 */
+function besides(m: NonNullable<Move['mate']>, ref: Figure, times: number[], yaw: number, fps: number): Figure[] {
+  const raw = animate(m, times, yaw + m.turn, fps), from = mid(raw[0].left_hip, raw[0].right_hip), to = mid(ref.left_hip, ref.right_hip), c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD);
+  const dx = to.x + c * m.ahead + s * m.right - from.x, dz = to.z + s * m.ahead - c * m.right - from.z;
+  return raw.map((f) => moveAll(f, dx, 0, dz));
+}
+
 /** 整段示範。view 省略 = 這個動作的預設角度；fps = 每秒算幾幀（給系統判定用 30，播放時算密一點，慢動作才順） */
 export function buildDemo(m: Move, view: View = m.view, fps = DEMO_FPS): StdDemo {
   const ms = Math.max(...m.keys.map((k) => k.at), ...(m.second?.keys.map((k) => k.at) ?? [0]));
   const times = Array.from({ length: Math.floor((ms / 1000) * fps) + 1 }, (_, i) => (i * 1000) / fps);
   const yaw = VIEW_YAW[view], first = animate(m, times, yaw, fps);
   const pair = m.second ? relay(m.second, first, times, yaw, fps) : null;
-  const at = (t: number) => first[Math.max(0, Math.min(first.length - 1, Math.round((t / 1000) * fps)))];
-  const frames = times.map((t, i) => ({ t, figs: pair ? [first[i], pair.figs[i]] : [first[i]], ball: m.ball?.(t, at) ?? null, ...(pair ? { baton: pair.baton[i] } : {}) }));
-  return { frames, view, yaw, ms, move: m };
+  const nth = (t: number) => Math.max(0, Math.min(first.length - 1, Math.round((t / 1000) * fps))), at = (t: number) => first[nth(t)];
+  const mates = m.mate ? besides(m.mate, at(m.keyAt), times, yaw, fps) : null, mateAt = (t: number) => (mates ?? first)[nth(t)];
+  const frames = times.map((t, i) => ({ t, figs: pair ? [first[i], pair.figs[i]] : [first[i]], ball: m.ball?.(t, at, mateAt) ?? null, ...(pair ? { baton: pair.baton[i] } : {}), ...(mates ? { mate: mates[i] } : {}) }));
+  const key = at(m.keyAt);
+  return { frames, view, yaw, ms, move: m, at0: mid(key.left_hip, key.right_hip) };
 }
 const mid = (a: Vec3, b: Vec3): Vec3 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
+
+/** 有隊友時要看得出誰近誰遠：比主角靠近鏡頭的畫大一點、低一點，遠的相反。回傳畫在畫面上的高度 */
+export const nearer = (d: StdDemo, p: P3): { k: number; y: number } => { const q = Math.max(-4, Math.min(4, d.at0.z - p.z)), k = 1 + 0.05 * q; return { k, y: p.y * k + 0.09 * q }; };
+/** 這一幀的隊友和球畫在哪裡 */
+export function sceneOf(d: StdDemo, f: DemoFrame): { mate: Figure | null; ball: P3 | null } {
+  if (!f.mate) return { mate: null, ball: f.ball };
+  const g = f.mate, hip = mid(g.left_hip, g.right_hip), { k, y } = nearer(d, { ...hip, y: 0 }), o = { ...g } as Figure;
+  const put = (p: Vec3): Vec3 => ({ x: hip.x + (p.x - hip.x) * k, y: p.y * k + y, z: p.z });
+  for (const n of LANDMARK_NAMES) o[n] = put(g[n]);
+  o.head = put(g.head); o.ground = g.ground * k + y;
+  return { mate: o, ball: f.ball ? { ...f.ball, y: nearer(d, f.ball).y } : null };
+}
+/** 球網的四個角（左右各拉 3.5 公尺）和正中間 */
+export function netOf(d: StdDemo): { top: [P3, P3]; low: [P3, P3]; foot: P3; head: P3 } | null {
+  const n = d.move.net;
+  if (!n) return null;
+  const c = Math.cos(d.yaw * RAD), s = Math.sin(d.yaw * RAD), at = (side: number, up: number): P3 => { const p = { x: d.at0.x + c * n.ahead + s * side, y: -up, z: d.at0.z + s * n.ahead - c * side }; return { ...p, y: nearer(d, p).y }; };
+  return { top: [at(-3.5, n.top), at(3.5, n.top)], low: [at(-3.5, n.top - 1), at(3.5, n.top - 1)], foot: at(0, 0), head: at(0, n.top) };
+}
 
 /** 畫面範圍（公尺）：整段動作、球、球拍都放得下，四周留一點空間 */
 export interface Stage { x0: number; y0: number; w: number; h: number }
 export function stageOf(d: StdDemo, ratio: [number, number] = [0.75, 16 / 9]): Stage {
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, floor = 0.16;
+  const net = netOf(d);
+  // 側面看得到球網在哪裡；正面時球網橫過整個畫面，不用為它留寬度
+  if (net && Math.abs(Math.cos(d.yaw * RAD)) > 0.9) { x1 = net.foot.x + 0.05; y0 = net.head.y; }
   for (const f of d.frames) {
-    for (const g of f.figs) { for (const n of LANDMARK_NAMES) { x0 = Math.min(x0, g[n].x); x1 = Math.max(x1, g[n].x); y0 = Math.min(y0, g[n].y); } y0 = Math.min(y0, g.head.y - 0.12); }
+    const { mate, ball } = sceneOf(d, f);
+    // 腳邊要寫字：下面多留一點
+    if (mate) floor = Math.max(floor, mate.left_heel.y + 0.34);
+    for (const g of mate ? [...f.figs, mate] : f.figs) { for (const n of LANDMARK_NAMES) { x0 = Math.min(x0, g[n].x); x1 = Math.max(x1, g[n].x); y0 = Math.min(y0, g[n].y); } y0 = Math.min(y0, g.head.y - 0.12); }
     // 球拍比手長很多：揮到最高、最遠的時候也要在畫面裡
     const rk = d.move.marks?.racket;
     if (rk) for (const q of racketOf(f.figs[0], rk, d.move.marks!.bat).rim) { x0 = Math.min(x0, q.x + 0.16); x1 = Math.max(x1, q.x - 0.16); y0 = Math.min(y0, q.y + 0.12); }
     const bi = d.move.ballIn;
-    if (f.ball && (!bi || (f.t >= bi[0] && f.t <= bi[1]))) { x0 = Math.min(x0, f.ball.x - 0.12); x1 = Math.max(x1, f.ball.x + 0.12); y0 = Math.min(y0, f.ball.y - 0.12); }
+    if (ball && (!bi || (f.t >= bi[0] && f.t <= bi[1]))) { x0 = Math.min(x0, ball.x - 0.12); x1 = Math.max(x1, ball.x + 0.12); y0 = Math.min(y0, ball.y - 0.12); }
   }
-  let w = x1 - x0 + 0.5, h = -y0 + 0.36;
+  let w = x1 - x0 + 0.5, h = -y0 + 0.2 + floor;
   const cx = (x0 + x1) / 2;
   if (w / h < ratio[0]) w = h * ratio[0]; else if (w / h > ratio[1]) h = w / ratio[1];
-  return { x0: cx - w / 2, y0: 0.16 - h, w, h };
+  return { x0: cx - w / 2, y0: floor - h, w, h };
 }
 
 const PX_H = 720;

@@ -91,6 +91,15 @@
           <button data-hand="right" role="radio" aria-checked="false">右手</button><button data-hand="left" role="radio" aria-checked="false">左手</button>
         </div>
       </div>
+      <div id="body-field" class="field hidden">
+        <label class="field-label" for="body-cm">你的身高</label>
+        <div class="stepper-box body-box" role="group" aria-label="你的身高">
+          <button class="step-btn" data-body="-1" aria-label="少 1 公分">−</button>
+          <span class="body-in"><input id="body-cm" class="body-cm" type="number" inputmode="numeric" min="120" max="220" step="1" autocomplete="off" enterkeyhint="done" /><b>公分</b></span>
+          <button class="step-btn" data-body="1" aria-label="多 1 公分">＋</button>
+        </div>
+        <p class="note">用來把跳高換成公分，不會存下來。</p>
+      </div>
       <div class="field">
         <span class="field-label">組數與次數</span>
         <div class="steppers">
@@ -243,6 +252,14 @@
               <h3 id="res-reps-title"></h3>
               <div id="res-reps-chart"></div>
               <p id="res-reps-trend" class="rn-trend hidden"></p>
+              <div id="res-body" class="res-body hidden">
+                <p id="res-body-note" class="note"></p>
+                <div class="stepper-box body-box" role="group" aria-label="你的身高">
+                  <button class="step-btn" data-body="-1" aria-label="少 1 公分">−</button>
+                  <span class="body-in"><input class="body-cm" aria-label="你的身高（公分）" type="number" inputmode="numeric" min="120" max="220" step="1" autocomplete="off" enterkeyhint="done" /><b>公分</b></span>
+                  <button class="step-btn" data-body="1" aria-label="多 1 公分">＋</button>
+                </div>
+              </div>
               <p class="note">數字是從一台鏡頭的畫面算的，取到 5 度，和實際可能差 10 度以上。拿來跟自己這組前後比，不跟別人比。</p>
             </div>
             <div class="res-advice">

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.0.1",
   "id": "vb_approach_side",
   "name": "攻擊步伐（側面）",
   "category": "排球",

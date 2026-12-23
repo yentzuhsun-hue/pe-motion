@@ -106,7 +106,13 @@ export class Coach {
     /** trial 動作每次評量後要報的量（例：反應 0.18 秒） */
     private announce?: { feature: string; label: string; unit: string; digits?: number },
     /** 連續看不清楚時要提醒的站位（例：斜 45 度） */
-    private view = '') {}
+    private view = '',
+    /** 每一次做完要報的一句話，代替報次數（例：原地跳高的「約 36 公分」）；沒有就回傳 undefined */
+    private repNote?: (e: RepEvent) => string | undefined,
+    /** 證據一項都量不到時，要學生怎麼做（動作定義的 identify.hint）；省略 = 請他全身入鏡 */
+    private hint = '') {}
+  /** 這一幀做完的那一次要報的話；和動作提示合成一句唸，不然後面那句會被丟掉（speaker 不排隊） */
+  private note: string | undefined;
 
   setUnit(u: string): void { this.unit = u; }
 
@@ -126,7 +132,8 @@ export class Coach {
     if (t - last >= CONFIG.coach.repeatCueMs) {
       this.lastSaid.set(c.cue, t);
       this.lastCueAt = t;
-      this.say(c.cue, c.severity === 'safety');
+      this.say(`${this.note ? `${this.note}。` : ''}${c.cue}`, c.severity === 'safety');
+      this.note = undefined;
     }
     this.current = { text: c.cue, tone: c.severity, highlight: c.parts, check: c.id };
     this.currentUntil = t + CONFIG.coach.repeatCueMs;
@@ -157,7 +164,8 @@ export class Coach {
       const how = e.verdict === 'improve' ? shortText(e.lacking) : '';
       if (how) this.shortTally.set(how, (this.shortTally.get(how) ?? 0) + 1);
       if (t >= this.currentUntil) {
-        const text = how ? `這${this.unit === '秒' ? '次' : this.unit}沒算，${how}` : e.reason === 'small' ? '無法判定，動作再做完整一點' : '無法判定，全身入鏡再做一次';
+        const text = how ? `這${this.unit === '秒' ? '次' : this.unit}沒算，${how}` : e.reason === 'small' ? '無法判定，動作再做完整一點'
+          : this.hint && e.evidence?.known === 0 ? `這${this.unit}沒算，${this.hint}` : '無法判定，全身入鏡再做一次';
         this.current = { text, tone: 'info', highlight: [] };
         this.currentUntil = t + CONFIG.coach.goodCueMs;
       }
@@ -170,6 +178,14 @@ export class Coach {
     const fixed = e.score.items.filter((it) => it.status === 'pass' && this.prevFailed.has(it.id)).map((it) => checksById.get(it.id)!).filter(Boolean)
       .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
     this.prevFailed = new Set(e.failed);
+
+    const note = this.repNote?.(e);
+    if (note) {
+      const text = fixed.length ? `${note}。${fixed[0].praise ?? GENERIC_PRAISE}` : note;
+      if (this.note) { this.say(text); this.note = undefined; }
+      if (!e.failed.some((id) => { const c = checksById.get(id); return !!c && this.isLive(c); })) this.good(t, text);
+      return;
+    }
 
     if (this.unit === '秒') {
       if (e.count % 10 === 0) this.say(`${e.count} 秒`);
@@ -198,6 +214,8 @@ export class Coach {
   onFrame(t: number, r: FrameResult, checksById: Map<string, CheckDef>): CoachOutput {
     // 1. 一次動作結束（含 feature 彙總檢查的結算違規）：同一幀只講第一個（引擎已依嚴重度排序）
     let cued = false;
+    const done = r.events.find((e): e is RepEvent => e.type === 'rep');
+    this.note = done && this.repNote?.(done);
     for (const e of r.events) {
       if (e.type === 'violation' && this.isLive(e.check) && !cued) cued = this.cue(t, e.check);
       if (e.type === 'rep' || e.type === 'partial') this.onRep(t, e, checksById);
