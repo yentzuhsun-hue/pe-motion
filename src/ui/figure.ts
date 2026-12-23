@@ -91,6 +91,30 @@ export const STAND_R: Leg = [[0, 4], [0, 0]];
 /** grip = 手指彎多少 [左, 右]；掌心的方向不用另外存，從手腕、食指、小指的位置就算得出來（handFrame） */
 export type Figure = Record<LandmarkName, Vec3> & { head: Vec3; ground: number; grip: readonly [number, number] };
 
+/**
+ * 骨盆轉了 deg 度（往右為正）、兩腳還踩在原地：大腿跟著骨盆轉一點（follow = 幾成），小腿留在原來的方向，腳掌轉一點點。
+ * 不這樣寫的話，兩腳會跟著骨盆整隻一起轉，看不出髖關節在轉。
+ */
+export function planted(deg: number, lLeg: Leg = STAND_L, rLeg: Leg = STAND_R, follow = 0.3): Pick<PoseSpec, 'hips' | 'lLeg' | 'rLeg'> {
+  const stay = (l: Leg, out: number): Leg => [[l[0][0], l[0][1] - deg * (1 - follow)], [l[1][0], l[1][1] - deg], l[2] ? [l[2][0], l[2][1] - deg * 0.8] : [90, out - deg * 0.8]];
+  return { hips: deg, lLeg: stay(lLeg, -8), rLeg: stay(rLeg, 8) };
+}
+
+/** 腳踝最多彎多少（度）：0 = 腳掌和小腿垂直，正 = 腳尖往小腿正面勾，負 = 腳尖往下壓 */
+export const ANKLE = { up: 40, down: -50 };
+/**
+ * 腳尖的方向 [離正下方幾度（往前為正）, 往外幾度]：超過腳踝彎得到的角度時，停在極限。
+ * 小腿往後抬起來時，腳尖朝下、朝後才對；寫成朝前朝上，腳掌會折到小腿正面，像斷掉一樣。
+ */
+function ankleLimit(shank: Dir, toe: Dir): Dir {
+  // 都換成「往前為正」：方位在身體後面的，角度變號
+  const fold = ([d, az]: Dir): Dir => { const a = ((((az + 180) % 360) + 360) % 360) - 180; return Math.abs(a) > 90 ? [-d, a - Math.sign(a) * 180] : [d, a]; };
+  // 小腿往旁邊張開的部分不算（只看前後）
+  const [s, saz] = fold(shank), lean = Math.atan2(Math.sin(s * RAD) * Math.cos(saz * RAD), Math.cos(s * RAD)) / RAD, [t, taz] = fold(toe);
+  const bend = ((((t - lean - 90 + 180) % 360) + 360) % 360) - 180;
+  return [lean + 90 + Math.max(ANKLE.down, Math.min(ANKLE.up, bend)), taz];
+}
+
 /** 照姿勢組出 33 個關鍵點。ground = 地面的 y（腳最低的地方；跳起來時再往下 air） */
 export function buildFigure(p: PoseSpec): Figure {
   const yaw = p.yaw ?? VIEW_YAW[p.view];
@@ -127,9 +151,10 @@ export function buildFigure(p: PoseSpec): Figure {
   // 腳
   for (const [side, leg] of [['left', p.lLeg ?? STAND_L], ['right', p.rLeg ?? STAND_R]] as const) {
     const h = o[`${side}_hip`]!, kn = add(h, mul(dir(pel, leg[0]), LEN.thigh)), an = add(kn, mul(dir(pel, leg[1]), LEN.shank));
-    // 腳掌：省略時平放、腳尖稍微朝外；有給方向時照方向（例如踮腳、腳尖撐地）
-    const toe = leg[2] ? dir(pel, leg[2]) : dir(pel, [90, side === 'left' ? -8 : 8]);
-    const sole = leg[2] ? { x: 0, y: 0, z: 0 } : mul(D, LEN.sole);
+    // 腳掌：省略時平放、腳尖稍微朝外；有給方向時照方向（例如踮腳、腳尖撐地），但腳踝不會彎到真人做不到的角度。
+    // 腳底在腳踝的下面 6.6 公分，方向跟著腳掌轉（腳尖朝下時，腳底朝後）
+    const [down, az] = leg[2] ? ankleLimit(leg[1], leg[2]) : [90, side === 'left' ? -8 : 8];
+    const toe = dir(pel, [down, az]), sole = mul(dir(pel, [down - 90, az]), LEN.sole);
     o[`${side}_knee`] = kn; o[`${side}_ankle`] = an;
     o[`${side}_heel`] = add(an, mul(toe, -LEN.heel), sole);
     o[`${side}_foot_index`] = add(an, mul(toe, LEN.toe), sole);
@@ -262,7 +287,7 @@ const knotPath = (ks: Knot[]) => (ks.length === 1 ? circlePath(ks[0]) : ks.slice
 type LimbPart = Exclude<Part, 'trunk' | 'head'>;
 /**
  * 手腳每一段的輪廓（半徑，公尺）：大腿靠髖部最粗、小腿上段有小腿肚、前臂往手腕變細，
- * 手是一個圓（握拳的大小），腳是鞋子的形狀（腳跟高、腳尖低，踩在地面上，不會陷進地面線）。
+ * 手是一個圓（握拳的大小）、腳是腳踝到腳跟到腳尖：這兩個只用來算遠近、讓度數標籤避開，畫的時候換成 handPaths、shoePath。
  */
 function knotsOf(f: Figure, k: LimbPart): Knot[] {
   const side = k[0] === 'l' ? 'left' : 'right', P = (n: string) => f[`${side}_${n}` as LandmarkName];
@@ -282,6 +307,41 @@ function knotsOf(f: Figure, k: LimbPart): Knot[] {
       return [{ p: an, r: 0.033, j: true }, { p: lift(he, 0.037), r: 0.037, j: true }, { p: lift(to, 0.026), r: 0.026, j: true }];
     }
   }
+}
+
+// ── 腳 ──
+/** 幾個圓的外圍（凸的），圍成一片。每個圓取 14 個點，畫起來看不出是折線 */
+function hullPath(ks: Knot[]): string {
+  const ps = ks.flatMap((k) => Array.from({ length: 14 }, (_, i) => ({ x: k.p.x + k.r * Math.cos((i / 7) * Math.PI), y: k.p.y + k.r * Math.sin((i / 7) * Math.PI) }))).sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (list: { x: number; y: number }[]) => {
+    const h: { x: number; y: number }[] = [];
+    for (const p of list) { while (h.length > 1 && (h[h.length - 1].x - h[h.length - 2].x) * (p.y - h[h.length - 2].y) - (h[h.length - 1].y - h[h.length - 2].y) * (p.x - h[h.length - 2].x) <= 0) h.pop(); h.push(p); }
+    return h.slice(0, -1);
+  };
+  // 繞行方向和 capsule 一樣，疊在一起時不會互相挖空
+  return `M${[...half(ps), ...half([...ps].reverse())].reverse().map(f2).join('L')}Z`;
+}
+const smooth = (a: number, b: number, x: number) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+/**
+ * 一隻腳：照球鞋的立體形狀畫（腳跟、腳背、前腳掌、腳趾），每一塊都照 3D 位置投影，
+ * 所以側面看是一隻鞋、正面看是圓頭的鞋尖，轉到中間也對。腳跟抬高、腳尖撐地時，腳趾在前腳掌那裡彎起來、平貼在地上。
+ */
+function shoePath(f: Figure, s: SideName): string {
+  const an = f[`${s}_ankle`], he = f[`${s}_heel`], to = f[`${s}_foot_index`], t = unit(add(to, mul(he, -1)));
+  // 腳底的方向：從腳踝垂直往腳底
+  const v = add(he, mul(an, -1)), n = unit(add(v, mul(t, -dot(v, t)))), w = cross(t, n);
+  /** 鞋上的一點：u 往腳尖、h 離鞋底多高、b 往旁邊（公尺，從腳踝正下方算） */
+  const P = (u: number, h: number, b = 0): Vec3 => add(an, mul(t, u), mul(n, LEN.sole - h), mul(w, b));
+  const pitch = Math.asin(Math.max(-1, Math.min(1, t.y))), bent = smooth(4 * RAD, 24 * RAD, pitch) * smooth(-0.06, -0.015, to.y - f.ground);
+  const wide = (r: number, b: number, p: Vec3): Knot[] => [{ p: add(p, mul(w, b)), r }, { p: add(p, mul(w, -b)), r }];
+  // 前腳掌的球：平放時在腳尖後面一點；腳跟抬高時就是著地的那一點，剛好貼著地面
+  const R = 0.025, at = 0.105 + 0.045 * bent, ball = add(P(at, 0), mul(unit(add(mul(n, -(1 - bent)), mul(U, bent))), R));
+  // 腳趾往腳背彎到和地面平行
+  const a = bent * Math.min(pitch, 80 * RAD), tt = add(mul(t, Math.cos(a)), mul(n, -Math.sin(a))), tn = add(mul(n, Math.cos(a)), mul(t, Math.sin(a)));
+  const tip = add(ball, mul(tt, 0.06 - 0.018 * bent), mul(tn, R - 0.021));
+  const heel = [...wide(0.028, 0.008, P(-0.05, 0.028)), ...wide(0.024, 0.006, P(-0.046, 0.058))], collar: Knot = { p: P(-0.006, LEN.sole + 0.004), r: 0.037 };
+  const instep = wide(0.022, 0.012, P(0.05, 0.05)), fore = wide(R, 0.021, ball), toe = wide(0.021, 0.014, tip);
+  return hullPath([...heel, collar, ...instep, ...wide(0.02, 0.016, P(0.05, 0.02))]) + hullPath([...instep, ...wide(0.02, 0.016, P(0.05, 0.02)), ...fore]) + hullPath([...fore, ...toe]);
 }
 
 // ── 手 ──
@@ -462,15 +522,16 @@ export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), op
   const shadows: { cx: number; rx: number }[] = [], bones: { a: P2; b: P2; w: number }[] = [];
   for (const f of figs) {
     const zMid = (f.left_hip.z + f.right_hip.z) / 2;
-    for (const chain of CHAINS) {
-      const parts = chain.map((k) => ({ k, knots: knotsOf(f, k) }));
-      const all = parts.flatMap((p) => p.knots);
-      const zz = all.reduce((t, q) => t + q.p.z, 0) / all.length, far = zz > zMid + 0.03;
+    const chains = CHAINS.map((chain) => { const parts = chain.map((k) => ({ k, knots: knotsOf(f, k) })), all = parts.flatMap((p) => p.knots); return { chain, parts, zz: all.reduce((t, q) => t + q.p.z, 0) / all.length }; });
+    // 腿：兩條都往後彎（側身跳起來）時，兩條都比骨盆遠；近的那條照樣畫深色，只有比它更遠的才變淡
+    const zLeg = Math.max(zMid, Math.min(...chains.filter((c) => c.chain[0].endsWith('Thigh')).map((c) => c.zz)));
+    for (const { chain, parts, zz } of chains) {
+      const zRef = chain[0].endsWith('Thigh') ? zLeg : zMid, far = zz > zRef + 0.03;
       // 腳和上身差不多一樣深（正面看）時：畫在「上身的縫」和「上身」中間，大腿和骨盆接成一塊，髖部不會被縫切開；
       // 手照常蓋在上身前面，看得出手臂和身體分開
       // （這隻腳的髖和上身一樣深、膝蓋沒有明顯往鏡頭伸出來；深蹲正面看時大腿朝著鏡頭，照常蓋在上身前面，看得出前後）
       const hipK = parts[0].knots[0].p, kneeK = parts[0].knots[parts[0].knots.length - 1].p;
-      const fuse = chain[0].endsWith('Thigh') && Math.abs(hipK.z - zMid) < 0.05 && Math.abs(kneeK.z - hipK.z) < 0.2;
+      const fuse = chain[0].endsWith('Thigh') && Math.abs(hipK.z - zMid) < 0.085 && Math.abs(kneeK.z - hipK.z) < 0.2;
       const z = fuse ? zMid + 0.002 : zz;
       // 度數標籤要避開的線段：關節到關節一段（手腕、腳跟也算關節；小腿肚那些中間的圓不算）
       for (const p of parts) {
@@ -480,7 +541,7 @@ export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), op
       // 手臂：最後一個圓是「拳頭大小的手」，只用來算遠近和避開標籤；畫的時候換成有掌心、有手指的手
       const sd: SideName | null = chain[0].endsWith('Upper') ? (chain[0][0] === 'l' ? 'left' : 'right') : null, hand = sd && !opt.icon ? handPaths(f, sd) : null;
       if (sd && hand) bones.push({ a: f[`${sd}_wrist`], b: fingertip(f, sd), w: 0.06 });
-      const d = parts.map((p) => (hand && p.k.endsWith('Fore') ? knotPath(p.knots.slice(0, -1)) + hand.d : knotPath(p.knots)));
+      const d = parts.map((p) => (hand && p.k.endsWith('Fore') ? knotPath(p.knots.slice(0, -1)) + hand.d : p.k.endsWith('Foot') ? shoePath(f, p.k[0] === 'l' ? 'left' : 'right') : knotPath(p.knots)));
       if (sd && opt.racket?.startsWith(sd)) {
         // 球拍畫在手的後面一點點：手指蓋住拍柄，看起來是握著的。拍頭在身體後面時，照真的遠近被身體擋住
         const rk = racketOf(f, opt.racket, opt.bat), seg = (a: P2, b: P2) => `M${f2(a)}L${f2(b)}`, rim = `M${rk.rim.map(f2).join('L')}Z`;
@@ -493,7 +554,7 @@ export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), op
         bones.push({ a: rk.butt, b: rk.throat, w: 0.03 }, { a: rk.rim[0], b: rk.rim[14], w: 0.1 }, { a: rk.rim[7], b: rk.rim[21], w: 0.1 });
       }
       // 先畫一圈底色（和卡片同色），再畫本體：手擋在身體前面、兩腳交叉時有一條細縫，分得出前後
-      const farK = Math.max(0, Math.min(1, (zz - zMid - 0.01) / 0.07));
+      const farK = Math.max(0, Math.min(1, (zz - zRef - 0.01) / 0.07));
       items.push({ z, shapes: [...d.map((s): Shape => ({ d: s, cls: 'pf-gap', sw: GAP })), ...parts.map((p, n): Shape => ({ d: d[n], cls: `pf-limb${far ? ' pf-far' : ''}${hi.has(p.k) ? ' pf-hi' : ''}`, far: farK })), ...(hand?.palm ? [{ d: hand.palm, cls: `pf-palm${far ? ' pf-far' : ''}`, far: farK }] : [])] });
     }
     // 上身：兩肩、腰、兩髖圍成的一塊（圓角，腰比肩膀窄一點），加一串沿著脊椎的圓（胸口比腰厚），側面看時才有胸、有臀

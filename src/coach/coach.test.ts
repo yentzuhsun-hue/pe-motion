@@ -94,6 +94,23 @@ describe('「做完一組再講」', () => {
   });
 });
 
+describe('不算進評等的提醒（投籃的手腕）', () => {
+  it('蓋過「好！第 N 下」，但不蓋過動作提示和安全提示', () => {
+    const { coach, v } = make();
+    coach.onFrame(0, frame([], [rep(1)]), byId);
+    expect(coach.remind(10, '手腕往下壓')).toBe(true);
+    expect(coach.onFrame(20, frame(), byId)).toMatchObject({ text: '手腕往下壓', tone: 'info' });
+    expect(v.said.at(-1)?.[0]).toBe('手腕往下壓');
+    for (const id of ['trunk_lean', 'knee_valgus']) {
+      const m = make();
+      m.coach.onFrame(0, frame([C(id)]), byId);
+      expect(m.coach.remind(10, '手腕往下壓'), id).toBe(false);
+      expect(m.coach.onFrame(20, frame(), byId).text).toBe(C(id).cue);
+    }
+  });
+  it('設定「做完一組再講」：不即時講', () => expect(make('setEnd').coach.remind(0, '手腕往下壓')).toBe(false));
+});
+
 describe('正向回饋', () => {
   it('乾淨的一下：報數並顯示「好！第 N 下」', () => {
     const { coach, v } = make();

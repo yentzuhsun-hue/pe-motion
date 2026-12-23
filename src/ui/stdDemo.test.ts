@@ -86,6 +86,8 @@ describe('標準示範', () => {
       expect(nameAt(m, 0), id).not.toBe('');
       const all = m.keys.map((k) => k.name ?? '').join('');
       for (const w of BANNED) expect(all, id).not.toContain(w);
+      // 慣用左手時示範會左右翻轉，名稱不能寫死左右
+      expect(all, id).not.toMatch(/[左右]/);
       const at = m.keys.map((k) => k.at);
       expect([...at].sort((x, y) => x - y), id).toEqual(at);
       expect(m.keyAt).toBeLessThanOrEqual(at[at.length - 1]);

@@ -25,9 +25,11 @@ export const REFS = {
   shuttle: { kind: 'manual', title: '世界羽球聯盟（BWF）Shuttle Time 學校羽球教師手冊', url: 'https://badminton.gr/wp-content/uploads/2025/11/Shuttle-Time-Manual.pdf', note: '準備姿勢（第 61 頁）、高遠球（第 71 頁）、切球（第 73 頁）。給中小學老師用。' },
   usatt: { kind: 'manual', title: '美國桌球協會 桌球教學手冊', url: 'https://archive.teamusa.com/usa-table-tennis/membership/-/media/usatt%20instructors_guide.pdf', note: '準備姿勢（第 17 頁）、正手攻球（第 18 頁）。' },
   fivb2: { kind: 'manual', title: '國際排球總會（FIVB）教練手冊 Level II', url: 'https://www.fivb.com/wp-content/uploads/2024/03/Coaches_Manual_Level_II_EN.pdf', note: '扣球、發球、舉球的技術重點（第 36–47 頁）。對象是競技選手。' },
+  volleyCanada: { kind: 'manual', title: '加拿大排球協會：扣球基本動作（斜線）', url: 'https://volleyball.ca/uploads/Development/Coach/Skills/One_page_desc./DEV/English/Attacking_Basics_-_Basic_Mechanics_cross_court_for_e_module_skill_description.pdf', note: '一頁的分解說明：左腳踩在右腳前面，髖部側開、左肩在前起跳；用腹部帶動轉體，落地時肩膀正對球網。沒有寫要轉幾度。' },
   soVolley: { kind: 'manual', title: '特殊奧運（Special Olympics）排球教練手冊，2008', url: 'https://media.specialolympics.org/soi/files/sports/Volleyball+Coaching+Guide.pdf', note: '發球、低手傳球、舉球的教法與常見錯誤（第 45–63 頁）。給初學者用。' },
   fiba: { kind: 'manual', title: '國際籃球總會（FIBA）WABC 教練手冊', url: 'https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf', note: '防守站姿、滑步、雙手位置（第 19、26 頁）。' },
   uvicBall: { kind: 'manual', title: '加拿大維多利亞大學體育師資課程：上籃與運球', url: 'https://web.uvic.ca/~thopper/iweb09/SammiDerek/Site/Lay-up_Dirbbling_Videos.html', note: '運球用指腹、抬頭、另一手護球；上籃時同一側的膝蓋和手一起抬。學生教案，不是正式課本。' },
+  layupSheet: { kind: 'manual', title: '青少年籃球講義：學上籃（DSYSA）', url: 'https://cdn3.sportngin.com/attachments/document/0100/1672/DSYSA_-_Learning_the_Layup.pdf', note: '一頁的講義。掌心朝上、手臂伸直出手，球從手掌滾到指尖；力氣還不夠的小小孩，可以先用推的。' },
   relayGuide: { kind: 'manual', title: '蘇格蘭田徑協會 4×100 接力教練講義（2016）', url: 'https://www.scottishathletics.org.uk/wp-content/uploads/2014/04/4x100_Handout_16-pdf.pdf', note: '起跑標記、不回頭、兩種交棒法的優缺點。講者偏好上挑式。' },
   soRelay: { kind: 'manual', title: '特殊奧運（威斯康辛）田徑教練手冊：接力', url: 'https://specialolympicswisconsin.org/wp-content/uploads/2024/10/Athletics-Coaching-Relays.pdf', note: '每一棒用哪隻手、手掌怎麼放。這份認為下壓式對初學者比較好學。' },
   walesThrow: { kind: 'manual', title: '威爾斯體育局（Sport Wales）學校體育教材：過肩投', url: 'https://citbag.sport.wales/en/technical-skill/overarm-throw', note: '過肩投的要領，和「看到什麼 → 怎麼改」。給學校老師用。' },
@@ -149,10 +151,10 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
     steps: [
       { more: '最後一次運球稍微用力，球彈上來時兩手接住，收在胸口和腰之間。', why: w('momentum', '跑的速度帶進最後兩步，起跳時才轉得成往上的高度。') },
       { more: '右手上籃的節奏是「右、左、跳」：第一步大，第二步小一點、快一點。', why: w('momentum', '最後一步小而快，腳撐在身體前面，往前的速度比較容易變成往上。') },
-      { more: '右膝和右手一起往上抬，想像手肘和膝蓋綁著一條線。', refs: ['uvicBall'], why: w('momentum', '膝蓋往上抬，會帶著整個身體再往上一點。') },
-      { more: '從右邊上籃，就看著籃板方框的右上角，把球輕輕放上去，不是用丟的。', refs: ['uvicBall'], why: w('cushion', '落地時膝蓋彎下去，停下來的時間變長，腿受的力比較小。') },
+      { more: '右膝和右手一起往上抬，想像手和膝蓋綁著一條線。手轉到球的下面，像端著盤子。', refs: ['uvicBall', 'layupSheet'], why: w('momentum', '膝蓋往上抬，會帶著整個身體再往上一點。') },
+      { more: '從右邊上籃，就看著籃板方框的右上角。球從手掌滾到指尖，輕輕放上去，不是用丟的。', refs: ['uvicBall', 'layupSheet'], why: w('cushion', '落地時膝蓋彎下去，停下來的時間變長，腿受的力比較小。') },
     ],
-    mistakes: [['同手同腳（右手上籃、右腳起跳）', '先不運球，用走的練「右、左、跳」。'], ['一直往前衝，跳不高', '第二步踩下去時，想著往上，不是往前。'], ['離籃框太遠就起跳', '用膠帶在地上貼起跳的位置，踩到再跳。']],
+    mistakes: [['同手同腳（右手上籃、右腳起跳）', '先不運球，用走的練「右、左、跳」。'], ['一直往前衝，跳不高', '第二步踩下去時，想著往上，不是往前。'], ['掌心朝前，把球推出去', '先站在籃框旁不跑，掌心朝上把球往上送，熟了再加腳步。']],
   },
   bd_clear: {
     rightHanded: true,
@@ -264,7 +266,7 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
     steps: [
       { more: '先走一次，記住從哪裡開始、在哪裡起跳。', why: w('game', '起點固定，每次才會剛好跳在一樣的位置。') },
       { more: '節奏是「慢、快、快」：第一步小、找方向，第二步大，最後一步馬上併上。', why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
-      { more: '腳跟先著地，再滾到前腳掌，兩腳幾乎同時踩下去。', why: w('momentum', '腳快速踩住地面，往前的速度停下來，才變成往上跳。') },
+      { more: '腳跟先著地，再滾到前腳掌。左腳踩在右腳前面一點，身體自然側開。', refs: ['volleyCanada'], why: w('momentum', '腳快速踩住地面，往前的速度停下來，才變成往上跳。') },
       { more: '手臂先往後擺到底，再一起往上甩。膝蓋和髖部跟著快速伸直。', why: w('stretch', '研究裡，擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。', 'hara') },
     ],
     mistakes: [['助跑到一半停下來再跳', '先用走的練節奏，走順了再跑。'], ['只用腳跳，手沒有擺', '原地練：手往後、蹲、手往上、跳。'], ['跳起來一直往前飄', '最後一步踩短、踩快，用腳跟煞住。']],
@@ -276,7 +278,7 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
       { more: '先走一次，記住從哪裡開始、在哪裡起跳。', why: w('game', '起點固定，每次才會剛好跳在一樣的位置。') },
       { more: '節奏是「慢、快、快」：第一步小、找方向，後面越來越快。', why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
       { more: '第二步跨大的時候，兩隻手臂往後擺到底，身體自然蹲低。', why: w('stretch', '先蹲低、手往後擺，再往上跳，會比直接往上跳得高。', 'hara') },
-      { more: '兩腳幾乎同時踩下去，手臂往上甩，膝蓋和髖部快速伸直。', why: w('momentum', '青少年選手的研究裡，成功的扣球，擺臂和膝、髖伸直都比較快。', 'sarvestan') },
+      { more: '左腳踩在右腳前面一點，側身起跳；手臂往上甩，膝蓋和髖部快速伸直。', refs: ['volleyCanada'], why: w('momentum', '青少年選手的研究裡，成功的扣球，擺臂和膝、髖伸直都比較快。', 'sarvestan') },
     ],
     mistakes: [['最後兩步一樣大', '第二步跨大，最後一步只是把後腳併上來。'], ['助跑到一半停下來再跳', '先用走的練節奏，走順了再跑。'], ['手臂只擺到身體旁邊', '往後擺到手在屁股後面，再往上甩。']],
   },
@@ -312,12 +314,12 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
   vb_spike_jump: {
     rightHanded: true,
     steps: [
-      { more: '左腳最後併上，兩腳幾乎同時踩穩，身體蹲低。', why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
-      { more: '兩手往後擺到底，再用力往上甩；膝蓋和髖部跟著快速伸直。', why: w('stretch', '擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。', 'hara') },
-      { more: '左手先指向球，右肩往後拉開；左手收下來時，右手揮過去，在右肩前上方打。', refs: ['fivb2'], why: w('radius', '手臂伸直，手離肩膀最遠，揮得最快，擊球點也最高。', 'fivb2') },
+      { more: '左腳最後併上，踩在右腳前面一點，身體自然側開。兩腳幾乎同時踩穩，蹲低。', refs: ['volleyCanada'], why: w('momentum', '助跑和跳得多高有關：先有往前的速度，起跳時再轉成往上。', 'fuchs') },
+      { more: '兩手往後擺到底，再用力往上甩。側身跳起來：左肩在前，左手指向球，右手往後拉開。', refs: ['volleyCanada'], why: w('stretch', '擺臂和先蹲再跳各有幫助，兩個一起做跳得最高。', 'hara') },
+      { more: '在空中從側身轉正：肚子出力，髖部先轉、肩膀跟著轉，右手最後揮過去，在右肩前上方打。', refs: ['fivb2', 'volleyCanada'], why: w('chain', '側身起跳才有轉的空間；轉體把腿和腰的力量傳到手，不是只靠手臂。', 'volleyCanada') },
       { more: '兩腳一起落地，前腳掌先碰地，膝蓋和髖部再彎下去。', why: w('cushion', '膝蓋彎下去，停下來的時間變長，著地的力就比較小。', 'onate') },
     ],
-    mistakes: [['手臂太晚擺，跳不高', '最後一步踩下去時，手就開始往上甩。'], ['膝蓋直直落地', '想像落地不要讓別人聽到聲音，輕輕蹲下去。'], ['只有手臂在打', '左手先舉高，再用轉肩膀帶動右手。']],
+    mistakes: [['手臂太晚擺，跳不高', '最後一步踩下去時，手就開始往上甩。'], ['膝蓋直直落地', '想像落地不要讓別人聽到聲音，輕輕蹲下去。'], ['正面起跳，只有手臂在打', '左腳踩前面一點，側身跳，再用轉身帶動右手。']],
   },
   volleyball_bump: {
     steps: [

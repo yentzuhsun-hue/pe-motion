@@ -281,6 +281,8 @@ export interface ActionDef {
     calibration?: boolean; startSignal?: boolean; objects?: 'ball'[];
     /** 每秒至少要分析幾張才抓得到這個動作（快速揮臂、起跳）。達不到時提醒老師會漏掉，不影響判斷 */
     minFps?: number;
+    /** 出手後看手腕有沒有往下壓（hands/）：側面拍才看得到；只是提醒，不影響評等 */
+    wristSnap?: boolean;
   };
   /** 覆寫全域的寬鬆度倍率（見 CONFIG.rules.toleranceFactor） */
   tolerance?: Partial<Record<ToleranceLevel, number>>;

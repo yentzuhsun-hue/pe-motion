@@ -89,6 +89,6 @@ export const actionShape = obj({
   }),
   classify: obj({ rules: arr(obj({ class: ident, when: arr(fq, 8, 1) }), 8, 1), default: ident }, { labels: rec(IDENT, label, 8) }),
   reportFields: arr(measure, 16), announce: measure, cannot: arr(note, 20),
-  needs: obj({}, { calibration: bool, startSignal: bool, objects: arr(one('ball'), 1), minFps: num(1, 60) }),
+  needs: obj({}, { calibration: bool, startSignal: bool, objects: arr(one('ball'), 1), minFps: num(1, 60), wristSnap: bool }),
   tolerance: obj({}, { beginner: num(0.1, 10), normal: num(0.1, 10), advanced: num(0.1, 10) }),
 }) as unknown as Check<ActionDef>;

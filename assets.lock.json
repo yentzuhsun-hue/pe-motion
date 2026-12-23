@@ -26,6 +26,14 @@
       "docs": "https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector"
     },
     {
+      "path": "models/hand_landmarker.task",
+      "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+      "bytes": 7819105,
+      "url": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      "name": "MediaPipe Hand Landmarker (full, float16)", "version": "1", "license": "Apache-2.0", "supplier": "Google",
+      "docs": "https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker"
+    },
+    {
       "path": "mediapipe/wasm/vision_wasm_module_internal.wasm",
       "sha256": "a269e84b12aefc93c9d6a4d62b01f41e5434a9fa941533bb8e75b1e3d1669e46",
       "bytes": 14665738,

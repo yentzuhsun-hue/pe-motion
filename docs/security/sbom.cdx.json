@@ -17,12 +17,12 @@
    }
   ],
   "component": {
-   "bom-ref": "pe-motion@0.4.0",
+   "bom-ref": "pe-motion@0.11.0",
    "type": "library",
    "name": "pe-motion",
-   "version": "0.4.0",
+   "version": "0.11.0",
    "scope": "required",
-   "purl": "pkg:npm/pe-motion@0.4.0",
+   "purl": "pkg:npm/pe-motion@0.11.0",
    "properties": [
     {
      "name": "cdx:npm:package:private",
@@ -3161,6 +3161,49 @@
    ]
   },
   {
+   "type": "machine-learning-model",
+   "bom-ref": "asset:models/hand_landmarker.task",
+   "name": "MediaPipe Hand Landmarker (full, float16)",
+   "version": "1",
+   "scope": "required",
+   "supplier": {
+    "name": "Google"
+   },
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ],
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+    },
+    {
+     "type": "documentation",
+     "url": "https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker"
+    }
+   ],
+   "properties": [
+    {
+     "name": "path",
+     "value": "public/models/hand_landmarker.task"
+    },
+    {
+     "name": "bytes",
+     "value": "7819105"
+    }
+   ]
+  },
+  {
    "type": "library",
    "bom-ref": "asset:mediapipe/wasm/vision_wasm_module_internal.wasm",
    "name": "MediaPipe Tasks Vision WASM runtime",
@@ -3206,7 +3249,7 @@
  ],
  "dependencies": [
   {
-   "ref": "pe-motion@0.4.0",
+   "ref": "pe-motion@0.11.0",
    "dependsOn": [
     "@mediapipe/tasks-vision@1.2.3",
     "@axe-core/playwright@4.14.1",

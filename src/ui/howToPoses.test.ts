@@ -143,8 +143,8 @@ describe('關鍵姿勢圖', () => {
         expect(y + rh, `${id} ${k.name}：標籤在地面下`).toBeLessThanOrEqual(ground);
       }
     }
-    // 64 張圖裡，原本只有 16 張有度數
-    expect(total).toBeGreaterThanOrEqual(90);
+    // 67 張圖裡，原本只有 16 張有度數。扣球、助跑改成側身起跳之後，斜斜看的膝蓋角度會失真，那幾個就不標（90 → 87）
+    expect(total).toBeGreaterThanOrEqual(85);
   });
 
   // 手機上的字夠不夠大要看實際排版（小圖、整排寬的圖不一樣），在 e2e/layout.spec.ts 量；看不清楚可以點圖放大

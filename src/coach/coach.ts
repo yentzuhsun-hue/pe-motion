@@ -140,6 +140,18 @@ export class Coach {
     this.currentUntil = t + CONFIG.coach.goodCueMs;
   }
 
+  /**
+   * 不算進評等的提醒（例：手腕）。動作提示、安全提示還在顯示時不插隊；設定「做完一組再講」時不講。
+   * 回傳有沒有講。
+   */
+  remind(t: number, text: string): boolean {
+    if (this.opts.formTiming !== 'live' || (t < this.currentUntil && this.current.tone !== 'good')) return false;
+    this.current = { text, tone: 'info', highlight: [] };
+    this.currentUntil = t + CONFIG.coach.repeatCueMs;
+    this.say(text);
+    return true;
+  }
+
   private onRep(t: number, e: RepEvent, checksById: Map<string, CheckDef>): void {
     if (e.type === 'partial') {
       const how = e.verdict === 'improve' ? shortText(e.lacking) : '';

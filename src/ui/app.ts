@@ -56,6 +56,8 @@ import { renderClip } from './exportClip';
 import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
 import { openVideos, videoName, type VideoItem } from './videoDialog';
 import { TeacherPanel } from './teacherPanel';
+import { HandTracker } from '../hands/handTracker';
+import { WRIST_CUE, WRIST_FEATURE, WRIST_LABEL, wristText, type WristResult } from '../hands/wrist';
 import { PerfMonitor } from '../perf/monitor';
 import { SubjectGuard } from '../pose/subjectGuard';
 import { ruleKey, ruleVersion } from '../rules/ruleKey';
@@ -112,6 +114,11 @@ export class App {
   private people = new PeopleTracker();
   /** 球體偵測：只在需要球的動作載入 */
   private ballDet: BallDetector | null = null;
+  /** 投籃：出手後看手腕（hands/）。載入失敗、裝置太慢時是 null，其他檢查照常 */
+  private hands: HandTracker | null = null;
+  /** 上一下的手腕結果（計數旁邊顯示）；連續幾下手腕是直的 */
+  private lastWrist: { set: number; n: number; r: WristResult | null } | null = null;
+  private straightRun = 0;
   private ballTrack = new BallTrack();
   /** 鏡頭移動偵測：只有用到「畫面絕對位置」或身高校正的動作才跑（約 1 毫秒／幀） */
   private camMotion = new CameraMotion();
@@ -681,7 +688,7 @@ export class App {
         if (stale()) return;
         this.perf.infer.reset(); this.warmup = 15;
       }
-      void this.ensureBall();
+      void this.ensureBall(); void this.ensureHands();
       this.resetPipeline();
       this.state = 'align';
       this.camera.restartFile(true);
@@ -723,6 +730,7 @@ export class App {
     this.beeper.close();
     this.releaseImages('all');
     this.ballDet?.close(); this.ballDet = null;
+    this.hands?.close(); this.hands = null;
     this.replayRec.dispose();
     this.speaker.stop();
     this.pose = null;
@@ -933,7 +941,7 @@ export class App {
     this.people = new PeopleTracker(this.action.roles?.names ?? [], this.action.roles?.assign ?? 'nearFirst');
     this.coach = new Coach({ voice: this.settings.voice, formTiming: this.settings.formTiming }, this.speaker, this.action.unit, this.action.announce, VIEW_LABEL[this.action.view]);
     this.freshStudent();
-    if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') { void this.ensurePoses(); void this.ensureBall(); this.toAlign(); }
+    if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') { void this.ensurePoses(); void this.ensureBall(); void this.ensureHands(); this.toAlign(); }
     const cat = categoryOf(this.action);
     const chip = $('btn-action');
     chip.style.setProperty('--cat', CATEGORY_COLOR[cat]);
@@ -981,6 +989,27 @@ export class App {
     this.ballDet = d;
     try { await d.load(); log.info('球體偵測已載入（背景執行緒、CPU）', { 最短間隔毫秒: CONFIG.objects.minIntervalMs }); }
     catch (e) { console.error('球體偵測載入失敗，球相關的檢查列為無法判定', e); d.close(); if (this.ballDet === d) this.ballDet = null; }
+  }
+
+  /** 投籃才載入手部模型（背景執行緒）。太慢而降級時不送圖（loop），先顧骨架 */
+  private async ensureHands(): Promise<void> {
+    if (!this.action.needs?.wristSnap) { this.hands?.close(); this.hands = null; return; }
+    if (this.hands) return;
+    const h = this.hands = new HandTracker();
+    try { await h.load(); log.info('手部模型已載入（背景執行緒、CPU）'); }
+    catch (e) { console.warn('手部模型沒有載入，這次不看手腕', e); h.close(); if (this.hands === h) this.hands = null; }
+  }
+
+  /** 一次動作做完：這一下的手腕。連續 2 下都是直的才提醒 */
+  private noteWrist(now: number, e: Extract<EngineEvent, { type: 'rep' | 'partial' }>): WristResult | null {
+    if (!this.hands) return null;
+    const w = this.hands.finish();
+    if (e.type !== 'rep') return null;
+    this.lastWrist = { set: this.setNo, n: e.count, r: w };
+    log.info('出手後的手腕', { 第幾次: e.count, 結果: w ? WRIST_LABEL[w.verdict] : '沒看清楚', ...(w ? { 往前彎: w.deg, 幾格: w.n } : {}), 送出: this.hands.sent, 採用: this.hands.used, 每次毫秒: Math.round(this.hands.lastMs) });
+    this.straightRun = w?.verdict === 'straight' ? this.straightRun + 1 : w ? 0 : this.straightRun;
+    if (this.straightRun >= 2 && this.coach.remind(now, WRIST_CUE)) { this.straightRun = 0; this.lastCoach = { text: WRIST_CUE, tone: 'info', highlight: [] }; }
+    return w;
   }
 
   /** 動作需要偵測的人數和目前模型不同時，重新載入（接力 = 2 人） */
@@ -1050,6 +1079,7 @@ export class App {
     this.guard.reset();
     this.people = new PeopleTracker(this.action.roles?.names ?? [], this.action.roles?.assign ?? 'nearFirst');
     this.ballTrack.reset();
+    this.hands?.reset(); this.lastWrist = null; this.straightRun = 0;
     this.camMotion.reset(); this.camMovingSince = null;
     this.queue = [];
     this.gate.reset(); this.alignOut = null;
@@ -1357,7 +1387,12 @@ export class App {
     if (this.lost && !wasLost) { this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.queue = []; }
 
     const frameT = this.frameClock.timeOf(video) ?? now;
-    if (fresh) { this.ballDet?.offer(video, frameT); this.process(now); }
+    if (fresh) {
+      this.ballDet?.offer(video, frameT);
+      if (this.state === 'running' && !this.lost && !this.demo && !this.recordingDemo && this.degradeLevel < 2) this.hands?.offer(video, res && res !== 'same' ? { image: res.raw.image, visibility: res.visibility } : null, this.settings.hand, frameT);
+      else this.hands?.reset();
+      this.process(now);
+    }
     if (fresh && this.settings.replay) this.captureReplay(video, frameT);
     if (fresh && this.setRec.recording && this.state === 'running') this.recordFrame(video, frameT, now);
     const replaying = this.drawReplay(frameT, now);
@@ -1814,7 +1849,7 @@ export class App {
     // 追蹤對象突然換人（有人從前面走過、多人入鏡）：中斷進行中的那一次，不把兩個人接在一起
     if (this.pose && !this.lost && (this.action.numPoses ?? 1) === 1 && this.guard.update(frameT, this.pose.raw.image, video.videoWidth / Math.max(1, video.videoHeight))) {
       log.info('追蹤對象換人，中斷進行中的動作', { 次數: this.guard.switches });
-      this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.queue = [];
+      this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.queue = []; this.hands?.reset();
     }
     const ballNow = this.ballDet ? this.ballTrack.at(frameT) : null;
     if (this.guardsCamera()) {
@@ -1884,10 +1919,11 @@ export class App {
       this.teacher.push(frameT, this.action.display[0] ? sample.values[this.action.display[0][0]] : undefined, r.phase);
       for (const e of r.events) {
         if (e.type === 'phase') { const l = this.action.phases.find((x) => x.id === e.to)?.label; if (l) this.phaseLog.push({ t: e.t, label: l }); while (this.phaseLog.length > 40) this.phaseLog.shift(); continue; }
-        if (e.type === 'rejected') { this.lastRejected = e; log.info('不是目標動作，不算嘗試', { 動作: this.action.id, 不符合: e.by, 量到: e.features }); continue; }
+        if (e.type === 'rejected') { this.lastRejected = e; this.hands?.reset(); log.info('不是目標動作，不算嘗試', { 動作: this.action.id, 不符合: e.by, 量到: e.features }); continue; }
         if (e.type !== 'rep' && e.type !== 'partial') continue;
         if (this.demo) { if (e.type === 'rep') this.demo.push(e); log.rep({ 老師示範: this.demo.length, 未通過: e.failed, 量到: e.measured }); continue; }
         if (e.type === 'rep') this.keepClip(e);
+        const wrist = this.noteWrist(now, e);
         const gap = this.repGapMax, slowRep = gap > REP_GAP_MAX_MS;
         this.repGapMax = 0;
         if (this.record && !this.recordingDemo) {
@@ -1896,7 +1932,7 @@ export class App {
             kind: e.kind, verdict: e.verdict, coverage: +e.score.coverage.toFixed(2), ...(e.reason ? { reason: e.reason } : {}), ...(e.lacking ? { lacking: e.lacking } : {}), ...(e.sources ? { sources: e.sources } : {}),
             failed: e.failed, skipped: e.skipped, score: e.partial ? null : e.score.score, ...(e.grade ? { grade: e.grade } : {}),
             ...(e.class ? { cls: e.class, classConf: e.classConf } : {}),
-            measures: Object.fromEntries((this.action.reportFields ?? []).map((f) => [f.feature, e.features[f.feature]]).filter(([, v]) => typeof v === 'number')),
+            measures: { ...Object.fromEntries((this.action.reportFields ?? []).map((f) => [f.feature, e.features[f.feature]]).filter(([, v]) => typeof v === 'number')), ...(wrist ? { [WRIST_FEATURE]: wrist.deg } : {}) },
           });
           if (slowRep) this.slowReps.add(this.record.reps[this.record.reps.length - 1]);
           this.report.persist();
@@ -2310,6 +2346,7 @@ export class App {
   /** 練習中計數旁邊：「上一下 膝角 約 55°」 */
   private renderRepNum(st: State): void {
     const el = $('rep-num');
+    if (this.action.needs?.wristSnap) { this.renderWrist(st, el); return; }
     const rn = st === 'running' || st === 'paused' ? this.repNums() : null;
     // 最近的這一下沒有數字（看不到關節、分析太慢）就不顯示，不留著前一下的
     const last = rn?.nums[rn.nums.length - 1];
@@ -2322,6 +2359,25 @@ export class App {
       el.replaceChildren(spans[0], ' ', spans[1], ' ', spans[2]);
     }
     el.classList.toggle('no', last.ok === false);
+  }
+
+  /** 投籃，計數旁邊：「上一下 手腕 有壓下去」。沒看清楚、不確定的那一下不顯示 */
+  private renderWrist(st: State, el: HTMLElement): void {
+    const w = this.lastWrist, v = w?.set === this.setNo && w.n === this.lastResult?.repCount ? w.r?.verdict : undefined;
+    const show = (st === 'running' || st === 'paused') && this.settings.formTiming === 'live' && (v === 'snap' || v === 'straight');
+    el.classList.toggle('hidden', !show);
+    if (!show) return;
+    const parts: [string, string][] = [['rn-head', '上一下'], ['rn-k', '手腕'], ['rn-v', WRIST_LABEL[v]]];
+    if (el.textContent !== parts.map((x) => x[1]).join(' ')) el.replaceChildren(...parts.flatMap(([cls, text], i) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; return i ? [' ', sp] : [sp]; }));
+    el.classList.toggle('no', v === 'straight');
+  }
+
+  /** 投籃，一組做完：手腕那一句話。這台裝置沒有看手腕時照實說 */
+  private wristNote(): string {
+    if (!this.action.needs?.wristSnap || !this.record || this.demo || this.recordingDemo) return '';
+    const degs = this.record.reps.filter((r) => r.set === this.setNo && !r.partial).map((r) => r.measures?.[WRIST_FEATURE]);
+    if ((!this.hands?.ready || this.degradeLevel >= 2) && !degs.some((d) => d !== undefined)) return degs.length ? '手腕：這台裝置這次沒有看手腕，其他項目照常。' : '';
+    return wristText(degs, this.action.unit);
   }
 
   /**
@@ -2361,14 +2417,14 @@ export class App {
     $('res-video').classList.toggle('hidden', this.lock.on || !videoType() || !(this.setRec.videos.length || this.setRec.pending || this.clips.of('student', this.action.id).length));
     if (!show) {
       // 收起來就清掉（上面有前一位的座號）：換人之後不會留在看不到的地方
-      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend', 'res-grade-title', 'res-grade-note', 'res-grade-counts', 'res-unseen']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
+      if (this.resultKey) { this.resultKey = ''; for (const id of ['res-eyebrow', 'res-title', 'res-msg', 'res-reps-trend', 'res-grade-title', 'res-grade-note', 'res-grade-counts', 'res-unseen', 'res-wrist']) $(id).textContent = ''; setHtml($('res-verdicts'), html``); setHtml($('res-reps-chart'), html``); }
       return;
     }
     const who = this.studentLabel();
     const rn = this.repNums();
     const grades = this.lastResult?.grades ?? { A: 0, B: 0, C: 0 };
     const sg = gradeSet(grades, counts.attempts, this.settings.reps);
-    const key = JSON.stringify([st, this.setNo, reps, counts, grades, this.restMessage, who, rn?.nums, rn?.target, rn?.slow]);
+    const key = JSON.stringify([st, this.setNo, reps, counts, grades, this.restMessage, who, rn?.nums, rn?.target, rn?.slow, this.wristNote()]);
     if (key === this.resultKey) return;
     this.resultKey = key;
     const unit = this.action.unit;
@@ -2393,6 +2449,9 @@ export class App {
     const set = this.lastResult?.set, un = this.action.checks.filter((c) => c.severity !== 'polish' && set?.items.some((i) => i.id === c.id && i.evaluated * 2 < set.scored));
     $('res-unseen').textContent = un.length ? `這個角度沒評到：${un.map((c) => c.label).join('、')}。想看這${un.length > 1 ? '幾' : ''}項：${VIEW_LABEL[this.action.view]}站、全身入鏡。` : '';
     $('res-unseen').classList.toggle('hidden', !un.length);
+    const wrist = this.wristNote();
+    $('res-wrist').textContent = wrist;
+    $('res-wrist').classList.toggle('hidden', !wrist);
     $('res-grade-counts').textContent = sg.graded ? `每一${u}：${countsText(sg.counts)}` : '';
     $('res-msg').textContent = this.restMessage;
     $('res-msg').closest('.res-advice')!.classList.toggle('hidden', !this.restMessage);
@@ -2406,7 +2465,7 @@ export class App {
     $('res-reps-trend').textContent = trend ?? '';
     $('res-reps-trend').classList.toggle('hidden', !trend);
     const gradeSay = !gradeOn ? '' : sg.grade ? `這組評等 ${sg.grade}，${GRADE_LABEL[sg.grade]}。` : '這組先不評等。';
-    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：${gradeSay}已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}${trend ?? ''}`;
+    $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：${gradeSay}已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${this.restMessage}${trend ?? ''}${wrist}`;
   }
 
   /** 教師數據：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */

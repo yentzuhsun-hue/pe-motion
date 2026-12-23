@@ -16,7 +16,7 @@
 | 輸入班級、座號與代號，做 1 下，開報告（記號測試）（第 1 次沒走完：TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.；重試後走完，兩次的連線都列入） | 24 | 沒有 | 沒有 | odml.pa.googleapis.com |
 | 對照組：一個故意連到 example.com 的空白頁 | 1 | **example.com** | 沒有 | — |
 
-**請求的用途與資料類型**：到 `yentzuhsun-hue.github.io` 的都是 GET，拿程式（HTML、JS、CSS、圖示）、姿態與球體模型、WASM。請求裡沒有班級、座號、暱稱、影像、座標（`e2e/security.spec.ts` 另外檢查網址與內容）。和任何網站一樣，主機（GitHub）看得到 IP、瀏覽器版本和時間。
+**請求的用途與資料類型**：到 `yentzuhsun-hue.github.io` 的都是 GET，拿程式（HTML、JS、CSS、圖示）、姿態、球體與手部模型、WASM。請求裡沒有班級、座號、暱稱、影像、座標（`e2e/security.spec.ts` 另外檢查網址與內容）。和任何網站一樣，主機（GitHub）看得到 IP、瀏覽器版本和時間。
 
 **對照組**：最後一列故意從空白頁連到 `example.com`，紀錄裡抓得到，表示這個方法看得見對外連線。
 

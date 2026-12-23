@@ -1,6 +1,6 @@
 # 「怎麼做」的講解從哪裡來
 
-「怎麼做」的細部講解（`src/ui/howToDetail.ts`）參考了哪些資料、怎麼標根據、哪些讀不到。整理日期：2026-12-22。
+「怎麼做」的細部講解（`src/ui/howToDetail.ts`）參考了哪些資料、怎麼標根據、哪些讀不到。整理日期：2026-12-23。
 
 **講解是教學用的說明，不是專家認證的標準動作，也沒有給體育老師審過。** 系統的判定（`src/actions/*.json`）完全沒有因為這份講解改變。
 
@@ -23,7 +23,7 @@
 
 高中體育課本（各家出版社）有版權，網路上沒有公開的全文，所以沒有參考。能對照的是課綱：高中的學習重點「技能原理」（1d-Ⅴ）要學生分析各項運動的技能原理，這次加的「為什麼」就是朝這個方向寫。**老師手上有課本的話，用詞和重點以課本為準，歡迎告訴我們哪裡不一樣。**
 
-## 用了哪些資料（36 份）
+## 用了哪些資料（38 份）
 
 最後一欄是用在幾個動作。內容都用自己的話寫，沒有抄原文；力學課本的授權是 CC BY-NC-SA 4.0，這裡只放連結。
 
@@ -34,9 +34,11 @@
 | 教材 | [世界羽球聯盟（BWF）Shuttle Time 學校羽球教師手冊](https://badminton.gr/wp-content/uploads/2025/11/Shuttle-Time-Manual.pdf) | 準備姿勢（第 61 頁）、高遠球（第 71 頁）、切球（第 73 頁）。給中小學老師用。 | 3 |
 | 教材 | [美國桌球協會 桌球教學手冊](https://archive.teamusa.com/usa-table-tennis/membership/-/media/usatt%20instructors_guide.pdf) | 準備姿勢（第 17 頁）、正手攻球（第 18 頁）。 | 2 |
 | 教材 | [國際排球總會（FIVB）教練手冊 Level II](https://www.fivb.com/wp-content/uploads/2024/03/Coaches_Manual_Level_II_EN.pdf) | 扣球、發球、舉球的技術重點（第 36–47 頁）。對象是競技選手。 | 2 |
+| 教材 | [加拿大排球協會：扣球基本動作（斜線）](https://volleyball.ca/uploads/Development/Coach/Skills/One_page_desc./DEV/English/Attacking_Basics_-_Basic_Mechanics_cross_court_for_e_module_skill_description.pdf) | 右手扣球：左腳踩在右腳前面，髖部側開、左肩在前起跳；用腹部帶動轉體，落地時肩膀正對球網。沒有寫要轉幾度。 | 3 |
 | 教材 | [特殊奧運（Special Olympics）排球教練手冊，2008](https://media.specialolympics.org/soi/files/sports/Volleyball+Coaching+Guide.pdf) | 發球、低手傳球、舉球的教法與常見錯誤（第 45–63 頁）。給初學者用。 | 5 |
 | 教材 | [國際籃球總會（FIBA）WABC 教練手冊](https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf) | 防守站姿、滑步、雙手位置（第 19、26 頁）。 | 1 |
 | 教材 | [加拿大維多利亞大學體育師資課程：上籃與運球](https://web.uvic.ca/~thopper/iweb09/SammiDerek/Site/Lay-up_Dirbbling_Videos.html) | 運球用指腹、抬頭、另一手護球；上籃時同一側的膝蓋和手一起抬。學生教案，不是正式課本。 | 2 |
+| 教材 | [青少年籃球講義：學上籃（DSYSA）](https://cdn3.sportngin.com/attachments/document/0100/1672/DSYSA_-_Learning_the_Layup.pdf) | 掌心朝上、手臂伸直出手，球從手掌滾到指尖。也寫：力氣還不夠的小小孩先用推的。一頁的球隊講義，不是正式課本。 | 1 |
 | 教材 | [蘇格蘭田徑協會 4×100 接力教練講義（2016）](https://www.scottishathletics.org.uk/wp-content/uploads/2014/04/4x100_Handout_16-pdf.pdf) | 起跑標記、不回頭、兩種交棒法的優缺點。講者偏好上挑式。 | 2 |
 | 教材 | [特殊奧運（威斯康辛）田徑教練手冊：接力](https://specialolympicswisconsin.org/wp-content/uploads/2024/10/Athletics-Coaching-Relays.pdf) | 每一棒用哪隻手、手掌怎麼放。這份認為下壓式對初學者比較好學。 | 2 |
 | 教材 | [威爾斯體育局（Sport Wales）學校體育教材：過肩投](https://citbag.sport.wales/en/technical-skill/overarm-throw) | 過肩投的要領，和「看到什麼 → 怎麼改」。給學校老師用。 | 1 |
@@ -64,7 +66,7 @@
 | 力學 | [大學物理開放課本（OpenStax）4.4 牛頓第三運動定律](https://openstax.org/books/college-physics-2e/pages/4-4-newtons-third-law-of-motion-symmetry-in-forces) | 往後推地面，地面就把人往前推。 | 6 |
 | 力學 | [大學物理開放課本（OpenStax）8.2 衝量](https://openstax.org/books/college-physics-2e/pages/8-2-impulse) | 同樣要停下來，時間拉長，力就變小。 | 13 |
 | 力學 | [大學物理開放課本（OpenStax）9.6 肌肉和關節的力與力矩](https://openstax.org/books/college-physics-2e/pages/9-6-forces-and-torques-in-muscles-and-joints) | 重量離關節越遠，肌肉要出的力越大；上身前傾時背部要出力撐住。 | 4 |
-| 力學 | [大學物理開放課本（OpenStax）6.1 轉動角度與角速度](https://openstax.org/books/college-physics-2e/pages/6-1-rotation-angle-and-angular-velocity) | 轉得一樣快時，離轉動中心越遠的點動得越快。 | 4 |
+| 力學 | [大學物理開放課本（OpenStax）6.1 轉動角度與角速度](https://openstax.org/books/college-physics-2e/pages/6-1-rotation-angle-and-angular-velocity) | 轉得一樣快時，離轉動中心越遠的點動得越快。 | 3 |
 
 ## 限制
 
@@ -74,6 +76,8 @@
   - 接力兩種交棒法：蘇格蘭的講義偏好上挑式，特殊奧運的手冊認為下壓式對初學者好學。兩邊的理由分別寫在各自的動作裡，不說哪一種比較好。
   - 上手傳球時膝蓋和手肘誰先伸直：1985 年的研究是膝蓋先，1986 年的研究是 14 次裡 8 次手肘先、6 次差不多同時。所以只寫「兩個都會伸直」。
   - 籃球防守不是蹲越低越好：站得比較高時，起步速度反而比較快（19 位女大學生）。
+- **扣球側身起跳要轉幾度：找不到數字**（2026-12-23 查了兩次）。教材只說髖部側開、左肩在前。火柴人畫約 45 度，是為了看得清楚，不是量到的標準；系統也不判這一項。
+- **上籃的手掌朝哪邊**：擁有者指定掌心朝上，青少年籃球講義也這樣寫。同一份講義說力氣還不夠的小小孩可以先用推的（掌心朝前）；高中生的圖和示範只畫掌心朝上。系統看不出手掌朝哪邊，不判這一項。
 - **找不到直接研究的**：上籃的腳步、運球、低手發球、接力時手要多高。這些標的是教材、力學原理或教學要點。
 
 ## 順便更正的錯誤

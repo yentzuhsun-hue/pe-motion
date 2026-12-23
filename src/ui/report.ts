@@ -2,6 +2,7 @@
 // 不負責：影像——報告只有數字與事件，不含任何畫面。學生只以座號或暱稱標示。
 
 import type { ActionDef } from '../rules/schema';
+import { WRIST_FEATURE, WRIST_FIELD } from '../hands/wrist';
 import { REASON_LABEL, VERDICT_LABEL, type AttemptKind, type UnconfirmedReason, type Verdict } from '../rules/verdict';
 import { gradeCounts, gradeSet, type Grade, type SetGrade } from '../rules/grade';
 import { arr, bool, ident, IDENT, match, nullable, num, obj, one, orDefault, parseJson, rec, run, text, tuple, type Check } from '../security/guard';
@@ -155,7 +156,7 @@ export class SessionReport {
     action.checks.forEach((c) => this.checkLabels.set(`${action.id}:${c.id}`, c.label));
     const s: StudentRecord = {
       label, ...who, actionId: action.id, actionName: action.name, unit: action.unit, startedAt: Date.now(), reps: [],
-      fields: action.reportFields ?? [], classLabels: action.classify?.labels ?? {}, sets: [], ...extra,
+      fields: [...(action.reportFields ?? []), ...(action.needs?.wristSnap ? [WRIST_FIELD] : [])], classLabels: action.classify?.labels ?? {}, sets: [], ...extra,
     };
     this.students.push(s);
     return s;
@@ -368,6 +369,7 @@ export class SessionReport {
         un.forEach((r) => { const k = r.reason ? REASON_LABEL[r.reason] : '原因不明'; why.set(k, (why.get(k) ?? 0) + 1); });
         out.push(`${name}：${all.length} 次嘗試裡有 ${un.length} 次無法確認是不是這個動作（${[...why].map(([k, n]) => `${k} ${n} 次`).join('、')}），不列入達成率。`);
       }
+      if (all.some((r) => r.measures?.[WRIST_FEATURE] !== undefined)) out.push(`${name}：手腕往前彎的度數只看平面，單格誤差中間約 8–14 度、有時到 28 度，彎得多時常量得比較少；${all.length} 次裡看清楚 ${all.filter((r) => r.measures?.[WRIST_FEATURE] !== undefined).length} 次；只當提醒，不算進評等。`);
       const src = new Map<string, number>();
       all.forEach((r) => Object.values(r.sources ?? {}).forEach((x) => src.set(x, (src.get(x) ?? 0) + 1)));
       if (src.size) out.push(`${name}・量測來源：${[...src].map(([k, n]) => `${SOURCE_LABEL[k] ?? k} ${n} 次`).join('、')}。`);
