@@ -2,7 +2,7 @@
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/)。規則版本另外記在每個動作檔的 `ruleVersion`。
 
-## 未發布
+## 0.12.0（2026-12-23）原地跳高、扣球示範有舉球員
 
 ### 新增：原地跳高，看自己跳幾公分
 
