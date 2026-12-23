@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.9.0**：`gh-pages` 提交 `9c03abc`，由 `main` 的 `fd61b7e` 建置，2026-12-22 擁有者確認後部署（「推送完就正式網站更新 一直做完」）。上一版是 v0.8.0（`gh-pages` 的 `9b2fe32`）。
+目前是 **v0.10.0**：`gh-pages` 提交 `6d9bc43`，由 `main` 的 `d2be66a` 建置，2026-12-23 擁有者確認後部署（「測試跟正式」）。上一版是 v0.9.0（`gh-pages` 的 `9c03abc`）。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,14 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.10.0 上正式網址（2026-12-23）
+
+- 擁有者確認後（「測試跟正式」），`gh-pages` 從 `9c03abc`（v0.9.0）換成 `6d9bc43`（v0.10.0，`main` 的 `d2be66a`）。模型和 WASM 沒有變。
+- **回到 v0.9.0**：在 `gh-pages` 用 `git revert 6d9bc43` 再推送。部署前在本機試過：裝置上存著 v0.9.0 → 自動換成 v0.10.0 → 再換回 v0.9.0，設定都還在。
+- **先提交、再建置**：程式裡記著提交編號和建置時間。這次第一次是先建置才提交，編號記成前一個，檔名也和測試網站的不一樣，重新建置後才開始測。
+- 測試網站是 Cloudflare 自己建置的，建置時間可能差幾分鐘，檔名的雜湊就不同。要比對內容時，先遮掉雜湊和建置時間。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 38 節。
 
 ### v0.9.0 上正式網址（2026-12-22）
 
