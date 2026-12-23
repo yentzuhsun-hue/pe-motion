@@ -1,7 +1,7 @@
 // 關鍵姿勢圖：用系統自己的量法（rules/metrics.ts）量圖上的姿勢，數值要在每個動作的目標範圍內。
 // 這只證明「圖和系統的判斷一致」，不證明姿勢是專家認可的標準動作。
 import { describe, expect, it } from 'vitest';
-import { buildFigure, figureSvg, markedAngles, toPoseFrame, type PoseSpec } from './figure';
+import { buildFigure, figureSvg, markedAngles, toPoseFrame, type PoseSpec, turnArrow } from './figure';
 import { HOW_TO_POSES, type KeyPose } from './howToPoses';
 import { MetricComputer } from '../rules/metrics';
 import { normalizeAction, type ActionDef, type CheckDef } from '../rules/schema';
@@ -168,6 +168,23 @@ describe('關鍵姿勢圖', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('旋轉箭頭（內旋、外旋）不切到任何標籤的字', () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys) {
+      if (!k.marks?.turn) continue;
+      const f = buildFigure((Array.isArray(k.pose) ? k.pose[0] : k.pose) as PoseSpec);
+      const tags = [...svgOf(id, k.name).matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"[^>]*class="pf-tag"/g)].map((m) => m.slice(1).map(Number));
+      for (const t of k.marks.turn) {
+        n++;
+        // 箭頭的線有寬度（連外圈底色大約 0.03），離標籤的邊要更遠才不會切到
+        for (const q of turnArrow(f, t).pts) if (tags.some(([x, y, w, h]) => q.x > x - 0.01 && q.x < x + w + 0.01 && q.y > y - 0.01 && q.y < y + h + 0.01)) { bad.push(`${id} ${k.name}`); break; }
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(n).toBeGreaterThanOrEqual(10);
   });
 
   it('度數：圖上看起來的角度和真的角度差太多時不標（正面看蹲下的膝蓋）；一直線的身體標 180 度', () => {

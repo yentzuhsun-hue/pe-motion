@@ -207,14 +207,22 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-svg .pf-arc-t { font-weight: 800; fill: var(--surface); text-anchor: middle; dominant-baseline: middle; }
 :is(.pose-svg, .pose-icon) .pf-ball circle { fill: color-mix(in srgb, var(--c-bb) 85%, var(--surface)); stroke: color-mix(in srgb, var(--c-bb) 60%, var(--text)); stroke-width: 0.018; }
 :is(.pose-svg, .pose-icon) .pf-seam { fill: none; stroke: color-mix(in srgb, var(--c-bb) 50%, var(--text)); stroke-width: 0.012; opacity: 0.7; }
-:is(.pose-svg, .pose-icon) .pf-prop { stroke: var(--muted); stroke-width: 0.03; stroke-linecap: round; }
-:is(.pose-svg, .pose-icon) .pf-prop-head { fill: color-mix(in srgb, var(--muted) 14%, transparent); stroke: var(--muted); stroke-width: 0.022; }
+:is(.pose-svg, .pose-icon) .pf-prop { fill: none; stroke: var(--muted); stroke-linecap: round; }
+:is(.pose-svg, .pose-icon) .pf-prop-head { fill: color-mix(in srgb, var(--muted) 16%, transparent); stroke: var(--muted); }
+.pose-svg .pf-string { stroke: var(--muted); stroke-linecap: round; opacity: 0.55; }
+/* 掌心：橘色調淡，看得出手往哪邊轉（動畫的顏色在 figurePaint.ts，要一樣） */
+.pose-svg .pf-palm { fill: color-mix(in srgb, var(--c-bb) 62%, var(--surface-2)); }
+.pose-svg .pf-palm.pf-far { fill: color-mix(in srgb, var(--c-bb) 38%, var(--surface-2)); }
+/* 內旋、外旋：繞著手臂的箭頭 */
+.pose-svg .pf-turn-gap { fill: none; stroke: var(--gap); stroke-width: 0.07; stroke-linecap: round; stroke-linejoin: round; }
+.pose-svg .pf-turn-line { fill: none; stroke: var(--hi); stroke-width: 0.034; stroke-linecap: round; stroke-linejoin: round; }
+.pose-svg .pf-turn-tip { fill: var(--hi); }
 :is(.pose-svg, .pose-icon) .pf-baton { stroke: var(--c-bb); stroke-width: 0.055; stroke-linecap: round; }
 /* 小圖示的球：分類顏色和球一樣是橘色時分不出來，改成白底、外框用人形的顏色 */
 .pose-icon .pf-ball circle { fill: var(--surface); stroke: var(--fig); stroke-width: 0.035; }
 .pose-icon .pf-seam { stroke: var(--fig); stroke-width: 0.02; opacity: 1; }
-.pose-icon .pf-prop { stroke: var(--fig); stroke-width: 0.04; }
-.pose-icon .pf-prop-head { fill: var(--tile); stroke: var(--fig); stroke-width: 0.035; }
+.pose-icon .pf-prop { stroke: var(--fig); }
+.pose-icon .pf-prop-head { fill: var(--tile); stroke: var(--fig); }
 /* 動作清單、常用動作：有姿勢資料的動作，分類圖示換成這個動作的人形（底色和 --tile 一樣，縫才看不出來） */
 .quick .sport.fig, .a-card .sport.fig { padding: 2px; background: color-mix(in srgb, var(--c, var(--info)) 14%, var(--surface)); }
 .a-card .sport.fig { width: 56px; height: 56px; border-radius: 14px; }

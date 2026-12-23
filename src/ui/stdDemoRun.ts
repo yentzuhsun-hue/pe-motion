@@ -48,7 +48,7 @@ export function runDemo(d: StdDemo, a: ActionDef, o: Partial<EngineOptions> = {}
     }
   };
   for (let i = -wait; i < d.frames.length; i++) {
-    const t = STILL_MS + i * step, f = away(demoPoseFrame(d.frames[Math.max(0, i)], stage, d.move.roles ?? []), d.move, Math.max(0, i) * step);
+    const t = STILL_MS + i * step, f = away(demoPoseFrame(d.frames[Math.max(0, i)], stage, d.move), d.move, Math.max(0, i) * step);
     for (const [name, at] of Object.entries(signals)) if (!sent.has(name) && t - STILL_MS >= at) { sent.add(name); signal?.notify(name, STILL_MS + at); }
     const s = mc.compute(f, CONFIG.pose.minVisibility, t);
     const r = eng.update(t, s.values, missingPoints(a.landmarksRequired, f, CONFIG.pose.minVisibility), s.conf);

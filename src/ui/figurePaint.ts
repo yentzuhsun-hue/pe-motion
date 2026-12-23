@@ -1,6 +1,6 @@
 // 負責：把標準示範的一幀畫在畫布上（地面、影子、火柴人、球、球拍、接力棒）。身體的形狀和「怎麼做」的說明圖是同一套（figure.ts 的 bodyShapes）。
 // 不負責：姿勢怎麼算（stdDemo.ts）、播放（demoPlayer.ts、analysis.ts）。顏色只從 tokens.css 讀，這裡不寫色碼。
-import { bodyShapes, racketPts, type Shape } from './figure';
+import { bodyShapes, segDist, TURN_NAME, turnArrow, type Shape } from './figure';
 import type { DemoFrame, Stage, StdDemo } from './stdDemo';
 import { palette, type Palette } from './theme/theme';
 
@@ -11,13 +11,51 @@ export function mix(a: string, b: string, pct: number): string {
   return x && y ? `#${x.map((v, i) => Math.round((v * pct + y[i] * (100 - pct)) / 100).toString(16).padStart(2, '0')).join('')}` : a;
 }
 
+/** 掌心的顏色：橘色調淡（和 styles.css 的 .pf-palm 一樣）；遠的那隻手再淡一點 */
+const palmColor = (p: Palette, far: number) => mix(p['c-bb'], p['surface-2'], 62 - 24 * far);
+
 function colorOf(q: Shape, p: Palette): string {
+  if (q.cls.startsWith('pf-palm')) return palmColor(p, q.far ?? 0);
+  if (q.cls.startsWith('pf-prop') || q.cls === 'pf-string') return p.muted;
   if (q.cls.startsWith('pf-gap')) return p['surface-2'];
   return q.far ? mix(p.text, p['surface-2'], 100 - 68 * q.far) : p.text;
 }
 
-/** 畫一幀。畫布已經是 w × h；mirror = 左右翻轉（慣用左手、或要和學生同方向） */
-export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo, s: Stage, w: number, h: number, mirror: boolean): void {
+/** 「內旋」「外旋」標籤：字多大（公尺；畫面拍得寬時跟著放大）、框是字的幾倍寬、幾倍高 */
+const TAG_W = 2.9, TAG_H = 1.55, /** 離身體至少留這麼多（公尺） */ ROOM = 0.03;
+const tagSize = (s: Stage) => Math.max(0.125, s.w * 0.042);
+type TurnSpan = NonNullable<StdDemo['move']['turns']>[number];
+const spots = new WeakMap<StdDemo, Map<TurnSpan, { x: number; y: number }>>();
+/**
+ * 標籤放哪裡：整段轉動的過程都不擋到人、球拍，又離箭頭近的地方。算一次就固定住，不跟著手晃（字會動就讀不到）
+ */
+export function tagSpot(d: StdDemo, s: Stage, q: TurnSpan): { x: number; y: number } {
+  const known = spots.get(d) ?? new Map<TurnSpan, { x: number; y: number }>();
+  spots.set(d, known);
+  if (known.has(q)) return known.get(q)!;
+  const fs = tagSize(s), hw = (fs * TAG_W) / 2, hh = (fs * TAG_H) / 2, on = d.frames.filter((f) => f.t >= q.from && f.t <= q.to), every = Math.max(1, Math.round(on.length / Math.max(6, Math.min(12, (q.to - q.from) / 30)))), some = on.filter((_, i) => i % every === 0 || i === on.length - 1);
+  const rings = some.map((f) => turnArrow(f.figs[0], q.turn).c), bones = some.flatMap((f) => bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat }).bones);
+  for (const f of some) if (f.ball) bones.push({ a: f.ball, b: f.ball, w: (d.move.ballR ?? 0.11) * 2 });
+  for (const c of rings) bones.push({ a: c, b: c, w: 0.22 });
+  let best = { x: s.x0 + s.w / 2, y: s.y0 + hh }, top = -Infinity;
+  const cand: { x: number; y: number; near: number }[] = [];
+  for (let x = s.x0 + hw + 0.03; x <= s.x0 + s.w - hw - 0.03; x += 0.08) for (let y = s.y0 + hh + 0.03; y <= -hh - 0.05; y += 0.08) cand.push({ x, y, near: rings.reduce((t, c) => t + Math.hypot(c.x - x, c.y - y), 0) / rings.length });
+  // 從最近的位置開始找
+  for (const { x, y, near } of cand.sort((a, b) => a.near - b.near)) {
+    if (ROOM * 60 - near <= top) break; // 再遠的就算完全不擋，也不會比較好
+    // 離身體的線段多遠：用框上的點量。已經輸了就不用量完
+    const pts = [-1, -0.5, 0, 0.5, 1].flatMap((u) => [-1, 0, 1].map((v) => ({ x: x + u * hw, y: y + v * hh })));
+    let clear = ROOM;
+    for (const bn of bones) { for (const q of pts) clear = Math.min(clear, segDist(q, bn.a, bn.b) - bn.w / 2); if (clear * 60 - near <= top) break; }
+    const score = clear * 60 - near;
+    if (score > top) { top = score; best = { x, y }; }
+  }
+  known.set(q, best);
+  return best;
+}
+
+/** 畫一幀。畫布已經是 w × h；mirror = 左右翻轉（慣用左手、或要和學生同方向）；shown = 畫布在螢幕上縮成幾倍（字太小就不寫） */
+export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo, s: Stage, w: number, h: number, mirror: boolean, shown = 1): void {
   const p = palette(), k = Math.min(w / s.w, h / s.h);
   g.save();
   g.fillStyle = p['surface-2']; g.fillRect(0, 0, w, h);
@@ -34,7 +72,7 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
     const gap = 1, off = ((v * Math.cos((d.yaw * Math.PI) / 180) * f.t) / 1000) % gap;
     for (let x = Math.ceil(s.x0 / gap) * gap - off; x < s.x0 + s.w; x += gap) if (x > s.x0 + 0.15) line({ x, y: 0.05 }, { x: x - 0.12, y: 0.05 }, p['line-2'], 0.025);
   }
-  const body = bodyShapes(f.figs);
+  const body = bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat });
   g.globalAlpha = 0.09; g.fillStyle = p.text;
   for (const q of body.shadows) { g.beginPath(); g.ellipse(q.cx, 0, q.rx, 0.035, 0, 0, Math.PI * 2); g.fill(); }
   g.globalAlpha = 1;
@@ -43,24 +81,36 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
     g.fillStyle = c;
     if ('d' in q) {
       const path = new Path2D(q.d);
-      g.fill(path);
-      if (q.sw) { g.strokeStyle = c; g.lineWidth = q.sw; g.stroke(path); }
+      // 拍面、拍線：半透明，看得到後面的東西
+      if (q.cls === 'pf-prop-head') g.globalAlpha = 0.16;
+      g.fill(path); g.globalAlpha = q.cls === 'pf-string' ? 0.55 : 1;
+      if (q.sw) { g.strokeStyle = c; g.lineWidth = q.sw; g.stroke(path); g.globalAlpha = 1; }
     } else { dot(q.c.x, q.c.y, q.r); g.fill(); }
   };
   for (const it of body.items) it.shapes.forEach(draw);
-  if (d.move.marks?.racket) {
-    for (const fig of f.figs) {
-      const [wr, tip, c] = racketPts(fig, d.move.marks.racket);
-      line(wr, tip, p.muted, 0.03);
-      g.beginPath(); g.ellipse(c.x, c.y, 0.075, 0.105, Math.atan2(c.y - wr.y, c.x - wr.x) - Math.PI / 2, 0, Math.PI * 2);
-      g.globalAlpha = 0.14; g.fillStyle = p.muted; g.fill(); g.globalAlpha = 1; g.strokeStyle = p.muted; g.lineWidth = 0.022; g.stroke();
-    }
-  }
   if (f.baton) line(f.baton[0], f.baton[1], p['c-bb'], 0.05);
   if (f.ball) {
-    const { x, y } = f.ball, r = 0.11, edge = mix(p['c-bb'], p.text, 60);
-    dot(x, y, r); g.fillStyle = mix(p['c-bb'], p.surface, 85); g.fill(); g.strokeStyle = edge; g.lineWidth = 0.018; g.stroke();
+    const { x, y } = f.ball, r = d.move.ballR ?? 0.11, edge = mix(p['c-bb'], p.text, 60);
+    dot(x, y, r); g.fillStyle = mix(p['c-bb'], p.surface, 85); g.fill(); g.strokeStyle = edge; g.lineWidth = Math.min(0.018, r * 0.25); g.stroke();
     g.globalAlpha = 0.7; line({ x: x - r, y }, { x: x + r, y }, edge, 0.012); line({ x, y: y - r }, { x, y: y + r }, edge, 0.012); g.globalAlpha = 1;
   }
+  // 正在外旋、內旋：繞著手臂的箭頭慢慢畫出來，旁邊寫字
+  const turns = (d.move.turns ?? []).filter((q) => f.t >= q.from && f.t <= q.to).map((q) => ({ q, a: turnArrow(f.figs[0], q.turn, Math.min(1, (f.t - q.from) / Math.min(160, (q.to - q.from) * 0.6))) }));
+  for (const { a } of turns) {
+    const arc = new Path2D(a.line), tip = new Path2D(a.tip);
+    g.strokeStyle = g.fillStyle = p['surface-2']; g.lineWidth = 0.075; g.stroke(arc); g.lineWidth = 0.045; g.stroke(tip);
+    g.strokeStyle = g.fillStyle = p.pass; g.lineWidth = 0.034; g.stroke(arc); g.fill(tip);
+  }
   g.restore();
+  // 字不能跟著左右翻轉，所以放回原來的座標再寫
+  const fs = tagSize(s), px = k * fs;
+  if (turns.length && px * shown >= 9) {
+    g.save(); g.font = `800 ${px}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const { q } of turns) {
+      const at = tagSpot(d, s, q), x0 = (w - s.w * k) / 2 + (at.x - s.x0) * k, cx = mirror ? w - x0 : x0, cy = (h - s.h * k) / 2 + (at.y - s.y0) * k, tw = px * TAG_W, th = px * TAG_H;
+      g.fillStyle = p.pass; g.beginPath(); g.roundRect(cx - tw / 2, cy - th / 2, tw, th, th / 2); g.fill();
+      g.fillStyle = p.surface; g.fillText(TURN_NAME[q.turn[1]], cx, cy + px * 0.06);
+    }
+    g.restore();
+  }
 }

@@ -6,8 +6,8 @@ import { LANDMARK_NAMES } from '../pose/landmarks';
 import { compareBlockers, facingSign } from './compareTools';
 import type { Clip } from './clips';
 import { DEMO_MOVES } from './demoMoves';
-import { LEN, type Figure } from './figure';
-import { mix } from './figurePaint';
+import { handFrame, LEN, racketOf, turnArrow, type Figure } from './figure';
+import { mix, tagSpot } from './figurePaint';
 import { buildDemo, nameAt, pchip, stageOf, type StdDemo } from './stdDemo';
 import { runDemo } from './stdDemoRun';
 
@@ -89,6 +89,96 @@ describe('標準示範', () => {
       const at = m.keys.map((k) => k.at);
       expect([...at].sort((x, y) => x - y), id).toEqual(at);
       expect(m.keyAt).toBeLessThanOrEqual(at[at.length - 1]);
+    }
+  });
+});
+
+describe('手腕和手臂的轉動', () => {
+  const dotOf = (a: V, b: V) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const sub = (a: V, b: V): V => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const cross = (a: V, b: V): V => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+  const unit = (a: V): V => { const n = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / n, y: a.y / n, z: a.z / n }; };
+  /** a 繞著 axis 轉到 b 轉了幾度（右手定則，正的是往 axis 方向看順時針） */
+  const roll = (axis: V, a: V, b: V) => {
+    const flat = (v: V) => { const k = dotOf(v, axis); return unit({ x: v.x - axis.x * k, y: v.y - axis.y * k, z: v.z - axis.z * k }); };
+    const p = flat(a), q = flat(b);
+    return (Math.atan2(dotOf(cross(p, q), axis), dotOf(p, q)) * 180) / Math.PI;
+  };
+  const MOVES = Object.entries(DEMO_MOVES);
+
+  it('掌心不會瞬間翻面：每一格手掌的方向最多轉 95 度，手掌的三個方向一直互相垂直', () => {
+    const bad: string[] = [];
+    for (const [id] of MOVES) for (const s of ['left', 'right'] as const) for (const who of demoOf(id).frames[0].figs.keys()) {
+      let last: ReturnType<typeof handFrame> | null = null;
+      for (const f of demoOf(id).frames) {
+        const q = handFrame(f.figs[who], s);
+        if (Math.abs(dotOf(q.h, q.t)) + Math.abs(dotOf(q.h, q.n)) + Math.abs(dotOf(q.t, q.n)) > 0.01) bad.push(`${id} ${s} ${f.t} 不垂直`);
+        for (const k of ['h', 'n'] as const) if (last && dotOf(last[k], q[k]) < Math.cos((95 * Math.PI) / 180)) bad.push(`${id} ${s} ${Math.round(f.t)} 毫秒 ${k} 一格轉太多`);
+        last = q;
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('寫「外旋」「內旋」的那段時間，標的那一段（上臂或前臂）真的往那邊轉 40 度以上', () => {
+    let n = 0;
+    for (const [id, m] of MOVES) for (const { from, to, turn } of m.turns ?? []) {
+      const s = turn[0][0] === 'l' ? 'left' : 'right', upper = turn[0].endsWith('Upper'), fs = buildDemo(m, m.view, 120).frames.filter((f) => f.t >= from && f.t <= to).map((f) => f.figs[0]);
+      let sum = 0;
+      const seg = (g: Figure) => {
+        // 換成胸口的座標：身體轉動不算手臂的內旋、外旋
+        const r = unit(sub(g.right_shoulder, g.left_shoulder)), up = unit(sub({ x: 0, y: g.left_shoulder.y + g.right_shoulder.y, z: 0 }, { x: 0, y: g.left_shoulder.y + g.right_shoulder.y + 1, z: 0 }));
+        const u = unit(sub(up, { x: r.x * dotOf(up, r), y: r.y * dotOf(up, r), z: r.z * dotOf(up, r) })), f = cross(u, r), inChest = (v: V): V => ({ x: dotOf(v, r), y: -dotOf(v, u), z: dotOf(v, f) });
+        return { up: unit(inChest(sub(g[`${s}_elbow`], g[`${s}_shoulder`]))), fo: unit(inChest(sub(g[`${s}_wrist`], g[`${s}_elbow`]))), n: inChest(handFrame(g, s).n) };
+      };
+      // v0 先跟著軸 a0 → a1 揮過來（不扭轉），和 v1 還差幾度，就是繞著這個軸轉了幾度
+      const twist = (a0: V, a1: V, v0: V, v1: V) => { const w = cross(a0, a1), c = dotOf(a0, a1), wx = cross(w, v0), wwx = cross(w, wx), k = 1 / (1 + c); return roll(a1, { x: v0.x + wx.x + wwx.x * k, y: v0.y + wx.y + wwx.y * k, z: v0.z + wx.z + wwx.z * k }, v1); };
+      for (let i = 1; i < fs.length; i++) {
+        const a = seg(fs[i - 1]), b = seg(fs[i]), bent = Math.min(dotOf(a.up, a.fo), dotOf(b.up, b.fo)) < Math.cos((20 * Math.PI) / 180);
+        // 手肘彎著：上臂的轉動看前臂繞著上臂轉多少；前臂的轉動看掌心和手肘彎的那個平面差多少。手肘打直時兩個分不開，一起算
+        if (!bent) sum += twist(a.fo, b.fo, a.n, b.n);
+        else if (upper) sum += twist(a.up, b.up, a.fo, b.fo);
+        else { const d = roll(b.fo, b.up, b.n) - roll(a.fo, a.up, a.n); sum += ((d + 540) % 360) - 180; }
+      }
+      // 外旋：右手是繞著「往手的方向」正轉
+      const want = (turn[1] === 'out' ? 1 : -1) * (s === 'right' ? 1 : -1);
+      if (process.env.DEMO_REPORT) console.log(id, turn.join(' '), Math.round(sum * want));
+      expect(sum * want, `${id} ${turn.join(' ')}`).toBeGreaterThan(40);
+      n++;
+    }
+    expect(n).toBeGreaterThanOrEqual(12);
+  });
+
+  it('箭頭往近的那一側該動的方向指', () => {
+    // 右手往前伸、從右側看（畫面右 = 前）：內旋時近的那一側往上，外旋往下
+    const g = demoOf('volleyball_bump').frames[0].figs[0], f = { ...g, right_elbow: { x: 0, y: -1, z: 0 }, right_wrist: { x: 0.25, y: -1, z: 0 } } as Figure;
+    const dir = (way: 'in' | 'out') => { const p = turnArrow(f, ['rFore', way]).line.slice(1).split('L').map((q) => Number(q.split(' ')[1])); return Math.sign(p[9] - p[7]); };
+    expect(dir('in')).toBe(-1);
+    expect(dir('out')).toBe(1);
+  });
+
+  it('壓腕看得出來：投籃、扣球出手後，手腕往掌心彎 60 度以上；出手前往手背彎', () => {
+    const bent = (id: string, t: number) => { const f = demoOf(id).frames[Math.round((t / 1000) * 30)].figs[0], q = handFrame(f, 'right'), a = unit(sub(f.right_wrist, f.right_elbow)); return (Math.sign(dotOf(a, q.n)) * -1 * Math.acos(Math.min(1, dotOf(a, q.h))) * 180) / Math.PI; };
+    expect(bent('basketball_shot', 1300)).toBeGreaterThan(60);
+    expect(bent('basketball_shot', 700)).toBeLessThan(-50);
+    expect(bent('vb_spike_jump', 1933)).toBeGreaterThan(45);
+    // 排球發球要「手腕固定」
+    expect(Math.abs(bent('vb_serve_over', 1433))).toBeLessThan(12);
+  });
+
+  it('球拍整段都在畫面裡；「內旋」「外旋」的字不擋到人和球拍', { timeout: 20_000 }, () => {
+    for (const [id, m] of MOVES) for (const v of ['side', 'front', 'oblique'] as const) {
+      if (m.second && v === 'front') continue;
+      const d = buildDemo(m, v), s = stageOf(d), rk = m.marks?.racket;
+      if (rk) for (const f of d.frames) for (const p of racketOf(f.figs[0], rk, m.marks!.bat).rim) expect(p.x > s.x0 && p.x < s.x0 + s.w && p.y > s.y0, `${id} ${v} 球拍跑出畫面`).toBe(true);
+      for (const q of m.turns ?? []) {
+        const at = tagSpot(d, s, q), hw = Math.max(0.125, s.w * 0.042) * 1.45, hh = hw * 0.53;
+        expect(at.x - hw >= s.x0 && at.x + hw <= s.x0 + s.w && at.y - hh >= s.y0 && at.y + hh < 0, `${id} ${v} 字跑出畫面`).toBe(true);
+        for (const f of d.frames.filter((x) => x.t >= q.from && x.t <= q.to)) for (const n of LANDMARK_NAMES) {
+          const p = f.figs[0][n];
+          expect(Math.abs(p.x - at.x) < hw && Math.abs(p.y - at.y) < hh, `${id} ${v} ${Math.round(f.t)}：字蓋到 ${n}`).toBe(false);
+        }
+      }
     }
   });
 });

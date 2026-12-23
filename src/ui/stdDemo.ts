@@ -13,7 +13,7 @@ import type { Vec3 } from '../kinematics';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_NAMES, type LandmarkName } from '../pose/landmarks';
 import type { PoseFrame } from '../rules/metrics';
-import { buildFigure, HANG_L, HANG_R, LEN, STAND_L, STAND_R, VIEW_YAW, type Arm, type Dir, type Figure, type Leg, type Marks, type PoseSpec, type View } from './figure';
+import { buildFigure, dirOf, gripAt, HANG_L, HANG_R, LEN, palmOf, racketOf, RELAXED, STAND_L, STAND_R, vecOf, VIEW_YAW, type Arm, type Dir, type Figure, type Leg, type Marks, type PoseSpec, type Turn, type View } from './figure';
 
 export type Pose = Partial<Omit<PoseSpec, 'view' | 'yaw' | 'dx' | 'air'>>;
 export interface MoveKey {
@@ -35,6 +35,10 @@ export interface Body {
 }
 export type P3 = { x: number; y: number; z: number };
 export interface Move extends Body {
+  /** 手臂正在外旋、內旋的時間：畫旋轉箭頭和字 */
+  turns?: { from: number; to: number; turn: Turn }[];
+  /** 揮得很快、看不清楚的那一段：開「慢動作」時再放慢 */
+  slow?: [number, number];
   /** 從哪邊看（預設角度） */
   view: View;
   /** 手機要放的那個角度（和 view 不同時才寫）：給系統判定、和學生的片段比較時用 */
@@ -44,6 +48,8 @@ export interface Move extends Body {
   marks?: Marks;
   /** 畫面要放得下的球：從第幾毫秒到第幾毫秒（其他時間球可以飛出畫面，人才不會被縮得很小）。省略 = 整段 */
   ballIn?: [number, number];
+  /** 球的半徑（公尺）；省略 = 籃球、排球 0.11 */
+  ballR?: number;
   /** 球的位置：at(t) = 那一刻的人。沒有球就回傳 null */
   ball?: (t: number, at: (t: number) => Figure) => P3 | null;
   /** 第二個人（接力的傳棒手）：behind = 起點離第一個人多遠（公尺，負的 = 後面）；從 chaseFrom 開始追，give.at 那一刻手剛好搆得到前面那個人的手（追多近由手臂長度算出來） */
@@ -79,32 +85,63 @@ export function pchip(xs: number[], ys: number[], x: number): number {
   return (2 * s3 - 3 * s2 + 1) * ys[i] + (s3 - 2 * s2 + s) * m0 + (3 * s2 - 2 * s3) * ys[i + 1] + (s3 - s2) * m1;
 }
 
-const toVec = ([down, az]: Dir): [number, number, number] => [Math.sin(down * RAD) * Math.cos(az * RAD), Math.sin(down * RAD) * Math.sin(az * RAD), Math.cos(down * RAD)];
-const toDir = ([f, r, d]: number[]): Dir => { const n = Math.hypot(f, r, d) || 1; return [Math.acos(Math.max(-1, Math.min(1, d / n))) / RAD, Math.atan2(r, f) / RAD]; };
 /** 腳掌沒寫方向 = 平放、腳尖稍微朝外 */
 const flatToe = (side: 'l' | 'r'): Dir => [90, side === 'l' ? -8 : 8];
 
-/** 一個人在時間 t 的姿勢 */
+type V3 = [number, number, number];
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (a: V3): V3 => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+/** 去掉沿著 h 的部分 */
+const across = (v: V3, h: V3): V3 => { const k = dot3(v, h); return unit3([v[0] - h[0] * k, v[1] - h[1] * k, v[2] - h[2] * k]); };
+/** v 跟著手從 h0 揮到 h1（只揮、不扭轉） */
+function carry(v: V3, h0: V3, h1: V3): V3 {
+  const w = cross3(h0, h1), k = 1 / Math.max(0.05, 1 + dot3(h0, h1)), a = cross3(w, v), b = cross3(w, a);
+  return across([v[0] + a[0] + b[0] * k, v[1] + a[1] + b[1] * k, v[2] + a[2] + b[2] * k], h1);
+}
+/** 每一段姿勢的掌心：手怎麼揮、手腕怎麼轉要分開內插。直接內插兩個方向，中間會撞在一起，掌心一格就翻面 */
+const STEP = 1000 / 120;
+function palmTrack(b: Body, side: 'l' | 'r', hand: (t: number) => Dir, of: (p: Pose) => Arm): (t: number) => Dir {
+  const xs = b.keys.map((k) => k.at), h = (t: number): V3 => vecOf(hand(t)), name = side === 'l' ? 'left' : 'right';
+  // 基準：從第一個姿勢的掌心開始，跟著手揮、完全不扭轉。每個關鍵姿勢的掌心和基準差幾度，就是手腕（前臂）轉了幾度
+  const base: V3[] = [across(vecOf(palmOf(name, of(b.keys[0].pose))), h(xs[0]))];
+  for (let i = 1; xs[0] + (i - 1) * STEP < xs[xs.length - 1]; i++) base.push(carry(base[i - 1], h(xs[0] + (i - 1) * STEP), h(xs[0] + i * STEP)));
+  const at = (t: number): V3 => { const i = Math.max(0, Math.min(base.length - 1, Math.floor((t - xs[0]) / STEP))); return carry(base[i], h(xs[0] + i * STEP), h(t)); };
+  let last = 0;
+  const turn = b.keys.map((k) => {
+    const e = at(k.at), hk = h(k.at), p = across(vecOf(palmOf(name, of(k.pose))), hk), deg = Math.atan2(dot3(cross3(e, p), hk), dot3(e, p)) / RAD;
+    // 走近的那一邊：兩個姿勢之間最多轉半圈
+    last += ((((deg - last) % 360) + 540) % 360) - 180;
+    return last;
+  });
+  return (t) => { const e = at(t), hk = h(t), s = cross3(hk, e), a = pchip(xs, turn, t) * RAD; return dirOf([0, 1, 2].map((i) => e[i] * Math.cos(a) + s[i] * Math.sin(a))); };
+}
+
+/** 一個人在時間 t 的姿勢。每個關鍵姿勢的方向只整理一次（一段示範有幾百幀，每幀重算會讓「怎麼做」很慢才打開） */
 export function poseAt(b: Body, t: number): Pose {
+  let f = tracks.get(b);
+  if (!f) tracks.set(b, (f = trackOf(b)));
+  return f(t);
+}
+const tracks = new WeakMap<Body, (t: number) => Pose>();
+function trackOf(b: Body): (t: number) => Pose {
   const ks = b.keys, xs = ks.map((k) => k.at);
-  const num = (f: (p: Pose) => number | undefined) => pchip(xs, ks.map((k) => f(k.pose) ?? 0), t);
-  const dir = (f: (p: Pose) => Dir) => { const vs = ks.map((k) => toVec(f(k.pose))); return toDir([0, 1, 2].map((c) => pchip(xs, vs.map((v) => v[c]), t))); };
-  const arm = (side: 'l' | 'r'): Arm => {
+  const num = (f: (p: Pose) => number | undefined) => { const ys = ks.map((k) => f(k.pose) ?? 0); return (t: number) => pchip(xs, ys, t); };
+  const dir = (f: (p: Pose) => Dir) => { const vs = ks.map((k) => vecOf(f(k.pose))), ys = [0, 1, 2].map((c) => vs.map((v) => v[c])); return (t: number) => dirOf(ys.map((y) => pchip(xs, y, t))); };
+  const arm = (side: 'l' | 'r'): ((t: number) => Arm) => {
     const of = (p: Pose) => (side === 'l' ? p.lArm ?? HANG_L : p.rArm ?? HANG_R);
-    return [dir((p) => of(p)[0]), dir((p) => of(p)[1]), dir((p) => of(p)[2] ?? of(p)[1])];
+    const upper = dir((p) => of(p)[0]), fore = dir((p) => of(p)[1]), hand = dir((p) => of(p)[2] ?? of(p)[1]), palm = palmTrack(b, side, hand, of), grip = num((p) => of(p)[4] ?? RELAXED);
+    return (t) => [upper(t), fore(t), hand(t), palm(t), grip(t)];
   };
-  const leg = (side: 'l' | 'r'): Leg => {
+  const leg = (side: 'l' | 'r'): ((t: number) => Leg) => {
     const of = (p: Pose) => (side === 'l' ? p.lLeg ?? STAND_L : p.rLeg ?? STAND_R);
-    const flat = ks.every((k) => !of(k.pose)[2]);
-    const two = [dir((p) => of(p)[0]), dir((p) => of(p)[1])] as const;
-    return flat ? two : [...two, dir((p) => of(p)[2] ?? flatToe(side))];
+    const thigh = dir((p) => of(p)[0]), shank = dir((p) => of(p)[1]), foot = ks.every((k) => !of(k.pose)[2]) ? null : dir((p) => of(p)[2] ?? flatToe(side));
+    return (t) => (foot ? [thigh(t), shank(t), foot(t)] : [thigh(t), shank(t)]);
   };
   // 上身：離垂直幾度、傾向哪邊。用「往上的方向」內插，站直時方位不重要
   const up = dir((p) => { const [lean, az] = p.trunk ?? [0, 0]; return [180 - lean, az]; });
-  return {
-    trunk: [180 - up[0], up[1]], hips: num((p) => p.hips), chest: num((p) => p.chest), look: num((p) => p.look), turnHead: num((p) => p.turnHead),
-    lArm: arm('l'), rArm: arm('r'), lLeg: leg('l'), rLeg: leg('r'),
-  };
+  const hips = num((p) => p.hips), chest = num((p) => p.chest), look = num((p) => p.look), turnHead = num((p) => p.turnHead), lArm = arm('l'), rArm = arm('r'), lLeg = leg('l'), rLeg = leg('r');
+  return (t) => { const u = up(t); return { trunk: [180 - u[0], u[1]], hips: hips(t), chest: chest(t), look: look(t), turnHead: turnHead(t), lArm: lArm(t), rArm: rArm(t), lLeg: lLeg(t), rLeg: rLeg(t) }; };
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -142,7 +179,7 @@ function pin(f: Figure, part: 'left_foot' | 'right_foot' | 'left_hand' | 'right_
 }
 
 /** 一個人整段動作的每一幀 */
-function animate(b: Body, times: number[], yaw: number): Figure[] {
+function animate(b: Body, times: number[], yaw: number, fps: number): Figure[] {
   const out: Figure[] = [];
   const fwd = { x: Math.cos(yaw * RAD), z: Math.sin(yaw * RAD) };
   let stance: 'left' | 'right' = 'left', hold: Vec3 | null = null, off = { x: 0, z: 0 }, prevAir = false;
@@ -153,7 +190,7 @@ function animate(b: Body, times: number[], yaw: number): Figure[] {
     let f = buildFigure({ view: 'side', yaw, ...poseAt(b, t), air });
     const low = (s: 'left' | 'right') => Math.max(...FOOT(s).map((n) => f[n].y));
     if (b.follow) { /* 鏡頭跟著跑：不移動 */ } else if (j) {
-      const dt = 1 / DEMO_FPS;
+      const dt = 1 / fps;
       off = { x: off.x + fwd.x * (j.vx ?? 0) * dt, z: off.z + fwd.z * (j.vx ?? 0) * dt };
       hold = null;
     } else {
@@ -184,15 +221,15 @@ const lerp = (a: Vec3, b: Vec3, w: number): Vec3 => add(a, sub(b, a), w);
 const BATON = 0.145;
 
 /** 接力：後面的人（左手拿棒）追上來，把棒子放到前面的人往後伸的右手裡。兩個人都在畫面中間原地跑（鏡頭跟著跑） */
-function relay(s: NonNullable<Move['second']>, first: Figure[], times: number[], yaw: number): { figs: Figure[]; baton: [P3, P3][] } {
-  const fwd = { x: Math.cos(yaw * RAD), y: 0, z: Math.sin(yaw * RAD) }, raw = animate(s, times, yaw), g = s.give;
+function relay(s: NonNullable<Move['second']>, first: Figure[], times: number[], yaw: number, fps: number): { figs: Figure[]; baton: [P3, P3][] } {
+  const fwd = { x: Math.cos(yaw * RAD), y: 0, z: Math.sin(yaw * RAD) }, raw = animate(s, times, yaw, fps), g = s.give;
   const hips = (f: Figure) => mid(f.left_hip, f.right_hip);
   // 先放在同一個位置，再往後移 near 公尺
   const base = raw.map((f, i) => { const h = hips(f), l = hips(first[i]); return moveAll(f, l.x - h.x, 0, l.z - h.z); });
   // 兩隻手抓在同一根棒子的兩端：傳棒手的手在接棒手的手後面 15 公分
   const target = (i: number) => add(first[i].right_wrist, fwd, -0.15);
   // 交棒那一刻手臂伸到 97% 長：由手臂長度反算兩個人要離多遠
-  const hi = Math.round((g.at / 1000) * DEMO_FPS), d = sub(target(hi), base[hi].left_shoulder), along = d.x * fwd.x + d.z * fwd.z;
+  const hi = Math.round((g.at / 1000) * fps), d = sub(target(hi), base[hi].left_shoulder), along = d.x * fwd.x + d.z * fwd.z;
   const side = Math.hypot(d.x - fwd.x * along, d.z - fwd.z * along), L = (LEN.upper + LEN.fore) * 0.97;
   const end = along - Math.sqrt(Math.max(0, L * L - d.y * d.y - side * side));
   const figs = base.map((f, i) => {
@@ -205,7 +242,7 @@ function relay(s: NonNullable<Move['second']>, first: Figure[], times: number[],
   const hand = (f: Figure, sd: 'left' | 'right', w: number): [P3, P3] => {
     // 跑的時候棒子和前臂垂直（往上）；交棒時和前進方向一樣
     const a = sub(f[`${sd}_wrist`], f[`${sd}_elbow`]), al = a.x * fwd.x + a.z * fwd.z, n = Math.hypot(al, a.y) || 1, k = Math.sign(al) || 1;
-    const up = { x: (fwd.x * a.y * -k) / n, y: (-Math.abs(al)) / n, z: (fwd.z * a.y * -k) / n }, v = lerp(up, fwd, w), vn = len(v) || 1, c = f[`${sd}_index`];
+    const up = { x: (fwd.x * a.y * -k) / n, y: (-Math.abs(al)) / n, z: (fwd.z * a.y * -k) / n }, v = lerp(up, fwd, w), vn = len(v) || 1, c = gripAt(f, sd);
     return [add(c, v, -BATON / vn), add(c, v, BATON / vn)];
   };
   const baton = figs.map((f, i): [P3, P3] => {
@@ -216,24 +253,27 @@ function relay(s: NonNullable<Move['second']>, first: Figure[], times: number[],
   return { figs, baton };
 }
 
-/** 整段示範。view 省略 = 這個動作的預設角度 */
-export function buildDemo(m: Move, view: View = m.view): StdDemo {
+/** 整段示範。view 省略 = 這個動作的預設角度；fps = 每秒算幾幀（給系統判定用 30，播放時算密一點，慢動作才順） */
+export function buildDemo(m: Move, view: View = m.view, fps = DEMO_FPS): StdDemo {
   const ms = Math.max(...m.keys.map((k) => k.at), ...(m.second?.keys.map((k) => k.at) ?? [0]));
-  const times = Array.from({ length: Math.floor((ms / 1000) * DEMO_FPS) + 1 }, (_, i) => (i * 1000) / DEMO_FPS);
-  const yaw = VIEW_YAW[view], first = animate(m, times, yaw);
-  const pair = m.second ? relay(m.second, first, times, yaw) : null;
-  const at = (t: number) => first[Math.max(0, Math.min(first.length - 1, Math.round((t / 1000) * DEMO_FPS)))];
+  const times = Array.from({ length: Math.floor((ms / 1000) * fps) + 1 }, (_, i) => (i * 1000) / fps);
+  const yaw = VIEW_YAW[view], first = animate(m, times, yaw, fps);
+  const pair = m.second ? relay(m.second, first, times, yaw, fps) : null;
+  const at = (t: number) => first[Math.max(0, Math.min(first.length - 1, Math.round((t / 1000) * fps)))];
   const frames = times.map((t, i) => ({ t, figs: pair ? [first[i], pair.figs[i]] : [first[i]], ball: m.ball?.(t, at) ?? null, ...(pair ? { baton: pair.baton[i] } : {}) }));
   return { frames, view, yaw, ms, move: m };
 }
 const mid = (a: Vec3, b: Vec3): Vec3 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 
-/** 畫面範圍（公尺）：整段動作、球都放得下，四周留一點空間 */
+/** 畫面範圍（公尺）：整段動作、球、球拍都放得下，四周留一點空間 */
 export interface Stage { x0: number; y0: number; w: number; h: number }
 export function stageOf(d: StdDemo, ratio: [number, number] = [0.75, 16 / 9]): Stage {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity;
   for (const f of d.frames) {
     for (const g of f.figs) { for (const n of LANDMARK_NAMES) { x0 = Math.min(x0, g[n].x); x1 = Math.max(x1, g[n].x); y0 = Math.min(y0, g[n].y); } y0 = Math.min(y0, g.head.y - 0.12); }
+    // 球拍比手長很多：揮到最高、最遠的時候也要在畫面裡
+    const rk = d.move.marks?.racket;
+    if (rk) for (const q of racketOf(f.figs[0], rk, d.move.marks!.bat).rim) { x0 = Math.min(x0, q.x + 0.16); x1 = Math.max(x1, q.x - 0.16); y0 = Math.min(y0, q.y + 0.12); }
     const bi = d.move.ballIn;
     if (f.ball && (!bi || (f.t >= bi[0] && f.t <= bi[1]))) { x0 = Math.min(x0, f.ball.x - 0.12); x1 = Math.max(x1, f.ball.x + 0.12); y0 = Math.min(y0, f.ball.y - 0.12); }
   }
@@ -245,7 +285,8 @@ export function stageOf(d: StdDemo, ratio: [number, number] = [0.75, 16 / 9]): S
 
 const PX_H = 720;
 /** 給系統的量法用：和真的鏡頭一樣的世界座標（髖部中心為原點）、畫面座標、可見度 */
-export function demoPoseFrame(f: DemoFrame, s: Stage, roles: string[] = [], hand: 'right' | 'left' = 'right'): PoseFrame {
+export function demoPoseFrame(f: DemoFrame, s: Stage, m0: Pick<Move, 'roles' | 'ballR'> = {}, hand: 'right' | 'left' = 'right'): PoseFrame {
+  const roles = m0.roles ?? [];
   const one = (g: Figure) => {
     const o = mid(g.left_hip, g.right_hip), away = g.nose.z > g.head.z + 0.03;
     const world = LANDMARK_NAMES.map((n) => sub(g[n], o));
@@ -258,7 +299,7 @@ export function demoPoseFrame(f: DemoFrame, s: Stage, roles: string[] = [], hand
   return {
     ...all[0], hand, aspect: s.w / s.h, scale: { pxPerHeight: (PX_H / s.h) * 1.65, videoW, videoH: PX_H },
     ...(roles.length ? { people: Object.fromEntries(roles.map((r, i) => [r, all[i]])) } : {}),
-    ...(f.ball ? { ball: { x: (f.ball.x - s.x0) / s.w, y: (f.ball.y - s.y0) / s.h, r: 0.11 / s.h } } : {}),
+    ...(f.ball ? { ball: { x: (f.ball.x - s.x0) / s.w, y: (f.ball.y - s.y0) / s.h, r: (m0.ballR ?? 0.11) / s.h } } : {}),
   };
 }
 export const demoSize = (s: Stage): { w: number; h: number } => ({ w: Math.round((PX_H * s.w) / s.h), h: PX_H });

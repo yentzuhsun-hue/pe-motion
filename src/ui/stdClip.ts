@@ -32,7 +32,7 @@ function make(a: ActionDef): Clip | null {
     verdict: rep.e.verdict, failed: [], marks, keyT, ruleKey: '',
     paint(g, i, w, h, mirror, shown = 1) {
       const f = d.frames[i];
-      paintDemo(g, f, d, run.stage, w, h, mirror);
+      paintDemo(g, f, d, run.stage, w, h, mirror, shown);
       // 現在做到哪個姿勢：寫在地面下面，不翻轉
       const p = palette(), px = Math.min(h * 0.045, w * 0.06);
       if (px * shown < 9) return; // 畫面太小，字會看不清楚

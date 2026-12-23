@@ -8,6 +8,10 @@ import { buildDemo, nameAt, stageOf, type Stage, type StdDemo } from './stdDemo'
 import type { View } from './figure';
 
 const VIEWS: [View, string][] = [['side', '側面'], ['front', '正面'], ['oblique', '斜 45 度']];
+/** 播放用每秒 90 幀算：慢動作時才不會一格一格跳 */
+const PLAY_FPS = 90;
+/** 揮拍、投球最快的那一段（Move.slow），慢動作時再放慢到這個速度 */
+const SWING_SPEED = 0.16;
 /** 播完停一下再從頭（毫秒） */
 const REST_MS = 700;
 
@@ -27,7 +31,7 @@ export function demoHtml(id: string, name: string, mirrored: boolean): SafeHtml 
       <button type="button" class="btn" id="std-slow" aria-pressed="true">慢動作</button>
       <span class="seg" role="radiogroup" aria-label="從哪邊看">${views.map(([v, t]) => html`<button type="button" role="radio" data-view="${v}" aria-checked="${v === m.view}">${t}</button>`)}</span>
     </div>
-    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。</p>
+    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。手上橘色的那一面是掌心。</p>
   </section>`;
 }
 
@@ -54,14 +58,15 @@ export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () =
   const label = () => { setHtml(play, html`<span data-icon>${playing ? ICON.pause : ICON.play}</span>${playing ? '暫停' : '播放'}`); };
   const run = (now: number) => {
     if (stopped || !playing || !seen) return;
-    t += Math.min(100, now - last) * speed; last = now;
+    const fast = speed !== 1 && m.slow && t >= m.slow[0] && t < m.slow[1];
+    t += Math.min(100, now - last) * (fast ? SWING_SPEED : speed); last = now;
     if (t > d.ms + REST_MS * speed) t = 0;
     draw();
     raf = requestAnimationFrame(run);
   };
   const go = () => { cancelAnimationFrame(raf); last = performance.now(); if (playing && seen && !stopped) raf = requestAnimationFrame(run); };
   const view = (v: View) => {
-    d = buildDemo(m, v); stage = stageOf(d); shown = '';
+    d = buildDemo(m, v, PLAY_FPS); stage = stageOf(d); shown = '';
     cv.style.aspectRatio = `${stage.w} / ${stage.h}`;
     cv.style.setProperty('--ratio', String(stage.w / stage.h));
     draw();

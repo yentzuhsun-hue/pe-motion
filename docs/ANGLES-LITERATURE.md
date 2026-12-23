@@ -38,6 +38,31 @@
 | 桌球正手 | 手肘 | 引拍時彎曲約 56 度、擊球時約 59 度（Xia 2020）<br>若 0 度 = 打直，換算夾角約 121–124 度；論文沒寫明這一點 | 27 位中國國家一、二級男選手 | 夾角 75–155 | 換算後在範圍內，但換算方式沒有確認 |
 | 弓箭步 | 上身 | 上身直立和往前傾比較：前傾會多用到臀部和大腿後側的肌肉；沒有給角度（Farrokhi 2008） | 10 位成人 | 前傾 ≤ 25 度 | 只有方向，沒有數字 |
 
+## 手腕和前臂的轉動（2026-12-23）
+
+> 火柴人的手掌、手腕、內旋和外旋照什麼畫。**系統量不到這些**：手機拍到的骨架只有手腕、食指根、小指根幾個點，揮拍時手又小又糊。所以只用在圖和動畫上，不拿來判定。
+
+名詞：**外旋**是往外轉，**內旋**是往內轉。上臂在肩膀轉，前臂在手肘到手腕之間轉。前臂的內旋課本也叫「旋前」（掌心轉向下），外旋叫「旋後」。
+
+**讀過原文的**
+
+| 動作 | 原文怎麼說 | 研究對象 | 示範怎麼畫 |
+| --- | --- | --- | --- |
+| 羽球高遠球、殺球 | 往後引拍時上臂外旋、手肘彎、前臂外旋；往前揮時先是上臂內旋，手肘和前臂還落在後面；最後才是手肘伸直、前臂內旋。前臂內旋是主要的動作。**「甩手腕」是迷思**。殺球的研究估計，肩膀轉動加前臂內旋約佔球速的 53%（Waddell & Gowitzke 的回顧） | 早期拍的是加拿大國家級、省級選手，後來也有國際選手；回顧沒寫總人數 | 照這個順序：外旋 → 拍頭垂到背後 → 內旋 → 伸直擊球 |
+| 同上，打完那一瞬間 | 手肘還高、有一點彎，拍頭朝下，從持拍那一側看會看到拍面 | 同上 | 擊球後掌心和拍面朝外。**和原文不同**：示範的手肘這時候還是直的 |
+
+同一組作者更早的文章也說，揮拍的力量來自前臂和上臂一起轉，不是甩手腕（Gowitzke & Waddell，Myths and Realities）。
+
+**只看到搜尋摘要，沒有讀到原文**（網站要通過真人檢查才給看，沒有繞過）。只用來決定往哪邊轉，不寫度數：
+
+- 投球：手往後倒時上臂外旋到最大，接著很快內旋（PMC9950989、PMC3778685、PMC5435152）。
+- 排球扣球：拉弓時上臂外旋，揮臂時內旋（PMC3445065、PMC10302913）。上手發球沒有找到專門的研究，照扣球的方向畫。
+- 桌球正手：上臂內旋的速度和球拍速度有關（PMC5950751）。
+
+**沒有找到研究，照教學要點畫的**：投籃和扣球的壓腕、上籃的撥腕、上手傳球的撥腕、低手傳球前臂往外翻、接力接棒的手。
+
+**限制**：讀過原文的只有羽球，而且是選手，不是高中初學者。示範畫的轉動幅度是為了看得清楚，不是量出來的數值。沒有體育老師看過。
+
 ## 要決定的事（沒有擅自改）
 
 1. **深蹲深度：要改提示還是改門檻？（已決定：做法 A，2026-12-16）** 系統現在的門檻是膝夾角 ≤ 100，對照 Cotter 2013 是「半蹲（高於水平）」。原本 App 的提示、步驟和 RULES.md 都寫「大腿接近水平」。
@@ -102,6 +127,9 @@
 - Tsai CL, Huang C, Lin DC, Chang SS. Biomechanical analysis of the upper extremity in three different badminton overhead strokes. ISBS 研討會論文。[PDF](https://ojs.ub.uni-konstanz.de/cpa/article/view/2521/2368)
 - Xia R 等（2020）Kinematic Comparisons of the Shakehand and Penhold Grips in Table Tennis Forehand and Backhand Strokes. J Sports Sci Med 19(4):637–44。[PMC7675628](https://pmc.ncbi.nlm.nih.gov/articles/PMC7675628)
 - Farrokhi S 等（2008）Trunk position influences the kinematics, kinetics, and muscle activity of the lead lower extremity during the forward lunge exercise. JOSPT 38(7):403–9。PMID 18591759。
+
+- Waddell DB, Gowitzke BA. Biomechanical Principles Applied to Badminton Power Strokes. ISBS 研討會論文。[PDF](https://ojs.ub.uni-konstanz.de/cpa/article/view/2233/2089)。讀了全文的文字；檔案裡沒有寫年份。
+- Gowitzke BA, Waddell DB. Myths and Realities in Badminton and Tennis Strokes. ISBS 研討會論文。[PDF](https://ojs.ub.uni-konstanz.de/cpa/article/view/1441/1311)。掃描檔，部分文字辨認不清楚，只用看得懂的段落。
 
 ## 怎麼查的
 

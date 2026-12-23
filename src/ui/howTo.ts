@@ -242,7 +242,7 @@ export function keyPoses(a: ActionDef): SafeHtml | '' {
     <ul class="pose-list">${keys.map((k, i) => { const svg = figureSvg(sets[i].figs, k.marks, top, k.name), name = zoomName(k.name, svg); return html`<li class="pose-card${isWide(sets[i].figs, k.marks, top) ? ' wide' : ''}${k.wrong ? ' wrong' : ''}">
       <figure><button type="button" class="pose-zoom" aria-expanded="false" data-name="${name}" aria-label="放大這張圖：${name}">${svg}</button><figcaption>${k.wrong ? k.name : `${++n}. ${k.name}`}</figcaption></figure>
       <ul class="pose-body">${k.body.map(([part, how]) => html`<li><b>${part}</b>${how}</li>`)}</ul></li>`; })}</ul>
-    <p class="note">點一下圖可以放大。藍色是這張圖要注意的部位；度數就是圖上畫的角度，當作<b>示意</b>；系統判斷用下面「系統會看這幾項」的目標。</p></section>`;
+    <p class="note">點一下圖可以放大。藍色是這張圖要注意的部位，手上橘色的那一面是掌心；度數就是圖上畫的角度，當作<b>示意</b>；系統判斷用下面「系統會看這幾項」的目標。</p></section>`;
 }
 
 /** 出處的編號，例：[3]；同一個動作裡一份資料只有一個編號 */
