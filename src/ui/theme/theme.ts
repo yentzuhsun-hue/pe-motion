@@ -6,9 +6,10 @@ export type ThemeName = 'court' | 'contrast' | 'light' | 'outdoor';
 export const THEME_LABEL: Record<ThemeName, string> = { light: '淺色', court: '深色球場', contrast: '投影高對比', outdoor: '戶外高對比' };
 
 const KEYS = [
-  'bg', 'surface', 'surface-2', 'line-2', 'text', 'muted', 'dim', 'c-bb', 'pass', 'form', 'safety', 'polish', 'info',
+  'bg', 'surface', 'surface-2', 'line-2', 'text', 'muted', 'dim', 'c-vb', 'pass', 'form', 'safety', 'polish', 'info',
   'video-dim', 'guide-scrim', 'guide-line', 'skeleton-bg-a', 'skeleton-bg-b',
   'bone-a', 'bone-b', 'bone-outline', 'joint', 'joint-ring',
+  'fig-skin', 'fig-palm', 'fig-hair', 'fig-shirt', 'fig-shorts', 'fig-shoe', 'ball-bb', 'ball-vb', 'ball-bs', 'ball-seam',
   'chart-bg', 'chart-track', 'chart-text', 'chart-muted', 'chart-partial',
 ] as const;
 

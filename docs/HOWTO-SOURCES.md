@@ -23,7 +23,7 @@
 
 高中體育課本（各家出版社）有版權，網路上沒有公開的全文，所以沒有參考。能對照的是課綱：高中的學習重點「技能原理」（1d-Ⅴ）要學生分析各項運動的技能原理，這次加的「為什麼」就是朝這個方向寫。**老師手上有課本的話，用詞和重點以課本為準，歡迎告訴我們哪裡不一樣。**
 
-## 用了哪些資料（44 份）
+## 用了哪些資料（48 份）
 
 最後一欄是用在幾個動作。內容都用自己的話寫，沒有抄原文；力學課本的授權是 CC BY-NC-SA 4.0，這裡只放連結。
 
@@ -38,6 +38,10 @@
 | 教材 | [加拿大維多利亞大學體育師資課程：扣球助跑](https://web.uvic.ca/~thopper/Unitplan452/netwall2000/MikeKirklan/spikeapproach.html) | 舉球員把球舉出去之後，才開始助跑。學生教案，不是正式課本。 | 1 |
 | 教材 | [美國排球協會：Karch Kiraly 談攻擊的助跑](https://usavolleyball.org/resource/pro-tips-for-attacking-middle-blockers/) | 助跑由慢到快：前面像走路，後面才爆發、踩穩、起跳。寫給中間攻擊手。 | 3 |
 | 教材 | [特殊奧運（Special Olympics）排球教練手冊，2008](https://media.specialolympics.org/soi/files/sports/Volleyball+Coaching+Guide.pdf) | 發球、低手傳球、舉球的教法與常見錯誤（第 45–63 頁）。給初學者用。 | 5 |
+| 教材 | [CoachUp：站著發飄浮球](https://www.coachup.com/nation/?p=288) | 拋球手到肩膀的高度就離手；球比頭高大約一顆球；拋球後，擊球手另一邊的腳往前踏。教練寫的文章，不是正式課本。 | 1 |
+| 教材 | [SportsEdTV：排球高手飄浮發球](https://sportsedtv.com/blog/volleyball-overhead-floater-serve-power-consistency-accuracy-autonomy) | 拋球的手臂伸直，抬到大約和肩膀一樣高；在頭的前上方打到球。教練寫的文章。 | 1 |
+| 教材 | [Gold Medal Squared：怎麼發球](https://goldmedalsquared.com/post/how-to-serve-a-volleyball) | 球放在擊球那一側肩膀的前面，不用拋高；手臂先拉好再拋。教練訓練單位的文章。 | 1 |
+| 教材 | [美國排球協會：發球的十個訣竅](https://usavolleyball.org/resource/top-ten-serving-secrets/) | 拋球前，擊球手先拉到頭後面；球「放」上去，拋得很低。 | 1 |
 | 教材 | [國際籃球總會（FIBA）WABC 教練手冊](https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf) | 防守站姿、滑步、雙手位置（第 19、26 頁）。 | 1 |
 | 教材 | [加拿大維多利亞大學體育師資課程：上籃與運球](https://web.uvic.ca/~thopper/iweb09/SammiDerek/Site/Lay-up_Dirbbling_Videos.html) | 運球用指腹、抬頭、另一手護球；上籃時同一側的膝蓋和手一起抬。學生教案，不是正式課本。 | 2 |
 | 教材 | [青少年籃球講義：學上籃（DSYSA）](https://cdn3.sportngin.com/attachments/document/0100/1672/DSYSA_-_Learning_the_Layup.pdf) | 掌心朝上、手臂伸直出手，球從手掌滾到指尖。也寫：力氣還不夠的小小孩先用推的。一頁的球隊講義，不是正式課本。 | 1 |
@@ -85,6 +89,9 @@
 - **扣球側身起跳要轉幾度：找不到數字**（2026-12-23 查了兩次）。教材只說髖部側開、左肩在前。火柴人畫約 45 度，是為了看得清楚，不是量到的標準；系統也不判這一項。
 - **扣球助跑每一步幾秒：只有最後一段有數字**。倒數第二步踩地到離地 0.38 秒是研究的平均；最後兩腳差約 0.1 秒，是同一篇一位選手一次的圖。前面兩步找不到研究，示範照教材的「慢 → 快」畫（0.52 秒、0.34 秒），不是標準。
 - **扣球示範的場景是畫的**：右手扣球手從左邊上，舉球員在他的右手邊、同一側的球網前。舉球高度、站多遠是配合畫面定的。網畫 2.05 公尺，比正式比賽低，因為火柴人約 166 公分、跳 36 公分。
+- **高手發球的拋球**（2026-12-23 重查）：以前畫成左手舉到頭頂才離手，球幾乎在頭的正上方，沒有出處。改成手到肩膀的高度離手（CoachUp、SportsEdTV）、球在擊球那一側肩膀的前面（Gold Medal Squared）、擊球手先拉好（美國排協）、拋球後踏一步（CoachUp）。
+  - **要拋多高，資料不一致**：特殊奧運的手冊寫離手大約 1 公尺，美國排協和 Gold Medal Squared 寫低一點就好。示範畫的是低的：離手後再上升約 60 公分，最高點比打到球的位置高 20 公分（從動畫算的，不是量真人）。
+  - 沒有一份寫「球要在肩膀前面幾公分」。示範裡打到球時，球在頭的前面約 26 公分，是配合手臂伸直的角度畫的。
 - **上籃的手掌朝哪邊**：擁有者指定掌心朝上，青少年籃球講義也這樣寫。同一份講義說力氣還不夠的小小孩可以先用推的（掌心朝前）；高中生的圖和示範只畫掌心朝上。系統看不出手掌朝哪邊，不判這一項。
 - **找不到直接研究的**：上籃的腳步、運球、低手發球、接力時手要多高。這些標的是教材、力學原理或教學要點。
 

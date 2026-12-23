@@ -180,24 +180,30 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-card.zoomed figure { justify-items: stretch; }
 .pose-card.zoomed .pose-zoom { cursor: zoom-out; }
 .pose-card.zoomed .pose-svg { width: 100%; height: auto; max-width: none; max-height: 70vh; }
-/* 示意圖的顏色：身體用深灰、遠的一側用淺灰、要看的部位用藍色（「不要這樣」用橘色）；深色主題跟著換 */
-.pose-svg { --gap: var(--surface-2); --fig: var(--text); --fig-far: color-mix(in srgb, var(--text) 32%, var(--surface-2)); --hi: var(--pass); --hi-far: color-mix(in srgb, var(--pass) 45%, var(--surface-2)); }
+/* 示意圖的顏色：皮膚、頭髮、上衣、短褲、鞋子分開（tokens.css 的 --fig-*，動畫 figurePaint.ts 用同一組）；
+   遠的一側往底色靠（--fade），要看的部位用藍色（「不要這樣」用橘色）；深色主題跟著換 */
+.pose-svg { --gap: var(--surface-2); --fade: 42%; --hi: var(--pass); --hi-far: color-mix(in srgb, var(--pass) 45%, var(--surface-2)); }
 /* 動作清單的小圖示（actionIcon.ts）：同一個畫法，用分類的顏色；--tile 是圖示底色，縫也用它 */
 .pose-icon { display: block; width: 100%; height: 100%; --tile: color-mix(in srgb, var(--c, var(--info)) 14%, var(--surface)); --gap: var(--tile); --fig: var(--c, var(--info)); --fig-far: color-mix(in srgb, var(--c, var(--info)) 42%, var(--tile)); }
 .pose-card.wrong .pose-svg { --hi: var(--form); --hi-far: color-mix(in srgb, var(--form) 45%, var(--surface-2)); }
 .pose-svg .pf-ground { stroke: var(--line-2); stroke-width: 0.02; stroke-linecap: round; }
 .pose-svg .pf-shadow { fill: var(--text); opacity: 0.09; }
 :is(.pose-svg, .pose-icon) .pf-gap { fill: var(--gap); stroke: var(--gap); stroke-linecap: round; stroke-linejoin: round; }
-:is(.pose-svg, .pose-icon) .pf-gap-fill { fill: var(--gap); }
-/* 手腳、脖子、脊椎是填滿的輪廓（粗細有變化）；上身那一塊用外框線做圓角，粗細寫在 SVG 上 */
-:is(.pose-svg, .pose-icon) .pf-limb { fill: var(--fig); }
-:is(.pose-svg, .pose-icon) .pf-limb.pf-far { fill: var(--fig-far); }
-.pose-svg .pf-limb.pf-hi { fill: var(--hi); }
-.pose-svg .pf-limb.pf-far.pf-hi { fill: var(--hi-far); }
-:is(.pose-svg, .pose-icon) .pf-torso { fill: var(--fig); stroke: var(--fig); stroke-linejoin: round; }
-.pose-svg .pf-torso.pf-hi { fill: var(--hi); stroke: var(--hi); }
-:is(.pose-svg, .pose-icon) .pf-head { fill: var(--fig); }
-.pose-svg .pf-head.pf-hi { fill: var(--hi); }
+/* 每一塊都是填滿的輪廓（形狀在 figure.ts 的 bodyShapes） */
+.pose-svg .pf-limb, .pose-svg .pf-head { fill: var(--fig-skin); }
+.pose-svg .pf-hair { fill: var(--fig-hair); }
+.pose-svg .pf-shirt { fill: var(--fig-shirt); }
+.pose-svg .pf-shorts { fill: var(--fig-shorts); }
+.pose-svg .pf-shoe { fill: var(--fig-shoe); }
+.pose-svg .pf-limb.pf-far { fill: color-mix(in srgb, var(--fig-skin) var(--fade), var(--surface-2)); }
+.pose-svg .pf-shirt.pf-far { fill: color-mix(in srgb, var(--fig-shirt) var(--fade), var(--surface-2)); }
+.pose-svg .pf-shorts.pf-far { fill: color-mix(in srgb, var(--fig-shorts) var(--fade), var(--surface-2)); }
+.pose-svg .pf-shoe.pf-far { fill: color-mix(in srgb, var(--fig-shoe) var(--fade), var(--surface-2)); }
+.pose-svg :is(.pf-limb, .pf-shirt, .pf-head, .pf-shoe).pf-hi { fill: var(--hi); }
+.pose-svg :is(.pf-limb, .pf-shoe).pf-far.pf-hi { fill: var(--hi-far); }
+/* 小圖示只有一個顏色 */
+.pose-icon :is(.pf-limb, .pf-head, .pf-shirt, .pf-shorts, .pf-shoe) { fill: var(--fig); }
+.pose-icon :is(.pf-limb, .pf-shoe).pf-far { fill: var(--fig-far); }
 .pose-svg .pf-guide { stroke: var(--muted); stroke-width: 0.018; stroke-dasharray: 0.045 0.04; stroke-linecap: round; opacity: 0.8; }
 .pose-svg .pf-wedge { fill: var(--hi); opacity: 0.16; }
 .pose-svg .pf-arc { fill: none; stroke: var(--hi); stroke-width: 0.025; stroke-linecap: round; }
@@ -205,19 +211,21 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-svg .pf-lead { stroke: var(--hi); stroke-width: 0.016; stroke-linecap: round; }
 .pose-svg .pf-ref { --hi: color-mix(in srgb, var(--muted) 80%, var(--surface-2)); }
 .pose-svg .pf-arc-t { font-weight: 800; fill: var(--surface); text-anchor: middle; dominant-baseline: middle; }
-:is(.pose-svg, .pose-icon) .pf-ball circle { fill: color-mix(in srgb, var(--c-bb) 85%, var(--surface)); stroke: color-mix(in srgb, var(--c-bb) 60%, var(--text)); stroke-width: 0.018; }
-:is(.pose-svg, .pose-icon) .pf-seam { fill: none; stroke: color-mix(in srgb, var(--c-bb) 50%, var(--text)); stroke-width: 0.012; opacity: 0.7; }
+.pose-svg .pf-ball circle { fill: var(--ball-bb); stroke: var(--ball-seam); stroke-width: 0.016; }
+.pose-svg .pf-vb circle { fill: var(--ball-vb); }
+.pose-svg .pf-bs circle { fill: var(--ball-bs); }
+.pf-seam { fill: none; stroke: var(--ball-seam); stroke-width: 0.01; }
 :is(.pose-svg, .pose-icon) .pf-prop { fill: none; stroke: var(--muted); stroke-linecap: round; }
 :is(.pose-svg, .pose-icon) .pf-prop-head { fill: color-mix(in srgb, var(--muted) 16%, transparent); stroke: var(--muted); }
 .pose-svg .pf-string { stroke: var(--muted); stroke-linecap: round; opacity: 0.55; }
-/* 掌心：橘色調淡，看得出手往哪邊轉（動畫的顏色在 figurePaint.ts，要一樣） */
-.pose-svg .pf-palm { fill: color-mix(in srgb, var(--c-bb) 62%, var(--surface-2)); }
-.pose-svg .pf-palm.pf-far { fill: color-mix(in srgb, var(--c-bb) 38%, var(--surface-2)); }
+/* 掌心：比手背亮，看得出手往哪邊轉 */
+.pose-svg .pf-palm { fill: var(--fig-palm); }
+.pose-svg .pf-palm.pf-far { fill: color-mix(in srgb, var(--fig-palm) var(--fade), var(--surface-2)); }
 /* 內旋、外旋：繞著手臂的箭頭 */
 .pose-svg .pf-turn-gap { fill: none; stroke: var(--gap); stroke-width: 0.07; stroke-linecap: round; stroke-linejoin: round; }
 .pose-svg .pf-turn-line { fill: none; stroke: var(--hi); stroke-width: 0.034; stroke-linecap: round; stroke-linejoin: round; }
 .pose-svg .pf-turn-tip { fill: var(--hi); }
-:is(.pose-svg, .pose-icon) .pf-baton { stroke: var(--c-bb); stroke-width: 0.055; stroke-linecap: round; }
+:is(.pose-svg, .pose-icon) .pf-baton { stroke: var(--c-vb); stroke-width: 0.055; stroke-linecap: round; }
 /* 小圖示的球：分類顏色和球一樣是橘色時分不出來，改成白底、外框用人形的顏色 */
 .pose-icon .pf-ball circle { fill: var(--surface); stroke: var(--fig); stroke-width: 0.035; }
 .pose-icon .pf-seam { stroke: var(--fig); stroke-width: 0.02; opacity: 1; }

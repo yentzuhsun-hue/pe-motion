@@ -6,7 +6,7 @@ import { LANDMARK_NAMES } from '../pose/landmarks';
 import { compareBlockers, facingSign } from './compareTools';
 import type { Clip } from './clips';
 import { DEMO_MOVES } from './demoMoves';
-import { handFrame, LEN, racketOf, turnArrow, type Figure } from './figure';
+import { handFrame, LEN, racketOf, seamPath, turnArrow, type Figure } from './figure';
 import { mix, tagSpot } from './figurePaint';
 import { buildDemo, nameAt, pchip, stageOf, type StdDemo, netOf, sceneOf, type DemoFrame } from './stdDemo';
 import { runDemo } from './stdDemoRun';
@@ -203,6 +203,24 @@ describe('手腕和手臂的轉動', () => {
     }
   });
 
+  it('高手發球：擊球手先拉好才拋；手在肩膀的高度離手；球不拋高，一直在擊球手和頭的前面；左腳踏一步，在頭的前上方打到', () => {
+    const m = DEMO_MOVES.vb_serve_over, d = buildDemo(m, 'side', 120), at = (t: number) => d.frames.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+    // 離手 = 球開始離開左手的那一格
+    const gap = (f: DemoFrame) => (f.ball ? dist(f.ball, f.figs[0].left_index) : 0), rel = d.frames.find((f) => gap(f) > gap(d.frames[0]) + 0.04)!, g = rel.figs[0], hit = at(m.keyAt), h = hit.figs[0];
+    expect(Math.abs(g.left_shoulder.y - g.left_wrist.y), '離手時，手和肩膀差不多高').toBeLessThan(0.2);
+    expect(dist(g.left_shoulder, g.left_wrist), '拋球的手臂是直的').toBeGreaterThan((LEN.upper + LEN.fore) * 0.97);
+    expect(g.right_elbow.y, '擊球手的手肘已經在肩膀的高度').toBeLessThan(g.right_shoulder.y + 0.03);
+    expect(g.right_wrist.y, '擊球手已經舉在頭的旁邊').toBeLessThan(g.nose.y);
+    const air = d.frames.filter((f) => f.t >= rel.t && f.t <= m.keyAt), peak = Math.min(...air.map((f) => f.ball!.y));
+    for (const f of air) { expect(f.ball!.x - f.figs[0].head.x, `${Math.round(f.t)} 毫秒：球在頭的前面`).toBeGreaterThan(0.2); expect(f.ball!.x - f.figs[0].right_shoulder.x).toBeGreaterThan(0.2); }
+    // 球往上，不是往前丟；最高只比打到的地方高一顆球左右
+    expect(Math.abs(hit.ball!.x - rel.ball!.x)).toBeLessThan(0.12);
+    expect(hit.ball!.y - peak).toBeGreaterThan(0.05); expect(hit.ball!.y - peak).toBeLessThan(0.3);
+    expect(hit.ball!.y, '在頭的上面打到').toBeLessThan(h.head.y - 0.3);
+    expect(h.left_foot_index.x - g.left_foot_index.x, '左腳往前踏').toBeGreaterThan(0.2);
+    expect(Math.abs(h.right_foot_index.x - g.right_foot_index.x), '右腳尖沒有滑').toBeLessThan(0.05);
+  });
+
   it('壓腕看得出來：投籃、扣球出手後，手腕往掌心彎 60 度以上；出手前往手背彎', () => {
     const bent = (id: string, t: number) => { const f = demoOf(id).frames[Math.round((t / 1000) * 30)].figs[0], q = handFrame(f, 'right'), a = unit(sub(f.right_wrist, f.right_elbow)); return (Math.sign(dotOf(a, q.n)) * -1 * Math.acos(Math.min(1, dotOf(a, q.h))) * 180) / Math.PI; };
     expect(bent('basketball_shot', 1300)).toBeGreaterThan(60);
@@ -253,6 +271,11 @@ describe('和學生的片段比較', () => {
   });
   it('標準示範的度數不和學生並列', () => {
     expect(compareBlockers(clip(1, { std: true }), clip(1))).toEqual(['標準示範是電腦畫的，度數只是示意']);
+  });
+  it('球照動作畫：排球、籃球、棒球不一樣', () => {
+    const kinds = Object.entries(DEMO_MOVES).filter(([, m]) => m.ball).map(([id, m]) => [id, m.ballKind]);
+    expect(Object.fromEntries(kinds)).toEqual({ basketball_shot: 'bb', bb_dribble: 'bb', bb_layup: 'bb', bs_pitch: 'bs', vb_serve_over: 'vb', vb_serve_under: 'vb', vb_set_height: 'vb', vb_spike_jump: 'vb', volleyball_bump: 'vb', volleyball_set: 'vb' });
+    expect(new Set(['vb', 'bb', 'bs'].map((k) => seamPath(k as 'vb', 0, 0, 0.1))).size).toBe(3);
   });
   it('顏色混合：讀得懂 #rrggbb，讀不懂就用原來的', () => {
     expect(mix('#000000', '#ffffff', 50)).toBe('#808080');

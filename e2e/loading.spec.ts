@@ -1,5 +1,7 @@
 // 驗收：分析引擎在練習設定頁就先準備（不開相機），按「開啟相機」不用從頭等；沒準備成功、按了取消、省流量時照樣正常。
 // 不能證明的：真的手機要等幾秒（docs/FIELD-TEST.md）。這裡只驗證順序和畫面，不驗證秒數。
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { expect, fakeCamera, hasVideo, openCamera, screen, state, test, text, toHome, toSetup, V, waitState } from './helpers';
 
@@ -106,4 +108,36 @@ test('停在練習設定時鎖螢幕、切到別的程式：引擎放掉；回�
   await page.clock.resume();
   await openCamera(page);
   await waitState(page, 'align');
+});
+
+for (const sw of ['block', 'allow'] as const) test.describe(`第一條連線特別慢（${sw === 'block' ? '網頁自己下載' : '經過離線程式下載'}）`, () => {
+  test.use({ serviceWorkers: sw });
+  // 正式網址實際遇到的（AUDIT §47）：同一個檔案，有的連線一分鐘下載不完，另開一條幾秒就好。
+  // 在本機放一個轉送的假主機：沒帶 cookie 的請求（第一條）每秒只給約 60 KB，帶 cookie 的（另開的那一條）照常給。
+  test('自己另開一條，不用等第一條下載完', async ({ page, baseURL, browserName }) => {
+    test.skip(browserName !== 'chromium', '只在 Chrome 測');
+    test.setTimeout(120_000);
+    const asked: string[] = [], left: number[] = [];
+    const srv = createServer((q, s) => void (async () => {
+      const r = await fetch(new URL(q.url!.slice(1), baseURL!)), b = Buffer.from(await r.arrayBuffer());
+      const slow = ENGINE.test(q.url!) && !q.headers.cookie;
+      if (ENGINE.test(q.url!)) asked.push(`${slow ? '慢' : '快'} ${q.url!.split('?')[0].split('/').pop()}`);
+      s.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream', 'content-length': b.length });
+      if (!slow) { s.end(b); return; }
+      let i = 0; const t = setInterval(() => { if (s.destroyed || i >= b.length) { clearInterval(t); left.push(b.length - i); s.end(); return; } s.write(b.subarray(i, i += 6000)); }, 100);
+    })().catch(() => s.destroy()));
+    await new Promise<void>((r) => { srv.listen(0, '127.0.0.1', () => r()); });
+    try {
+      const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/`;
+      await page.context().addCookies([{ name: 'second', value: '1', url }]);
+      await page.goto(url);
+      if (sw === 'allow') await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
+      const t0 = Date.now();
+      await toSetup(page);
+      await expect.poll(() => asked.filter((x) => x.startsWith('快')).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => left.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2); // 慢的那兩條停掉了，不是下載完
+      expect(Math.min(...left)).toBeGreaterThan(1_000_000);
+      expect(Date.now() - t0, '第一條要一分鐘以上').toBeLessThan(30_000);
+    } finally { srv.closeAllConnections(); srv.close(); }
+  });
 });

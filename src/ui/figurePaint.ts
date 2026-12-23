@@ -1,6 +1,6 @@
 // 負責：把標準示範的一幀畫在畫布上（地面、影子、火柴人、球、球拍、接力棒）。身體的形狀和「怎麼做」的說明圖是同一套（figure.ts 的 bodyShapes）。
 // 不負責：姿勢怎麼算（stdDemo.ts）、播放（demoPlayer.ts、analysis.ts）。顏色只從 tokens.css 讀，這裡不寫色碼。
-import { bodyShapes, segDist, TURN_NAME, turnArrow, type Shape } from './figure';
+import { bodyShapes, seamPath, segDist, TURN_NAME, turnArrow, type Shape } from './figure';
 import { netOf, sceneOf, type DemoFrame, type Stage, type StdDemo } from './stdDemo';
 import { palette, type Palette } from './theme/theme';
 
@@ -11,14 +11,14 @@ export function mix(a: string, b: string, pct: number): string {
   return x && y ? `#${x.map((v, i) => Math.round((v * pct + y[i] * (100 - pct)) / 100).toString(16).padStart(2, '0')).join('')}` : a;
 }
 
-/** 掌心的顏色：橘色調淡（和 styles.css 的 .pf-palm 一樣）；遠的那隻手再淡一點 */
-const palmColor = (p: Palette, far: number) => mix(p['c-bb'], p['surface-2'], 62 - 24 * far);
-
+/** 每一塊是什麼顏色（和 styles.css 的 .pf-* 一樣） */
+const WEAR = { 'pf-palm': 'fig-palm', 'pf-hair': 'fig-hair', 'pf-shirt': 'fig-shirt', 'pf-shorts': 'fig-shorts', 'pf-shoe': 'fig-shoe' } as const;
 function colorOf(q: Shape, p: Palette): string {
-  if (q.cls.startsWith('pf-palm')) return palmColor(p, q.far ?? 0);
   if (q.cls.startsWith('pf-prop') || q.cls === 'pf-string') return p.muted;
   if (q.cls.startsWith('pf-gap')) return p['surface-2'];
-  return q.far ? mix(p.text, p['surface-2'], 100 - 68 * q.far) : p.text;
+  const c = p[WEAR[q.cls.split(' ')[0] as keyof typeof WEAR] ?? 'fig-skin'];
+  // 遠的那一側：往底色靠，越遠越淡
+  return q.far ? mix(c, p['surface-2'], 100 - 58 * q.far) : c;
 }
 
 /** 「內旋」「外旋」標籤：字多大（公尺；畫面拍得寬時跟著放大）、框是字的幾倍寬、幾倍高 */
@@ -98,16 +98,17 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
   // 隊友先畫、整個人都用淡色：主角一定在最前面
   for (const it of mate?.items ?? []) it.shapes.forEach((q) => draw({ ...q, far: 0.85 }));
   for (const it of body.items) it.shapes.forEach(draw);
-  if (f.baton) line(f.baton[0], f.baton[1], p['c-bb'], 0.05);
+  if (f.baton) line(f.baton[0], f.baton[1], p['c-vb'], 0.05);
   if (ball) {
-    const { x, y } = ball, r = d.move.ballR ?? 0.11, edge = mix(p['c-bb'], p.text, 60);
-    dot(x, y, r); g.fillStyle = mix(p['c-bb'], p.surface, 85); g.fill(); g.strokeStyle = edge; g.lineWidth = Math.min(0.018, r * 0.25); g.stroke();
-    g.globalAlpha = 0.7; line({ x: x - r, y }, { x: x + r, y }, edge, 0.012); line({ x, y: y - r }, { x, y: y + r }, edge, 0.012); g.globalAlpha = 1;
+    const { x, y } = ball, r = d.move.ballR ?? 0.11, kind = d.move.ballKind ?? 'bb';
+    dot(x, y, r); g.fillStyle = p[`ball-${kind}`]; g.fill(); g.strokeStyle = p['ball-seam'];
+    g.lineWidth = Math.min(0.01, r * 0.2); g.stroke(new Path2D(seamPath(kind, x, y, r)));
+    g.lineWidth = Math.min(0.016, r * 0.25); dot(x, y, r); g.stroke();
   }
   // 球飛得比畫面高：上緣畫一個小箭頭，看得出球在哪裡、還沒下來
   if (ball && scene.mate && ball.y < s.y0 - (d.move.ballR ?? 0.11)) {
     const x = ball.x, y = s.y0 + 0.07, r = 0.08;
-    g.fillStyle = mix(p['c-bb'], p.surface, 85); g.beginPath(); g.moveTo(x, y); g.lineTo(x + r, y + r * 1.2); g.lineTo(x - r, y + r * 1.2); g.closePath(); g.fill();
+    g.fillStyle = p.text; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r, y + r * 1.2); g.lineTo(x - r, y + r * 1.2); g.closePath(); g.fill();
   }
   // 正在外旋、內旋：繞著手臂的箭頭慢慢畫出來，旁邊寫字
   const turns = (d.move.turns ?? []).filter((q) => f.t >= q.from && f.t <= q.to).map((q) => ({ q, a: turnArrow(f.figs[0], q.turn, Math.min(1, (f.t - q.from) / Math.min(160, (q.to - q.from) * 0.6))) }));

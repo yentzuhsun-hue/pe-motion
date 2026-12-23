@@ -31,7 +31,7 @@ export function demoHtml(id: string, name: string, mirrored: boolean): SafeHtml 
       <button type="button" class="btn" id="std-slow" aria-pressed="true">慢動作</button>
       <span class="seg" role="radiogroup" aria-label="從哪邊看">${views.map(([v, t]) => html`<button type="button" role="radio" data-view="${v}" aria-checked="${v === m.view}">${t}</button>`)}</span>
     </div>
-    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。手上橘色的那一面是掌心。</p>
+    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。手上顏色比較亮的那一面是掌心。</p>
   </section>`;
 }
 

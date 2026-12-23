@@ -42,7 +42,10 @@ function offline(): Plugin {
       const tpl = readFileSync(new URL('./src/offline/sw.template.js', import.meta.url), 'utf8');
       // 安全標頭和主機設定用同一份（deploy/headers.json）：從快取、離線開啟時的安全政策和從主機直接拿的一樣
       const headers = Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('./deploy/headers.json', import.meta.url), 'utf8')) as Record<string, string>).filter(([k]) => k !== '//'));
-      writeFileSync(join(out, 'sw.js'), tpl.replace("BUILD = '__BUILD__'", `BUILD = '${build}'`).replace('FILES = __FILES__', `FILES = ${JSON.stringify(files)}`).replace('HEADERS = __HEADERS__', `HEADERS = ${JSON.stringify(headers)}`));
+      // 大檔案太慢時另開連線：和網頁用同一份程式（src/offline/race.js）
+      const race = readFileSync(new URL('./src/offline/race.js', import.meta.url), 'utf8').replace(/^export /gm, '');
+      if (!tpl.includes('/* __RACE__ */')) throw new Error('sw.template.js 少了 __RACE__');
+      writeFileSync(join(out, 'sw.js'), tpl.replace('/* __RACE__ */', () => race).replace("BUILD = '__BUILD__'", `BUILD = '${build}'`).replace('FILES = __FILES__', `FILES = ${JSON.stringify(files)}`).replace('HEADERS = __HEADERS__', `HEADERS = ${JSON.stringify(headers)}`));
       console.log(`離線清單：${files.length} 個檔案，${(files.reduce((s, f) => s + f.size, 0) / 1048576).toFixed(1)} MB`);
     },
   };

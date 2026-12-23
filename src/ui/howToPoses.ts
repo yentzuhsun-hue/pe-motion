@@ -10,7 +10,7 @@
 // 手掌、掌心、手指怎麼寫見 figure.ts 的 Arm；手腕彎多少、前臂轉多少系統量不到（只有投籃出手後的壓腕會另外看，docs/HANDS.md），照教材和文獻畫（docs/ANGLES-LITERATURE.md「手腕和前臂的轉動」）。
 // 側面圖（side）的人面向右邊、右手在靠近鏡頭的那一側；正面圖（front）面向鏡頭。
 
-import { planted, type Leg, type Marks, type PoseSpec } from './figure';
+import { ballKindOf, planted, type Leg, type Marks, type PoseSpec } from './figure';
 
 export interface KeyPose {
   /** 這個時間點叫什麼（預備、最低點、出手…） */
@@ -429,15 +429,16 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
 
   vb_serve_over: [
     {
-      name: '拋球', pose: { view: 'side', chest: 30, turnHead: -20, look: -30, ...planted(18, [[12, 0], [8, 180]], [[15, 180], [5, 0]]), lArm: [[160, -30], [165, -30], [140, -30], [130, 150], 0.1], rArm: [[100, 120], [150, 150], [150, 170], [110, 0], 0.1] },
-      marks: { hi: ['lUpper', 'lFore', 'lThigh'], ball: { at: 'left_index', dx: 0.05, dy: -0.35 } },
-      body: [['腳', '前後站開，擊球手另一邊的腳在前'], ['拋球手', '把球拋到擊球手前上方']],
+      // 剛離手：手臂伸直、手在肩膀上面一點；球在擊球手那一側肩膀的前面（出處：docs/HOWTO-SOURCES.md）
+      name: '拋球', pose: { view: 'side', hips: 22, chest: 30, turnHead: -28, look: -14, ...planted(22, [[12, 0], [8, 180]], [[15, 180], [5, 0]]), lArm: [[108, -2], [108, -2], [98, -2], [172, 180], 0.05], rArm: [[102, 128], [160, 40], [165, 150], [108, 0], 0.1] },
+      marks: { hi: ['lUpper', 'lFore'], ball: { at: 'left_hand', dy: -0.2 } },
+      body: [['擊球手', '先舉到耳朵旁邊等著'], ['拋球手', '手臂伸直往上送，手到肩膀的高度就放開'], ['球', '在擊球手那一側肩膀的前面']],
       verify: ['feet_square', 'low_toss'],
     },
     {
-      name: '拉弓', pose: { view: 'side', chest: 36, turnHead: -28, look: -30, ...planted(18, [[12, 0], [6, 180]], [[15, 180], [5, 0]]), lArm: [[120, -20], [110, 0]], rArm: [[108, 120], [165, 120], [150, 170], [118, -10], 0.1] },
-      marks: { hi: ['rUpper', 'rFore'], ball: { at: 'nose', dx: 0.3, dy: -0.45 }, turn: [['rUpper', 'out']] },
-      body: [['擊球手', '手肘抬到肩膀以上，像拉弓'], ['上臂', '往外轉（外旋），手掌往後倒'], ['眼睛', '看著球']],
+      name: '拉弓', pose: { view: 'side', hips: 22, chest: 36, turnHead: -34, look: -34, ...planted(22, [[18, 0], [4, 180]], [[17, 180], [12, 180], [80, 0]]), lArm: [[132, -14], [126, 0]], rArm: [[108, 120], [165, 120], [150, 170], [118, -10], 0.1] },
+      marks: { hi: ['rUpper', 'rFore'], ball: { at: 'nose', dx: 0.34, dy: -0.66 }, turn: [['rUpper', 'out']] },
+      body: [['擊球手', '手肘抬到肩膀以上，像拉弓'], ['上臂', '往外轉（外旋），手掌往後倒'], ['拋球手那一側的腳', '往球的方向踏一步'], ['眼睛', '看著球']],
       verify: ['feet_square', 'low_elbow'],
     },
     {
@@ -541,3 +542,5 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
     },
   ],
 };
+// 球照動作畫：排球、籃球、棒球的顏色和縫線不一樣
+for (const [id, keys] of Object.entries(HOW_TO_POSES)) for (const k of keys) if (k.marks?.ball) k.marks = { ...k.marks, ball: { ...k.marks.ball, kind: ballKindOf(id) } };

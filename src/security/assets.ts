@@ -3,6 +3,7 @@
 // 這擋得住「檔案壞掉、混到別的版本、模型檔單獨被換掉」；擋不住有人能改整個網站（那時候這段程式也會被改）。
 // 不負責：離線快取（offline/）、推論。
 import lock from '../../assets.lock.json';
+import { raceBytes } from '../offline/race';
 
 const FILES = new Map(lock.files.map((f) => [f.path, f]));
 export class IntegrityError extends Error { override name = 'IntegrityError'; }
@@ -17,24 +18,21 @@ export class AssetLoadError extends Error { override name = 'AssetLoadError'; }
 export type OnBytes = (got: number) => void;
 export const assetBytes = (path: string): number => FILES.get(path)?.bytes ?? 0;
 
-async function get(url: string, cache: RequestCache, onBytes?: OnBytes): Promise<ArrayBuffer> {
+async function get(url: string, cache: RequestCache, size: number, onBytes?: OnBytes): Promise<ArrayBuffer> {
   const file = url.split('/').pop();
-  let res: Response;
-  try { res = await fetch(url, { cache, credentials: 'omit', redirect: 'error' }); } catch { throw new AssetLoadError(`${file} 下載不到`); }
-  if (res.status === 409) throw new IntegrityError(`${file} 內容不符，沒有使用`); // Service Worker 已經核對過
-  if (!res.ok) throw new AssetLoadError(`${file} 下載失敗（${res.status}）`);
-  // 有 Service Worker 時一次拿整個檔案：進度由它說；檔案已經在裝置裡的話，一塊一塊讀反而多花約 0.5 秒（模擬慢手機實測）
-  if (!onBytes || !res.body || navigator.serviceWorker?.controller) return res.arrayBuffer();
-  const parts: Uint8Array<ArrayBuffer>[] = [], r = res.body.getReader();
-  let got = 0, last = 0;
-  try {
-    for (let x = await r.read(); !x.done; x = await r.read()) {
-      parts.push(x.value); got += x.value.byteLength;
-      if (Date.now() - last > 200) { last = Date.now(); onBytes(got); }
-    }
-  }
-  catch { throw new AssetLoadError(`${file} 下載中斷`); }
-  return new Blob(parts).arrayBuffer();
+  const open = async (o: RequestInit) => {
+    let res: Response;
+    try { res = await fetch(url, { cache, credentials: 'omit', redirect: 'error', ...o }); } catch { throw new AssetLoadError(`${file} 下載不到`); }
+    if (res.status === 409) throw new IntegrityError(`${file} 內容不符，沒有使用`); // Service Worker 已經核對過
+    if (!res.ok) throw new AssetLoadError(`${file} 下載失敗（${res.status}）`);
+    return res;
+  };
+  // 有 Service Worker 時一次拿整個檔案：太慢時另開連線、進度都由它處理；檔案已經在裝置裡的話，一塊一塊讀反而多花約 0.5 秒（模擬慢手機實測）
+  if (navigator.serviceWorker?.controller) return (await open({})).arrayBuffer();
+  let last = 0;
+  const note = (got: number) => { if (Date.now() - last > 200) { last = Date.now(); onBytes?.(got); } };
+  try { return await raceBytes(open, { cache, size, onBytes: note }); }
+  catch (e) { throw e instanceof IntegrityError || e instanceof AssetLoadError ? e : new AssetLoadError(`${file} 下載中斷`); }
 }
 
 /** 有 Service Worker 時，它要整個檔案核對完才交出來，網頁這邊看不到進度；由它另外告訴網頁（sw.template.js 的 tell） */
@@ -55,7 +53,7 @@ export async function loadVerified(path: string, base: string, onBytes?: OnBytes
   const stop = onBytes ? listenWorker(path, onBytes) : () => {};
   try {
     for (const cache of ['default', 'reload'] as const) {
-      const buf = await get(url.href, cache, onBytes);
+      const buf = await get(url.href, cache, f.bytes, onBytes);
       if (buf.byteLength === f.bytes && (await sha256Hex(buf)) === f.sha256) return new Uint8Array(buf);
     }
   } finally { stop(); }

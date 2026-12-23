@@ -65,6 +65,19 @@
   --c-tr: #ffd23f;
   --c-bs: #b18cff;
 
+  /* 示範人物 */
+  --fig-skin: #d89a6e;
+  --fig-palm: #ffe3cb;
+  --fig-hair: #7a4f35;
+  --fig-shirt: #dbe3ec;
+  --fig-shorts: #75808d;
+  --fig-shoe: #c3cfdc;
+  /* 球：籃球、排球、棒球、縫線 */
+  --ball-bb: #ff9a4d;
+  --ball-vb: #ffe27a;
+  --ball-bs: #f4f1ea;
+  --ball-seam: #3a2413;
+
   color-scheme: dark;
 }
 
@@ -117,6 +130,19 @@
   --c-bd: #3dffd8;
   --c-tr: #ffe066;
   --c-bs: #c4a6ff;
+
+  /* 示範人物 */
+  --fig-skin: #e6a679;
+  --fig-palm: #fff0e0;
+  --fig-hair: #94603f;
+  --fig-shirt: #ffffff;
+  --fig-shorts: #858e99;
+  --fig-shoe: #ffffff;
+  /* 球：籃球、排球、棒球、縫線 */
+  --ball-bb: #ffa35c;
+  --ball-vb: #ffe98f;
+  --ball-bs: #ffffff;
+  --ball-seam: #1a0f06;
 
   color-scheme: dark;
 }
@@ -174,6 +200,19 @@
   --c-tr: #8a6608;
   --c-bs: #6a46b0;
 
+  /* 示範人物 */
+  --fig-skin: #b07650;
+  --fig-palm: #f4d3b5;
+  --fig-hair: #3a2f2a;
+  --fig-shirt: #646b72;
+  --fig-shorts: #2e3236;
+  --fig-shoe: #2e3236;
+  /* 球：籃球、排球、棒球、縫線 */
+  --ball-bb: #e08a3c;
+  --ball-vb: #f3cd5a;
+  --ball-bs: #fffdf8;
+  --ball-seam: #5a3a1c;
+
   color-scheme: light;
 }
 
@@ -226,6 +265,19 @@
   --c-bd: #00544c;
   --c-tr: #5c4300;
   --c-bs: #3d1fa3;
+
+  /* 示範人物 */
+  --fig-skin: #9a5629;
+  --fig-palm: #f6d2b0;
+  --fig-hair: #000000;
+  --fig-shirt: #555b61;
+  --fig-shorts: #000000;
+  --fig-shoe: #000000;
+  /* 球：籃球、排球、棒球、縫線 */
+  --ball-bb: #e07a1f;
+  --ball-vb: #ffd23d;
+  --ball-bs: #ffffff;
+  --ball-seam: #000000;
 
   color-scheme: light;
 }

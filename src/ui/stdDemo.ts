@@ -13,7 +13,7 @@ import type { Vec3 } from '../kinematics';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_NAMES, type LandmarkName } from '../pose/landmarks';
 import type { PoseFrame } from '../rules/metrics';
-import { buildFigure, dirOf, gripAt, HANG_L, HANG_R, LEN, palmOf, racketOf, RELAXED, STAND_L, STAND_R, vecOf, VIEW_YAW, type Arm, type Dir, type Figure, type Leg, type Marks, type PoseSpec, type Turn, type View } from './figure';
+import { buildFigure, dirOf, gripAt, HANG_L, HANG_R, LEN, palmOf, racketOf, RELAXED, STAND_L, STAND_R, vecOf, VIEW_YAW, type Arm, type BallKind, type Dir, type Figure, type Leg, type Marks, type PoseSpec, type Turn, type View } from './figure';
 
 export type Pose = Partial<Omit<PoseSpec, 'view' | 'yaw' | 'dx' | 'air'>>;
 export interface MoveKey {
@@ -52,6 +52,8 @@ export interface Move extends Body {
   ballIn?: [number, number];
   /** 球的半徑（公尺）；省略 = 籃球、排球 0.11 */
   ballR?: number;
+  /** 哪一種球（照動作決定，demoMoves.ts 最後面填） */
+  ballKind?: BallKind;
   /** 球的位置：at(t) = 那一刻的人，mate(t) = 那一刻的隊友。沒有球就回傳 null */
   ball?: (t: number, at: (t: number) => Figure, mate: (t: number) => Figure) => P3 | null;
   /**

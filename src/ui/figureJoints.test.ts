@@ -2,7 +2,7 @@
 // 這裡只檢查「畫得合不合理」，不證明示範是專家認證的標準動作。
 import { describe, expect, it } from 'vitest';
 import { DEMO_MOVES } from './demoMoves';
-import { ANKLE, buildFigure, handFrame, type Figure } from './figure';
+import { ANKLE, bodyShapes, buildFigure, handFrame, type Figure } from './figure';
 import { HOW_TO_POSES } from './howToPoses';
 import { buildDemo } from './stdDemo';
 
@@ -65,5 +65,25 @@ describe('火柴人的關節像真人', () => {
       expect(Math.max(...fs.map((f) => -f[n].y)), n).toBeLessThan(0.06);
     }
     for (const f of fs) for (const s of SIDES) expect(angle(sub(f[`${s}_shoulder`], f[`${s}_elbow`]), sub(f[`${s}_wrist`], f[`${s}_elbow`]))).toBeGreaterThan(155);
+  });
+
+  it('看得出臉朝哪邊：正面看得到臉（頭髮不到一半），背面整個都是頭髮，側面在中間', () => {
+    const area = (d: string) => { const p = d.slice(1, -1).split('L').map((q) => q.trim().split(' ').map(Number)); return Math.abs(p.reduce((t, a, i) => { const b = p[(i + 1) % p.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2; };
+    const hair = (yaw: number) => { const s = bodyShapes([buildFigure({ view: 'side', yaw })]).items.flatMap((i) => i.shapes).find((q) => q.cls === 'pf-hair')!; return area((s as { d: string }).d) / (Math.PI * 0.106 ** 2); };
+    const [side, front, away, back] = [0, 90, 180, 270].map(hair);
+    // 正面、背面各是 90 度、270 度其中一個
+    const [face, nape] = front < back ? [front, back] : [back, front];
+    expect(face).toBeGreaterThan(0.08); expect(face).toBeLessThan(0.45);
+    expect(nape).toBeGreaterThan(0.75);
+    for (const v of [side, away]) { expect(v).toBeGreaterThan(face); expect(v).toBeLessThan(nape); }
+  });
+
+  it('衣服分色：上衣、短褲、鞋子各有一塊；要看的部位整段塗色，不被衣服蓋住；小圖示不畫衣服和頭髮', () => {
+    const f = buildFigure({ view: 'side' }), cls = (hi: string[] = [], icon = false) => bodyShapes([f], new Set(hi) as never, { icon }).items.flatMap((i) => i.shapes.map((s) => s.cls));
+    for (const c of ['pf-shirt', 'pf-shorts', 'pf-shoe', 'pf-hair']) expect(cls().filter((x) => x.startsWith(c)).length, c).toBeGreaterThan(0);
+    const count = (list: string[], c: string) => list.filter((x) => x.startsWith(c)).length;
+    expect(count(cls(['rUpper']), 'pf-shirt')).toBe(count(cls(), 'pf-shirt') - 1);
+    expect(count(cls(['rThigh']), 'pf-shorts')).toBe(count(cls(), 'pf-shorts') - 1);
+    expect(count(cls([], true), 'pf-hair')).toBe(0);
   });
 });

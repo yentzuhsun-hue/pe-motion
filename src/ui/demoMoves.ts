@@ -4,7 +4,7 @@
 // 右撇子；左撇子看的時候左右翻轉。每一個都要通過 stdDemo.test.ts：用系統自己的規則跑，被辨識成這個動作、而且「已達成」。
 // 時間照一般人做這個動作的快慢寫，不是量某個人的；不是專家認證的標準動作。
 
-import { inPalm, LEN, planted, type Arm, type Dir, type Figure, type Leg, type PoseSpec } from './figure';
+import { ballKindOf, inPalm, LEN, planted, type Arm, type Dir, type Figure, type Leg, type PoseSpec } from './figure';
 import { HOW_TO_POSES, SOFT } from './howToPoses';
 import type { Move, MoveKey, P3, Pose } from './stdDemo';
 
@@ -167,6 +167,9 @@ const CROUCH_SET = p('track_crouch_start', '預備', { trunk: [93.4, 0], look: 6
 /** 原地跳高離地的時間 */
 const JUMP_UP = 1500;
 
+/** 高手發球：球離手、打到球的時間（毫秒） */
+const TOSS = 900, SERVE_HIT = 1450;
+
 export const DEMO_MOVES: Record<string, Move> = {
   relay_downsweep: relay('relay_downsweep'),
   relay_upsweep: relay('relay_upsweep'),
@@ -302,20 +305,28 @@ export const DEMO_MOVES: Record<string, Move> = {
   vb_approach_side: approach('vb_approach_side', 'side', 6),
   vb_approach_front: approach('vb_approach_front', 'front', 14),
   vb_spike_jump: spikeMove(),
+  // 拋球：擊球手先拉好 → 另一隻手伸直往上送，到肩膀的高度離手 → 球只比打得到的地方高一點 → 腳往前踏一步，在頭的前上方打到。
+  // 離手到擊球 0.55 秒：球上去、再掉下來一點點就打（高度照自由落體算）。出處：docs/HOWTO-SOURCES.md
   vb_serve_over: {
-    turns: [{ from: 1200, to: 1325, turn: ['rUpper', 'out'] }, { from: 1340, to: 1680, turn: ['rUpper', 'in'] }], slow: [1080, 1620],
-    ballIn: [0, 1440], view: 'side', keyAt: 1420,
+    turns: [{ from: 1230, to: 1355, turn: ['rUpper', 'out'] }, { from: 1370, to: 1690, turn: ['rUpper', 'in'] }], slow: [1110, 1640],
+    ballIn: [0, 1470], view: 'side', keyAt: SERVE_HIT,
+    plant: [{ from: 0, to: 1290, foot: 'right' }, { from: 1290, to: 2700, foot: 'left' }],
     keys: [
-      k(0, { lLeg: [[12, 0], [8, 180]], rLeg: [[15, 180], [5, 0]], lArm: [[45, -5], [85, 10], [90, 10], [180, 0], 0.1], rArm: [[45, 10], [100, -10], [92, -10], [2, -10], 0.1] }, '準備'), k(250, { lLeg: [[12, 0], [8, 180]], rLeg: [[15, 180], [5, 0]], lArm: [[45, -5], [85, 10], [90, 10], [180, 0], 0.1], rArm: [[45, 10], [100, -10], [92, -10], [2, -10], 0.1] }),
-      k(700, p('vb_serve_over', '拋球'), '拋球'), k(850, p('vb_serve_over', '拋球')), k(1200, p('vb_serve_over', '拉弓'), '拉弓'),
-      k(1320, { trunk: [3, 0], chest: 22, turnHead: -18, look: -25, ...planted(4, [[12, 0], [6, 180]], [[15, 180], [18, 180], [68, 0]]), lArm: [[80, -20], [85, -10]], rArm: [[118, 92], [118, 176], [104, 180], [150, -50], 0.1] }, '上臂外旋，手掌往後倒'),
-      k(1420, p('vb_serve_over', '擊球', { rArm: [[160, 52], [176, -40], [176, -20], [88, 0], 0.05] }), '擊球：上臂內旋，手腕固定'),
-      k(1600, { trunk: [16, 0], chest: -16, turnHead: 12, ...planted(-12, [[14, 0], [6, 180]], [[15, 180], [38, 180], [48, 0]]), lArm: [[35, -20], [55, 0]], rArm: [[95, -5], [100, -8], [100, -8], [40, 84], 0.1] }, '順勢揮下'),
-      k(1900, { trunk: [12, 0], chest: -12, turnHead: 8, ...planted(-10, [[14, 0], [6, 180]], [[15, 180], [38, 180], [48, 0]]), lArm: [[30, -20], [55, 0]], rArm: [[45, -10], [55, -10], [52, -12], [60, 130], 0.25] }), k(2500, { trunk: [4, 0], lLeg: [[12, 0], [8, 180]], rLeg: [[15, 180], [5, 0]] }),
+      k(0, { hips: 12, chest: 16, turnHead: -14, ...strideLegs(-0.02, 0.88, [0.3, 0, 90], [0, 0, 90], 12), lArm: [[48, -6], [88, 14], [90, 14], [172, 180], 0.1], rArm: [[48, 10], [102, -14], [92, -14], [2, -10], 0.1] }, '準備'),
+      k(420, { hips: 22, chest: 30, turnHead: -28, look: -4, ...strideLegs(-0.05, 0.875, [0.3, 0, 90], [0, 0, 90], 22), lArm: [[56, -2], [70, -2], [84, -2], [172, 180], 0.1], rArm: [[100, 126], [158, 40], [165, 150], [108, 0], 0.1] }, '擊球手先舉到耳朵旁邊'),
+      k(680, { hips: 22, chest: 30, turnHead: -28, look: -4, ...strideLegs(-0.06, 0.86, [0.3, 0, 90], [0, 0, 90], 22), lArm: [[40, -2], [46, -2], [70, -2], [172, 180], 0.1], rArm: [[102, 128], [160, 40], [165, 150], [108, 0], 0.1] }),
+      k(TOSS, { hips: 22, chest: 30, turnHead: -28, look: -14, ...strideLegs(-0.01, 0.88, [0.3, 0, 90], [0, 0, 90], 22), lArm: [[102, -2], [102, -2], [96, -2], [172, 180], 0.05], rArm: [[102, 128], [160, 40], [165, 150], [108, 0], 0.1] }, '拋球：手到肩膀的高度就離手'),
+      k(1080, { hips: 22, chest: 33, turnHead: -31, look: -30, ...strideLegs(0.08, 0.87, [0.44, 0.07, 84], [0, 0, 84], 22), lArm: [[130, -8], [128, -4], [118, -4], [160, 180], 0.1], rArm: [[105, 124], [166, 80], [158, 165], [113, -5], 0.1] }),
+      k(1230, { hips: 20, chest: 36, turnHead: -34, look: -34, ...strideLegs(0.19, 0.86, [0.62, 0.02, 98], [0, 0, 72], 20), lArm: [[124, -16], [118, 0]], rArm: [[108, 120], [165, 120], [150, 170], [118, -10], 0.1] }, '拉弓，腳往前踏一步'),
+      k(1350, { trunk: [3, 0], hips: 6, chest: 22, turnHead: -18, look: -32, ...strideLegs(0.29, 0.865, [0.62, 0, 90], [0, 0, 60], 6), lArm: [[80, -20], [85, -10]], rArm: [[118, 92], [118, 176], [104, 180], [150, -50], 0.1] }, '上臂外旋，手掌往後倒'),
+      k(SERVE_HIT, { ...p('vb_serve_over', '擊球', { rArm: [[156, 40], [168, -24], [168, -14], [82, 0], 0.05] }), hips: -4, ...strideLegs(0.36, 0.875, [0.62, 0, 90], [0, 0, 48], -4) }, '擊球：上臂內旋，手腕固定'),
+      k(1630, { trunk: [16, 0], hips: -12, chest: -16, turnHead: 12, ...strideLegs(0.44, 0.865, [0.62, 0, 90], [0.06, 0.01, 34], -12), lArm: [[35, -20], [55, 0]], rArm: [[95, -5], [100, -8], [100, -8], [40, 84], 0.1] }, '順勢揮下'),
+      k(1930, { trunk: [12, 0], hips: -8, chest: -12, turnHead: 8, ...strideLegs(0.49, 0.865, [0.62, 0, 90], [0.26, 0.05, 60], -8), lArm: [[30, -20], [55, 0]], rArm: [[45, -10], [55, -10], [52, -12], [60, 130], 0.25] }),
+      k(2500, { trunk: [4, 0], ...strideLegs(0.42, 0.885, [0.62, 0, 90], [0.4, 0, 90]) }),
     ],
     ball: (t, at) => {
-      const a = inPalm(at(t), 'left', BB), rel = inPalm(at(700), 'left', BB), hit = inPalm(at(1420), 'right', BB);
-      return t < 700 ? a : t <= 1420 ? fly(rel, hit, 700, 1420, t) : t < 1900 ? fly(hit, plus(hit, plus(ahead(at(1420), 2.2), { x: 0, y: 0.2, z: 0 })), 1420, 1900, t) : null;
+      const rel = inPalm(at(TOSS), 'left', BB), hit = inPalm(at(SERVE_HIT), 'right', BB);
+      return t < TOSS ? inPalm(at(t), 'left', BB) : t <= SERVE_HIT ? fly(rel, hit, TOSS, SERVE_HIT, t) : t < 1900 ? fly(hit, plus(hit, plus(ahead(at(SERVE_HIT), 2.2), { x: 0, y: 0.2, z: 0 })), SERVE_HIT, 1900, t) : null;
     },
   },
   vb_serve_under: {
@@ -418,3 +429,5 @@ function setMove(id: 'vb_set_height' | 'volleyball_set', catchName: string): Mov
     },
   };
 }
+// 球照動作畫：排球、籃球、棒球的顏色和縫線不一樣
+for (const [id, m] of Object.entries(DEMO_MOVES)) if (m.ball) m.ballKind = ballKindOf(id);
