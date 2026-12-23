@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.12.0**：`gh-pages` 提交 `16fd332`，由 `main` 的 `265334c` 建置，2026-12-23 23:28 部署（擁有者說「都放」）。上一版是 v0.11.0（`gh-pages` 的 `aa43ea5`）。
+目前是 **v0.12.0 之後的修正版**（畫面上的版本號還是 0.12.0，建置提交 `00e554f`）：`gh-pages` 提交 `f87efd4`，2026-12-24 00:41 部署（擁有者說「先發布正式網站」）。上一版是 v0.12.0（`gh-pages` 的 `16fd332`）。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -109,11 +109,18 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
 
+### v0.12.0 之後的修正版上正式網址（2026-12-24）
+
+- 內容：高手發球的拋球、示範人物重畫、第一次下載太慢時另開連線。模型和 WASM 沒有變。
+- 擁有者要先發布，所以只先跑了單元測試、更新測試和最相關的 5 組瀏覽器測試；版本號等全部測完再升。測試網站還沒有換。
+- **回到 v0.12.0**：在 `gh-pages` 用 `git revert f87efd4` 再推送。部署前在本機試過更新和換回，設定都還在。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 48 節。
+
 ### v0.12.0 上正式網址（2026-12-23）
 
 - 擁有者說「都放」。先放測試網站，同一份建置跑完全部測試後，`gh-pages` 從 `aa43ea5`（v0.11.0）換成 `16fd332`（v0.12.0，`main` 的 `265334c`）。模型和 WASM 沒有變。
 - **回到 v0.11.0**：在 `gh-pages` 用 `git revert 16fd332` 再推送。部署前在本機試過：裝置上存著 v0.11.0 → 自動換成 v0.12.0 → 再換回 v0.11.0，設定都還在。
-- **正式網址第一次下載有時候特別慢**（GitHub Pages；Cloudflare 的測試網站沒有遇到）：在正式網址跑測試會因此等不到畫面。修正和量到的數字在 [AUDIT.md](../AUDIT.md) 第 47 節，還沒部署。
+- **正式網址第一次下載有時候特別慢**（GitHub Pages；Cloudflare 的測試網站沒有遇到）：在正式網址跑測試會因此等不到畫面。修正和量到的數字在 [AUDIT.md](../AUDIT.md) 第 47、48 節。
 - 檢查結果在 [AUDIT.md](../AUDIT.md) 第 46 節。
 
 ### v0.11.0 上正式網址（2026-12-23）
