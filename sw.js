@@ -11,8 +11,8 @@
 // - 新版要把所有小檔都下載並核對成功才裝得起來；任何一個失敗，舊版繼續用（安全回復）。裝好之後也要等網頁同意才切換。
 // - 快取名稱帶專案名稱與路徑。GitHub Pages 同一個網域下有別的專案時，互不影響，也不會清到別人的。
 // 不負責：任何畫面與學生資料。
-const BUILD = 'f10a1b0be9';
-const FILES = [{"url":"assets/__vite-browser-external-CRz_JkX-.js","hash":"f623aa2f0a9b8406d36b603d3332715d5c33ce604d2a66213c47a23846ef1792","size":130},{"url":"assets/__vite-browser-external-dHOYXvWo.js","hash":"b38148e5b82aac4ab1468ffc32846598b4d885976c06f3d4eff5c3e1f0d1184e","size":103},{"url":"assets/ballWorker-DU-uZk5N.js","hash":"77e3b68b20fba3b1969b48c6264f3572742b1b8eb8709dbb23b399d5a99da3fd","size":158886},{"url":"assets/diag-CNvMmLk-.js","hash":"9ec17cb73a8eb129fb3e1d22481da2f6ee962ac93e3342ebf7a3499c1919f8d9","size":8793},{"url":"assets/diag-DD18ZX55.css","hash":"25b68de4b2495da78e35a29224ecf4d124c574945e248e0b79589ef4cc84a4de","size":1290},{"url":"assets/handWorker-BMCaALf4.js","hash":"a1ca121c8562b6b48c5d53470a15bc23d4e5cc31d3a88b49aa0712cf12029345","size":162557},{"url":"assets/main-BnnU_8Jb.js","hash":"da170483aaafaf7d960d9d0bf200a0548ff447e1ac52bb8c3c9a6ada2e96d609","size":479017},{"url":"assets/replayWorker-BcV7vEU4.js","hash":"5070dc03acccc17ec98e390907bbee87436e65c8befbe085bf3f696d119ee33a","size":347},{"url":"assets/rolldown-runtime-Dl_DZoUm.js","hash":"7a1c0346b11423c38dcbc809c9d58e8fe4ec9729b5485a68ba43b83bcbff0a89","size":590},{"url":"assets/settings-CPYwZXkF.css","hash":"817031f3754370cc75c52a47cdcd9b95adfcf189cccb4db0759594a639d6ebb8","size":83156},{"url":"assets/settings-NSD8Srxa.js","hash":"21b59b53f4729708365d609e9236fe143f9c275b85a0a08bd56dd85abe0504f4","size":340960},{"url":"assets/vision_wasm_module_internal-cil8f8aW.js","hash":"0130b0e3a9924c0bb0832a5ec067a0173fb5e57415fb841b0d2f1d42d0a673c6","size":118868},{"url":"assets/vision_wasm_module_internal-iDf8XU_k.js","hash":"d1557da25fbc4cc1208cca63d8132058e4f57867ee30076b851b4defdf95ec19","size":119265},{"url":"diag.html","hash":"7a9cbd140f711e39ad2429830497d6faf1360403738539edfc306672714bea2e","size":1575},{"url":"icon.svg","hash":"b6595ad93838d2b523535b0accd3cfffb6d4fa1df60f1737489c015f76373d34","size":238},{"url":"index.html","hash":"800311dd8e7a695e43a5cfe1aeb8766481a6db870c7f57496821c9a3cbcf970d","size":29919},{"url":"mediapipe/wasm/vision_wasm_module_internal.wasm","hash":"a269e84b12aefc93c9d6a4d62b01f41e5434a9fa941533bb8e75b1e3d1669e46","size":14665738},{"url":"models/efficientdet_lite0.tflite","hash":"0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb","size":4602795},{"url":"models/hand_landmarker.task","hash":"fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1","size":7819105},{"url":"models/pose_landmarker_full.task","hash":"5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1","size":9398198},{"url":"models/pose_landmarker_lite.task","hash":"59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a","size":5777746},{"url":"worklets/pe-rec.js","hash":"c80c7250b2206f504573dc03a849e9d039d2f5a95401e32db8516380e41e0e29","size":629}]; // [{ url, hash（64 位十六進位）, size }]
+const BUILD = 'a124819610';
+const FILES = [{"url":"assets/__vite-browser-external-CRz_JkX-.js","hash":"f623aa2f0a9b8406d36b603d3332715d5c33ce604d2a66213c47a23846ef1792","size":130},{"url":"assets/__vite-browser-external-dHOYXvWo.js","hash":"b38148e5b82aac4ab1468ffc32846598b4d885976c06f3d4eff5c3e1f0d1184e","size":103},{"url":"assets/ballWorker-BME-4AKb.js","hash":"f2be0a0a16459e42d4156930074f24b6eb715a21abf1fd4b16accdb372dfa1da","size":159886},{"url":"assets/diag-DD18ZX55.css","hash":"25b68de4b2495da78e35a29224ecf4d124c574945e248e0b79589ef4cc84a4de","size":1290},{"url":"assets/diag-FXN0GMg2.js","hash":"c133a637b62723b4bd37b4f48fd0a26dd1f4726c748266a8b0b1edcf5bea11b1","size":8793},{"url":"assets/handWorker-DBRZNN4O.js","hash":"7992d9841273b1ea8bd860e3a43f1c4d7f6db70167e30de9d40cb61a69ef62f3","size":163557},{"url":"assets/main-ClrIgYRR.js","hash":"647adcaaf7781c1bb7055d8054165e96d39616c5bc52308a4566aa9da6ec3ee0","size":484231},{"url":"assets/replayWorker-BcV7vEU4.js","hash":"5070dc03acccc17ec98e390907bbee87436e65c8befbe085bf3f696d119ee33a","size":347},{"url":"assets/rolldown-runtime-Dl_DZoUm.js","hash":"7a1c0346b11423c38dcbc809c9d58e8fe4ec9729b5485a68ba43b83bcbff0a89","size":590},{"url":"assets/settings-BFOG7Wis.css","hash":"dba487cf1e49040eef2a312f3a20d6a39f90ecffd4f2a2ab5080637efcc38b28","size":84130},{"url":"assets/settings-CCWwNMlq.js","hash":"34788537f6bba6394350bb40a01150c9094ee5daac8e9c1cfe03556866450a96","size":342039},{"url":"assets/vision_wasm_module_internal-BHSZZm0i.js","hash":"2801612634729301b1bf0118264596b2b50e073a4eb12212b8c08fba38e31385","size":118868},{"url":"assets/vision_wasm_module_internal-iDf8XU_k.js","hash":"d1557da25fbc4cc1208cca63d8132058e4f57867ee30076b851b4defdf95ec19","size":119265},{"url":"diag.html","hash":"8c63156b099a5cf65a9e7ca11ed8cd115d4a9f45484caf816789c470064bae28","size":1575},{"url":"icon.svg","hash":"b6595ad93838d2b523535b0accd3cfffb6d4fa1df60f1737489c015f76373d34","size":238},{"url":"index.html","hash":"156df133871a78520d6b8ddbb5f7afb39c3dd99c9e2abc5b8345bfea043fbb90","size":29919},{"url":"mediapipe/wasm/vision_wasm_module_internal.wasm","hash":"a269e84b12aefc93c9d6a4d62b01f41e5434a9fa941533bb8e75b1e3d1669e46","size":14665738},{"url":"models/efficientdet_lite0.tflite","hash":"0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb","size":4602795},{"url":"models/hand_landmarker.task","hash":"fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1","size":7819105},{"url":"models/pose_landmarker_full.task","hash":"5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1","size":9398198},{"url":"models/pose_landmarker_lite.task","hash":"59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a","size":5777746},{"url":"worklets/pe-rec.js","hash":"c80c7250b2206f504573dc03a849e9d039d2f5a95401e32db8516380e41e0e29","size":629}]; // [{ url, hash（64 位十六進位）, size }]
 const HEADERS = {"Content-Security-Policy":"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types pe-html pe-url; upgrade-insecure-requests","Permissions-Policy":"camera=(self), microphone=(self), autoplay=(self), accelerometer=(), bluetooth=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(self), xr-spatial-tracking=()","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin","Cross-Origin-Resource-Policy":"same-origin","Strict-Transport-Security":"max-age=31536000; includeSubDomains"}; // deploy/headers.json（不含說明）
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = `pe-motion@${SCOPE.pathname}|`;
@@ -50,25 +50,70 @@ function respond(f, buf) {
 
 /** 大檔案邊下載邊告訴網頁進度（只有數字，沒有內容）：整個檔案核對完才會交出去，網頁自己看不到下載到哪裡 */
 async function tell(f, got) { for (const c of await self.clients.matchAll()) if (c.url.startsWith(SCOPE.href)) c.postMessage({ type: 'asset', url: f.url, got }); }
-async function readAll(res, f) {
-  if (!isBig(f) || !res.body) return res.arrayBuffer();
-  const parts = [], r = res.body.getReader();
-  let got = 0, last = 0;
-  for (let x = await r.read(); !x.done; x = await r.read()) {
-    parts.push(x.value); got += x.value.byteLength;
-    if (Date.now() - last > 200) { last = Date.now(); void tell(f, got); }
-  }
-  return new Blob(parts).arrayBuffer();
+// 負責：下載大檔案（模型、WASM）。第一條連線太慢時另開一條，誰先下載完就用誰。網頁（security/assets.ts）和 Service Worker 用同一份，
+// 建置時由 vite.config.ts 把這個檔案的內容放進 dist/sw.js，所以這裡不能 import 別的檔案。
+// 為什麼：2026-12-23 量正式網址（GitHub Pages），全新打開 18 次有 7 次第一條連線特別慢（兩個檔案共 20 MB，5 秒只收到 0.7～4.7 MB，一般 1.2～3.4 秒就下載完），
+// 畫面停在「下載分析檔案… 42%」一分鐘以上。同時另開一條，7 次裡有 6 次 1.3～5.8 秒就下載完。
+// 不負責：核對內容（呼叫的人核對）、重試。
+
+/** 每秒看一次進度；第幾秒開始看、照目前速度還要等幾秒以上才另開一條、兩條一起跑幾秒後只留快的那一條 */
+const RACE = { tickMs: 1000, after: 3, slowSec: 5, compare: 4 };
+
+/**
+ * open：照給的選項發請求，狀態不對就丟例外。size：檔案大小（解壓縮之後），用來估還要多久；不知道時不另開。
+ * 另開的那一條用不同的 credentials：瀏覽器會把「帶不帶 cookie」分成不同的連線（同一條連線再發一次一樣慢）。這個網站沒有用 cookie。
+ * 只留快的那一條：網路本來就慢時（例：全班同時下載），不要一直多佔一倍的流量。
+ */
+function raceBytes(open, { cache, size, onBytes }) {
+  return new Promise((resolve, reject) => {
+    const runs = [];
+    let best = 0, over = false, timer = 0;
+    const finish = () => { over = true; clearInterval(timer); for (const r of runs) r.stop(); };
+    const start = (credentials, mode) => {
+      const ac = new AbortController(), run = { got: 0, seen: [0], dead: false, stop() { run.dead = true; ac.abort(); } };
+      runs.push(run);
+      (async () => {
+        const res = await open({ credentials, cache: mode, signal: ac.signal });
+        if (!res.body) return res.arrayBuffer();
+        const parts = [], r = res.body.getReader();
+        for (let x = await r.read(); !x.done; x = await r.read()) {
+          parts.push(x.value); run.got += x.value.byteLength;
+          if (!over && run.got > best) { best = run.got; onBytes?.(best); }
+        }
+        return new Blob(parts).arrayBuffer();
+      })().then((buf) => { if (!over) { finish(); resolve(buf); } }, (err) => {
+        run.dead = true;
+        if (!over && runs.every((q) => q.dead)) { finish(); reject(err); }
+      });
+    };
+    // 照最近 3 秒的速度，還要幾秒
+    const left = (r) => { const n = r.seen.length - 1, k = Math.min(n, 3), v = (r.got - r.seen[n - k]) / k; return v > 0 ? (size - r.got) / v : Infinity; };
+    timer = setInterval(() => {
+      for (const r of runs) r.seen.push(r.got);
+      const [a, b] = runs;
+      if (!b) { if (size > 0 && a.seen.length > RACE.after && left(a) > RACE.slowSec) start('same-origin', 'reload'); return; }
+      if (b.seen.length <= RACE.compare) return;
+      clearInterval(timer);
+      if (!a.dead && !b.dead) (left(b) < left(a) ? a : b).stop();
+    }, RACE.tickMs);
+    start('omit', cache);
+  });
 }
 
+
+/** 轉址只接受留在這個網站範圍內的（Cloudflare Pages 會把 /diag.html 轉到 /diag）；轉到別處一律不收。內容照樣核對雜湊 */
+async function openFile(f, o) {
+  const res = await fetch(abs(f.url), { credentials: 'omit', redirect: 'follow', ...o });
+  if (res.redirected && !res.url.startsWith(SCOPE.href)) throw new Error(`${f.url} 被轉到網站外面，不下載`);
+  if (!res.ok) throw new Error(`${f.url} 下載失敗（${res.status}）`);
+  return res;
+}
 /** 下載並核對；不對就略過瀏覽器快取再試一次，還是不對就丟例外 */
 async function fetchVerified(f, hash = f.hash, size = f.size) {
   for (const cache of ['no-cache', 'reload']) {
-    // 轉址只接受留在這個網站範圍內的（Cloudflare Pages 會把 /diag.html 轉到 /diag）；轉到別處一律不收。內容照樣核對雜湊
-    const res = await fetch(abs(f.url), { cache, credentials: 'omit', redirect: 'follow' });
-    if (res.redirected && !res.url.startsWith(SCOPE.href)) throw new Error(`${f.url} 被轉到網站外面，不下載`);
-    if (!res.ok) throw new Error(`${f.url} 下載失敗（${res.status}）`);
-    const buf = await readAll(res, f);
+    let last = 0;
+    const onBytes = (got) => { if (Date.now() - last > 200) { last = Date.now(); void tell(f, got); } };
+    const buf = isBig(f) ? await raceBytes((o) => openFile(f, o), { cache, size: f.size, onBytes }) : await (await openFile(f, { cache })).arrayBuffer();
     if (await matches(buf, hash, size)) return buf;
   }
   throw Object.assign(new Error(`${f.url} 內容不符（網站可能剛更新，請幾分鐘後再試）`), { mismatch: true });
