@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-iMmlX_SO.js" integrity="sha384-BDvYp0M4beRUWzHkNF8PULkG2HzOOLi0RaVAuONyt4dj4RYT96sW5thaJU6Z49hA"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-pMUVG5wa.js" integrity="sha384-VBLOTOzRLe+kT7VAgZVIr2A+tjk6QyQix9Bdxodofjt+HSMvzg7dQL7G/vyxjN6r">
-  <link rel="stylesheet" crossorigin href="./assets/settings-DB9oaDOx.css" integrity="sha384-TohCPRVdwXNEnJc4cHK3jZ6Kr+tH8S9vuwOTkNoXe/khX9sEneE9McyiZZOpoSQL">
+  <script type="module" crossorigin src="./assets/main-Q4SXanWu.js" integrity="sha384-8WJyB1H1dIBFqXa/UvjEvmkMwIWUtKWmDe/Mwz7jmR+rWTkQBt+FNPeicgCwtGVS"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-Bn6CEIoY.js" integrity="sha384-+6Jd3C55i1ODUqY8obAFl9o6KBfcaITDEH2CGYT0UFphcZW6sUfYu72kZflPNXIz">
+  <link rel="stylesheet" crossorigin href="./assets/settings-BLSXTpoA.css" integrity="sha384-I460HhxR7A+AmvFglZloA7Bgl+oyVdp/2XDiBUmZ0KbuUYDgyKIY809vVGIJH5wN">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -48,7 +48,7 @@
         </button>
         <button id="go-compare" class="start-card" data-go="compare">
           <span class="sc-icon" data-icon="compare"></span>
-          <span class="sc-text"><b>動作比較</b><small>和老師示範或上一次上下對照</small></span>
+          <span class="sc-text"><b>動作比較</b><small>和標準示範、老師或上一次對照</small></span>
         </button>
       </div>
       <section class="home-quick" aria-labelledby="quick-title">
@@ -160,12 +160,13 @@
         <div class="pane-head">
           <span class="pane-tag">參考</span>
           <select id="ref-pick" aria-label="參考片段"></select>
+          <button id="ref-loop" class="pbtn hidden" aria-label="暫停標準示範"></button>
           <button id="ref-mirror" class="pbtn" aria-label="參考畫面左右翻轉" title="左右翻轉" aria-pressed="false"><span data-icon="mirror"></span></button>
           <button class="pbtn pane-solo" data-solo="ref" aria-label="只看參考畫面" title="只看這一邊" aria-pressed="false"><span data-icon="expand"></span></button>
         </div>
         <canvas id="ref-canvas" role="img" aria-label="參考畫面"></canvas>
         <div class="pane-empty">
-          <p>選一段當參考，或先按「錄示範」錄一次老師示範。</p>
+          <p>選一段當參考，或按「錄示範」錄一次老師示範。</p>
         </div>
       </section>
 
@@ -235,6 +236,7 @@
               <span class="rgs-text"><b id="res-grade-title"></b><small id="res-grade-note"></small><small id="res-grade-counts"></small></span>
             </div>
             <ul id="res-verdicts" class="res-verdicts"></ul>
+            <p id="res-unseen" class="note res-note hidden"></p>
             <!-- 深蹲、伏地挺身：每一下的角度（src/ui/repNumbers.ts） -->
             <div id="res-reps" class="res-reps hidden">
               <h3 id="res-reps-title"></h3>
@@ -264,7 +266,6 @@
           <button id="an-play" class="pbtn wide">播放</button>
           <button id="an-next" class="pbtn" aria-label="後一格" title="後一格（→）"><span data-icon="stepFwd"></span></button>
           <label class="sel">速度<select id="an-speed"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select></label>
-          <label class="sel only-compare">控制<select id="an-target"><option value="both">兩邊一起</option><option value="a">只動參考</option><option value="b">只動學生</option></select></label>
           <button id="an-more" class="pbtn wide" aria-expanded="false" aria-controls="an-tools">工具</button>
         </div>
         <input id="an-seek" type="range" step="1" aria-label="時間軸" />
@@ -279,6 +280,8 @@
             <label class="sel">軌跡<select id="an-track"><option value="">不畫</option><option value="wrist">手腕</option><option value="elbow">手肘</option><option value="hip">髖</option><option value="knee">膝</option><option value="ankle">腳踝</option></select></label>
             <button id="an-ghost" class="pbtn wide only-compare" aria-pressed="false">疊上參考骨架</button>
             <label class="sel only-compare">對齊<select id="an-align"><option value="key">關鍵時刻</option><option value="start">開頭</option></select></label>
+            <!-- 平常兩邊一起動；要單獨調一邊才用，所以放在「工具」裡 -->
+            <label class="sel only-compare">控制<select id="an-target"><option value="both">兩邊一起</option><option value="a">只動參考</option><option value="b">只動學生</option></select></label>
             <button id="an-unnudge" class="pbtn wide hidden">回到對齊點</button>
             <label class="sel">曲線<select id="an-metric"></select></label>
             <button id="an-rules" class="pbtn wide">規則與門檻</button>
