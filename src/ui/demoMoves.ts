@@ -352,7 +352,7 @@ export const DEMO_MOVES: Record<string, Move> = {
     ball: (t, at) => { const f = at(1000), a = above(midP(midP(f.left_elbow, f.left_wrist), midP(f.right_elbow, f.right_wrist)), 0.15); return t <= 1000 ? fly(plus(a, plus(ahead(f, 1.4), { x: 0, y: -0.9, z: 0 })), a, 200, 1000, Math.max(200, t)) : t < 2000 ? fly(a, plus(a, plus(ahead(f, 1.1), { x: 0, y: -0.4, z: 0 })), 1000, 2000, t) : null; },
   },
   track_crouch_start: {
-    view: 'side', keyAt: 3150, signals: { marks: 0, set: 1500, signal: 3000 }, lock: [{ from: 0, to: 3080, parts: ['left_foot', 'right_foot', 'hands'] }],
+    view: 'side', keyAt: 2900, signals: { marks: 0, set: 1500, signal: 3000 }, lock: [{ from: 0, to: 3080, parts: ['left_foot', 'right_foot', 'hands'] }],
     keys: [
       k(0, p('track_crouch_start', '各就位'), '各就位'), k(1500, p('track_crouch_start', '各就位')), k(2100, p('track_crouch_start', '預備'), '預備'), k(3050, p('track_crouch_start', '預備')),
       k(3500, { trunk: [58, 0], look: 45, hips: -7, lLeg: [[14, 180], [26, 180], [30, 0]], rLeg: [[70, 0], [70, 180], [15, 0]], lArm: [[70, 0], [110, 0], ...HALF], rArm: [[50, 180], [70, 180], [38, 180], [70, -60], 0.4] }, '出發'),
