@@ -204,13 +204,16 @@ Wikimedia Commons：
 | pxs_spike_6217176.mp4、pxs_spike_6216963.mp4 | pexels.com/video/6217176、6216963 | Pexels License | 助跑扣球各 1 次，畫面裡有好幾個人，系統跟到別人 |
 | mk_start_32800.mp4 | mixkit.co 32800 | Mixkit Free License | 側面起跑 1 次，慢動作，後面蹲著另一個人，沒有起跑訊號 |
 | mk_lunge_52101.mp4 | mixkit.co 52101 | Mixkit Free License | 側面，蹲成弓箭步後手撐地伸展，沒有完整的一下 |
-| pxs_tt_992596.mp4 | pexels.com/video/992596 | Pexels License | 戶外桌球，側面、全身，鏡頭慢慢移動 |
-| tt_cozza.webm | [Cozza.webm](https://commons.wikimedia.org/wiki/File:Cozza.webm) | CC BY-SA 4.0 | 桌球一來一往，從背後斜拍，正手拉球約 8 下 |
-| tt_training_2017.webm | [补档 20171101赛前训练.webm](https://commons.wikimedia.org/wiki/File:%E8%A1%A5%E6%A1%A3_20171101%E8%B5%9B%E5%89%8D%E8%AE%AD%E7%BB%83.webm) | CC BY 2.5 | 選手賽前練習，斜前方、鏡頭跟拍，正手反手混著打；開頭有小朋友入鏡，那一段不用。還沒算關節位置 |
+| pxs_tt_992596.mp4 | pexels.com/video/992596 | Pexels License | 戶外桌球，側面、全身，鏡頭慢慢移動，正手 4 下（2.9、4.0、5.4、7.0 秒） |
+| tt_cozza.webm | [Cozza.webm](https://commons.wikimedia.org/wiki/File:Cozza.webm) | CC BY-SA 4.0 | 桌球一來一往，從斜後方拍，0.6–8.8 秒清楚的正手 6 下（3.9、5.0、5.9、6.7、7.6、8.4 秒），前面另有 2 下看不出正手還是反手；之後鏡頭切換 |
 
 **看過、不能用的**：pexels 8053314（只有手和球拍）、5592050（夜間、人太遠）、8533122（起跑近拍，鏡頭從腳移到臉）、5191588（只有腳）、5586538（鏡頭一直移動）、10350707（只有兩個人的臉）、6216955（比賽，好幾個人）、10350521（發球，只有上半身）；mixkit 44464、44468、44469（籃球對打，人小、鏡頭移動）、52098（舉啞鈴，不是弓箭步）；[Zenodo 18142286](https://zenodo.org/records/18142286) 的 Video1Smash、Video2Smash（只拍到手和球拍，CC BY 4.0；同一組的 Video4Slices 因此沒有抓完）；Wikimedia 的兩支 EuroGames Bern 2023 羽球（比賽，人太小）。
 
-**還沒看的**（電腦硬碟快滿，先停）：EVD-relevos-002–009（接力）、EVD-baloncesto-001–003（籃球）、Paris Volley 4 支、La Rochette Volley 2 支。
+**接力（Wikimedia，EVD-relevos，240p 轉檔）**：002 站著示範，上挑式 3 次、下壓式 4 次（有側面、斜後方、特寫）；006、008、009 是跑動中交接，從前面拍，兩組人。003、004、007 是起跑架、起跑、步幅的教學，人小、剪接多，不能用。關節位置存在 `dev/poses/pairs/`（兩個人）。
+
+**排球比賽（Wikimedia，Paris Volley 4 支、La Rochette Volley 2 支）**：看台遠拍，一次十幾個人，不能用。
+
+**有未成年人或看起來像，不用**（移到專案外，沒有當證據，關節位置也不在測試裡）：EVD-baloncesto-001–003（球員看起來像青少年）、补档 20171101赛前训练（背景有小朋友）。
 
 ## 之後的里程碑會用（尚未下載）
 

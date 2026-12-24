@@ -277,6 +277,17 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
     expect(last!.counts.recognized).toBe(11);
     expect(events.filter((e) => e.type === 'rep' && e.failed.includes('high_dribble')).length).toBe(11);
   });
+  // 桌球正手 2.1.0：以前看手有沒有橫過身體，斜著拍就數不到（6 下→0 下、4 下→3 下而且時間對不上）；改看手腕從最近的低點升高多少
+  real('tt_cozza.webm')('桌球正手，從斜後方拍、和對手一來一往：逐格 6 下 → 6 下；張數減半也一樣', () => {
+    const n = (o: ReplayOptions) => run('tt_cozza.webm', 'tt_forehand', { from: 0.6, to: 8.9, ...o }).last!.counts.recognized;
+    expect([n({}), n({ every: 2 }), n({ every: 2, offset: 1 }), n({ hand: 'left' })]).toEqual([6, 6, 6, 0]);
+  });
+  real('pxs_tt_992596.mp4')('桌球正手，戶外側面、鏡頭慢慢移動：逐格 4 下（2.9、4.0、5.4、7.0 秒）→ 4 下', () => {
+    const { last, events } = run('pxs_tt_992596.mp4', 'tt_forehand');
+    expect(last!.counts.recognized).toBe(4);
+    const at = events.flatMap((e) => (e.type === 'rep' ? [(e.t - 1000) / 1000] : []));
+    [2.9, 4.0, 5.4, 7.0].forEach((t, i) => { expect(at[i]).toBeGreaterThan(t); expect(at[i]).toBeLessThan(t + 0.7); });
+  });
   // 起跳扣球 2.0.2：2.0.1 量「手最快那一刻」，門檻 0.2 個身高，手臂伸直擊球也會被說太低
   real('pxs_spike_10350519.mp4')('起跳扣球，定點自拋自扣（慢動作約 2.3 倍）：逐格 1 次 → 1 次；手臂伸直，不說手太低', () => {
     const { last, events } = run('pxs_spike_10350519.mp4', 'vb_spike_jump', { slow: 2.3 });

@@ -1,5 +1,6 @@
 // 開發用：把一支影片逐幀跑姿態模型，存下關鍵點（不含任何影像），之後改規則時可以離線重跑、結果可比對。
 // 用法見 scripts/dump-poses.mjs。只在 npm run dev 時可用，不會進到 dist/。
+// numPoses = 2（接力）：每幀存 [毫秒, [每個人的關鍵點…]]，和一個人時的格式不同。
 // stepFps > 0：不播放，每秒停 stepFps 格、一格一格算（不用顯示卡時很慢，播放會漏格）。
 export async function dump(src, { model = 'lite', maxSec = 45, rate = 0.5, startSec = 0, numPoses = 1, delegate = 'GPU', stepFps = 0 } = {}) {
   const { PoseTracker } = await import('/src/pose/landmarker.ts');
@@ -20,6 +21,7 @@ export async function dump(src, { model = 'lite', maxSec = 45, rate = 0.5, start
   const add = (t) => {
     // 時間戳用影片時間：和即時執行時「牆上時間」的意義相同，且不受播放速度影響
     const res = tr.detect(v, t * 1000 + 1);
+    if (numPoses > 1) { if (res !== 'same') frames.push([I(t, 1000), (res?.people ?? []).map((p) => [...p.world.flatMap((q) => [I(q.x, 1000), I(q.y, 1000), I(q.z, 1000)]), ...p.image.flatMap((q) => [I(q.x, 1e4), I(q.y, 1e4)]), ...p.visibility.map((x) => I(x, 100))])]); return; }
     if (res !== 'same') frames.push(res ? [I(t, 1000), ...res.raw.world.flatMap((p) => [I(p.x, 1000), I(p.y, 1000), I(p.z, 1000)]), ...res.raw.image.flatMap((p) => [I(p.x, 1e4), I(p.y, 1e4)]), ...res.visibility.map((x) => I(x, 100))] : [I(t, 1000)]);
   };
   if (stepFps) for (let t = startSec; t < end - 0.02; t += 1 / stepFps) {

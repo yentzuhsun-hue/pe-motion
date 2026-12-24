@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.1.1",
   "id": "relay_upsweep",
   "name": "接力（上挑式）",
   "category": "田徑",
   "mode": "trial",
   "numPoses": 2,
   "roles": {"names": ["passer", "receiver"], "assign": "nearFirst"},
-  "summary": "上挑式交接棒：接棒者不回頭、手伸直穩住、不減速",
-  "cannot": ["棒子有沒有交到、有沒有掉棒。", "實際跑速：只看畫面上人的大小變化。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
+  "summary": "上挑式交接棒：接棒者手伸直穩住、不減速",
+  "cannot": ["接棒的人有沒有回頭看：從後面拍時系統分不出來，請同學幫忙看。", "棒子有沒有交到、有沒有掉棒。", "實際跑速：只看畫面上人的大小變化。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "rearOblique",
   "viewHint": "鏡頭放在兩人斜後方，傳棒和接棒的人都要在畫面內",
   "unit": "次",
@@ -18,7 +18,6 @@
     "gap_a": {"fn": "imgDist", "points": ["receiver:dom_wrist", "passer:left_wrist"]},
     "gap_b": {"fn": "imgDist", "points": ["receiver:dom_wrist", "passer:right_wrist"]},
     "hand_gap": {"fn": "min", "of": ["gap_a", "gap_b"]},
-    "look": {"fn": "vis", "point": "receiver:nose"},
     "recv_arm": {"fn": "angle", "points": ["receiver:dom_shoulder", "receiver:dom_elbow", "receiver:dom_wrist"]},
     "recv_rel": {"fn": "imgDist", "points": ["receiver:dom_wrist", "receiver:mid_hip"]},
     "recv_hip_h": {"fn": "height", "points": ["receiver:dom_wrist", "receiver:mid_hip"]},
@@ -33,7 +32,6 @@
   "eventLabels": {"handoff": "兩手靠近"},
   "trigger": {"start": "handoff", "end": "handoff", "endPlusMs": 800, "preRollMs": 2000, "cooldownMs": 2000, "maxMs": 1500},
   "features": {
-    "look_back": {"fn": "max", "metric": "look", "window": ["handoff-1500ms", "handoff+200ms"]},
     "reach": {"fn": "valueAt", "metric": "recv_arm", "at": "handoff-100ms"},
     "steady": {"fn": "range", "metric": "recv_rel", "window": ["handoff-600ms", "handoff"]},
     "pass_extend": {"fn": "valueAt", "metric": "pass_arm", "at": "handoff"},
@@ -43,20 +41,8 @@
     "spacing": {"fn": "valueAt", "metric": "bodies", "at": "handoff"},
     "hand_pos": {"fn": "valueAt", "metric": "recv_hip_h", "at": "handoff-100ms"}
   },
-  "display": [["hand_gap", "兩手距離", "軀幹", 0, 3], ["look", "接棒者回頭", "", 0, 1]],
+  "display": [["hand_gap", "兩手距離", "軀幹", 0, 3]],
   "checks": [
-    {
-      "id": "look_back",
-      "label": "接棒時回頭看",
-      "feature": "look_back",
-      "range": [null, 0.5],
-      "slack": 0.1,
-      "cue": "接棒時不要回頭看，手往後伸穩、相信傳棒的人",
-      "praise": "沒有回頭，很好！",
-      "severity": "form",
-      "parts": ["receiver:nose"],
-      "infoType": "observe"
-    },
     {
       "id": "reach",
       "label": "接棒手臂未伸直",
@@ -132,7 +118,6 @@
     }
   ],
   "reportFields": [
-    {"feature": "look_back", "label": "回頭（鼻子可見度最大值）", "unit": "", "digits": 2},
     {"feature": "keep_speed", "label": "交接前後速度比", "unit": "", "digits": 2}
   ]
 }

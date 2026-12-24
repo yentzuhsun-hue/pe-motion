@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "tt_forehand",
   "name": "正手攻球",
   "category": "桌球",
@@ -29,22 +29,41 @@
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
     "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
-    "swing": {"fn": "lateral", "points": ["dom_wrist", "mid_shoulder", "dom_shoulder", "off_shoulder"]},
+    "lift": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]},
+    "off_h": {"fn": "height", "points": ["off_wrist", "off_shoulder"]},
+    "gap": {"fn": "distance", "points": ["dom_wrist", "off_wrist"]},
+    "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "elbow": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
     "finish_h": {"fn": "height", "points": ["dom_wrist", "nose"]}
   },
   "phases": [
-    {"id": "ready", "label": "引拍", "transitions": [{"to": "swing", "metric": "swing", "op": "<", "value": 0.35}]},
-    {
-      "id": "swing",
-      "label": "揮拍",
-      "transitions": [{"to": "finish", "metric": "swing", "op": "<", "value": 0.1}, {"to": "ready", "metric": "swing", "op": ">", "value": 0.5}]
-    },
-    {"id": "finish", "label": "收拍", "transitions": [{"to": "ready", "metric": "swing", "op": ">", "value": 0.5}]}
+    {"id": "ready", "label": "引拍", "transitions": []},
+    {"id": "swing", "label": "揮拍", "transitions": []},
+    {"id": "finish", "label": "收拍", "transitions": []}
   ],
-  "repRule": {"type": "cycle", "metric": "swing", "startBelow": 0.35, "enterBelow": 0.1, "exitAbove": 0.5},
-  "features": {"finish_h_max": {"fn": "max", "metric": "finish_h", "window": "rep"}},
-  "display": [["swing", "揮拍位置（往慣用側）", "", -0.5, 1.6], ["elbow", "持拍手肘角", "°"], ["knee", "膝角", "°"]],
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "lift",
+    "startAbove": -0.4,
+    "enterAbove": -0.25,
+    "exitBelow": -0.45,
+    "relative": {"rise": 0.15, "fall": 0.1, "phases": ["ready", "swing", "finish"]},
+    "requires": [
+      {"feature": "trunk_max", "range": [null, 60]},
+      {"feature": "off_max", "range": [null, 0.05]},
+      {"feature": "gap_min", "range": [0.12, null]},
+      {"feature": "rep_time", "range": [0.25, null]}
+    ]
+  },
+  "features": {
+    "finish_h_max": {"fn": "max", "metric": "finish_h", "window": "rep"},
+    "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
+    "off_max": {"fn": "max", "metric": "off_h", "window": "rep"},
+    "gap_min": {"fn": "min", "metric": "gap", "window": "rep"},
+    "rep_time": {"fn": "duration", "window": "rep"}
+  },
+  "display": [["lift", "持拍手比肩膀高", "公尺", -0.5, 0.4], ["elbow", "持拍手肘角", "°"], ["knee", "膝角", "°"]],
   "checks": [
     {
       "id": "elbow",
@@ -80,5 +99,55 @@
       "slack": 0.08,
       "infoType": "estimated"
     }
-  ]
+  ],
+  "science": {
+    "teaching": [
+      "引拍時上半身轉向持拍手那一側，手往後、稍微往下",
+      "轉腰帶動手臂往前上方揮，重心移到前腳",
+      "手肘保持彎曲，像敬禮一樣收拍到額頭前",
+      "膝蓋彎，重心放低"
+    ],
+    "measures": [
+      "持拍的手從低處往上揮，升高 0.15 公尺以上再放下，算一下",
+      "手肘角、膝角",
+      "收拍時手比鼻子高多少"
+    ],
+    "thresholds": [
+      {
+        "check": "elbow",
+        "basis": "teaching",
+        "note": "手肘約 90 度的教學要點；75–155 度是教學初值，放得比較寬。"
+      },
+      {
+        "check": "knees",
+        "basis": "teaching",
+        "note": "膝蓋彎、重心低的教學要點，162 度是教學初值。"
+      },
+      {
+        "check": "finish",
+        "basis": "teaching",
+        "note": "往前上方收拍的教學要點；比鼻子低 0.15 公尺以上才提醒，是教學初值。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "英格蘭桌球協會：正手擊球（2011）",
+        "url": "https://newsarchive.tabletennisengland.co.uk/?p=16330"
+      },
+      {
+        "title": "美國桌球協會 桌球教學手冊",
+        "url": "https://archive.teamusa.com/usa-table-tennis/membership/-/media/usatt%20instructors_guide.pdf"
+      }
+    ],
+    "limits": [
+      "只看手有沒有從低處往上揮：正手和反手分不出來，其他把手舉高再放下的動作也可能算一下。",
+      "收拍的手停在高處沒有放下，那一下不會算。",
+      "沒有看球，也沒有看轉腰。"
+    ],
+    "novice": "先不用球，慢慢做揮拍動作，每一下都回到準備姿勢。",
+    "validation": {
+      "level": "limited",
+      "note": "2 支公開影片（成人，2 個人），逐格看過，清楚的正手 10 下全部數到：一支從斜後方拍、和對手一來一往，6 下；一支在戶外從側面拍，4 下。每秒分析 7–8 張時也一樣。門檻是看著這兩支訂的，所以不是獨立驗證。舊規則只數到 3 下。建議的正面拍還沒有影片可以對。其他運動的影片被誤算 67 次，其中 55 次說「已達成」。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
+  }
 }

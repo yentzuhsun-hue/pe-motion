@@ -1,4 +1,4 @@
-// 接力交接棒：兩人追蹤、角色、回頭判斷（合成資料）
+// 接力交接棒：兩人追蹤、角色、交接時的手（合成資料）
 import { describe, expect, it } from 'vitest';
 import up from '../actions/relay_upsweep.json';
 import down from '../actions/relay_downsweep.json';
@@ -87,15 +87,19 @@ describe('接力評量', () => {
     return r;
   }
 
-  it('交接時自動切出一次評量；沒回頭、手伸直、不減速 → 沒有回頭與伸臂的問題', () => {
+  it('交接時自動切出一次評量；手伸直、不減速 → 沒有伸臂與減速的問題', () => {
     const r = handoff(UP);
-    expect(r.failed).not.toContain('look_back');
     expect(r.failed).not.toContain('reach');
     expect(r.failed).not.toContain('decel');
   });
 
-  it('接棒者回頭看：判定回頭', () => {
-    expect(handoff(UP, { look: true }).failed).toContain('look_back');
+  // 真人影片（relay_evd_002，40–46 秒，背對鏡頭、沒有回頭）鼻子的可見度是 0.89–0.99：用它判斷回頭，每次都會冤枉人
+  it('不用鼻子的可見度判斷回頭；改成告訴使用者系統分不出來', () => {
+    for (const a of [UP, DOWN]) {
+      expect(handoff(a, { look: true }).failed).toEqual(handoff(a).failed);
+      expect(JSON.stringify(a.metrics)).not.toContain('"vis"');
+      expect(a.cannot?.join('')).toContain('回頭');
+    }
   });
 
   it('接棒手沒伸直：提示', () => {

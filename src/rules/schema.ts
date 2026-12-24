@@ -64,7 +64,7 @@ export type MetricDef =
   | { fn: 'detrend'; of: string; ms: number; angle?: boolean; abs?: boolean } // 另一個 metric 減去它最近 ms 毫秒的中位數：只看「相對剛才的姿勢」變了多少，固定的偏差（拍攝角度、手的位置）會扣掉。angle = 差值折成 −90–90 度；abs = 取絕對值
   | { fn: 'abs'; of: string }                                // 另一個 metric 的絕對值
   | { fn: 'angSpeed'; points: [string, string] }             // p0→p1 線段方向每秒轉幾度（不分方向），例：前臂角速度
-  | { fn: 'vis'; point: string }                             // 點的 visibility（0–1）。例：從背後拍，接棒者的鼻子看得到 = 回頭
+  | { fn: 'vis'; point: string }                             // 點的 visibility（0–1）。不能拿來判斷有沒有背對鏡頭：真人影片裡，背對時鼻子也有 0.9 以上（AUDIT §53）
   | { fn: 'imgDist'; points: [string, string] }              // 兩點在畫面上的距離，以 p0 那個人的軀幹長度為單位（多人時不需要身高校正）
   | { fn: 'sizeRate'; role?: string }
   | { fn: 'ballAbove'; point: string };                      // 球心比 point 高幾個身高（畫面座標，需要身高校正與球體偵測；球碰到畫面邊緣時不給值）                       // 這個人在畫面上變小的速度（每秒，正 = 遠離鏡頭）；同一人前後比可看出減速
