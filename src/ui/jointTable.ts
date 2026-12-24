@@ -25,4 +25,4 @@ export function jointTable(cols: readonly JointColumn[], caption: string): SafeH
       : html`<td colspan="2">${cell(jointKey(j.name), cols)}</td>`}</tr>`)}</tbody></table>`;
 }
 /** 表下面的說明：量得多準、為什麼沒有手腕 */
-export const JOINT_NOTE = '用一個鏡頭量的，可能差 10 度以上，適合自己跟自己比，不要拿來跟別人比。對著鏡頭伸過來的手腳、被身體擋住的那一側比較不準。手腕量不準，所以沒有列。';
+export const JOINT_NOTE = '用一個鏡頭量的，可能差 10 度以上；站直的人，膝和髖常常只量到 165 度左右。適合自己跟自己比，不要拿來跟別人比。對著鏡頭伸過來的手腳、被身體擋住的那一側比較不準。手腕量不準，所以沒有列。';
