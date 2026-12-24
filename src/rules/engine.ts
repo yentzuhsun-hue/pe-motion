@@ -13,7 +13,7 @@
 
 import { CONFIG, type ToleranceLevel } from '../config';
 import { axialTurn } from '../kinematics';
-import { MAX_LEAD_MS, SEVERITY_RANK, type ActionDef, type CheckDef, type RepRule, type Severity } from './schema';
+import { MAX_LEAD_MS, SEVERITY_RANK, type ActionDef, type CheckDef, type RelativeCycle, type RepRule, type Severity, type UpCycle } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
 import { gradeCounts, gradeRep, type Grade, type GradeCounts } from './grade';
 import { countAttempts, judge, type AttemptCounts, type AttemptKind, type UnconfirmedReason, type Verdict } from './verdict';
@@ -104,6 +104,9 @@ export interface FrameResult {
   grades: GradeCounts;
 }
 
+/** repRule.relative：最低點只看最近多久 */
+const LOW_LOOKBACK_MS = 600;
+
 /**
  * 套用寬鬆度：倍率 > 1 放寬、< 1 收緊。effective = bound ∓ (倍率 − 1) × slack。
  * 安全類檢查只會收緊、不會放寬：「初學」是動作要求比較寬，不是可以比較不安全。
@@ -161,6 +164,10 @@ export class RuleEngine {
   private lastT: number | null = null;
   // cycle 狀態：idle（尚未就位）→ armed（回到起始側）→ inRep（過 start）→ reachedLow（過 enter）
   private cycle: 'idle' | 'armed' | 'inRep' | 'reachedLow' = 'idle';
+  /** repRule.relative：這一下之前的最低點、這一下（或開始前）的最高點 */
+  private low = Infinity;
+  private recent: { t: number; v: number }[] = [];
+  private top = -Infinity;
   /** 每項檢查目前連續違規：從什麼時候開始、幾個樣本 */
   private streak = new Map<string, { t0: number; n: number }>();
   /** 每項檢查從什麼時候開始看不清楚 */
@@ -213,7 +220,7 @@ export class RuleEngine {
 
   /** 人離開畫面時呼叫：中斷進行中的一次，但保留次數與分數 */
   interrupt(): void {
-    this.cycle = 'idle'; this.win = null; this.idleSamples = []; this.acc.clear(); this.streak.clear(); this.gap.clear(); this.lastT = null;
+    this.cycle = 'idle'; this.low = Infinity; this.top = -Infinity; this.recent = []; this.win = null; this.idleSamples = []; this.acc.clear(); this.streak.clear(); this.gap.clear(); this.lastT = null;
     this.phase = this.action.phases[0].id;
   }
 
@@ -390,7 +397,8 @@ export class RuleEngine {
         : { start: r.startBelow, enter: r.enterBelow, exit: r.exitAbove, rest: r.exitAbove };
       const raw = values[r.metric];
       cv = raw === undefined ? undefined : (up ? -raw : raw);
-      if (cv !== undefined) {
+      if (r.direction === 'up' && r.relative) { if (raw !== undefined) this.relativeStart(t, raw, r, r.relative, events); }
+      else if (cv !== undefined) {
         if (this.cycle === 'idle' && cv > th.rest) this.cycle = 'armed';
         else if (this.cycle === 'armed' && cv < th.start) { this.cycle = 'inRep'; this.openWindow(t); }
       }
@@ -459,8 +467,11 @@ export class RuleEngine {
     // 4. 計次（後半）：判斷這一幀是否完成一次
     if (r.type === 'cycle') {
       if (cv !== undefined) {
-        if (this.cycle === 'inRep' && cv < th.enter) this.cycle = 'reachedLow';
-        else if ((this.cycle === 'inRep' && cv > th.exit) || (this.cycle === 'reachedLow' && cv > th.rest)) {
+        if (this.cycle === 'inRep' && cv < (r.direction === 'up' && r.relative ? Math.min(th.enter, -(this.low + r.relative.rise)) : th.enter)) {
+          this.cycle = 'reachedLow';
+          if (r.direction === 'up' && r.relative) this.toPhase(r.relative.phases[2], t, events);
+        }
+        else if (r.direction === 'up' && r.relative ? this.relativeEnd(-cv, r, r.relative) : (this.cycle === 'inRep' && cv > th.exit) || (this.cycle === 'reachedLow' && cv > th.rest)) {
           const o = this.closeWindow(t, this.cycle === 'reachedLow', events);
           if (o) {
             if (!o.partial) { this.repCount++; events.push({ type: 'rep', count: this.repCount, t, ...o }); }
@@ -468,6 +479,7 @@ export class RuleEngine {
             this.recordRep(o);
           }
           this.cycle = 'armed';
+          if (r.direction === 'up' && r.relative) { this.recent = []; this.toPhase(r.relative.phases[0], t, events); }
         }
       }
     } else {
@@ -491,6 +503,40 @@ export class RuleEngine {
       phase: this.phase, phaseLabel: label, repCount: this.repCount, holdSeconds: this.holdMs / 1000,
       metrics: values, violations, checks, missing, events, lastRep: this.lastRep, set: this.setScore, counts: countAttempts(this.attempts), grades: gradeCounts(this.attempts),
     };
+  }
+
+  private toPhase(id: string, t: number, events: EngineEvent[]): void {
+    if (this.phase === id) return;
+    events.push({ type: 'phase', from: this.phase, to: id, t });
+    this.phase = id;
+  }
+
+  /** 看相對變化的往上型動作：什麼時候準備好、什麼時候開始一下 */
+  private relativeStart(t: number, v: number, r: UpCycle, rel: RelativeCycle, events: EngineEvent[]): void {
+    // 最低點只看最近一小段：手先舉到準備位置、停住，再往上送，幅度要從停住的地方算
+    if (this.cycle !== 'reachedLow') {
+      this.recent.push({ t, v });
+      while (this.recent[0].t < t - LOW_LOOKBACK_MS) this.recent.shift();
+      this.low = Math.min(...this.recent.map((x) => x.v));
+    }
+    if (this.cycle === 'idle') {
+      this.top = Math.max(this.top, v);
+      // 已經放得夠低，或從看到的最高點放下來了：從這裡開始找最低點
+      if (v < r.startAbove || v <= this.top - rel.fall) this.cycle = 'armed';
+    } else if (this.cycle === 'armed') {
+      if (v > r.startAbove && v > this.low + rel.rise / 2) { this.cycle = 'inRep'; this.top = v; this.openWindow(t); this.toPhase(rel.phases[1], t, events); }
+    } else {
+      this.top = Math.max(this.top, v);
+      // 抬一點點就停住、或又放回去：只是晃一下或在準備，不算半次
+      if (this.cycle === 'inRep' && v <= this.low + rel.rise / 4 && v >= r.exitBelow) { this.cycle = 'armed'; this.win = null; this.acc.clear(); this.toPhase(rel.phases[0], t, events); }
+    }
+  }
+
+  /** 看相對變化的往上型動作：這一下結束了沒 */
+  private relativeEnd(v: number, r: UpCycle, rel: RelativeCycle): boolean {
+    if (this.cycle !== 'inRep' && this.cycle !== 'reachedLow') return false;
+    // 抬得越高，要放下越多才算做完：手舉在上面晃動不會被切成好幾下
+    return v < r.exitBelow || (this.cycle === 'reachedLow' && v <= this.top - Math.max(rel.fall, (this.top - this.low) / 2));
   }
 
   /** 進行中的這一次：已經過了有效幅度，而且到目前為止沒有「不是這個動作」的跡象 */

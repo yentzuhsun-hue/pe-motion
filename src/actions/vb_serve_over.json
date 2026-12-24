@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.0.1",
   "id": "vb_serve_over",
   "name": "高手發球",
   "category": "排球",
@@ -64,7 +64,7 @@
     "contact_elbow": {"fn": "valueAt", "metric": "elbow", "at": "contact"},
     "prep_elbow": {"fn": "max", "metric": "elbow_up", "window": ["pass-1200ms", "pass-250ms"]},
     "toss": {"fn": "max", "metric": "off_up", "window": ["pass-1800ms", "pass"]},
-    "stance_d": {"fn": "valueAt", "metric": "stance", "at": "pass"}
+    "stance_d": {"fn": "max", "metric": "stance", "window": ["pass-1200ms", "pass"]}
   },
   "display": [["hit_h", "揮擊手比鼻子高", "公尺", -0.5, 0.8], ["elbow", "揮擊手手肘角", "°"]],
   "checks": [
@@ -132,5 +132,24 @@
   "reportFields": [
     {"feature": "contact_top", "label": "揮到最高時手比鼻子高", "unit": "公尺", "digits": 2},
     {"feature": "contact_elbow", "label": "揮到最高時手肘角", "unit": "°", "digits": 0}
-  ]
+  ],
+  "science": {
+    "teaching": ["兩腳前後站，擊球手另一邊的腳在前", "另一隻手把球拋到擊球手的前上方", "手肘先抬到肩膀以上，手臂伸直，在頭的前上方擊球"],
+    "measures": ["手揮到最高時比鼻子高多少", "那一刻手在頭的前面還是後面、手肘幾度", "拋球手和手肘抬多高", "拋球到擊球之間，兩腳有沒有前後站"],
+    "thresholds": [
+      {"check": "low_contact", "basis": "teaching", "note": "在高處擊球的教學要點，0.1 公尺是教學初值。"},
+      {"check": "behind", "basis": "teaching", "note": "在身體前面擊球的教學要點。"},
+      {"check": "low_elbow", "basis": "teaching", "note": "手肘先抬高的教學要點。"},
+      {"check": "low_toss", "basis": "teaching", "note": "拋球的教學要點。"},
+      {"check": "feet_square", "basis": "video", "note": "拋球到擊球之間有前後站過就算。擊球那一刻後腳常已經跟上來，只看那一刻會說錯。"}
+    ],
+    "sources": [
+      {"title": "CoachUp：站著發飄浮球（教練寫的文章）", "url": "https://www.coachup.com/nation/?p=288"},
+      {"title": "SportsEdTV：排球高手飄浮發球（教練寫的文章）", "url": "https://sportsedtv.com/blog/volleyball-overhead-floater-serve-power-consistency-accuracy-autonomy"},
+      {"title": "Gold Medal Squared：怎麼發球（教練訓練單位的文章）", "url": "https://goldmedalsquared.com/post/how-to-serve-a-volleyball"}
+    ],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點。", "跳起來發球不算在內。", "每秒分析少於 11 張時可能會漏掉。"],
+    "novice": "適合先練沒有球的動作，或對著牆發。",
+    "validation": {"level": "limited", "note": "4 支公開影片（成人），每支站著發球 1 次，逐格看過，系統 4 次都數到，選錯慣用手就不會算。其中 2 支是黑底示範，2 支是慢動作而且鏡頭會移動，都不是課堂的樣子。其他運動的影片被誤算 9 次，其中 1 次說「已達成」。逐格看圖的是 AI 助理，沒有經過老師確認。這些影片也用來調辨識條件，不是獨立驗證。沒有高中生影片；動作品質沒有和專家比對。"}
+  }
 }

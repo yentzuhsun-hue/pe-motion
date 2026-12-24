@@ -60,7 +60,7 @@ const event = variant<unknown>('detector', {
 
 const requires = arr(obj({ feature: ident, range }, { ifUnknown: one('count', 'reject') }), 12);
 const repRule = either<unknown>(obj({ type: fn('hold'), phase: ident }), either<unknown>(
-  obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires, restBelow: val }),
+  obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires, restBelow: val, relative: obj({ rise: val, fall: val, phases: tuple<[string, string, string]>([ident, ident, ident]) }) }),
   obj({ type: fn('cycle'), metric: ident, startBelow: val, enterBelow: val, exitAbove: val }, { direction: fn('down'), requires }),
 ));
 

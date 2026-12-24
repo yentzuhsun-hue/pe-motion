@@ -78,5 +78,22 @@
       "parts": ["best_shoulder", "best_elbow"],
       "infoType": "estimated"
     }
-  ]
+  ],
+  "science": {
+    "teaching": ["手肘在肩膀正下方", "收緊腹部，頭到腳跟成一直線", "眼睛看前面的地板，保持呼吸"],
+    "measures": ["髖部離「肩膀到腳踝」這條線多遠", "頭和身體的夾角", "上臂和垂直線的夾角", "維持姿勢的秒數"],
+    "thresholds": [
+      {"check": "hip_sag", "basis": "teaching", "note": "身體一直線的教學要點，數字是教學初值。"},
+      {"check": "hip_pike", "basis": "teaching", "note": "身體一直線的教學要點，數字是教學初值。"},
+      {"check": "head_drop", "basis": "teaching", "note": "頭和身體一直線的教學要點，125 度是教學初值。"},
+      {"check": "elbow_under", "basis": "teaching", "note": "手肘在肩膀下方的教學要點，30 度是教學初值。"}
+    ],
+    "sources": [
+      {"title": "Cortell-Tormo 等（2017）棒式的肩胛骨與骨盆位置，J Strength Cond Res：15 位受試者，只讀到摘要", "url": "https://pubmed.ncbi.nlm.nih.gov/27787465/"},
+      {"title": "Schoenfeld 等（2014）手肘往前的棒式與一般棒式，Sports Biomech：19 位受試者，只讀到摘要", "url": "https://pubmed.ncbi.nlm.nih.gov/25325773/"}
+    ],
+    "limits": ["膝蓋跪在地上也會算秒數，也可能判成做到，請老師看。", "伏地挺身撐著的姿勢也會算秒數。", "頭髮放下來遮住耳朵時，「低頭」不準。"],
+    "novice": "適合。撐不住時先縮短秒數，不要塌著腰硬撐。",
+    "validation": {"level": "videos", "note": "7 支公開影片（5 位成人），逐格量撐了幾秒，和系統的秒數比：6 支差在 1 秒內，1 支多算約 2 秒，因為一開始膝蓋跪著也被算進去。臀部明顯翹高的 1 支，每一秒都判臀部翹高；身體一直線的 1 支，19 秒都是 A。逐格看圖的是 AI 助理，沒有經過老師確認。這些影片也用來調辨識條件，不是獨立驗證。沒有高中生影片；動作品質沒有和專家比對。"}
+  }
 }

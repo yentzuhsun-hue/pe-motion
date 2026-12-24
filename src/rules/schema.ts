@@ -86,6 +86,15 @@ export interface RepRequirement {
   ifUnknown?: 'count' | 'reject';
 }
 
+export interface UpCycle { type: 'cycle'; direction: 'up'; metric: string; startAbove: number; enterAbove: number; exitBelow: number; restBelow?: number; relative?: RelativeCycle; requires?: RepRequirement[] }
+
+/**
+ * 往上型動作改看「相對變化」：連續墊球時手臂一直伸在前面，不會放到 exitBelow，只看固定門檻會一下都不算。
+ * 從這一下之前（最近 0.6 秒）的最低點往上抬超過 rise 才算（startAbove、enterAbove 也要過）；從最高點放下 fall 以上、
+ * 而且放下這一下幅度的一半，就算做完。phases 是「準備、進行中、到位」三個階段，由計次決定，不看 transitions。
+ */
+export interface RelativeCycle { rise: number; fall: number; phases: [string, string, string] }
+
 export type RepRule =
   /** 往下再回來的週期動作。遲滯：須先 < enterBelow，再 > exitAbove 才算一次；只過 startBelow 就回來算「半次」 */
   | { type: 'cycle'; direction?: 'down'; metric: string; startBelow: number; enterBelow: number; exitAbove: number; requires?: RepRequirement[] }
@@ -94,7 +103,7 @@ export type RepRule =
    * restBelow：手回到這裡就算「放下了」——開始前先到這裡才準備好，做完回到這裡就結束這一下。省略 = exitBelow。
    * 沒舉到 enterAbove 就放下的，仍要低於 exitBelow 才算「半次」：舉球前上下晃一下不會被切成兩下。
    */
-  | { type: 'cycle'; direction: 'up'; metric: string; startAbove: number; enterAbove: number; exitBelow: number; restBelow?: number; requires?: RepRequirement[] }
+  | UpCycle
   /** 維持型動作（棒式）：在 phase 內、且沒有安全違規時累計秒數；每滿一秒算一個評分區間 */
   | { type: 'hold'; phase: string };
 
@@ -582,6 +591,11 @@ export function validateAction(raw: unknown): string[] {
     if (!has(r.metric)) errs.push(`repRule 用了不存在的 metric ${r.metric}`);
     if (r.direction === 'up') {
       if (!(r.exitBelow < r.startAbove && r.startAbove < r.enterAbove)) errs.push('repRule（up）需滿足 exitBelow < startAbove < enterAbove（遲滯）');
+      if (r.relative) {
+        if (!(r.relative.rise > 0 && r.relative.fall > 0)) errs.push('repRule.relative 的 rise、fall 要大於 0');
+        for (const p of r.relative.phases) if (!phaseIds.has(p)) errs.push(`repRule.relative 的階段 ${p} 不存在`);
+        if (r.restBelow !== undefined) errs.push('repRule.relative 和 restBelow 不能一起用');
+      }
       if (r.restBelow !== undefined && !(r.exitBelow <= r.restBelow && r.restBelow < r.startAbove)) errs.push('repRule（up）的 restBelow 要在 exitBelow 和 startAbove 之間');
     } else if (!(r.enterBelow < r.startBelow && r.startBelow < r.exitAbove)) errs.push('repRule 需滿足 enterBelow < startBelow < exitAbove（遲滯）');
     for (const q of r.requires ?? []) {

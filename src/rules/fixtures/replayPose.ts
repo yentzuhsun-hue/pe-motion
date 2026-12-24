@@ -23,7 +23,10 @@ export const hasDump = (f: string): boolean => existsSync(join(DIR, `${f}.json.g
 export function loadDump(f: string): PoseDump { return JSON.parse(gunzipSync(readFileSync(join(DIR, `${f}.json.gz`))).toString()) as PoseDump; }
 
 export interface ReplayOptions extends Partial<EngineOptions> {
+  /** 開始、結束（影片上的秒） */
   from?: number; to?: number;
+  /** 慢動作影片還原成原速：影片放慢了幾倍，時間就除以幾（結果裡的時間是還原後的秒） */
+  slow?: number;
   /** 每幾幀取一幀（模擬低幀率裝置） */
   every?: number;
   /** 搭配 every：從第幾幀開始取（0 到 every−1），模擬同樣幀率下抓到的是不同的幀 */
@@ -59,9 +62,9 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
     const sec = f[0] / 1000;
     if (sec < (o.from ?? 0) || sec > (o.to ?? Infinity)) continue;
     if (i++ % (o.every ?? 1) !== (o.offset ?? 0)) continue;
-    const t = 1000 + f[0];
+    const real = sec / (o.slow ?? 1), t = 1000 + real * 1000;
     out.frames++;
-    out.seconds = sec;
+    out.seconds = real;
     const seen = f.length > 1;
     if (seen) lastSeen = t;
     const wasLost = lost;
@@ -91,7 +94,7 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
     const r = eng.update(t, s.values, missing, s.conf);
     out.last = r;
     out.events.push(...r.events.filter((e) => e.type !== 'phase'));
-    out.series.push({ t: sec, v: s.values });
+    out.series.push({ t: real, v: s.values });
   }
   out.switches = guard.switches;
   return out;

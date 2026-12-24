@@ -13,6 +13,9 @@ const act = (id: string) => normalizeAction(ALL[`../actions/${id}.json`]);
 const run = (file: string, id: string, o: ReplayOptions = {}) => { const d = loadDump(file), a = act(id); return replay(d, a, { ...(a.needs?.calibration ? { pxPerHeight: d.h * 0.7 } : {}), ...o }); };
 const real = (file: string) => it.skipIf(!hasDump(file));
 
+/** 這台電腦上有關鍵點的影片（保留測試集 ho_ 除外） */
+const poseFiles = (): string[] => Object.keys(import.meta.glob('../../dev/poses/*.json.gz', { eager: false })).map((f) => f.split('/').pop()!.replace(/\.json\.gz$/, '')).filter((f) => !f.includes('rerun') && !f.startsWith('ho_'));
+
 describe('次數：和逐格數的比', () => {
   // [檔案, 動作, 逐格數的次數, 系統有效辨識, 說明]
   it.skipIf(!hasDump('kb_goblet_squat.webm')).each([
@@ -238,8 +241,7 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
     expect(run('pxs_lunge_8233162.mp4', 'lunge').last!.counts.recognized).toBe(0);
   });
   it('弓箭步的非目標影片：誤算不比 2.0.0 多（17 次，其中 2 次「已達成」，都是扣球助跑）', () => {
-    const files = Object.keys(import.meta.glob('../../dev/poses/*.json.gz', { eager: false })).map((f) => f.split('/').pop()!.replace(/\.json\.gz$/, ''))
-      .filter((f) => !f.includes('rerun') && !f.startsWith('ho_') && !f.includes('lunge'));
+    const files = poseFiles().filter((f) => !f.includes('lunge'));
     let n = 0; const achieved: string[] = [];
     for (const f of files) { if (!hasDump(f)) continue; const c = run(f, 'lunge').last?.counts; n += c?.recognized ?? 0; if (c?.achieved) achieved.push(f); }
     expect(n).toBeLessThanOrEqual(17);
@@ -252,6 +254,38 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
   });
   it.skipIf(!hasDump('pxs_vb_10350524.mp4')).each(['pxs_vb_10350524.mp4', 'pxs_vb_10350522.mp4'])('排球高手發球示範（黑底、全身）%s：1 次發球 → 1 次', (f) => {
     expect(run(f, 'vb_serve_over').last!.counts.recognized).toBe(1);
+  });
+
+  // 高手發球的 4 支都是站著發 1 次；6216953 擊球時後腳已經跟上來，拋球時才看得到前後站
+  it.skipIf(!hasDump('pxs_vb_6216953.mp4')).each(['pxs_vb_6216953.mp4', 'pxs_vb_6216856.mp4'])('高手發球（慢動作、鏡頭會移動）%s：逐格 1 次 → 1 次，不說兩腳沒有前後站；選錯慣用手不算', (f) => {
+    for (const every of [1, 2]) {
+      const { last, events } = run(f, 'vb_serve_over', { every });
+      expect(last!.counts.recognized, `每 ${every} 幀`).toBe(1);
+      expect(events.flatMap((e) => (e.type === 'rep' ? e.failed : [])), `每 ${every} 幀`).not.toContain('feet_square');
+    }
+    expect(run(f, 'vb_serve_over', { hand: 'left' }).last!.counts.attempts).toBe(0);
+  });
+  // 低手傳球 2.1.0：連續墊球時手臂不會放下來（最低 57–73 度），2.0.0 要先放到 45 度以下，這支是 0 下
+  real('pxs_bump_6217270.mp4')('低手傳球，連續自我墊球（慢動作）：逐格 4 下，影片結束前做完 3 下 → 3 下；手臂打直、雙手併攏，不說做錯', () => {
+    for (const slow of [2.5, 3, 3.3, 4]) for (const every of [1, 2]) {
+      const { last, events } = run('pxs_bump_6217270.mp4', 'volleyball_bump', { slow, every }), why = `放慢 ${slow} 倍、每 ${every} 幀`;
+      expect(last!.counts.recognized, why).toBe(3);
+      expect(events.flatMap((e) => (e.type === 'rep' ? e.failed : [])), why).not.toContain('straight');
+    }
+  });
+  it('低手傳球的非目標影片：最多誤算 1 次（2.0.0 是 25 次），沒有一次說「已達成」', () => {
+    let n = 0, ok = 0;
+    for (const f of poseFiles()) { if (f.includes('bump')) continue; const c = run(f, 'volleyball_bump').last?.counts; n += c?.recognized ?? 0; ok += c?.achieved ?? 0; }
+    expect(n).toBeLessThanOrEqual(1);
+    expect(ok).toBe(0);
+  }, 60_000);
+  // 逐格量撐了幾秒（膝蓋離地到影片結束）。6023268 是已知問題：開頭跪著 2.4 秒也算進去
+  it.skipIf(!hasDump('pxs_plank_7801972.mp4')).each([['6023273', 8.1, 1], ['6023258', 11.3, 1], ['6151146', 5.9, 1], ['6525496', 8, 1], ['7801972', 9, 1.1], ['6286164', 19.8, 1], ['6023268', 6.8, 2.3]] as const)('棒式 %s：逐格撐 %d 秒，系統的秒數差在 %d 秒內', (id, sec, tol) => {
+    expect(Math.abs(run(`pxs_plank_${id}.mp4`, 'plank').last!.repCount - sec)).toBeLessThanOrEqual(tol);
+  });
+  real('pxs_lunge_8171292.mp4')('原地弓箭步（前後腳不收回來）→ 0 下；31035750 中間的深蹲會多算 1 下（已知問題）', () => {
+    expect(run('pxs_lunge_8171292.mp4', 'lunge').last!.counts.recognized).toBe(0);
+    expect(run('pxs_lunge_31035750.mp4', 'lunge').last!.counts.recognized).toBeLessThanOrEqual(1);
   });
 
   // 已知問題：先記錄現況（AUDIT 25）

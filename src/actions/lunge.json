@@ -80,5 +80,20 @@
       "slack": 10,
       "infoType": "estimated"
     }
-  ]
+  ],
+  "science": {
+    "teaching": ["往前跨一大步，上身保持直立", "兩膝都彎，後腳膝蓋往地板靠近", "前腳推地，兩腳收回來站直才算一下，換腳再做"],
+    "measures": ["前腳膝角最低幾度", "上身前傾幾度", "兩膝都彎、前後腳有分開才算；骨盆回到站直的高度才算做完"],
+    "thresholds": [
+      {"check": "trunk_lean", "basis": "teaching", "note": "上身直立的教學要點，25 度是教學初值。研究裡上身前傾會改變用力的部位，不代表一定錯。"},
+      {"check": "depth", "basis": "teaching", "note": "100 度是教學初值，不要求後膝碰地。"}
+    ],
+    "sources": [
+      {"title": "Farrokhi 等（2008）弓箭步的上身位置，JOSPT 38(7)：10 位成人，只讀到摘要", "url": "https://pubmed.ncbi.nlm.nih.gov/18591759/"},
+      {"title": "Song 等（2023）分腿蹲的步伐長度，Front Bioeng Biotechnol：20 位男大學生，前後腳固定", "url": "https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2023.1277493/full"}
+    ],
+    "limits": ["前後腳不收回來的原地弓箭步不算一下。", "選了弓箭步卻做深蹲，可能會多算。", "側面拍時，遠的那隻腳常被擋住。"],
+    "novice": "適合。站不穩時步子先小一點，或旁邊放椅子扶著。",
+    "validation": {"level": "videos", "note": "3 支固定鏡頭的公開影片（成人），逐格數完整的 6 下，系統數到 6 下；每 1–4 張取一張也一樣。另外 3 支是前後腳不收回來的做法，依規定不算，系統多算 1 下（把中間的深蹲算進去）。1 支剪接的教學影片，前 45 秒 2 下只數到 1 下。其他運動的影片被誤算 17 次，其中 2 次說「已達成」，都是扣球助跑。逐格看圖的是 AI 助理，沒有經過老師確認。這些影片也用來調辨識條件，不是獨立驗證。沒有高中生影片；動作品質沒有和專家比對。"}
+  }
 }

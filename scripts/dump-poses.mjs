@@ -6,12 +6,14 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 const root = path.join(import.meta.dirname, '..');
-const inDir = path.join(root, 'dev/videos'), model = process.env.MODEL ?? 'lite', outDir = path.join(root, model === 'lite' ? 'dev/poses' : `node_modules/.poses-${model}`);
+const inDir = path.join(root, 'dev/videos'), model = process.env.MODEL ?? 'lite', outDir = path.join(root, process.env.OUT ?? (model === 'lite' ? 'dev/poses' : `node_modules/.poses-${model}`));
 fs.mkdirSync(outDir, { recursive: true });
 const want = process.argv.slice(2);
 // 保留測試集（ho_ 開頭）的關鍵點是凍結的：片段比對不會選到它們，要重跑得把 ho_ 寫在參數開頭（2026-12-21 曾因「pxs_pushup」選到 ho_pxs_pushup_* 而被覆蓋，已從 git 還原）
 const files = fs.readdirSync(inDir).filter((f) => /\.(webm|ogv|mp4)$/.test(f) && (want.length ? want.some((w) => f.includes(w) && (!f.startsWith('ho_') || w.startsWith('ho_'))) : !fs.existsSync(path.join(outDir, f + '.json.gz'))));
-const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+// CPU=1：不用顯示卡（有些 Mac 跑久了顯示卡會重設），改成一格一格停住再算；FPS=每秒算幾格，預設 15
+const cpu = process.env.CPU === '1', gpuArgs = cpu ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', ...gpuArgs] });
 for (const f of files) {
   const page = await browser.newPage();
   // 開發時改檔不要把正在跑的頁面重新整理掉
@@ -22,7 +24,7 @@ for (const f of files) {
     await page.goto((process.env.DUMP_URL ?? 'http://localhost:5174') + '/package.json');
     const t0 = Date.now();
     const r = await Promise.race([
-      page.evaluate(async ([src, model]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model }), [`/dev/videos/${f}`, model]),
+      page.evaluate(async ([src, model, stepFps]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model, ...(stepFps ? { delegate: 'CPU', stepFps } : {}) }), [`/dev/videos/${f}`, model, cpu ? +(process.env.FPS ?? 15) : 0]),
       new Promise((_, j) => setTimeout(() => j(new Error('逾時，停在 ' + last)), 240000)),
     ]);
     const buf = zlib.gzipSync(JSON.stringify(r), { level: 9 });

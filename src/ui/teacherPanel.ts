@@ -58,6 +58,8 @@ export class TeacherPanel {
   private ruleFor = '';
   private ro: ResizeObserver | null = null;
   private liveBox: { width: number; height: number } = { width: 0, height: 0 };
+  private joints: TeacherData['joints'] = () => ({});
+  private jointsBound = false;
 
   /** 每一幀收一點，給即時曲線用 */
   push(t: number, v: number | undefined, phase: string): void {
@@ -65,6 +67,14 @@ export class TeacherPanel {
     while (this.hist.length && t - this.hist[0].t > 8000) this.hist.shift();
   }
   reset(): void { this.hist = []; }
+
+  /** 全身關節角度：那一區打開時才算 */
+  private renderJoints(): void {
+    const box = $('t-joints').closest('details')!;
+    // 暫停時面板不會更新：打開的那一下要自己填，不然是空的
+    if (!this.jointsBound) { this.jointsBound = true; box.addEventListener('toggle', () => this.renderJoints()); }
+    if (box.open) set('t-joints', html`${jointTable([{ now: this.joints() }], '現在這一刻')}<p class="note">${JOINT_NOTE}</p>`);
+  }
 
   render(d: TeacherData): void {
     const r = d.result, a = d.action, c = r?.counts;
@@ -105,7 +115,8 @@ export class TeacherPanel {
       ${d.tooSlow ? html`<p class="warn-box">⚠ ${a.name}每秒至少要分析 ${d.tooSlow.need} 張，現在只有 ${d.tooSlow.got} 張，會漏掉動作。請換較快的裝置${/full/.test(d.model) ? '，或在設定把模型改成 lite' : ''}。</p>` : ''}
       ${d.camera ? html`<p class="note">${d.camera}</p>` : ''}
       <p class="note">${d.model}。姿態耗時是中位數／95 百分位。${p.latencyBasis === 'capture' ? '延遲從鏡頭拍下算到畫面更新。' : '瀏覽器沒有提供拍攝時間，延遲從畫面送到網頁開始算，實際會更長。'}</p>`);
-    if ($('t-joints').closest('details')!.open) set('t-joints', html`${jointTable([{ now: d.joints() }], '現在這一刻')}<p class="note">${JOINT_NOTE}</p>`);
+    this.joints = d.joints;
+    this.renderJoints();
     if (this.ruleFor !== a.id) { this.ruleFor = a.id; set('t-rules', rulesHtml(a)); }
     this.drawLive(d);
   }

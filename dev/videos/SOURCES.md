@@ -124,8 +124,8 @@ Pexels（Pexels License；下載 SD 960×540 左右的版本，約 0.2–0.3 MB�
 | 排球發球 | 6216964 | Volleyball Player Serving Ball | Pavel Danilyuk | 12 秒 | 和 pxs_spike 同一個體育館、固定鏡頭 |
 | 排球發球 | 6216953 | Woman Serving Volleyball Ball | Pavel Danilyuk | 13 秒 | 同上、較遠 |
 | 排球發球 | 6217069 | Volleyball Player Serving Ball | Pavel Danilyuk | 13 秒 | 同上 |
-| 排球低手 | 6216856 | Woman Playing Volleyball | Pavel Danilyuk | 15 秒 | 同上、側面 |
-| 排球低手 | 6217189 | Woman Spiking a Volleyball | Pavel Danilyuk | 8 秒 | 標題寫扣球，縮圖是低手持球，下載後確認 |
+| 排球低手 | 6216856 | Woman Playing Volleyball | Pavel Danilyuk | 15 秒 | 同上、側面。逐格看是高手發球 1 次（約 10 秒擊球），不是低手 |
+| 排球低手 | 6217189 | Woman Spiking a Volleyball | Pavel Danilyuk | 8 秒 | 標題寫扣球，縮圖是低手持球；逐格看是高手發球 1 次，只拍到上半身 |
 
 Wikimedia Commons：
 
@@ -184,7 +184,7 @@ Wikimedia Commons：
 | bbshot_hd_s001–s009.webm | 和 bbshot_s001–s009 同一批（pone.0128885），1920×1080 的版本 | CC BY 4.0 | 每支 1 次出手（s004 上籃）；人在球場上移動，不是正側面，籃網常擋在手後面。s002、s006、s007、s009 留到做法固定後才打開 |
 | pxs_shot_6762833.mp4 | pexels.com/video/6762833 | Pexels License | 側面近拍投籃，只有上半身：手部模型看得很清楚，但骨架不準（腳不在畫面裡） |
 | pxs_shot_6762830.mp4、pxs_shot_6762831.mp4 | pexels.com/video/6762830、6762831 | Pexels License | 更近的特寫，骨架抓不到，不能用 |
-| pxs_bump_6217270.mp4 | pexels.com/video/6217270 | Pexels License | 直式，舉手和低手傳球輪流做。手張開舉著時很準；兩手扣在一起時不能用 |
+| pxs_bump_6217270.mp4 | pexels.com/video/6217270 | Pexels License | 直式、慢動作（從球落下的速度估，放慢 3–4 倍）、正面、只拍到膝蓋。自己連續墊球 4 下（觸球約 2.1、7.8、13.4、19.4 秒），墊完把手舉高張開；沒有上手傳球。看手腕時：手張開舉著很準，兩手扣在一起時不能用 |
 
 ## 之後的里程碑會用（尚未下載）
 
