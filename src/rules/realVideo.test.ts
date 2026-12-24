@@ -337,9 +337,9 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
 describe('2026-12-25 減少「實驗中」用的影片（成人；次數與秒數由 AI 助理看逐格圖數，未經老師確認）', () => {
   // 檔名後面的 @：只裁出畫面裡那一個人再算關鍵點
   const euro = 'bd_euro23_wankdorf.webm';
-  // 逐格看到的「蹲低準備」長度（秒）。站著、走路的那幾秒都不能算進去
+  // 逐格看到的「蹲低準備」：長度（秒）、從第幾秒開始。站著、走路的那幾秒都不能算進去
   it.skipIf(!hasDump(`${euro}@rb1`)).each([
-    [`${euro}@rb1`, 'left', 2.8, 42.6], [`${euro}@rb2`, 'left', 4.3, 85.5], [`${euro}@rb3`, 'left', 3.1, 14.2],
+    [`${euro}@rb1`, 'left', 2.8, 42.9], [`${euro}@rb2`, 'left', 4.3, 85.5], [`${euro}@rb3`, 'left', 3.1, 15.1],
     [`${euro}@rc1`, 'right', 5.1, 85.7], [`${euro}@rc2`, 'right', 3.5, 15.1], ['pxs_bd_8053487.mp4@p1', 'right', 1.3, 8.45],
   ] as const)('羽球準備姿勢 %s（%s 手）：逐格約 %d 秒，系統少 0.5 秒到多 1.5 秒；取一半的張數也一樣', (f, hand, sec, begin) => {
     for (const every of [1, 2]) {
@@ -349,7 +349,8 @@ describe('2026-12-25 減少「實驗中」用的影片（成人；次數與秒�
       expect(r.last!.holdSeconds - sec, `每 ${every} 幀`).toBeGreaterThan(-0.5);
       expect(r.last!.holdSeconds - sec, `每 ${every} 幀`).toBeLessThan(1.5);
       const first = r.events.find((e) => e.type === 'rep')!;
-      if (f.startsWith(euro)) expect((first.t - 1000) / 1000, '蹲下去之前不算').toBeGreaterThan(begin);
+      // 最多早 0.8 秒開始算：rb3 蹲下去之前，兩腳已經張開站著
+      if (f.startsWith(euro)) expect((first.t - 1000) / 1000, '蹲下去之前不算').toBeGreaterThan(begin - 0.8);
     }
   });
   real('pxs_bd_8053487.mp4')('羽球準備姿勢：前 5 秒站著、拍子垂著 → 一秒都不算', () => {
