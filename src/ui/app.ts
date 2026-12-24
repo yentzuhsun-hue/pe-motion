@@ -1182,7 +1182,7 @@ export class App {
     if (a === 'open' || a === 'retry') { await this.openSource(); return; }
     if (a === 'cancelOpen') { this.shutdown(); this.showOff(); return; }
     if (a === 'nextStudent') { await this.nextStudent(); return; }
-    if (a === 'replayFile') { this.resetSet(); return; }
+    if (a === 'replayFile') { this.resetSet(); this.updatePanel(); return; } // 按下去就要變，不能等下一張影像算完
     // 手機第一次開相機時，等授權太久，全螢幕會要不到：按「開始」時再要一次
     if ((a === 'start' || a === 'signal' || a === 'arm') && this.touchFirst() && !this.camera.isFile && !document.fullscreenElement) void this.enterFullscreen().catch(() => {});
     if (a === 'signal') this.beginStart();
