@@ -162,8 +162,9 @@ function evaluate(
       v = f(rs.map((r) => r.p));
       c = minVisOf(rs);
     };
-    const agg = (refs: string[], f: (xs: (number | undefined)[]) => number | undefined) => {
+    const agg = (refs: string[], f: (xs: (number | undefined)[]) => number | undefined, all = false) => {
       const xs = refs.map(calc);
+      if (all && xs.includes(undefined)) return;
       v = f(xs);
       const cs = refs.filter((r, i) => xs[i] !== undefined).map((r) => conf[r]);
       c = cs.length ? Math.min(...cs) : undefined;
@@ -294,9 +295,9 @@ function evaluate(
         c = v === undefined ? undefined : Math.min(conf[d.of[0]], conf[d.of[1]]);
         break;
       }
-      case 'min': agg(d.of, K.minOf); break;
-      case 'max': agg(d.of, K.maxOf); break;
-      case 'avg': agg(d.of, K.avgOf); break;
+      case 'min': agg(d.of, K.minOf, d.all); break;
+      case 'max': agg(d.of, K.maxOf, d.all); break;
+      case 'avg': agg(d.of, K.avgOf, d.all); break;
       case 'median': {
         // 往回看最近 win 毫秒（含這一幀）取中位數，各種幀率的濾波效果才一樣；
         // 幀率很低時至少看 3 個樣本。看不到的幀不放進去，有效樣本不到一半就不給值

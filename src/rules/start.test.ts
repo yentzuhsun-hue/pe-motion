@@ -13,7 +13,7 @@ const START = normalizeAction(start as unknown as ActionDef);
 
 interface Plan {
   fps: number; signal: number; reaction: number;
-  /** 手離地時間（相對訊號，秒） */
+  /** 手比腳晚幾秒離地（負 = 手先離地） */
   handL?: number; handR?: number;
   frontKnee?: number; rearKnee?: number; hipsAbove?: number; shoulderAhead?: number;
   leanGo?: number; headJerk?: number; firstStep?: number; noise?: number; rand?: () => number;
@@ -28,9 +28,9 @@ function runStart(p: Plan) {
   const events: EngineEvent[] = [];
   for (let t = 0; t <= p.signal + 2600; t += dt) {
     const s = Math.max(0, (t - go) / 1000);              // 出發後經過秒數
-    const handT = (k: number | undefined) => p.signal + (p.reaction + (k ?? 0.02)) * 1000;
+    const handT = (k: number | undefined) => p.signal + (p.reaction + (k ?? -0.04)) * 1000; // 真人三次起跑都是手先離地，早 0.04–0.07 秒
     const z = () => n * r();
-    const v = {
+    const v: Record<string, number> = {
       feet_top: -1 + Math.min(0.15, s * 1.2) + z(), hip_e: -0.55 + Math.min(0.2, s * 0.6) + z(), foot_l: -1, foot_r: -1,
       hand_l: -1 + (t > handT(p.handL) ? Math.min(0.2, (t - handT(p.handL)) / 1000 * 1.5) : 0) + z(),
       hand_r: -1 + (t > handT(p.handR) ? Math.min(0.2, (t - handT(p.handR)) / 1000 * 1.5) : 0) + z(),
@@ -40,6 +40,7 @@ function runStart(p: Plan) {
       trunk: s > 0 ? (p.leanGo ?? 50) : 80, head_rel: t > go + 100 ? (p.headJerk ?? 0) : 0,
       hip_x: s > 0 ? Math.min(p.firstStep ?? 0.35, s * 3) : 0,
     };
+    v.hand = Math.max(v.hand_l, v.hand_r);             // 真實程式取看得最清楚的那隻手
     events.push(...eng.update(t, v).events);
   }
   const trial = events.find((e) => e.type === 'rep');
@@ -86,7 +87,7 @@ describe('起跑姿勢', () => {
     expect(t.score.score).toBe(100);
   });
   it('臀部太低、過早直立、猛抬頭、雙手不同時離地、第一步過大：各自提示', () => {
-    const t = runStart({ fps: 30, signal: 5500, reaction: 0.18, hipsAbove: -0.1, leanGo: 10, headJerk: 0.08, handL: 0, handR: 0.2, firstStep: 0.8 });
+    const t = runStart({ fps: 30, signal: 5500, reaction: 0.18, hipsAbove: -0.1, leanGo: 10, headJerk: 0.08, handL: 0, handR: 0.2, firstStep: 1.2 });
     expect(t.failed).toEqual(expect.arrayContaining(['hips_low', 'early_upright', 'head_up', 'hands_async', 'big_first_step']));
   });
   it('預備時膝角不對：提示；各就位時膝蓋彎得多不會被扣', () => {

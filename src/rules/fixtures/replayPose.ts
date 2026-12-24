@@ -16,6 +16,7 @@ import { createEngine } from '../createEngine';
 import type { EngineEvent, EngineOptions, FrameResult } from '../engine';
 import { MetricComputer, missingPoints, type PoseFrame } from '../metrics';
 import type { ActionDef } from '../schema';
+import type { TrialEngine } from '../trial';
 
 const DIR = join(__dirname, '../../..', process.env.POSES ?? 'dev/poses');
 export interface PoseDump { src: string; model: string; w: number; h: number; frames: number[][] }
@@ -41,6 +42,10 @@ export interface ReplayOptions extends Partial<EngineOptions> {
   shake?: number;
   /** 需要身高校正的動作：影片裡沒有站直 3 秒時，用這個值（像素／身高）；省略 = 跑真的校正 */
   pxPerHeight?: number;
+  /** 起跑口令（影片上的秒）：影片裡沒有 App 的嗶聲，由測試指定「各就位、預備、嗶」的時間 */
+  start?: { marks: number; set: number; signal: number };
+  /** 影片結束後鏡頭繼續拍幾秒空畫面（人已經跑出去；不加任何關鍵點） */
+  tail?: number;
 }
 export interface ReplayResult {
   events: EngineEvent[]; last: FrameResult | null; frames: number; seconds: number; switches: number; calibrated: boolean;
@@ -57,6 +62,7 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
   const out: ReplayResult = { events: [], last: null, frames: 0, seconds: 0, switches: 0, calibrated: false, series: [] };
   const aspect = d.w / d.h;
   let lastSeen = -Infinity, lost = true, i = 0;
+  if (o.start) for (const k of ['marks', 'set', 'signal'] as const) (eng as TrialEngine).notify(k, 1000 + (o.start[k] / (o.slow ?? 1)) * 1000);
   const hidden = new Set((o.hide?.points ?? []).map((n) => LANDMARK_INDEX[n]));
   for (const f of d.frames) {
     const sec = f[0] / 1000;
@@ -95,6 +101,11 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
     out.last = r;
     out.events.push(...r.events.filter((e) => e.type !== 'phase'));
     out.series.push({ t: real, v: s.values });
+  }
+  const endT = 1000 + (out.series.at(-1)?.t ?? 0) * 1000;
+  for (let k = 1; k <= (o.tail ?? 0) * 30; k++) {
+    out.last = eng.update(endT + (k * 1000) / 30, {}, action.landmarksRequired);
+    out.events.push(...out.last.events.filter((e) => e.type !== 'phase'));
   }
   out.switches = guard.switches;
   return out;

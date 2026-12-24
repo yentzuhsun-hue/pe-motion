@@ -21,7 +21,7 @@ const metric = variant<unknown>('fn', {
   angle: obj({ fn: fn('angle'), points: pts3 }), incline: obj({ fn: fn('incline'), points: pts2 }), ratio: obj({ fn: fn('ratio'), points: pts4 }),
   lineOffset: obj({ fn: fn('lineOffset'), points: pts3 }), height: obj({ fn: fn('height'), points: pts2 }), vertical: obj({ fn: fn('vertical'), points: pts2 }),
   lateral: obj({ fn: fn('lateral'), points: pts4 }), absDiff: obj({ fn: fn('absDiff'), of: tuple<[string, string]>([ident, ident]) }),
-  min: obj({ fn: fn('min'), of: list }), max: obj({ fn: fn('max'), of: list }), avg: obj({ fn: fn('avg'), of: list }),
+  min: obj({ fn: fn('min'), of: list }, { all: bool }), max: obj({ fn: fn('max'), of: list }, { all: bool }), avg: obj({ fn: fn('avg'), of: list }, { all: bool }),
   rate: obj({ fn: fn('rate'), of: ident }), median: obj({ fn: fn('median'), of: ident }, { ms: num(30, 600), frames: num(3, 15, true) }),
   stanceHeight: obj({ fn: fn('stanceHeight') }), imgX: obj({ fn: fn('imgX'), point }), torsoLen: obj({ fn: fn('torsoLen') }),
   speed: obj({ fn: fn('speed'), point }, { axis: one('any', 'h', 'up') }), elev: obj({ fn: fn('elev'), point }), xpos: obj({ fn: fn('xpos'), point }),

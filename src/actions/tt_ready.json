@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "tt_ready",
   "name": "準備姿勢",
   "category": "桌球",
@@ -28,14 +28,18 @@
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
     "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "knee_both": {"fn": "max", "of": ["knee_l", "knee_r"], "all": true},
+    "knee_hold": {"fn": "median", "of": "knee_both", "ms": 300},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "stance": {"fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"]},
+    "stance_hold": {"fn": "median", "of": "stance", "ms": 300},
     "elbow": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
     "racket_h": {"fn": "height", "points": ["dom_wrist", "mid_hip"]}
   },
   "phases": [
-    {"id": "setup", "label": "準備", "transitions": [{"to": "holding", "metric": "knee", "op": "<", "value": 165}]},
-    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee", "op": ">", "value": 172}]}
+    {"id": "setup", "label": "準備", "transitions": [{"to": "bent", "metric": "knee_hold", "op": "<", "value": 156}]},
+    {"id": "bent", "label": "膝蓋彎了", "transitions": [{"to": "setup", "metric": "knee_hold", "op": ">", "value": 160}, {"to": "holding", "metric": "stance_hold", "op": ">", "value": 1}]},
+    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee_hold", "op": ">", "value": 160}, {"to": "bent", "metric": "stance_hold", "op": "<", "value": 0.85}]}
   ],
   "repRule": {"type": "hold", "phase": "holding"},
   "display": [["knee", "膝角", "°"], ["trunk", "上身前傾", "°"], ["elbow", "持拍手肘角", "°"]],
@@ -45,7 +49,7 @@
       "label": "膝蓋太直",
       "metric": "knee",
       "range": [null, 155],
-      "phases": ["holding"],
+      "phases": ["setup", "bent", "holding"],
       "cue": "膝蓋微彎，重心放在前腳掌",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
@@ -57,7 +61,7 @@
       "label": "腳距太窄",
       "metric": "stance",
       "range": [1.2, null],
-      "phases": ["holding"],
+      "phases": ["bent", "holding"],
       "cue": "雙腳比肩稍寬",
       "severity": "form",
       "parts": ["left_ankle", "right_ankle"],

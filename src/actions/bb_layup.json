@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.1",
+  "ruleVersion": "2.1.0",
   "id": "bb_layup",
   "name": "上籃",
   "category": "籃球",
@@ -31,7 +31,7 @@
     "takeoff": {
       "detector": "leaveGround",
       "metrics": ["foot_l", "foot_r"],
-      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee_max", "range": [120, null]}]
+      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee_max", "range": [120, null]}, {"metric": "dom_up", "range": [0.05, null]}]
     },
     "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"},
     "release": {"detector": "peak", "metric": "release_h", "within": ["takeoff", "landing"]}
@@ -113,5 +113,55 @@
     {"feature": "steps", "label": "收球後步數", "unit": "步", "digits": 0},
     {"feature": "release_top", "label": "最高點時手高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true},
     {"feature": "air_time", "label": "滯空", "unit": "秒", "digits": 2}
-  ]
+  ],
+  "science": {
+    "teaching": [
+      "收球後兩步，用離投籃手較遠的那隻腳起跳",
+      "投籃手掌心朝上，往上送",
+      "在最高點伸手，把球輕輕放出去"
+    ],
+    "measures": [
+      "起跳那隻腳和投籃手是不是同一邊",
+      "收球到起跳踩了幾步",
+      "空中手比鼻子高多少",
+      "起跳後往前移動多少"
+    ],
+    "thresholds": [
+      {
+        "check": "too_many_steps",
+        "basis": "teaching",
+        "note": "收球後兩步的規則。收球的時間是用兩手靠在一起推測的。"
+      },
+      {
+        "check": "same_hand_foot",
+        "basis": "teaching",
+        "note": "右手上籃用左腳起跳的教學要點。"
+      },
+      {
+        "check": "low_release",
+        "basis": "teaching",
+        "note": "在最高點伸手的教學要點，0.25 是教學初值。"
+      },
+      {
+        "check": "stopped",
+        "basis": "teaching",
+        "note": "往籃框方向跳的教學要點，0.03 是教學初值。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Erčulj & Štrumbelj（2015）籃球投籃類型與命中，PLOS ONE（看過的 3 支上籃影片來自這篇的補充資料）",
+        "url": "https://doi.org/10.1371/journal.pone.0128885"
+      }
+    ],
+    "limits": [
+      "沒有看球：不知道球有沒有進，也分不出上籃、跳投和勾射。跑幾步、跳起來、手舉高，都會算一次。",
+      "兩隻腳一起起跳的上籃常常數不到。"
+    ],
+    "novice": "先不拿球，慢慢走「左、右、跳」的節奏，再加上運球。",
+    "validation": {
+      "level": "none",
+      "note": "3 支公開的研究用影片（同一批示範，成人），每支上籃 1 次。單腳起跳的 2 支都數到；雙腳起跳的 1 支，身高比例設得對時數不到。同一批影片裡的頭上投籃、勾射、灌籃也都被算成上籃。還需要另一個人的上籃影片。"
+    }
+  }
 }

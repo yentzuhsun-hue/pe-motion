@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.2.0",
   "id": "track_crouch_start",
   "name": "蹲踞式起跑",
   "category": "田徑",
@@ -20,10 +20,11 @@
     "hip_e": {"fn": "elev", "point": "best_hip"},
     "hand_l": {"fn": "elev", "point": "left_wrist"},
     "hand_r": {"fn": "elev", "point": "right_wrist"},
+    "hand": {"fn": "elev", "point": "best_wrist"},
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
-    "front_knee": {"fn": "min", "of": ["knee_l", "knee_r"]},
-    "rear_knee": {"fn": "max", "of": ["knee_l", "knee_r"]},
+    "front_knee": {"fn": "min", "of": ["knee_l", "knee_r"], "all": true},
+    "rear_knee": {"fn": "max", "of": ["knee_l", "knee_r"], "all": true},
     "shoulder_ahead": {"fn": "forward", "points": ["mid_shoulder", "mid_wrist"]},
     "hips_above": {"fn": "height", "points": ["mid_hip", "mid_shoulder"]},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
@@ -35,7 +36,8 @@
     "set": {"detector": "system"},
     "signal": {"detector": "system"},
     "done": {"detector": "timer", "after": "signal", "ms": 2000},
-    "foot_off": {"detector": "rise", "metric": "feet_top", "after": "signal", "delta": 0.03, "within": 1500},
+    "hand_off": {"detector": "rise", "metric": "hand", "after": "signal", "delta": 0.03, "within": 1500},
+    "foot_off": {"detector": "rise", "metric": "feet_top", "after": "hand_off", "delta": 0.03, "within": 1500},
     "move": {"detector": "rise", "metric": "hip_e", "after": "signal", "delta": 0.015, "within": 1500},
     "hand_l_off": {"detector": "rise", "metric": "hand_l", "after": "signal", "delta": 0.03, "within": 1500},
     "hand_r_off": {"detector": "rise", "metric": "hand_r", "after": "signal", "delta": 0.03, "within": 1500}
@@ -102,7 +104,7 @@
       "id": "shoulders_back",
       "label": "肩膀沒超過雙手",
       "feature": "set_ahead",
-      "range": [0, null],
+      "range": [-0.08, null],
       "slack": 0.03,
       "cue": "預備時肩膀往前，略超過雙手",
       "praise": "重心往前了，很好！",
@@ -162,7 +164,7 @@
       "id": "big_first_step",
       "label": "第一步過大",
       "feature": "first_step",
-      "range": [null, 0.5],
+      "range": [null, 1],
       "slack": 0.05,
       "cue": "第一步小步快頻，不要跨太大",
       "praise": "第一步步幅剛好，很好！",
@@ -176,5 +178,87 @@
     {"feature": "reaction", "label": "反應時間", "unit": "秒", "digits": 3},
     {"feature": "first_move", "label": "第一個動作", "unit": "秒", "digits": 3},
     {"feature": "lean_go", "label": "出發前傾", "unit": "°", "digits": 0}
-  ]
+  ],
+  "science": {
+    "teaching": [
+      "各就位：雙手撐在起跑線後面，後腳膝蓋著地",
+      "預備：臀部抬起來，肩膀往前，停住不動",
+      "聽到聲音，手先離地，兩腳往後踩",
+      "前幾步身體保持前傾，慢慢抬起來"
+    ],
+    "measures": [
+      "從嗶聲到腳離地的時間",
+      "預備時的肩膀、臀部位置和兩個膝角",
+      "出發後 0.1–0.5 秒的軀幹傾斜",
+      "雙手離地差幾秒、第一步移動多遠"
+    ],
+    "thresholds": [
+      {
+        "check": "too_fast",
+        "basis": "teaching",
+        "note": "田徑比賽規則用 0.1 秒當作搶跑的界線。這裡看的是腳離開地面，不是起跑架的壓力，兩者不能直接比。"
+      },
+      {
+        "check": "set_front_knee",
+        "basis": "teaching",
+        "note": "前腳約 90 度的教學要點；研究也說沒有一種預備姿勢適合所有人，所以只是小提醒。"
+      },
+      {
+        "check": "set_rear_knee",
+        "basis": "teaching",
+        "note": "後腳約 120 度的教學要點，同樣只是小提醒。"
+      },
+      {
+        "check": "shoulders_back",
+        "basis": "video",
+        "note": "肩膀略超過雙手的教學要點。真人影片量到的位置會差約 8 公分，所以落後 8 公分以內不提醒。"
+      },
+      {
+        "check": "hips_low",
+        "basis": "teaching",
+        "note": "臀部高過肩膀的教學要點。"
+      },
+      {
+        "check": "early_upright",
+        "basis": "teaching",
+        "note": "前幾步保持前傾的教學要點，30 度是教學初值。"
+      },
+      {
+        "check": "head_up",
+        "basis": "teaching",
+        "note": "頭跟著身體慢慢抬的教學要點，0.03 是教學初值。"
+      },
+      {
+        "check": "hands_async",
+        "basis": "teaching",
+        "note": "雙手同時離地的教學要點，0.08 秒是教學初值。"
+      },
+      {
+        "check": "big_first_step",
+        "basis": "video",
+        "note": "0.4 秒內移動超過 1 個身高才提醒。研究影片裡的短跑選手量到 0.77–0.94，所以門檻不能更低。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "Bezodis 等（2019）短跑起跑的生物力學回顧，Sports Med",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6684547"
+      },
+      {
+        "title": "PLOS ONE（2015）：起跑架兩腳距離較寬時的起跑表現（證據用的 2 支影片來自這篇的補充資料）",
+        "url": "https://doi.org/10.1371/journal.pone.0142230"
+      }
+    ],
+    "limits": [
+      "看不到起跑架，也量不到踩了多大力。",
+      "人在畫面裡太小（約 100 像素高）時，反應時間會少量約 0.1 秒：反應真的很快的人，可能被說成搶跑。鏡頭盡量靠近一點。",
+      "鏡頭看不到另一邊的腿時，兩個膝角不評。",
+      "每秒張數太少時會列為「無法判定」，不會猜。"
+    ],
+    "novice": "先不用起跑架，從站著往前倒、跨步出去開始練，再換成蹲踞式。",
+    "validation": {
+      "level": "limited",
+      "note": "3 支公開影片（成人，2 個人），側面拍，每支真的起跑 1 次。逐格看過，3 次都有辨識到；口令換 4 種時間、張數減半，共 24 次也都有。影片裡沒有 App 的嗶聲，口令時間是測試時指定的，所以只能說「離地的時間抓得準不準」：近的那支差 0.02 秒以內，人只有約 100 像素高的兩支，少量 0.04–0.1 秒。張數減半時，有一支量得太晚，列為無法判定。兩支研究影片是四格分割畫面，只裁出側面那一格來算；另一支當成慢 2 倍。這些影片也用來調辨識條件，不是獨立驗證。兩個膝角在影片裡看不到另一邊的腿，沒有驗證。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
+  }
 }

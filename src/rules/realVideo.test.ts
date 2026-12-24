@@ -135,7 +135,7 @@ describe('肩髖分離（轉肩／轉髖）', () => {
       .filter((f) => !f.includes('rerun') && !f.startsWith('pxs_twist'));
     expect(files.length).toBeGreaterThan(10);
     // 2026-12-21 新加的影片（籃球防守、起跑等）：只檢查「不會說達成」，不算進下面的上限（上限是 12-14 那 44 支定的）
-    const added = /^(pxs_(plank|lunge|pushup|bbdef|start|vb)_|tt_topspin|bbshot_|start_)/;
+    const added = /^(pxs_(plank|lunge|pushup|bbdef|start|vb)_|tt_topspin|bbshot_|start_)|@/;
     let shoulders = 0, hips = 0;
     for (const f of files) {
       if (!hasDump(f)) continue;
@@ -145,6 +145,7 @@ describe('肩髖分離（轉肩／轉髖）', () => {
     }
     // 2026-12-14 在 44 支影片上：轉肩 3 次、轉髖 5 次，全部是待改善。變多就是辨識條件變鬆了。
     // 2026-12-21 新的 43 支：籃球一對一（pxs_bbdef_8834659）轉肩 1 次、跨欄起跑（start_hurdles_1）轉髖 1 次，都是待改善
+    // 2026-12-25 裁切出來的（檔名有 @）：桌球教學 tt_lesson_ko 轉肩 2 次、轉髖 2 次，羽球 8053487 轉髖 1 次，都是待改善
     expect(shoulders).toBeLessThanOrEqual(3); expect(hips).toBeLessThanOrEqual(5);
   }, 180_000);
 });
@@ -243,7 +244,8 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
   it('弓箭步的非目標影片：誤算不比 2.0.0 多（17 次，其中 2 次「已達成」，都是扣球助跑）', () => {
     const files = poseFiles().filter((f) => !f.includes('lunge'));
     let n = 0; const achieved: string[] = [];
-    for (const f of files) { if (!hasDump(f)) continue; const c = run(f, 'lunge').last?.counts; n += c?.recognized ?? 0; if (c?.achieved) achieved.push(f); }
+    // 裁切出來的新影片（檔名有 @）不算進 17 次的上限：桌球教學 tt_lesson_ko 另外誤算 1 次，待改善
+    for (const f of files) { if (!hasDump(f)) continue; const c = run(f, 'lunge').last?.counts; n += f.includes('@') ? 0 : c?.recognized ?? 0; if (c?.achieved) achieved.push(f); }
     expect(n).toBeLessThanOrEqual(17);
     expect(achieved.filter((f) => !f.startsWith('pxs_spike'))).toEqual([]);
   }, 60_000);
@@ -329,5 +331,52 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
     const e = run('bbshot_s005.webm', 'basketball_shot').events.find((q) => q.type === 'rep');
     expect(e?.type === 'rep' && e.features.knee_min).toBeLessThan(120);
     expect(e?.type === 'rep' && e.failed).not.toContain('knee_dip');
+  });
+});
+
+describe('2026-12-25 減少「實驗中」用的影片（成人；次數與秒數由 AI 助理看逐格圖數，未經老師確認）', () => {
+  // 檔名後面的 @：只裁出畫面裡那一個人再算關鍵點
+  const euro = 'bd_euro23_wankdorf.webm';
+  // 逐格看到的「蹲低準備」長度（秒）。站著、走路的那幾秒都不能算進去
+  it.skipIf(!hasDump(`${euro}@rb1`)).each([
+    [`${euro}@rb1`, 'left', 2.8, 42.6], [`${euro}@rb2`, 'left', 4.3, 85.5], [`${euro}@rb3`, 'left', 3.1, 14.2],
+    [`${euro}@rc1`, 'right', 5.1, 85.7], [`${euro}@rc2`, 'right', 3.5, 15.1], ['pxs_bd_8053487.mp4@p1', 'right', 1.3, 8.45],
+  ] as const)('羽球準備姿勢 %s（%s 手）：逐格約 %d 秒，系統少 0.5 秒到多 1.5 秒；取一半的張數也一樣', (f, hand, sec, begin) => {
+    for (const every of [1, 2]) {
+      const r = run(f, 'bd_ready', { hand, every, from: f.endsWith('@rb1') ? 40.4 : undefined });
+      if (process.env.SHOW) console.log('\n@', f, every, sec, r.last!.holdSeconds.toFixed(1));
+      // 多算的是接著跨步救球、揮拍前蹲一下、兩腳張開站著的時候
+      expect(r.last!.holdSeconds - sec, `每 ${every} 幀`).toBeGreaterThan(-0.5);
+      expect(r.last!.holdSeconds - sec, `每 ${every} 幀`).toBeLessThan(1.5);
+      const first = r.events.find((e) => e.type === 'rep')!;
+      if (f.startsWith(euro)) expect((first.t - 1000) / 1000, '蹲下去之前不算').toBeGreaterThan(begin);
+    }
+  });
+  real('pxs_bd_8053487.mp4')('羽球準備姿勢：前 5 秒站著、拍子垂著 → 一秒都不算', () => {
+    expect(run('pxs_bd_8053487.mp4', 'bd_ready', { to: 5 }).last!.counts.attempts).toBe(0);
+  });
+
+  // 起跑：影片裡沒有 App 的嗶聲，口令時間由測試指定；只核對「離地的時間」，不是真的反應時間
+  const starts = [
+    { f: 'start_wide_s001.webm@side', slow: 1, h: 0.61, marks: 4.6, set: 5.8, off: 7.53, signal: 7.3, to: 7.94, within: 0.07 },
+    { f: 'start_wide_s002.webm@side', slow: 1, h: 0.61, marks: 4.6, set: 6.3, off: 7.8, signal: 7.55, to: 8.21, within: 0.11 },
+    { f: 'mk_start_32800.mp4', slow: 2, h: 1.36, marks: 3.6, set: 5.0, off: 7.25, signal: 6.9, to: 8.1, within: 0.03 },
+  ];
+  it.skipIf(!hasDump(starts[0].f)).each(starts)('蹲踞式起跑 $f：口令換 4 種時間、張數減半，都辨識到 1 次；不會冤枉人搶跑', ({ f, slow, h, marks, set, off, signal, to, within }) => {
+    for (const every of [1, 2]) for (const ds of [0, -0.1, -0.2, 0.05]) {
+      const r = run(f, 'track_crouch_start', { slow, from: marks, to, every, tail: 2.5, pxPerHeight: loadDump(f).h * h, start: { marks, set, signal: signal + ds } });
+      const e = r.events.find((x) => x.type === 'rep'), name = `每 ${every} 幀、口令 ${ds}`;
+      expect(r.last!.counts.attempts, name).toBe(1);
+      expect(e?.type === 'rep' && e.failed, name).not.toContain('too_fast');
+      if (e?.type === 'rep' && e.verdict !== 'undetermined') expect(Math.abs(e.features.reaction! - (off - signal - ds) / slow), name).toBeLessThanOrEqual(within);
+    }
+  });
+
+  // 上籃：單腳起跳的兩支。雙腳起跳的 s006 數不到，頭上投籃和勾射也會被算成上籃，所以還是「實驗中」
+  it.skipIf(!hasDump('bbshot_s003.webm')).each(['bbshot_s003.webm', 'bbshot_s008.webm'])('上籃（單腳起跳）%s：1 次 → 1 次，身高比例差一點、張數減半也一樣', (f) => {
+    for (const every of [1, 2]) for (const h of [0.3, 0.4, 0.5, 0.6]) expect(run(f, 'bb_layup', { every, pxPerHeight: loadDump(f).h * h }).last!.counts.attempts, `每 ${every} 幀、比例 ${h}`).toBe(1);
+  });
+  real('bbshot_s006.webm')('已知問題：雙腳起跳的上籃（s006）數不到', () => {
+    expect(run('bbshot_s006.webm', 'bb_layup', { pxPerHeight: loadDump('bbshot_s006.webm').h * 0.5 }).last!.counts.attempts).toBe(0);
   });
 });

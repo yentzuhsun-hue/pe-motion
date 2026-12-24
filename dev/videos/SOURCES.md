@@ -23,8 +23,8 @@
 | vb_paris_match.webm | [Paris Volley - Chaumont … point passeur.webm](https://commons.wikimedia.org/wiki/File:Paris_Volley_-_Chaumont,_18_February_2014_-_37_-_point_passeur.webm)（480p 轉檔） | CC0 | Shev123 | 比賽中的攻擊（里程碑 5） |
 | vb_nepal_360p_part.webm | [Nepali Women's Teams Training … Volleyball …](https://commons.wikimedia.org/wiki/File:Nepali_Women%27s_Teams_Training_for_AVC_Asian_Senior_Men%27s_Central_Zone_Volleyball_Championship_201.webm)（360p 轉檔的前 40 MB） | CC BY 3.0 | Bestmedianetwork | 攻擊步伐與扣球（里程碑 5） |
 | bb_dribbling.webm | [Basketball-Basic Types of Dribbling.webm](https://commons.wikimedia.org/wiki/File:Basketball-Basic_Types_of_Dribbling.webm) | CC BY-SA 3.0 | Mart570 | 運球（里程碑 6） |
-| bb_layup_lines.webm | [20130126 … layup lines.ogv](https://commons.wikimedia.org/wiki/File:20130126_Simeon-Whitney_Young_pregame_shootaround_layup_lines.ogv)（480p webm 轉檔） | CC BY-SA 3.0 | TonyTheTiger | 上籃（里程碑 6） |
-| bd_school_2009.webm | [Badminton in school, 2009.webm](https://commons.wikimedia.org/wiki/File:Badminton_in_school,_2009.webm) | CC0 | H3lla3x | 羽球（里程碑 6） |
+| bb_layup_lines.webm | [20130126 … layup lines.ogv](https://commons.wikimedia.org/wiki/File:20130126_Simeon-Whitney_Young_pregame_shootaround_layup_lines.ogv)（480p webm 轉檔） | CC BY-SA 3.0 | TonyTheTiger | 上籃（里程碑 6）。**2026-12-25 起不用**：高中校隊熱身，可能有未成年人，已移到專案外 |
+| bd_school_2009.webm | [Badminton in school, 2009.webm](https://commons.wikimedia.org/wiki/File:Badminton_in_school,_2009.webm) | CC0 | H3lla3x | 羽球（里程碑 6）。**2026-12-25 起不用**：拍到在學學生，影片和關節位置檔都移到專案外 |
 | bd_demonstratie.webm | [Demonstratie badminton.webm](https://commons.wikimedia.org/wiki/File:Demonstratie_badminton.webm) | 公眾領域 | Polygoon Hollands Nieuws | 羽球（里程碑 6，黑白老片） |
 | relay_evd_001.webm | [EVD-relevos-001.ogv](https://commons.wikimedia.org/wiki/File:EVD-relevos-001.ogv)（240p webm 轉檔） | CC BY-SA 2.5 CO | Colombia Aprende / EVD | 接力兩人追蹤（里程碑 7） |
 | cdc_half_squat.webm | [Muscle Strengthening at Home - Half squat.webm](https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Half_squat.webm) | 公眾領域（美國 CDC） | CDC | 半蹲：不應算成完整深蹲（里程碑 2） |
@@ -169,7 +169,7 @@ Wikimedia Commons：
 | pxs_bbdef_6077212、8834659 | 一對一投籃攻防，人在遠處、一直走動，防守姿勢只有短短幾秒 | 幾乎每秒 C | 不符拍攝條件，結果不能用 |
 | pxs_start_8691727 | 兩人起跑、近拍，腳大多不在畫面裡，約 11 秒衝出去 | 0 次 | 不符拍攝條件 |
 | pxs_start_8691728 | 兩人起跑、斜前方全身，約 5 秒衝出去 | 0 次 | 沒有起跑訊號，系統不會開始分析；畫面裡有兩個人 |
-| start_wide_s001／s002 | 前 4 秒是標題，之後是四格分割畫面（右、前、上、左） | 0 次 | 不符拍攝條件（人太小、同一個人出現四次） |
+| start_wide_s001／s002 | 前 4 秒是標題，之後是四格分割畫面（右、前、上、左） | 0 次 | 不符拍攝條件（人太小、同一個人出現四次）。2026-12-25 只裁出側面那一格，可以用，見最後一節 |
 | start_hurdles_1／2 | 跨欄比賽起跑，多位選手、鏡頭跟著移動 | 0 次 | 不符拍攝條件 |
 | tt_topspin_drive | 正手拉球約 9–10 次；鏡頭在球桌對面斜前方，腿被球桌擋住，前 5 秒頭也常出畫面 | 3 次嘗試、都無法判定 | 不符拍攝條件，結果不能用 |
 
@@ -202,7 +202,7 @@ Wikimedia Commons：
 | pxs_spike_10350519.mp4 | pexels.com/video/10350519 | Pexels License | 黑底、隔著球網正面，慢動作約 2.3 倍，定點自拋自扣 1 次（約 4.5 秒擊球） |
 | pxs_bump_6217340.mp4 | pexels.com/video/6217340 | Pexels License | 和 6217270 同一個人，墊 1 下後手一直舉著，鏡頭移走；後半是別人扣球 |
 | pxs_spike_6217176.mp4、pxs_spike_6216963.mp4 | pexels.com/video/6217176、6216963 | Pexels License | 助跑扣球各 1 次，畫面裡有好幾個人，系統跟到別人 |
-| mk_start_32800.mp4 | mixkit.co 32800 | Mixkit Free License | 側面起跑 1 次，慢動作，後面蹲著另一個人，沒有起跑訊號 |
+| mk_start_32800.mp4 | mixkit.co 32800 | Mixkit Free License | 側面起跑 1 次，慢動作，後面蹲著另一個人，沒有起跑訊號。2026-12-25 由測試指定口令時間，可以用 |
 | mk_lunge_52101.mp4 | mixkit.co 52101 | Mixkit Free License | 側面，蹲成弓箭步後手撐地伸展，沒有完整的一下 |
 | pxs_tt_992596.mp4 | pexels.com/video/992596 | Pexels License | 戶外桌球，側面、全身，鏡頭慢慢移動，正手 4 下（2.9、4.0、5.4、7.0 秒） |
 | tt_cozza.webm | [Cozza.webm](https://commons.wikimedia.org/wiki/File:Cozza.webm) | CC BY-SA 4.0 | 桌球一來一往，從斜後方拍，0.6–8.8 秒清楚的正手 6 下（3.9、5.0、5.9、6.7、7.6、8.4 秒），前面另有 2 下看不出正手還是反手；之後鏡頭切換 |
@@ -214,6 +214,24 @@ Wikimedia Commons：
 **排球比賽（Wikimedia，Paris Volley 4 支、La Rochette Volley 2 支）**：看台遠拍，一次十幾個人，不能用。
 
 **有未成年人或看起來像，不用**（移到專案外，沒有當證據，關節位置也不在測試裡）：EVD-baloncesto-001–003（球員看起來像青少年）、补档 20171101赛前训练（背景有小朋友）。
+
+## 2026-12-25 下載：把「實驗中」減到 10 個用（擁有者同意；清單 17 支，抓了 16 支）
+
+只在開發用的電腦上測，不放上網站。先看有沒有未成年人，再算關節位置。畫面裡人很多或很小時，只裁出其中一個人再算（檔名後面加 `@`，例：`bd_euro23_wankdorf.webm@rb1`）。
+
+**有用到的**
+
+| 檔名 | 來源 | 授權 | 看出來的內容 |
+| --- | --- | --- | --- |
+| bd_euro23_wankdorf.webm | [Badmington Competition EuroGames 2 2023 in Wankdork, Bern.webm](https://commons.wikimedia.org/wiki/File:Badmington_Competition_EuroGames_2_2023_in_Wankdork,_Bern.webm)（成人業餘比賽） | CC BY-SA 4.0 | 混雙。面向鏡頭那一側的兩位，5 段「站著 → 蹲低準備」：42.9–45.7、85.5–89.8、15.1–18.2 秒（左手持拍），85.7–90.8、15.1–18.6 秒（右手持拍）。背對、側對的兩位不能用。過頭揮拍 6 次，手最高時畫面糊掉 |
+| start_wide_s001／s002.webm、mk_start_32800.mp4 | 以前就有 | CC BY 4.0、Mixkit Free License | 後腳離地：7.53、7.80 秒；mk 是 7.25 秒（當成慢 2 倍） |
+| pxs_bd_8053487.mp4 | 以前就有 | Pexels License | 左邊那位：前 5 秒站著、拍子垂著；8.45–9.7 秒回到準備姿勢 |
+
+**重複下載**：bb_plos_layup1–3 和以前的 bbshot_s003、s006、s008 是同一個檔案。論文（pone.0128885）的說明寫：s001、s009 頭上投籃，s002、s007 勾射，s003、s006、s008 上籃（單腳、雙腳、過人後），s004 補籃，s005 灌籃。上面 2026-12-21 那張表把 s004 寫成上籃，是錯的。
+
+**看過、不能用的**：bd_euro23_bern（人太小）；vb_nepal_full（國家隊練球，鏡頭在背後和側面、一直移動）；tt_lesson_ko（從背後拍，腳不在畫面裡）；relay_evd_000、005（遠景、剪接）；mk_42742、17109、49021（沒有對得上的動作）；MultiSenseBadminton 5 支（研究單位把頭遮掉了，模型抓不準）。
+
+**可能有未成年人，不用**（移到專案外）：vb_playing（場地看起來像學校）。
 
 ## 之後的里程碑會用（尚未下載）
 

@@ -47,7 +47,8 @@ export type MetricDef =
   | { fn: 'vertical'; points: [string, string] }             // p0 比 p1 高多少，以「身高」為單位（畫面座標，需要對位時的身高校正）
   | { fn: 'lateral'; points: [string, string, string, string] } // p0 相對 p1 往慣用側偏多少（以 p2→p3 距離正規化）
   | { fn: 'absDiff'; of: [string, string] }                   // 兩個 metric 差的絕對值（左右對稱差）
-  | { fn: 'min' | 'max' | 'avg'; of: string[] }               // 多個 metric 取最小 / 最大 / 平均
+  /** 多個 metric 取最小 / 最大 / 平均。all = 要全部都有值才算（例：前後腳的膝角，只看得到一隻腳時分不出是哪隻） */
+  | { fn: 'min' | 'max' | 'avg'; of: string[]; all?: boolean }
   | { fn: 'rate'; of: string }                                // 另一個 metric 每秒的變化量（角度 → 角速度）
   | { fn: 'median'; of: string; ms?: number; frames?: number } // 另一個 metric 最近 ms 毫秒（預設 133）的中位數：濾掉單幀跳動（手腕偶爾被認錯邊），延遲約 ms/2。frames 是舊寫法，當作 30 FPS 的幀數換算成毫秒
   | { fn: 'stanceHeight' }                                    // 髖部離較低那隻腳多高 ÷ 腿長（大腿＋小腿）：站直約 0.95，深蹲約 0.5。和身高、拍攝距離無關，用來分辨「身體有沒有往下」

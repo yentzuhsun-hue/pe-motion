@@ -13,6 +13,8 @@ const want = process.argv.slice(2);
 const files = fs.readdirSync(inDir).filter((f) => /\.(webm|ogv|mp4)$/.test(f) && (want.length ? want.some((w) => f.includes(w) && (!f.startsWith('ho_') || w.startsWith('ho_'))) : !fs.existsSync(path.join(outDir, f + '.json.gz'))));
 // PEOPLE=2：存兩個人（接力），放在 dev/poses/pairs/；FROM、SEC：從第幾秒開始、存幾秒
 const two = process.env.PEOPLE === '2', from = Number(process.env.FROM ?? 0), sec = Number(process.env.SEC ?? 0);
+// CROP=x,y,寬,高（0–1）：只看畫面的一塊（拍得太遠、旁邊有別人）；TAG=名稱：存成 <檔名>@<名稱>.json.gz，不蓋掉整張畫面的結果
+const crop = process.env.CROP ? process.env.CROP.split(',').map(Number) : null, tag = process.env.TAG ? '@' + process.env.TAG : '';
 // CPU=1：不用顯示卡（有些 Mac 跑久了顯示卡會重設），改成一格一格停住再算；FPS=每秒算幾格，預設 15
 const cpu = process.env.CPU === '1', gpuArgs = cpu ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', ...gpuArgs] });
@@ -26,13 +28,13 @@ for (const f of files) {
     await page.goto((process.env.DUMP_URL ?? 'http://localhost:5174') + '/package.json');
     const t0 = Date.now();
     const r = await Promise.race([
-      page.evaluate(async ([src, model, stepFps, two, from, sec]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model, ...(stepFps ? { delegate: 'CPU', stepFps } : {}), ...(two ? { numPoses: 2 } : {}), ...(from ? { startSec: from } : {}), ...(sec ? { maxSec: sec } : {}) }), [`/dev/videos/${f}`, model, cpu ? +(process.env.FPS ?? 15) : 0, two, from, sec]),
+      page.evaluate(async ([src, model, stepFps, two, from, sec, crop]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model, ...(stepFps ? { delegate: 'CPU', stepFps } : {}), ...(two ? { numPoses: 2 } : {}), ...(from ? { startSec: from } : {}), ...(sec ? { maxSec: sec } : {}), ...(crop ? { crop } : {}) }), [`/dev/videos/${f}`, model, cpu ? +(process.env.FPS ?? 15) : 0, two, from, sec, crop]),
       new Promise((_, j) => setTimeout(() => j(new Error('逾時，停在 ' + last)), 240000)),
     ]);
     const buf = zlib.gzipSync(JSON.stringify(r), { level: 9 });
-    fs.writeFileSync(path.join(outDir, two ? 'pairs' : '', f + '.json.gz'), buf);
+    fs.writeFileSync(path.join(outDir, two ? 'pairs' : '', f + tag + '.json.gz'), buf);
     const seen = r.frames.filter((x) => two ? x[1].length > 1 : x.length > 1).length;
-    console.log(f, `${r.frames.length} 幀`, `看得到人 ${Math.round((100 * seen) / Math.max(1, r.frames.length))}%`, `${(buf.length / 1024).toFixed(0)} KB`, `${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
+    console.log(f + tag, `${r.frames.length} 幀`, `看得到人 ${Math.round((100 * seen) / Math.max(1, r.frames.length))}%`, `${(buf.length / 1024).toFixed(0)} KB`, `${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
   } catch (e) { console.log(f, '失敗', String(e).slice(0, 160)); }
   clearInterval(timer);
   await page.close();

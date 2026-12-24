@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "bd_ready",
   "name": "準備姿勢",
   "category": "羽球",
@@ -17,13 +17,17 @@
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
     "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "knee_both": {"fn": "max", "of": ["knee_l", "knee_r"], "all": true},
+    "knee_hold": {"fn": "median", "of": "knee_both", "ms": 300},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "stance": {"fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"]},
+    "stance_hold": {"fn": "median", "of": "stance", "ms": 300},
     "racket_up": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]}
   },
   "phases": [
-    {"id": "setup", "label": "準備", "transitions": [{"to": "holding", "metric": "knee", "op": "<", "value": 165}]},
-    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee", "op": ">", "value": 172}]}
+    {"id": "setup", "label": "準備", "transitions": [{"to": "bent", "metric": "knee_hold", "op": "<", "value": 156}]},
+    {"id": "bent", "label": "膝蓋彎了", "transitions": [{"to": "setup", "metric": "knee_hold", "op": ">", "value": 160}, {"to": "holding", "metric": "stance_hold", "op": ">", "value": 1}]},
+    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee_hold", "op": ">", "value": 160}, {"to": "bent", "metric": "stance_hold", "op": "<", "value": 0.85}]}
   ],
   "repRule": {"type": "hold", "phase": "holding"},
   "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["racket_up", "球拍手高於肩", "m", -0.6, 0.4]],
@@ -33,7 +37,7 @@
       "label": "膝蓋太直",
       "metric": "knee",
       "range": [null, 155],
-      "phases": ["holding"],
+      "phases": ["setup", "bent", "holding"],
       "cue": "膝蓋微彎，腳跟稍微離地",
       "severity": "form",
       "parts": ["left_knee", "right_knee"],
@@ -44,8 +48,8 @@
       "id": "stance",
       "label": "腳距太窄",
       "metric": "stance",
-      "range": [1.2, null],
-      "phases": ["holding"],
+      "range": [1.1, null],
+      "phases": ["bent", "holding"],
       "cue": "雙腳與肩同寬或稍寬",
       "severity": "form",
       "parts": ["left_ankle", "right_ankle"],
@@ -56,7 +60,7 @@
       "id": "racket",
       "label": "球拍太低",
       "metric": "racket_up",
-      "range": [-0.2, null],
+      "range": [-0.3, null],
       "phases": ["holding"],
       "cue": "球拍舉在胸前，隨時準備",
       "severity": "form",
@@ -76,5 +80,62 @@
       "slack": 6,
       "infoType": "estimated"
     }
-  ]
+  ],
+  "science": {
+    "teaching": [
+      "兩腳張開，和肩膀同寬或寬一點",
+      "膝蓋彎，重心在前腳掌",
+      "球拍舉在身體前面",
+      "上身微微前傾"
+    ],
+    "measures": [
+      "兩個膝角（比較直的那一腳）",
+      "兩腳距離是肩寬的幾倍",
+      "持拍手比肩膀低多少",
+      "軀幹傾斜"
+    ],
+    "thresholds": [
+      {
+        "check": "knees",
+        "basis": "video",
+        "note": "膝蓋微彎的教學要點。真人站直時多半只量到 157–169 度，蹲低準備時多半 139–156 度，所以用 155 度分開。"
+      },
+      {
+        "check": "stance",
+        "basis": "teaching",
+        "note": "與肩同寬的教學要點。腳踝距離要到肩寬的 1.1 倍；真人準備時量到 1.05–1.5 倍。"
+      },
+      {
+        "check": "racket",
+        "basis": "video",
+        "note": "球拍舉在胸前的教學要點。真人把拍子舉在胸前時，手腕比肩膀低 0.13–0.27 公尺；手垂下來是 0.4 公尺以上。低 0.3 公尺以上才提醒。"
+      },
+      {
+        "check": "lean",
+        "basis": "teaching",
+        "note": "微微前傾的教學要點。正面拍時前傾量不準，所以只是小提醒。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "世界羽球聯盟（BWF）Shuttle Time 學校羽球教師手冊",
+        "url": "https://badminton.gr/wp-content/uploads/2025/11/Shuttle-Time-Manual.pdf"
+      },
+      {
+        "title": "世界羽球聯盟（BWF）教練手冊 Level 1，第 2 版",
+        "url": "https://badminton.lv/faili/bwf_coach_education_coaches_manual_l1-2nd-edition-midres.pdf"
+      }
+    ],
+    "limits": [
+      "膝蓋彎下去、兩腳也張開，才開始算秒數。站直等球不會算。",
+      "揮拍前蹲一下、跨步救球時也會算進去，所以打球當中秒數會多 1 秒左右。",
+      "看不到球拍，只看持拍的手有多高。",
+      "從側面拍時另一條腿會被擋住，不會算。請從正面拍。"
+    ],
+    "novice": "適合。先不拿球拍，練「蹲低、停住、再站起來」。",
+    "validation": {
+      "level": "limited",
+      "note": "2 支公開影片（成人，3 個人），逐格看過 6 段準備姿勢（1.3–5.1 秒），6 段都有算到，秒數多算 0.1–1.3 秒：接著跨步救球、揮拍前蹲一下、兩腳張開站著，也會算進去。一般站著、走路的時候是 0 秒；舊規則會算，同一位球員的兩段算成 8 秒和 10 秒，實際約 3 秒和 4 秒。第二支影片只有 1 段。每秒分析 6–7 張時差不多；只剩 4–5 張時多半不會算。影片是比賽和練習，不是照建議站位拍的；球員在畫面裡裁切放大後才算。門檻是看著這些影片訂的，不是獨立驗證。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
+  }
 }
