@@ -1607,7 +1607,7 @@ export class App {
     const prev = this.replayBuf.frames[this.replayBuf.frames.length - 1];
     if (prev && t - prev.t < (this.degradeLevel >= 3 ? 60 : 28)) return;
     // 重播用未平滑的座標：慢動作時平滑造成的延遲看得出來，骨架會落後身體
-    const f: ReplayFrame = { t, img: null, pose: this.lost ? null : this.pose?.raw?.image ?? this.pose?.image ?? null, highlight: this.lastCoach.highlight, tone: this.lastCoach.tone, values: this.lost || !this.pose ? this.lastValues : { ...this.lastValues, ...jointAngles(this.pose.world, this.pose.visibility, this.settings.minVisibility) } };
+    const f: ReplayFrame = { t, img: null, pose: this.lost ? null : this.pose?.raw?.image ?? this.pose?.image ?? null, highlight: this.lastCoach.highlight, tone: this.lastCoach.tone, values: this.lost || !this.pose ? this.lastValues : { ...this.lastValues, ...jointAngles(this.pose.raw?.world ?? this.pose.world, this.pose.visibility, this.settings.minVisibility) } };
     this.replayBuf.push(f);
     if (!this.settings.skeletonOnly && this.replayBuf.frames[this.replayBuf.frames.length - 1] === f) this.replayRec.capture(video, f);
   }
