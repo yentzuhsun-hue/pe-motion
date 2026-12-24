@@ -89,8 +89,12 @@ export interface RepRequirement {
 export type RepRule =
   /** 往下再回來的週期動作。遲滯：須先 < enterBelow，再 > exitAbove 才算一次；只過 startBelow 就回來算「半次」 */
   | { type: 'cycle'; direction?: 'down'; metric: string; startBelow: number; enterBelow: number; exitAbove: number; requires?: RepRequirement[] }
-  /** 往上再回來的週期動作（舉手投籃、揮拍）。須先 > enterAbove，再 < exitBelow 才算一次 */
-  | { type: 'cycle'; direction: 'up'; metric: string; startAbove: number; enterAbove: number; exitBelow: number; requires?: RepRequirement[] }
+  /**
+   * 往上再回來的週期動作（舉手投籃、揮拍）。須先 > enterAbove，再 < exitBelow 才算一次。
+   * restBelow：手回到這裡就算「放下了」——開始前先到這裡才準備好，做完回到這裡就結束這一下。省略 = exitBelow。
+   * 沒舉到 enterAbove 就放下的，仍要低於 exitBelow 才算「半次」：舉球前上下晃一下不會被切成兩下。
+   */
+  | { type: 'cycle'; direction: 'up'; metric: string; startAbove: number; enterAbove: number; exitBelow: number; restBelow?: number; requires?: RepRequirement[] }
   /** 維持型動作（棒式）：在 phase 內、且沒有安全違規時累計秒數；每滿一秒算一個評分區間 */
   | { type: 'hold'; phase: string };
 
@@ -105,7 +109,8 @@ export type EventRef = string;
  * trial 模式的 window 是兩個事件時間 [開始, 結束]。
  */
 export type FeatureDef =
-  | { fn: 'min' | 'max' | 'mean'; metric: string; window: 'rep' | [EventRef, EventRef] }
+  /** leadMs（只有 rep 視窗）：這一下開始前多久也算進來，但不會算到上一下。例：投籃是先蹲、手才往上，從手往上開始算會漏掉最彎的那一刻 */
+  | { fn: 'min' | 'max' | 'mean'; metric: string; window: 'rep' | [EventRef, EventRef]; leadMs?: number }
   /** 這一次動作花了幾秒 */
   | { fn: 'duration'; window: 'rep' | [EventRef, EventRef] }
   /** 某個事件那一刻的值 */
@@ -222,6 +227,9 @@ export interface CheckDef {
   /** 資訊類型（見 InfoType）。內建動作每一項都要寫；匯入的規則沒寫時一律當成「教學觀察提示」 */
   infoType?: InfoType;
 }
+
+/** 彙總量的 leadMs 最多多久；引擎也只留這麼長 */
+export const MAX_LEAD_MS = 1500;
 
 export const CATEGORIES = ['體能', '籃球', '排球', '桌球', '羽球', '田徑', '棒壘球'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -574,6 +582,7 @@ export function validateAction(raw: unknown): string[] {
     if (!has(r.metric)) errs.push(`repRule 用了不存在的 metric ${r.metric}`);
     if (r.direction === 'up') {
       if (!(r.exitBelow < r.startAbove && r.startAbove < r.enterAbove)) errs.push('repRule（up）需滿足 exitBelow < startAbove < enterAbove（遲滯）');
+      if (r.restBelow !== undefined && !(r.exitBelow <= r.restBelow && r.restBelow < r.startAbove)) errs.push('repRule（up）的 restBelow 要在 exitBelow 和 startAbove 之間');
     } else if (!(r.enterBelow < r.startBelow && r.startBelow < r.exitAbove)) errs.push('repRule 需滿足 enterBelow < startBelow < exitAbove（遲滯）');
     for (const q of r.requires ?? []) {
       const f = features[q.feature];

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "basketball_shot",
   "name": "投籃",
   "category": "籃球",
@@ -24,25 +24,26 @@
     "elbow_h": {"fn": "height", "points": ["dom_elbow", "dom_shoulder"]}
   },
   "phases": [
-    {"id": "ready", "label": "準備", "transitions": [{"to": "gather", "metric": "hand_h", "op": ">", "value": -0.3}]},
+    {"id": "ready", "label": "準備", "transitions": [{"to": "gather", "metric": "hand_h", "op": ">", "value": -0.15}]},
     {
       "id": "gather",
       "label": "舉手",
       "transitions": [{"to": "release", "metric": "hand_h", "op": ">", "value": 0.15}, {"to": "ready", "metric": "hand_h", "op": "<", "value": -0.45}]
     },
-    {"id": "release", "label": "伸臂", "transitions": [{"to": "ready", "metric": "hand_h", "op": "<", "value": -0.45}]}
+    {"id": "release", "label": "伸臂", "transitions": [{"to": "ready", "metric": "hand_h", "op": "<", "value": -0.3}]}
   ],
   "repRule": {
     "type": "cycle",
     "direction": "up",
     "metric": "hand_h",
-    "startAbove": -0.3,
+    "startAbove": -0.15,
     "enterAbove": 0.0,
     "exitBelow": -0.45,
+    "restBelow": -0.3,
     "requires": [{"feature": "trunk_max", "range": [null, 60]}, {"feature": "rep_time", "range": [0.25, null]}]
   },
   "features": {
-    "knee_min": {"fn": "min", "metric": "knee", "window": "rep"},
+    "knee_min": {"fn": "min", "metric": "knee", "window": "rep", "leadMs": 1000},
     "elbow_max": {"fn": "max", "metric": "elbow", "window": "rep"},
     "elbow_h_max": {"fn": "max", "metric": "elbow_h", "window": "rep"},
     "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
@@ -124,8 +125,10 @@
         "url": "https://preprints.jmir.org/preprint/102399"
       }
     ],
-    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "職業球員裡，動作與命中率沒有明顯關係；系統的「已達成」不代表會進球。", "側面看不到手肘外開。", "手腕：另外用手部模型看出手後手還舉著的那一段。往前彎 20 度以上說「有壓下去」，5 度以下說「再往下壓」，中間不下結論。看不清楚的那幾下不列。"],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。",
+      "手要先在下巴以下（低於鼻子約 30 公分）再舉起來才會算一下；一直把球舉在臉前面投，可能會漏數。",
+      "膝蓋從手往上舉的前 1 秒開始看，因為投籃是先蹲、手才往上；更早就蹲好、停很久才投，可能看不到最彎的那一刻。", "職業球員裡，動作與命中率沒有明顯關係；系統的「已達成」不代表會進球。", "側面看不到手肘外開。", "手腕：另外用手部模型看出手後手還舉著的那一段。往前彎 20 度以上說「有壓下去」，5 度以下說「再往下壓」，中間不下結論。看不清楚的那幾下不列。"],
     "novice": "適合看「有沒有用腿、有沒有伸臂」。不要拿來統一每個人的投籃風格。",
-    "validation": {"level": "none", "note": "沒有固定鏡頭的投籃影片；只做過合成數據測試與誤判檢查。"}
+    "validation": {"level": "limited", "note": "8 支公開的研究用影片（成人，人在遠處，每支出手 1 次）逐格數過，8 支都數到 1 次。門檻就是看這些影片調的，不能當成準確率；沒有高中生的影片。"}
   }
 }

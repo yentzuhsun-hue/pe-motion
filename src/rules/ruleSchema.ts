@@ -2,7 +2,7 @@
 // 不負責：語意（參照存不存在、遲滯順序…見 schema.ts 的 validateAction）、匯入流程（registry.ts）。
 // 上限都比內建規則實際用到的大好幾倍（內建最大 8.4 KB、22 個 metric、9 項檢查），夠老師自己寫，也擋得住塞爆。
 import { arr, bool, either, ident, IDENT, match, nullable, num, obj, one, rec, text, tuple, variant, type Check } from '../security/guard';
-import { CATEGORIES, type ActionDef } from './schema';
+import { CATEGORIES, MAX_LEAD_MS, type ActionDef } from './schema';
 
 export const RULE_LIMITS = { maxBytes: 128 * 1024, maxDepth: 12, maxNodes: 12_000 } as const;
 
@@ -33,8 +33,10 @@ const metric = variant<unknown>('fn', {
 });
 
 const agg = (k: string) => obj({ fn: fn(k), metric: ident, window: win });
+/** 開始前也算進來的時間上限，和引擎留著的長度一樣（schema.ts 的 MAX_LEAD_MS） */
+const aggLead = (k: string) => obj({ fn: fn(k), metric: ident, window: win }, { leadMs: num(0, MAX_LEAD_MS) });
 const feature = variant<unknown>('fn', {
-  min: agg('min'), max: agg('max'), mean: agg('mean'), range: agg('range'), turn: agg('turn'),
+  min: aggLead('min'), max: aggLead('max'), mean: aggLead('mean'), range: agg('range'), turn: agg('turn'),
   duration: obj({ fn: fn('duration'), window: win }), valueAt: obj({ fn: fn('valueAt'), metric: ident, at: when }),
   rise: obj({ fn: fn('rise'), metric: ident, window: win }), still: obj({ fn: fn('still'), metric: ident, window: win, holdMs: num(100, 3000), within: num(0.0001, 100_000) }, { when: arr(obj({ metric: ident, range }), 6) }), timeBetween: obj({ fn: fn('timeBetween'), from: when, to: when }),
   count: obj({ fn: fn('count'), event: ident, window: win }), interval: obj({ fn: fn('interval'), event: ident, index: num(-20, -1, true), before: when }),
@@ -58,7 +60,7 @@ const event = variant<unknown>('detector', {
 
 const requires = arr(obj({ feature: ident, range }, { ifUnknown: one('count', 'reject') }), 12);
 const repRule = either<unknown>(obj({ type: fn('hold'), phase: ident }), either<unknown>(
-  obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires }),
+  obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires, restBelow: val }),
   obj({ type: fn('cycle'), metric: ident, startBelow: val, enterBelow: val, exitAbove: val }, { direction: fn('down'), requires }),
 ));
 

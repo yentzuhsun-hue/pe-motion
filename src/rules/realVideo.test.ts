@@ -258,10 +258,13 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
   real('pxs_plank_6023268.mp4')('已知問題：棒式開頭 2 秒膝蓋跪著（逐格圖看得到）→ 系統照樣給 A（分不出膝蓋有沒有著地）', () => {
     expect(run('pxs_plank_6023268.mp4', 'plank', { to: 2.1 }).last!.grades).toEqual({ A: 2, B: 0, C: 0 });
   });
-  real('bbshot_s007.webm')('已知問題：籃球跳投（研究用影片、人在遠處）逐格 1 次 → 系統 0 次', () => {
-    expect(run('bbshot_s007.webm', 'basketball_shot').last!.counts.recognized).toBe(0);
-  });
-  it.skipIf(!hasDump('bbshot_s001.webm')).each(['bbshot_s001.webm', 'bbshot_s002.webm', 'bbshot_s003.webm', 'bbshot_s005.webm', 'bbshot_s006.webm', 'bbshot_s008.webm', 'bbshot_s009.webm'])('籃球出手（研究用影片）%s：1 次 → 1 次', (f) => {
+  it.skipIf(!hasDump('bbshot_s001.webm')).each(['bbshot_s001.webm', 'bbshot_s002.webm', 'bbshot_s003.webm', 'bbshot_s005.webm', 'bbshot_s006.webm', 'bbshot_s007.webm', 'bbshot_s008.webm', 'bbshot_s009.webm'])('籃球出手（研究用影片）%s：1 次 → 1 次', (f) => {
     expect(run(f, 'basketball_shot').last!.counts.recognized).toBe(1);
+  });
+  // 投籃是先蹲、手才往上：s005 的膝蓋最彎約 106 度，發生在手舉起來之前。以前只從手舉起來才開始看，量到 169 度、說「沒有屈膝」
+  real('bbshot_s005.webm')('籃球出手（研究用影片）s005：有蹲就不說「沒有屈膝」', () => {
+    const e = run('bbshot_s005.webm', 'basketball_shot').events.find((q) => q.type === 'rep');
+    expect(e?.type === 'rep' && e.features.knee_min).toBeLessThan(120);
+    expect(e?.type === 'rep' && e.failed).not.toContain('knee_dip');
   });
 });

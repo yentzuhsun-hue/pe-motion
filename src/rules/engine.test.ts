@@ -229,10 +229,38 @@ describe('往上型動作（籃球投籃）', () => {
     const r = events.find((e) => e.type === 'rep');
     expect(r).toMatchObject({ verdict: 'improve', failed: expect.arrayContaining(['knee_dip', 'arm_extend']) });
   });
+  // 學生常把球停在胸前，投完手也只放到胸前（真人投籃影片裡，手最低常常只到鼻子下 40 公分）。這裡是合成數據，只檢查計數邏輯
+  it('球一直在胸前、連投 4 次，手沒有放到腰：4 次都算，不會多算', () => {
+    const eng = new RuleEngine(SHOT, { tolerance: 'normal' }), events: EngineEvent[] = []; let t = 0;
+    const n = 40, chest = -0.38;
+    for (let k = 0; k < 4; k++) for (let i = 0; i <= n; i++) { const p = (1 - Math.cos((2 * Math.PI * i) / n)) / 2; events.push(...eng.update((t += DT), { hand_h: chest + (0.3 - chest) * p, knee: 170 - 50 * Math.sin(Math.PI * p), elbow: 80 + 90 * p, elbow_h: 0.15 * p, trunk: 5 }).events); }
+    expect(events.filter((e) => e.type === 'rep')).toHaveLength(4);
+    expect(events.filter((e) => e.type === 'partial')).toEqual([]);
+  });
+  it('舉球前手在胸口和下巴之間上下晃：不會切成好幾下', () => {
+    const eng = new RuleEngine(SHOT, { tolerance: 'normal' }), events: EngineEvent[] = []; let t = 0;
+    const path = [-0.4, -0.35, -0.2, -0.12, -0.2, -0.33, -0.38, -0.2, -0.12, -0.25, -0.35, -0.1, 0.1, 0.3, 0.3, 0.1, -0.2, -0.4, -0.5];
+    for (let k = 1; k < path.length; k++) for (let i = 0; i < 6; i++) events.push(...eng.update((t += DT), { hand_h: path[k - 1] + (path[k] - path[k - 1]) * (i / 6), knee: 130, elbow: path[k] > 0 ? 170 : 90, elbow_h: 0.1, trunk: 5 }).events);
+    expect(events.filter((e) => e.type === 'rep')).toHaveLength(1);
+    expect(events.filter((e) => e.type === 'partial')).toEqual([]);
+  });
+  it('先蹲、手才往上：蹲最低那一刻在這一下開始之前，還是算有屈膝；1 秒以前、上一下的屈膝不算', () => {
+    const run = (dipMs: number, between = 0) => {
+      const eng = new RuleEngine(SHOT, { tolerance: 'normal' }), events: EngineEvent[] = []; let t = 0;
+      const feed = (ms: number, m: (u: number) => Record<string, number>) => { for (let q = 0; q < ms; q += DT) events.push(...eng.update((t += DT), { elbow: 90, elbow_h: 0, trunk: 5, ...m(q / ms) }).events); };
+      feed(500, () => ({ hand_h: -0.5, knee: 172 })); feed(200, () => ({ hand_h: -0.4, knee: 115 })); feed(dipMs, () => ({ hand_h: -0.4, knee: 170 }));
+      feed(300, (u) => ({ hand_h: -0.4 + 0.7 * u, knee: 170, elbow: 90 + 80 * u, elbow_h: 0.15 * u })); feed(300, () => ({ hand_h: 0.3, knee: 172, elbow: 170, elbow_h: 0.15 })); feed(300, (u) => ({ hand_h: 0.3 - 0.8 * u, knee: 172 }));
+      if (between) { feed(between, () => ({ hand_h: -0.5, knee: 172 })); feed(300, (u) => ({ hand_h: -0.5 + 0.8 * u, knee: 170, elbow: 170, elbow_h: 0.15 })); feed(300, () => ({ hand_h: 0.3, knee: 172, elbow: 170, elbow_h: 0.15 })); feed(300, (u) => ({ hand_h: 0.3 - 0.8 * u, knee: 172 })); }
+      return events.flatMap((e) => (e.type === 'rep' ? [e.failed.includes('knee_dip')] : []));
+    };
+    expect(run(400)).toEqual([false]);
+    expect(run(1500)).toEqual([true]);
+    expect(run(200, 100)).toEqual([false, true]);
+  });
   it('手沒舉到頭的高度：無法判定，不糾正', () => {
     const eng = new RuleEngine(SHOT, { tolerance: 'normal' });
     const events: EngineEvent[] = []; let t = 0;
-    for (const m of shot(-0.15, 165, 120)) events.push(...eng.update((t += DT), m).events);
+    for (const m of shot(-0.08, 165, 120)) events.push(...eng.update((t += DT), m).events);
     expect(events.filter((e) => e.type === 'rep' || e.type === 'violation')).toEqual([]);
     expect(events.find((e) => e.type === 'partial')).toMatchObject({ reason: 'small' });
   });

@@ -183,7 +183,10 @@ function pin(f: Figure, part: 'left_foot' | 'right_foot' | 'left_hand' | 'right_
   const anchor = f[`${s}_${foot ? 'foot_index' : 'wrist'}` as LandmarkName], by = sub(at, anchor);
   if (len(by) < 1e-6) return;
   const root = f[`${s}_${foot ? 'hip' : 'shoulder'}` as LandmarkName], midN = `${s}_${foot ? 'knee' : 'elbow'}` as LandmarkName, endN = `${s}_${foot ? 'ankle' : 'wrist'}` as LandmarkName;
-  const want = add(f[endN], by), r = bend(root, want, f[midN], foot ? LEN.thigh : LEN.upper, foot ? LEN.shank : LEN.fore);
+  const want = add(f[endN], by), solve = (hint: Vec3) => bend(root, want, hint, foot ? LEN.thigh : LEN.upper, foot ? LEN.shank : LEN.fore);
+  let r = solve(f[midN]);
+  // 腿本來幾乎打直時，膝蓋可能被算到後面去：膝蓋只能往腳尖那一側彎
+  if (foot) { const front = sub(f[`${s}_foot_index`], f[`${s}_heel`]); if (dot(sub(r.joint, lerp(root, r.end, 0.5)), front) < 0) r = solve(add(f[midN], front)); }
   const real = sub(r.end, f[endN]);
   f[midN] = r.joint;
   for (const n of foot ? FOOT(s) : HAND(s)) f[n] = add(f[n], real);

@@ -13,7 +13,7 @@
 
 import { CONFIG, type ToleranceLevel } from '../config';
 import { axialTurn } from '../kinematics';
-import { SEVERITY_RANK, type ActionDef, type CheckDef, type RepRule, type Severity } from './schema';
+import { MAX_LEAD_MS, SEVERITY_RANK, type ActionDef, type CheckDef, type RepRule, type Severity } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
 import { gradeCounts, gradeRep, type Grade, type GradeCounts } from './grade';
 import { countAttempts, judge, type AttemptCounts, type AttemptKind, type UnconfirmedReason, type Verdict } from './verdict';
@@ -150,6 +150,8 @@ export class RuleEngine {
   readonly action: ActionDef;
   /** 計次規則（rep 動作必有；trial 動作用 trial.ts 的 TrialEngine） */
   private rule: RepRule;
+  /** 有彙總量要看開始前的一小段 */
+  private readonly usesLead: boolean;
   private opts: Required<EngineOptions>;
   /** 目前啟用的檢查（扣掉老師關掉的） */
   private checks: CheckDef[] = [];
@@ -164,8 +166,10 @@ export class RuleEngine {
   /** 每項檢查從什麼時候開始看不清楚 */
   private gap = new Map<string, number>();
   private lastHoldSecond = 0;
-  /** 目前的評分區間；null = 不在一次動作中 */
-  private win: { start: number; samples: Sample[] } | null = null;
+  /** 目前的評分區間；null = 不在一次動作中。lead = 開始前的一小段（只給有 leadMs 的彙總量用） */
+  private win: { start: number; samples: Sample[]; lead: Sample[] } | null = null;
+  /** 不在一次動作中時，最近一小段的樣本（上一下結束後才開始留） */
+  private idleSamples: Sample[] = [];
   /** 這一組每次嘗試的結果 */
   private attempts: { kind: AttemptKind; verdict: Verdict; grade: Grade | null }[] = [];
   private acc = new Map<string, Acc>();
@@ -182,6 +186,7 @@ export class RuleEngine {
       overrides: opts.overrides ?? {}, disabled: opts.disabled ?? [],
     };
     this.phase = action.phases[0].id;
+    this.usesLead = Object.values(action.features ?? {}).some((f) => 'leadMs' in f && !!f.leadMs);
     this.syncChecks();
   }
 
@@ -208,7 +213,7 @@ export class RuleEngine {
 
   /** 人離開畫面時呼叫：中斷進行中的一次，但保留次數與分數 */
   interrupt(): void {
-    this.cycle = 'idle'; this.win = null; this.acc.clear(); this.streak.clear(); this.gap.clear(); this.lastT = null;
+    this.cycle = 'idle'; this.win = null; this.idleSamples = []; this.acc.clear(); this.streak.clear(); this.gap.clear(); this.lastT = null;
     this.phase = this.action.phases[0].id;
   }
 
@@ -221,7 +226,8 @@ export class RuleEngine {
   private requirements() { return this.rule.type === 'cycle' ? this.rule.requires ?? [] : []; }
 
   private openWindow(t: number): void {
-    this.win = { start: t, samples: [] };
+    this.win = { start: t, samples: [], lead: this.idleSamples };
+    this.idleSamples = [];
     this.acc = new Map(this.checks.filter((c) => !c.feature).map((c) => [c.id, newAcc()]));
   }
 
@@ -242,7 +248,8 @@ export class RuleEngine {
       case 'ratio': { const x = sub(f.a), y = sub(f.b); return x === undefined || !y ? undefined : x / y; }
       case 'diff': { const x = sub(f.a), y = sub(f.b); return x === undefined || y === undefined ? undefined : f.abs ? Math.abs(x - y) : x - y; }
       case 'min': case 'max': case 'mean': case 'range': case 'turn': {
-        const all = this.win!.samples, C = CONFIG.rules;
+        const lead = 'leadMs' in f && f.leadMs ? this.win!.lead.filter((q) => q.t >= this.win!.start - f.leadMs!) : [];
+        const all = lead.length ? [...lead, ...this.win!.samples] : this.win!.samples, C = CONFIG.rules;
         let n = 0, min = Infinity, max = -Infinity, sum = 0, t0 = 0, t1 = 0;
         const seq: number[] = [];
         for (const q of all) {
@@ -375,16 +382,16 @@ export class RuleEngine {
     // 2. 計次（前半）：判斷這一幀是否開始一次動作
     // 往上型動作把數值與門檻都取負號，就能共用同一套「往下再回來」的遲滯邏輯
     let cv: number | undefined;
-    let th = { start: 0, enter: 0, exit: 0 };
+    let th = { start: 0, enter: 0, exit: 0, rest: 0 };
     if (r.type === 'cycle') {
       const up = r.direction === 'up';
       th = r.direction === 'up'
-        ? { start: -r.startAbove, enter: -r.enterAbove, exit: -r.exitBelow }
-        : { start: r.startBelow, enter: r.enterBelow, exit: r.exitAbove };
+        ? { start: -r.startAbove, enter: -r.enterAbove, exit: -r.exitBelow, rest: -(r.restBelow ?? r.exitBelow) }
+        : { start: r.startBelow, enter: r.enterBelow, exit: r.exitAbove, rest: r.exitAbove };
       const raw = values[r.metric];
       cv = raw === undefined ? undefined : (up ? -raw : raw);
       if (cv !== undefined) {
-        if (this.cycle === 'idle' && cv > th.exit) this.cycle = 'armed';
+        if (this.cycle === 'idle' && cv > th.rest) this.cycle = 'armed';
         else if (this.cycle === 'armed' && cv < th.start) { this.cycle = 'inRep'; this.openWindow(t); }
       }
     } else {
@@ -393,6 +400,10 @@ export class RuleEngine {
       else if (!inPhase && this.win) { this.win = null; this.acc.clear(); } // 中途離開姿勢，這不滿一秒不評
     }
     if (this.win) { this.win.samples.push({ t, values, conf, full: missing.length === 0 }); if (this.win.samples.length > MAX_REP_SAMPLES) this.win.samples.shift(); }
+    else if (this.usesLead) {
+      this.idleSamples.push({ t, values, conf, full: missing.length === 0 });
+      while (this.idleSamples[0].t < t - MAX_LEAD_MS) this.idleSamples.shift();
+    }
 
     // 3. 逐幀檢查（含連續幀去抖動）與彙總量累計
     const checks: CheckState[] = [];
@@ -449,7 +460,7 @@ export class RuleEngine {
     if (r.type === 'cycle') {
       if (cv !== undefined) {
         if (this.cycle === 'inRep' && cv < th.enter) this.cycle = 'reachedLow';
-        else if ((this.cycle === 'inRep' || this.cycle === 'reachedLow') && cv > th.exit) {
+        else if ((this.cycle === 'inRep' && cv > th.exit) || (this.cycle === 'reachedLow' && cv > th.rest)) {
           const o = this.closeWindow(t, this.cycle === 'reachedLow', events);
           if (o) {
             if (!o.partial) { this.repCount++; events.push({ type: 'rep', count: this.repCount, t, ...o }); }

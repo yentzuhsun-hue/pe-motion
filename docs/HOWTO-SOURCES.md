@@ -23,7 +23,7 @@
 
 高中體育課本（各家出版社）有版權，網路上沒有公開的全文，所以沒有參考。能對照的是課綱：高中的學習重點「技能原理」（1d-Ⅴ）要學生分析各項運動的技能原理，這次加的「為什麼」就是朝這個方向寫。**老師手上有課本的話，用詞和重點以課本為準，歡迎告訴我們哪裡不一樣。**
 
-## 用了哪些資料（48 份）
+## 用了哪些資料（49 份）
 
 最後一欄是用在幾個動作。內容都用自己的話寫，沒有抄原文；力學課本的授權是 CC BY-NC-SA 4.0，這裡只放連結。
 
@@ -47,6 +47,7 @@
 | 教材 | [青少年籃球講義：學上籃（DSYSA）](https://cdn3.sportngin.com/attachments/document/0100/1672/DSYSA_-_Learning_the_Layup.pdf) | 掌心朝上、手臂伸直出手，球從手掌滾到指尖。也寫：力氣還不夠的小小孩先用推的。一頁的球隊講義，不是正式課本。 | 1 |
 | 教材 | [蘇格蘭田徑協會 4×100 接力教練講義（2016）](https://www.scottishathletics.org.uk/wp-content/uploads/2014/04/4x100_Handout_16-pdf.pdf) | 起跑標記、不回頭、兩種交棒法的優缺點。講者偏好上挑式。 | 2 |
 | 教材 | [特殊奧運（威斯康辛）田徑教練手冊：接力](https://specialolympicswisconsin.org/wp-content/uploads/2024/10/Athletics-Coaching-Relays.pdf) | 每一棒用哪隻手、手掌怎麼放。這份認為下壓式對初學者比較好學。 | 2 |
+| 教材 | [Derek Johnson《The Complete Guide to Pitching》節錄（Human Kinetics）](https://us.humankinetics.com/blogs/excerpt/improving-balance-and-momentum-will-help-you-on-the-mound) | 前腳是「抬」起來，不是甩出去；抬腿時腳大多留在膝蓋下面。棒球投手教練寫的書，只讀到網頁上的節錄。 | 1 |
 | 教材 | [威爾斯體育局（Sport Wales）學校體育教材：過肩投](https://citbag.sport.wales/en/technical-skill/overarm-throw) | 過肩投的要領，和「看到什麼 → 怎麼改」。給學校老師用。 | 1 |
 | 教材 | [FitnessGram 90 度伏地挺身（德州理工大學 K-12）](https://www.depts.ttu.edu/k12/support/fitnessgram/FitnessGramTestsTTUK12.pdf) | 美國學校體適能測驗：手肘彎到 90 度。 | 1 |
 | 教材 | [Topend Sports：垂直跳測驗](https://topendsports.com/testing/tests/vertical-jump.htm) | 可以先蹲、可以擺臂；至少跳三次，取最好的一次，每次之間休息約 2 分鐘。那一頁是用滯空時間算高度，和這裡的量法不同。 | 1 |

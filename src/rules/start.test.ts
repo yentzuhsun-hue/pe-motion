@@ -34,7 +34,8 @@ function runStart(p: Plan) {
       feet_top: -1 + Math.min(0.15, s * 1.2) + z(), hip_e: -0.55 + Math.min(0.2, s * 0.6) + z(), foot_l: -1, foot_r: -1,
       hand_l: -1 + (t > handT(p.handL) ? Math.min(0.2, (t - handT(p.handL)) / 1000 * 1.5) : 0) + z(),
       hand_r: -1 + (t > handT(p.handR) ? Math.min(0.2, (t - handT(p.handR)) / 1000 * 1.5) : 0) + z(),
-      front_knee: t < set ? (p.frontKnee ?? 90) : 100, rear_knee: t < set ? (p.rearKnee ?? 120) : 130,
+      // 各就位時膝蓋彎得比較多（幾何計算約 45／61 度），不拿來評；預備時才量
+      front_knee: t < set ? 45 : p.frontKnee ?? 90, rear_knee: t < set ? 61 : p.rearKnee ?? 120,
       shoulder_ahead: p.shoulderAhead ?? 0.08, hips_above: t >= set ? (p.hipsAbove ?? 0.05) : -0.1,
       trunk: s > 0 ? (p.leanGo ?? 50) : 80, head_rel: t > go + 100 ? (p.headJerk ?? 0) : 0,
       hip_x: s > 0 ? Math.min(p.firstStep ?? 0.35, s * 3) : 0,
@@ -88,9 +89,10 @@ describe('起跑姿勢', () => {
     const t = runStart({ fps: 30, signal: 5500, reaction: 0.18, hipsAbove: -0.1, leanGo: 10, headJerk: 0.08, handL: 0, handR: 0.2, firstStep: 0.8 });
     expect(t.failed).toEqual(expect.arrayContaining(['hips_low', 'early_upright', 'head_up', 'hands_async', 'big_first_step']));
   });
-  it('各就位膝角不對：提示', () => {
+  it('預備時膝角不對：提示；各就位時膝蓋彎得多不會被扣', () => {
     const t = runStart({ fps: 30, signal: 5500, reaction: 0.18, frontKnee: 140, rearKnee: 170 });
-    expect(t.failed).toEqual(expect.arrayContaining(['marks_front_knee', 'marks_rear_knee']));
+    expect(t.failed).toEqual(expect.arrayContaining(['set_front_knee', 'set_rear_knee']));
+    expect(runStart({ fps: 30, signal: 5500, reaction: 0.18 }).failed).toEqual([]);
   });
 });
 

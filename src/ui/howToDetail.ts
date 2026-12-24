@@ -38,6 +38,7 @@ export const REFS = {
   layupSheet: { kind: 'manual', title: '青少年籃球講義：學上籃（DSYSA）', url: 'https://cdn3.sportngin.com/attachments/document/0100/1672/DSYSA_-_Learning_the_Layup.pdf', note: '一頁的講義。掌心朝上、手臂伸直出手，球從手掌滾到指尖；力氣還不夠的小小孩，可以先用推的。' },
   relayGuide: { kind: 'manual', title: '蘇格蘭田徑協會 4×100 接力教練講義（2016）', url: 'https://www.scottishathletics.org.uk/wp-content/uploads/2014/04/4x100_Handout_16-pdf.pdf', note: '起跑標記、不回頭、兩種交棒法的優缺點。講者偏好上挑式。' },
   soRelay: { kind: 'manual', title: '特殊奧運（威斯康辛）田徑教練手冊：接力', url: 'https://specialolympicswisconsin.org/wp-content/uploads/2024/10/Athletics-Coaching-Relays.pdf', note: '每一棒用哪隻手、手掌怎麼放。這份認為下壓式對初學者比較好學。' },
+  johnsonPitch: { kind: 'manual', title: 'Derek Johnson《The Complete Guide to Pitching》節錄（Human Kinetics）', url: 'https://us.humankinetics.com/blogs/excerpt/improving-balance-and-momentum-will-help-you-on-the-mound', note: '前腳是「抬」起來，不是甩出去；抬腿時腳大多留在膝蓋下面。棒球投手教練寫的書，只讀到網頁上的節錄。' },
   walesThrow: { kind: 'manual', title: '威爾斯體育局（Sport Wales）學校體育教材：過肩投', url: 'https://citbag.sport.wales/en/technical-skill/overarm-throw', note: '過肩投的要領，和「看到什麼 → 怎麼改」。給學校老師用。' },
   fitnessgram: { kind: 'manual', title: 'FitnessGram 90 度伏地挺身（德州理工大學 K-12）', url: 'https://www.depts.ttu.edu/k12/support/fitnessgram/FitnessGramTestsTTUK12.pdf', note: '美國學校體適能測驗：手肘彎到 90 度。' },
   // 研究
@@ -208,8 +209,8 @@ export const HOW_TO_DETAIL: Record<string, HowToDetail> = {
     rightHanded: true,
     steps: [
       { more: '左肩對著目標。用手指拿球，掌心留一點空。', refs: ['walesThrow'], why: w('chain', '側身站，髖部和肩膀才有轉的空間；力量從轉身來，不是只靠手臂。') },
-      { more: '左膝抬起來時先站穩，重心在右腳上，左手指向目標。', refs: ['walesThrow'], why: w('base', '只有一隻腳撐著，支撐的範圍很小，所以要先站穩再往前跨。') },
-      { more: '左腳腳尖朝目標。步伐可以大一點：青少年投手的研究，大約是身高的 66–85%。', refs: ['thompson'], why: w('chain', '左腳踩穩之後，骨盆先轉、肩膀再轉。72 位高中投手裡，有 33 位沒有做到這個順序。', 'oyama') },
+      { more: '是抬膝蓋，不是把腳往旁邊甩。左膝抬起來時先站穩，重心在右腳上。', refs: ['johnsonPitch', 'walesThrow'], why: w('base', '只有一隻腳撐著，支撐的範圍很小，所以要先站穩再往前跨。') },
+      { more: '左手指向目標，左腳腳尖朝目標。步伐可以大一點：青少年投手的研究，大約是身高的 66–85%。', refs: ['walesThrow', 'thompson'], why: w('chain', '左腳踩穩之後，骨盆先轉、肩膀再轉。72 位高中投手裡，有 33 位沒有做到這個順序。', 'oyama') },
       { more: '手肘在前面帶，手最後才甩出去；丟完手往左邊的腰落下。', refs: ['walesThrow'], why: w('cushion', '手順著往下走，手臂就有比較長的時間慢慢停下來。') },
     ],
     mistakes: [['正面站著丟', '先把左肩對準目標，再開始動作。'], ['手肘掉到肩膀下面', '手往後拉開時停一下，看手肘有沒有和肩膀一樣高。'], ['球一直往天上飛', '太早放手了，等手過了耳朵旁邊再放。']],

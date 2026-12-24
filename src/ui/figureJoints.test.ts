@@ -2,7 +2,7 @@
 // 這裡只檢查「畫得合不合理」，不證明示範是專家認證的標準動作。
 import { describe, expect, it } from 'vitest';
 import { DEMO_MOVES } from './demoMoves';
-import { ANKLE, bodyShapes, buildFigure, handFrame, type Figure } from './figure';
+import { ANKLE, bodyShapes, buildFigure, handFrame, inPalm, type Figure } from './figure';
 import { HOW_TO_POSES } from './howToPoses';
 import { buildDemo } from './stdDemo';
 
@@ -24,6 +24,43 @@ describe('火柴人的關節像真人', () => {
     for (const [id, ks] of Object.entries(HOW_TO_POSES)) for (const k of ks) for (const p of [k.pose].flat()) chk(buildFigure(p), `${id} ${k.name}`);
     for (const id of Object.keys(DEMO_MOVES)) for (const q of demo(id).frames) for (const f of q.figs) chk(f, `${id} ${Math.round(q.t)}`);
     expect(bad).toEqual([]);
+  });
+
+  // 大腿投影到小腿的正面 = 膝蓋彎的方向。負的 = 往後折（真人做不到）
+  const kneeBend = (f: Figure, s: 'left' | 'right') => {
+    const T = sub(f[`${s}_knee`], f[`${s}_hip`]), S = sub(f[`${s}_ankle`], f[`${s}_knee`]), toe = sub(f[`${s}_foot_index`], f[`${s}_heel`]);
+    const dot = (p: V, q: V) => p.x * q.x + p.y * q.y + p.z * q.z, k = dot(toe, S) / dot(S, S), front = { x: toe.x - S.x * k, y: toe.y - S.y * k, z: toe.z - S.z * k };
+    return (Math.atan2(dot(T, front) / Math.hypot(front.x, front.y, front.z), dot(T, S) / Math.hypot(S.x, S.y, S.z)) * 180) / Math.PI;
+  };
+  it('膝蓋：每張圖、示範的每一格都不會往後折', () => {
+    const bad: string[] = [];
+    const chk = (f: Figure, name: string) => { for (const s of SIDES) { const a = kneeBend(f, s); if (a < -3) bad.push(`${name} ${s} ${Math.round(a)}`); } };
+    for (const [id, ks] of Object.entries(HOW_TO_POSES)) for (const k of ks) for (const p of [k.pose].flat()) chk(buildFigure(p), `${id} ${k.name}`);
+    for (const id of Object.keys(DEMO_MOVES)) for (const q of demo(id).frames) for (const f of q.figs) chk(f, `${id} ${Math.round(q.t)}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('過肩投球的抬腿：膝蓋往胸前抬，不是往目標那邊張開；腳留在膝蓋下面；兩手合在胸前', () => {
+    const d = demo('bs_pitch'), k = DEMO_MOVES.bs_pitch.keys.filter((q) => q.name === '抬腿')[0].at;
+    for (const f of [at(d, k), buildFigure({ ...[HOW_TO_POSES.bs_pitch.find((q) => q.name === '抬腿')!.pose].flat()[0], view: 'side' })]) {
+      // 側面看、面向右邊：x = 身體前方，z 小 = 身體右邊。目標在身體左邊（z 大的那一側）
+      const thigh = sub(f.left_knee, f.left_hip);
+      expect(thigh.x, '膝蓋在身體前面').toBeGreaterThan(0.3);
+      expect(thigh.z, '沒有往目標張開').toBeLessThan(0.05);
+      expect(f.left_knee.y, '膝蓋抬到腰的高度').toBeLessThanOrEqual(f.left_hip.y);
+      expect(Math.hypot(f.left_ankle.x - f.left_knee.x, f.left_ankle.z - f.left_knee.z), '腳在膝蓋下面').toBeLessThan(0.12);
+      expect(Math.hypot(f.left_index.x - f.right_index.x, f.left_index.y - f.right_index.y, f.left_index.z - f.right_index.z), '兩手合在一起').toBeLessThan(0.12);
+    }
+  });
+
+  it('投籃：舉球時輔助手貼著球的側面，球在額頭前上方', () => {
+    const f = at(demo('basketball_shot'), DEMO_MOVES.basketball_shot.keys.find((q) => q.name === '屈膝舉球')!.at), ball = inPalm(f, 'right', 0.11), h = handFrame(f, 'left');
+    const palm = { x: (f.left_wrist.x + f.left_index.x) / 2, y: (f.left_wrist.y + f.left_index.y) / 2, z: (f.left_wrist.z + f.left_index.z) / 2 }, to = sub(ball, palm);
+    expect(Math.hypot(to.x, to.y, to.z)).toBeLessThan(0.17);
+    // 掌心朝著球
+    expect(angle(h.n, to)).toBeLessThan(60);
+    expect(ball.x).toBeGreaterThan(f.nose.x - 0.06);
+    expect(ball.y + 0.11).toBeLessThan(f.nose.y);
   });
 
   it('扣球：側身起跳，擊球時轉正，落地面向球網', () => {
