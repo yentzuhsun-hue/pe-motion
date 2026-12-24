@@ -84,6 +84,28 @@ test('整堂課只用觸控：開影片 → 開始 → 暫停 → 繼續 → 重
   expect(await page.locator('table.students tbody tr td').nth(2).textContent()).toBe('1');
 });
 
+test('影片播完：「暫停」變成「從頭再看」時按到，這一組不會不見；3 秒內再按一次才會清掉重來', async ({ page, baseURL }) => {
+  await page.goto(baseURL!);
+  await openFile(page, SQUAT);
+  await page.tap('#btn-primary');
+  await untilReps(page, 1);
+  await page.evaluate(() => { const v = document.querySelector<HTMLVideoElement>('#video')!; v.currentTime = v.duration - 0.05; });
+  await expect.poll(() => label(page), { timeout: 30_000 }).toBe('從頭再看');
+  const n = await reps(page);
+  expect(n).toBeGreaterThan(0);
+  await page.tap('#btn-primary'); // 剛好播完時想按暫停
+  expect(await label(page)).toMatch(/再按一次\s*會清掉這組/);
+  expect(await state(page)).toBe('paused');
+  expect(await reps(page)).toBe(n);
+  await expect.poll(() => label(page), { timeout: 6000 }).toBe('從頭再看'); // 沒再按：3 秒後變回來
+  expect(await reps(page)).toBe(n);
+  await page.tap('#btn-primary');
+  await page.tap('#btn-primary');
+  expect(await state(page)).toBe('running');
+  expect(await reps(page)).toBe(0);
+  await untilReps(page, 1);
+});
+
 test('做到一半換座號：先問；回去繼續會還原選單；保留後前一位的次數、片段、結果都不會帶到下一位', async ({ page, baseURL }) => {
   await page.addInitScript(() => localStorage.setItem('pe-motion.settings', JSON.stringify({ classes: [{ name: '701', size: 5 }, { name: '702', size: 5 }], currentClass: '701', themeVersion: 2 })));
   await page.goto(baseURL!);

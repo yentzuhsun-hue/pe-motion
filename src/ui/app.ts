@@ -44,7 +44,7 @@ import { openDemoResult } from './demoDialog';
 import { tuneFromDemo } from '../rules/demoTune';
 import { openHelp } from './help';
 import { pillFor } from './pill';
-import { afterPrimary, allowed, ArmedConfirm, primaryButton, unfinished, type Command, type FlowContext, type PrimaryAction, type State } from './flow';
+import { afterPrimary, allowed, ArmedConfirm, primaryButton, replayNeedsConfirm, unfinished, type Command, type FlowContext, type PrimaryAction, type State } from './flow';
 import { ask } from './ask';
 import { Analysis } from './analysis';
 import { ClipStore, clipMarks, type Clip, type ClipCheck, type Mark } from './clips';
@@ -1142,7 +1142,7 @@ export class App {
     return {
       state: this.state, canStart: this.canStart(), armed: this.armedStart, needHand: usesHand(this.action) && !this.handOk,
       startSignal: !!this.action.needs?.startSignal, signalBusy: ['marks', 'set', 'armed'].includes(this.starter.phase),
-      fileEnded: this.fileEnded(), hasAttempts: this.hasAttempts(), setNo: this.setNo,
+      fileEnded: this.fileEnded(), replayArmed: this.armed.isArmed('replay', performance.now()), hasAttempts: this.hasAttempts(), setNo: this.setNo,
     };
   }
 
@@ -1151,16 +1151,28 @@ export class App {
   /** 所有操作的唯一入口：鍵盤、按鈕都走這裡 */
   private async dispatch(cmd: Command): Promise<void> {
     const c = this.flow();
-    if (cmd === 'primary') { const b = primaryButton(c); if (b.enabled) await this.runPrimary(b.action); else this.flashAlign(); return; }
+    if (cmd === 'primary') {
+      const b = primaryButton(c);
+      if (!b.enabled) this.flashAlign();
+      else if (!replayNeedsConfirm(b.action, c) || this.confirmTwice('replay')) await this.runPrimary(b.action);
+      return;
+    }
     if (!allowed(cmd, c) || (cmd === 'reset' && this.lock.on)) return;
     if (cmd === 'reset') {
       // 已經做了幾下才需要按兩次；還沒做就直接重來
-      if (c.hasAttempts && !this.armed.press('reset', performance.now())) { this.updatePanel(); setTimeout(() => this.updatePanel(), 3100); return; }
+      if (c.hasAttempts && !this.confirmTwice('reset')) return;
       this.resetSet();
     } else if (cmd === 'endSet') this.finishSet('ended');
     else if (cmd === 'next') await this.nextStudent();
     else if (cmd === 'stopCamera') await this.stopCamera();
     this.updatePanel();
+  }
+
+  /** 會刪掉次數的操作要按兩次：第一次只把按鈕改成「再按一次」，3 秒內再按才回傳 true */
+  private confirmTwice(id: 'reset' | 'replay'): boolean {
+    if (this.armed.press(id, performance.now())) return true;
+    this.updatePanel(); setTimeout(() => this.updatePanel(), 3100);
+    return false;
   }
 
   private async runPrimary(a: PrimaryAction): Promise<void> {

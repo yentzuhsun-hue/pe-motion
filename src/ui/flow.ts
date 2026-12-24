@@ -24,6 +24,8 @@ export interface FlowContext {
   signalBusy: boolean;
   /** 影片檔播完了 */
   fileEnded: boolean;
+  /** 「從頭再看」已經按過一次，等第二次（會清掉這組的次數，見 replayNeedsConfirm） */
+  replayArmed: boolean;
   /** 這一組已經有嘗試紀錄 */
   hasAttempts: boolean;
   /** 剛做完的是第幾組 */
@@ -46,7 +48,9 @@ export function primaryButton(c: FlowContext): PrimaryButton {
     case 'running':
       if (c.startSignal) return c.signalBusy ? b('cancelSignal', '取消口令') : b('signal', '下一次起跑');
       return b('pause', '暫停');
-    case 'paused': return c.fileEnded ? b('replayFile', '從頭再看') : b('resume', '繼續');
+    case 'paused':
+      if (!c.fileEnded) return b('resume', '繼續');
+      return c.replayArmed ? b('replayFile', '再按一次', true, '會清掉這組') : b('replayFile', '從頭再看');
     case 'rest': return b('nextSet', `開始第 ${c.setNo + 1} 組`);
     case 'done': return b('nextStudent', '下一位');
   }
@@ -62,6 +66,12 @@ export function allowed(cmd: Exclude<Command, 'primary'>, c: FlowContext): boole
     case 'stopCamera': return c.state !== 'off' && c.state !== 'error';
   }
 }
+
+/**
+ * 「從頭再看」會刪掉這一組已經數到的次數，所以和「重來這組」一樣要按兩次。
+ * 影片播完的那一刻，「暫停」會在同一個位置變成「從頭再看」；剛好那時按下去也不會弄丟這一組
+ */
+export function replayNeedsConfirm(a: PrimaryAction, c: Pick<FlowContext, 'hasAttempts'>): boolean { return a === 'replayFile' && c.hasAttempts; }
 
 /** 這一組做到一半：換人、換動作、停相機之前要先問要不要留 */
 export function unfinished(c: Pick<FlowContext, 'state' | 'hasAttempts'>): boolean {

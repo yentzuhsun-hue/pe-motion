@@ -1,8 +1,8 @@
 // 操作流程：主要按鈕隨狀態改變、次要操作何時能按、誤觸保護
 import { describe, expect, it } from 'vitest';
-import { afterPrimary, allowed, ArmedConfirm, primaryButton, unfinished, type FlowContext, type State } from './flow';
+import { afterPrimary, allowed, ArmedConfirm, primaryButton, replayNeedsConfirm, unfinished, type FlowContext, type State } from './flow';
 
-const ctx = (o: Partial<FlowContext> = {}): FlowContext => ({ state: 'align', canStart: true, needHand: false, startSignal: false, signalBusy: false, armed: false, fileEnded: false, hasAttempts: false, setNo: 1, ...o });
+const ctx = (o: Partial<FlowContext> = {}): FlowContext => ({ state: 'align', canStart: true, needHand: false, startSignal: false, signalBusy: false, armed: false, fileEnded: false, replayArmed: false, hasAttempts: false, setNo: 1, ...o });
 
 describe('主要按鈕', () => {
   it.each<[State, string, string]>([
@@ -23,6 +23,15 @@ describe('主要按鈕', () => {
     expect(primaryButton(ctx({ state: 'running', startSignal: true, signalBusy: true })).action).toBe('cancelSignal');
     expect(primaryButton(ctx({ state: 'running', startSignal: true })).action).toBe('signal');
     expect(primaryButton(ctx({ state: 'paused', fileEnded: true })).action).toBe('replayFile');
+  });
+  it('從頭再看會清掉這組：已經數到次數時要按兩次，第一次只換成「再按一次」；還沒數到就直接重看', () => {
+    const c = ctx({ state: 'paused', fileEnded: true, hasAttempts: true });
+    expect(replayNeedsConfirm(primaryButton(c).action, c)).toBe(true);
+    expect(primaryButton({ ...c, replayArmed: true })).toEqual({ action: 'replayFile', enabled: true, label: '再按一次', sub: '會清掉這組' });
+    expect(replayNeedsConfirm('replayFile', ctx({ hasAttempts: false }))).toBe(false);
+    // 其他主要按鈕不受影響；影片還沒播完時也不會出現「再按一次」
+    for (const a of ['pause', 'resume', 'start', 'nextSet'] as const) expect(replayNeedsConfirm(a, c)).toBe(false);
+    expect(primaryButton(ctx({ state: 'paused', replayArmed: true })).label).toBe('繼續');
   });
   it('完整走一輪：開啟 → 對位 → 開始 → 暫停 → 繼續 → 下一組', () => {
     let s: State = 'off';
