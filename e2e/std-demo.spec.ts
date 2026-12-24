@@ -44,6 +44,32 @@ test('怎麼做：標準示範會動、能暫停、換角度、慢動作，關�
   await expect(dlg).toBeHidden();
 });
 
+test('怎麼做：關節角度打開才列，跟著動畫變，畫面不變小', async ({ page, baseURL, browserName }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(baseURL!);
+  await toSetup(page);
+  await page.click('#btn-howto');
+  const box = page.locator('#std-joints'), size = () => page.locator('#std-canvas').evaluate((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  await expect(page.locator('#std-canvas')).toBeVisible();
+  await expect(box.locator('table')).toHaveCount(0);
+  const before = await size();
+  await box.locator('summary').click();
+  await expect(box.locator('tbody tr')).toHaveCount(7);
+  await expect(box).not.toContainText('腕');
+  expect(await size()).toEqual(before);
+  expect(await box.locator('summary').evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  // 深蹲：膝的度數會跟著變，蹲下去到 100 度以內
+  const knee = async () => Number(/(\d+)°/.exec(await box.locator('tbody tr', { hasText: '膝' }).locator('td').first().innerText())?.[1]);
+  await expect.poll(knee, { timeout: 15_000, intervals: [60] }).toBeLessThanOrEqual(100);
+  await expect.poll(knee, { timeout: 15_000, intervals: [60] }).toBeGreaterThanOrEqual(165);
+  await noOverflow(page);
+  mkdirSync(shotDir(browserName), { recursive: true });
+  await box.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shotDir(browserName)}/std-demo-joints-phone.png` });
+  await box.locator('summary').click();
+  await expect(box.locator('table')).toBeHidden();
+});
+
 test('怎麼做：系統設定「減少動態效果」時先停在關鍵姿勢，按了才播', async ({ page, baseURL }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(baseURL!);
@@ -91,6 +117,18 @@ test('動作比較：沒有老師示範也有參考，自己重複播、不擠�
   await page.evaluate(() => { const s = document.querySelector<HTMLInputElement>('#an-seek')!; s.value = '0'; s.dispatchEvent(new Event('input')); });
   expect(((await text(page, 'an-values')).match(/\d+°/g) ?? []).length).toBeLessThanOrEqual(1); // 只有這一次的數值
   await page.screenshot({ path: `${shotDir(browserName)}/std-demo-compare-clip.png` });
+  // 工具 → 全身關節角度：只列這一次的（標準示範的度數不並列）；曲線可以選任何一個關節
+  await page.click('#an-more');
+  await page.locator('.an-joints summary').click();
+  await expect(page.locator('#an-joints tbody tr')).toHaveCount(7);
+  await expect(page.locator('#an-joints')).not.toContainText('｜');
+  expect(((await text(page, 'an-joints')).match(/\d+°/g) ?? []).length).toBeGreaterThanOrEqual(6);
+  await page.selectOption('#an-metric', 'joint:left_knee');
+  await page.locator('.an-joints').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shotDir(browserName)}/std-demo-compare-joints.png` });
+  await noOverflow(page);
+  await page.locator('.an-joints summary').click();
+  await page.click('#an-more');
   await noOverflow(page);
   // 選「不要參考」：不會自己跑回來
   await page.selectOption('#ref-pick', '');

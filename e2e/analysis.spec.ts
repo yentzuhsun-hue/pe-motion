@@ -32,6 +32,16 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   expect(v).toHaveLength(2);
   expect(Math.abs(v[0] - v[1])).toBeLessThanOrEqual(8);
 
+  // 工具 → 全身關節角度：兩邊都是真人影片，每格「參考｜這一次」；同一支影片的同一下，膝角要差不多
+  await page.tap('#an-more');
+  await page.locator('.an-joints summary').tap();
+  await expect(page.locator('#an-joints tbody tr')).toHaveCount(7);
+  const knee = (await page.locator('#an-joints tbody tr', { hasText: '膝' }).locator('td').first().locator('b').allInnerTexts()).map(parseFloat);
+  expect(knee).toHaveLength(2);
+  expect(Math.abs(knee[0] - knee[1])).toBeLessThanOrEqual(10);
+  await page.locator('.an-joints summary').tap();
+  await page.tap('#an-more');
+
   const idx = () => page.evaluate(() => Number(/第 (\d+) 格/.exec(document.getElementById('clip-canvas')!.getAttribute('aria-label')!)![1]));
   const i0 = await idx();
   await page.tap('#an-next'); await page.waitForTimeout(200);
@@ -50,6 +60,9 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   await page.tap('#btn-detail'); await page.waitForTimeout(500); // 比較 → 教師數據：一下
   expect(await page.evaluate(() => document.body.dataset.mode)).toBe('teacher');
   await page.screenshot({ path: `${shotDir(browserName)}/teacher-clip-1180x820.jpg`, type: 'jpeg', quality: 72 });
+  await page.locator('#detail summary', { hasText: '全身關節角度' }).tap();
+  await expect(page.locator('#t-joints tbody tr')).toHaveCount(7);
+  await page.locator('#detail summary', { hasText: '全身關節角度' }).tap();
 
   // 只看骨架：所有片段的影像立刻丟掉，骨架和曲線還在
   await page.locator('#detail summary', { hasText: '效能' }).tap();
