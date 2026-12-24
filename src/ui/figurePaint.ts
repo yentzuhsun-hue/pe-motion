@@ -1,7 +1,7 @@
 // 負責：把標準示範的一幀畫在畫布上（地面、影子、火柴人、球、球拍、接力棒）。身體的形狀和「怎麼做」的說明圖是同一套（figure.ts 的 bodyShapes）。
 // 不負責：姿勢怎麼算（stdDemo.ts）、播放（demoPlayer.ts、analysis.ts）。顏色只從 tokens.css 讀，這裡不寫色碼。
-import { bodyShapes, seamPath, segDist, TURN_NAME, turnArrow, type Shape } from './figure';
-import { netOf, sceneOf, type DemoFrame, type Stage, type StdDemo } from './stdDemo';
+import { BALL_R, bodyShapes, seamPath, segDist, shuttlePaths, TURN_NAME, turnArrow, type Shape } from './figure';
+import { netOf, sceneOf, tableOf, type DemoFrame, type Stage, type StdDemo } from './stdDemo';
 import { palette, type Palette } from './theme/theme';
 
 /** 兩個顏色混在一起：a 佔 pct%（tokens.css 的顏色都是 #rrggbb）。讀不懂就用 a */
@@ -12,15 +12,17 @@ export function mix(a: string, b: string, pct: number): string {
 }
 
 /** 每一塊是什麼顏色（和 styles.css 的 .pf-* 一樣） */
-const WEAR = { 'pf-palm': 'fig-palm', 'pf-hair': 'fig-hair', 'pf-shirt': 'fig-shirt', 'pf-shorts': 'fig-shorts', 'pf-shoe': 'fig-shoe' } as const;
+const WEAR = { 'pf-mitt': 'mitt', 'pf-mitt-web': 'mitt-web', 'pf-mitt-seam': 'mitt-web', 'pf-bat-fore': 'bat-fore', 'pf-bat-back': 'bat-back', 'pf-palm': 'fig-palm', 'pf-hair': 'fig-hair', 'pf-shirt': 'fig-shirt', 'pf-shorts': 'fig-shorts', 'pf-shoe': 'fig-shoe' } as const;
 function colorOf(q: Shape, p: Palette): string {
   if (q.cls.startsWith('pf-prop') || q.cls === 'pf-string') return p.muted;
   if (q.cls.startsWith('pf-gap')) return p['surface-2'];
   const c = p[WEAR[q.cls.split(' ')[0] as keyof typeof WEAR] ?? 'fig-skin'];
   // 遠的那一側：往底色靠，越遠越淡
-  return q.far ? mix(c, p['surface-2'], 100 - 58 * q.far) : c;
+  return q.far ? mix(c, p['surface-2'], 100 - (q.cls.startsWith('pf-mitt') ? 30 : 58) * q.far) : c; // 手套淡一點點就好：太淡就認不出是手套
 }
 
+/** 這個動作的球多大（公尺） */
+const radiusOf = (d: StdDemo) => d.move.ballR ?? BALL_R[d.move.ballKind ?? 'bb'];
 /** 「內旋」「外旋」標籤：字多大（公尺；畫面拍得寬時跟著放大）、框是字的幾倍寬、幾倍高 */
 const TAG_W = 2.9, TAG_H = 1.55, /** 離身體至少留這麼多（公尺） */ ROOM = 0.03;
 const tagSize = (s: Stage) => Math.max(0.125, s.w * 0.042);
@@ -33,9 +35,9 @@ export function tagSpot(d: StdDemo, s: Stage, q: TurnSpan): { x: number; y: numb
   const known = spots.get(d) ?? new Map<TurnSpan, { x: number; y: number }>();
   spots.set(d, known);
   if (known.has(q)) return known.get(q)!;
-  const fs = tagSize(s), hw = (fs * TAG_W) / 2, hh = (fs * TAG_H) / 2, on = d.frames.filter((f) => f.t >= q.from && f.t <= q.to), every = Math.max(1, Math.round(on.length / Math.max(6, Math.min(12, (q.to - q.from) / 30)))), some = on.filter((_, i) => i % every === 0 || i === on.length - 1);
-  const rings = some.map((f) => turnArrow(f.figs[0], q.turn).c), bones = some.flatMap((f) => bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat }).bones);
-  for (const f of some) if (f.ball) bones.push({ a: f.ball, b: f.ball, w: (d.move.ballR ?? 0.11) * 2 });
+  const fs = tagSize(s), hw = (fs * TAG_W) / 2, hh = (fs * TAG_H) / 2, on = d.frames.filter((f) => f.t >= q.from && f.t <= q.to), every = Math.max(1, Math.round(on.length / Math.max(8, Math.min(24, (q.to - q.from) / 16)))), some = on.filter((_, i) => i % every === 0 || i === on.length - 1);
+  const rings = some.map((f) => turnArrow(f.figs[0], q.turn).c), bones = some.flatMap((f) => bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat, glove: d.move.marks?.glove }).bones);
+  for (const f of some) if (f.ball) bones.push({ a: f.ball, b: f.ball, w: radiusOf(d) * 2 });
   for (const c of rings) bones.push({ a: c, b: c, w: 0.22 });
   let best = { x: s.x0 + s.w / 2, y: s.y0 + hh }, top = -Infinity;
   const cand: { x: number; y: number; near: number }[] = [];
@@ -55,7 +57,7 @@ export function tagSpot(d: StdDemo, s: Stage, q: TurnSpan): { x: number; y: numb
 }
 
 /** 畫一幀。畫布已經是 w × h；mirror = 左右翻轉（慣用左手、或要和學生同方向）；shown = 畫布在螢幕上縮成幾倍（字太小就不寫） */
-export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo, s: Stage, w: number, h: number, mirror: boolean, shown = 1): void {
+export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo, s: Stage, w: number, h: number, mirror: boolean, shown = 1, joints = false): void {
   const p = palette(), k = Math.min(w / s.w, h / s.h);
   g.save();
   g.fillStyle = p['surface-2']; g.fillRect(0, 0, w, h);
@@ -72,7 +74,7 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
     const gap = 1, off = ((v * Math.cos((d.yaw * Math.PI) / 180) * f.t) / 1000) % gap;
     for (let x = Math.ceil(s.x0 / gap) * gap - off; x < s.x0 + s.w; x += gap) if (x > s.x0 + 0.15) line({ x, y: 0.05 }, { x: x - 0.12, y: 0.05 }, p['line-2'], 0.025);
   }
-  const body = bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat }), scene = sceneOf(d, f), ball = scene.ball, mate = scene.mate ? bodyShapes([scene.mate]) : null, net = netOf(d);
+  const body = bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat, glove: d.move.marks?.glove }), scene = sceneOf(d, f), ball = scene.ball, mate = scene.mate ? bodyShapes([scene.mate]) : null, net = netOf(d);
   const footY = scene.mate ? Math.max(scene.mate.left_heel.y, scene.mate.right_heel.y) : 0;
   g.globalAlpha = 0.09; g.fillStyle = p.text;
   for (const q of mate?.shadows ?? []) { g.beginPath(); g.ellipse(q.cx, footY, q.rx, 0.035, 0, 0, Math.PI * 2); g.fill(); }
@@ -95,18 +97,34 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
     // 從側面看，球網只剩一條線：把柱子也畫出來
     if (Math.abs(net.top[0].x - net.top[1].x) < 0.5) line(net.foot, net.head, p.muted, 0.045);
   }
+  // 桌球桌：在人和鏡頭中間時（正面看）最後才畫，畫得淡一點，看得到後面的腿
+  const tb = tableOf(d), table = () => { if (!tb) return; g.globalAlpha = tb.front ? 0.5 : 1; for (const x of tb.legs) line({ x, y: 0 }, { x, y: tb.y }, p['line-2'], 0.03); line({ x: tb.x0, y: tb.y + 0.015 }, { x: tb.x1, y: tb.y + 0.015 }, p.muted, 0.035); g.globalAlpha = 1; };
+  if (!tb?.front) table();
   // 隊友先畫、整個人都用淡色：主角一定在最前面
   for (const it of mate?.items ?? []) it.shapes.forEach((q) => draw({ ...q, far: 0.85 }));
   for (const it of body.items) it.shapes.forEach(draw);
+  // 關節點：遠的那一側小一點、淡一點
+  if (joints) for (const q of f.figs.slice(0, 1)) {
+    const zm = (q.left_hip.z + q.right_hip.z) / 2, pts = [...(['left', 'right'] as const).flatMap((sd) => (['shoulder', 'elbow', 'hip', 'knee', 'ankle'] as const).map((n) => q[`${sd}_${n}`])), { x: (q.left_shoulder.x + q.right_shoulder.x) / 2, y: (q.left_shoulder.y + q.right_shoulder.y) / 2, z: zm }].sort((u, v) => v.z - u.z);
+    for (const c of pts) { const away = c.z > zm + 0.06; g.globalAlpha = away ? 0.55 : 1; dot(c.x, c.y, away ? 0.017 : 0.023); g.fillStyle = p.surface; g.fill(); g.strokeStyle = p.pass; g.lineWidth = 0.013; g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  if (tb?.front) table();
   if (f.baton) line(f.baton[0], f.baton[1], p['c-vb'], 0.05);
   if (ball) {
-    const { x, y } = ball, r = d.move.ballR ?? 0.11, kind = d.move.ballKind ?? 'bb';
+    const { x, y } = ball, r = radiusOf(d), kind = d.move.ballKind ?? 'bb';
+    if (kind === 'sc') {
+      const q = shuttlePaths(ball, f.aim ?? { x: 0, y: 1, z: 0 }, r), skirt = new Path2D(q.skirt), cork = new Path2D(q.cork);
+      g.fillStyle = p['ball-sc']; g.fill(skirt); g.strokeStyle = p['ball-seam']; g.lineWidth = 0.008; g.stroke(new Path2D(q.ribs));
+      g.fillStyle = p['ball-bb']; g.fill(cork); g.stroke(cork);
+    } else {
     dot(x, y, r); g.fillStyle = p[`ball-${kind}`]; g.fill(); g.strokeStyle = p['ball-seam'];
     g.lineWidth = Math.min(0.01, r * 0.2); g.stroke(new Path2D(seamPath(kind, x, y, r)));
     g.lineWidth = Math.min(0.016, r * 0.25); dot(x, y, r); g.stroke();
+    }
   }
   // 球飛得比畫面高：上緣畫一個小箭頭，看得出球在哪裡、還沒下來
-  if (ball && scene.mate && ball.y < s.y0 - (d.move.ballR ?? 0.11)) {
+  if (ball && scene.mate && ball.y < s.y0 - radiusOf(d)) {
     const x = ball.x, y = s.y0 + 0.07, r = 0.08;
     g.fillStyle = p.text; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r, y + r * 1.2); g.lineTo(x - r, y + r * 1.2); g.closePath(); g.fill();
   }

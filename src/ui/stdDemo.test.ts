@@ -272,9 +272,9 @@ describe('和學生的片段比較', () => {
   it('標準示範的度數不和學生並列', () => {
     expect(compareBlockers(clip(1, { std: true }), clip(1))).toEqual(['標準示範是電腦畫的，度數只是示意']);
   });
-  it('球照動作畫：排球、籃球、棒球不一樣', () => {
+  it('球照動作畫：排球、籃球、棒球、桌球、羽球都不一樣', () => {
     const kinds = Object.entries(DEMO_MOVES).filter(([, m]) => m.ball).map(([id, m]) => [id, m.ballKind]);
-    expect(Object.fromEntries(kinds)).toEqual({ basketball_shot: 'bb', bb_dribble: 'bb', bb_layup: 'bb', bs_pitch: 'bs', vb_serve_over: 'vb', vb_serve_under: 'vb', vb_set_height: 'vb', vb_spike_jump: 'vb', volleyball_bump: 'vb', volleyball_set: 'vb' });
+    expect(Object.fromEntries(kinds)).toEqual({ basketball_shot: 'bb', bb_dribble: 'bb', bb_layup: 'bb', bd_clear: 'sc', bd_overhead: 'sc', bs_pitch: 'bs', tt_forehand: 'tt', vb_serve_over: 'vb', vb_serve_under: 'vb', vb_set_height: 'vb', vb_spike_jump: 'vb', volleyball_bump: 'vb', volleyball_set: 'vb' });
     expect(new Set(['vb', 'bb', 'bs'].map((k) => seamPath(k as 'vb', 0, 0, 0.1))).size).toBe(3);
   });
   it('顏色混合：讀得懂 #rrggbb，讀不懂就用原來的', () => {

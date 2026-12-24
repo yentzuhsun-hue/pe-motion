@@ -1,5 +1,6 @@
 // 負責：把標準示範做成「動作比較」可以放在參考畫面的片段（和老師示範、學生片段同一種格式，影像用畫的）。
 // 不負責：動畫（stdDemo.ts）、判定（stdDemoRun.ts）、播放（analysis.ts）。
+import { jointAngles } from '../kinematics/joints';
 import type { ActionDef } from '../rules/schema';
 import { clipMarks, type Clip } from './clips';
 import { DEMO_MOVES } from './demoMoves';
@@ -25,7 +26,7 @@ function make(a: ActionDef): Clip | null {
   if (!m) return null;
   const d = buildDemo(m, m.cam ?? m.view), run = runDemo(d, a), rep = run.rep;
   if (!rep) return null;
-  const frames = run.frames.map((f, i) => ({ t: d.frames[i].t, img: null, pose: demoPoints(f), highlight: [], tone: 'info' as const, values: run.values[i] }));
+  const frames = run.frames.map((f, i) => ({ t: d.frames[i].t, img: null, pose: demoPoints(f), highlight: [], tone: 'info' as const, values: { ...run.values[i], ...jointAngles(f.world, f.visibility, 0.5) } }));
   const { marks, keyT } = a.repRule?.type === 'hold' ? { marks: [], keyT: m.keyAt } : clipMarks(a, rep.trace, frames, rep.e, []);
   return {
     id: STD_ID, owner: 'demo', std: true, actionId: a.id, label: STD_LABEL, n: 1, frames, ...demoSize(run.stage), hand: 'right',

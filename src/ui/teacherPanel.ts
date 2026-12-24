@@ -10,6 +10,7 @@ import { REASON_LABEL, VERDICT_LABEL } from '../rules/verdict';
 import { countsText, gradeSet } from '../rules/grade';
 import { ICON } from './icons';
 import { SOURCE_LABEL } from './report';
+import { JOINT_NOTE, jointTable } from './jointTable';
 import { rangeText, unitOf } from './settingsDialog';
 import { palette } from './theme/theme';
 
@@ -19,6 +20,8 @@ const set = (id: string, h: SafeHtml) => { setHtml($(id), h); };
 export interface TeacherData {
   action: ActionDef;
   result: FrameResult | null;
+  /** 這一刻的全身關節角度（那一區打開時才算） */
+  joints: () => Record<string, number>;
   running: boolean;
   disabled: Set<string>;
   range: (c: CheckDef) => Range;
@@ -102,6 +105,7 @@ export class TeacherPanel {
       ${d.tooSlow ? html`<p class="warn-box">⚠ ${a.name}每秒至少要分析 ${d.tooSlow.need} 張，現在只有 ${d.tooSlow.got} 張，會漏掉動作。請換較快的裝置${/full/.test(d.model) ? '，或在設定把模型改成 lite' : ''}。</p>` : ''}
       ${d.camera ? html`<p class="note">${d.camera}</p>` : ''}
       <p class="note">${d.model}。姿態耗時是中位數／95 百分位。${p.latencyBasis === 'capture' ? '延遲從鏡頭拍下算到畫面更新。' : '瀏覽器沒有提供拍攝時間，延遲從畫面送到網頁開始算，實際會更長。'}</p>`);
+    if ($('t-joints').closest('details')!.open) set('t-joints', html`${jointTable([{ now: d.joints() }], '現在這一刻')}<p class="note">${JOINT_NOTE}</p>`);
     if (this.ruleFor !== a.id) { this.ruleFor = a.id; set('t-rules', rulesHtml(a)); }
     this.drawLive(d);
   }

@@ -139,7 +139,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       verify: ['hip_sag', 'hip_pike', 'head_drop', 'elbow_under'],
     },
     {
-      name: '不要：屁股往下掉', wrong: true, pose: { view: 'side', trunk: [64, 0], look: 50, lArm: [[0, 0], [90, 0], null, [0, 0], 0.1], rArm: [[0, 0], [90, 0], null, [0, 0], 0.1], lLeg: [[89, 180], [89, 180], [20, 0]], rLeg: [[89, 180], [89, 180], [20, 0]] },
+      name: '不要：屁股往下掉', wrong: true, pose: { view: 'side', spine: -30, trunk: [64, 0], look: 50, lArm: [[0, 0], [90, 0], null, [0, 0], 0.1], rArm: [[0, 0], [90, 0], null, [0, 0], 0.1], lLeg: [[89, 180], [89, 180], [20, 0]], rLeg: [[89, 180], [89, 180], [20, 0]] },
       marks: { hi: ['trunk'], line: [['right_shoulder', 'right_ankle']], arc: [['right_shoulder', 'right_hip', 'right_ankle']] },
       body: [['腹部', '收緊，把屁股撐回一直線']],
       fails: ['hip_sag'],
@@ -233,19 +233,19 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
 
   bd_clear: [
     {
-      name: '引拍', pose: { view: 'side', chest: 80, hips: 50, turnHead: -80, look: -25, rArm: [[100, 100], [170, 100], [118, 100], [142, -70], 1], lArm: [[140, -80], [150, -80], null, [90, 0]] },
+      name: '引拍', pose: { view: 'side', spine: -10, chest: 80, hips: 50, turnHead: -80, look: -25, rArm: [[100, 100], [170, 100], [118, 100], [142, -70], 1], lArm: [[140, -80], [150, -80], null, [90, 0]] },
       marks: { hi: ['rUpper', 'lUpper', 'lFore'], racket: 'right_wrist', turn: [['rFore', 'out']] },
       body: [['身體', '側身，持拍手在後'], ['手肘', '抬到肩膀以上'], ['前臂', '往外轉（外旋），拍頭往後倒'], ['另一手', '舉起來指向來球']],
       verify: ['elbow_up', 'balance'],
     },
     {
       name: '擊球', pose: { view: 'side', trunk: [5, 0], look: -20, rArm: [[165, 0], [170, 0], [160, -10], [85, 25], 1], lArm: [[40, -30], [60, 0]] },
-      marks: { hi: ['rUpper', 'rFore'], arc: [['right_shoulder', 'right_elbow', 'right_wrist']], racket: 'right_wrist', turn: [['rFore', 'in']] },
+      marks: { hi: ['rUpper', 'rFore'], arc: [['right_shoulder', 'right_elbow', 'right_wrist']], racket: 'right_wrist', ball: { at: 'racket', dx: 0.08, dy: -0.08, aim: { x: -0.5, y: 0.86, z: 0 } }, turn: [['rFore', 'in']] },
       body: [['手臂', '往上伸直'], ['前臂', '往內轉（內旋），把拍頭甩出去'], ['擊球點', '在頭的前上方最高點']],
       verify: ['extend'],
     },
     {
-      name: '收拍', pose: { view: 'side', trunk: [15, 0], chest: -15, turnHead: 12, ...planted(-12, [[10, 180], [44, 180], [42, 0]], [[24, 0], [2, 180]]), rArm: [[45, -40], [60, -60], [48, -65], [80, 35], 1], lArm: [[30, -30], [60, 0]] },
+      name: '收拍', pose: { view: 'side', spine: 10, trunk: [15, 0], chest: -15, turnHead: 12, ...planted(-12, [[10, 180], [44, 180], [42, 0]], [[24, 0], [2, 180]]), rArm: [[45, -40], [60, -60], [48, -65], [80, 35], 1], lArm: [[30, -30], [60, 0]] },
       marks: { hi: ['rFore'], racket: 'right_wrist' },
       body: [['球拍', '順著揮到身體另一側，拇指朝下'], ['腳', '跟著往前一步']],
     },
@@ -253,19 +253,19 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
 
   bd_overhead: [
     {
-      name: '側身準備', pose: { view: 'side', chest: 80, hips: 50, turnHead: -80, look: -25, rArm: [[100, 100], [170, 100], [118, 100], [142, -70], 1], lArm: [[140, -80], [150, -80], null, [90, 0]] },
+      name: '側身準備', pose: { view: 'side', spine: -10, chest: 80, hips: 50, turnHead: -80, look: -25, rArm: [[100, 100], [170, 100], [118, 100], [142, -70], 1], lArm: [[140, -80], [150, -80], null, [90, 0]] },
       marks: { hi: ['lUpper', 'lFore'], racket: 'right_wrist', turn: [['rFore', 'out']] },
       body: [['身體', '側身，持拍手在後'], ['另一手', '抬起來指向來球'], ['前臂', '往外轉（外旋），拍頭往後倒']],
       verify: ['no_point', 'no_rotation'],
     },
     {
       name: '擊球', pose: { view: 'side', trunk: [5, 0], look: -20, rArm: [[155, 0], [165, 0], [150, -10], [70, 25], 1], lArm: [[40, -30], [60, 0]] },
-      marks: { hi: ['rUpper', 'rFore'], racket: 'right_wrist', turn: [['rFore', 'in']] },
+      marks: { hi: ['rUpper', 'rFore'], racket: 'right_wrist', ball: { at: 'racket', dx: 0.08, dy: -0.08, aim: { x: -0.5, y: 0.86, z: 0 } }, turn: [['rFore', 'in']] },
       body: [['肩膀', '先轉過來面向球網'], ['手臂', '伸直，在頭的前上方揮拍'], ['前臂', '往內轉（內旋），把拍頭甩出去']],
       verify: ['no_rotation', 'low_contact', 'behind'],
     },
     {
-      name: '收拍', pose: { view: 'side', trunk: [15, 0], chest: -8, turnHead: 6, ...planted(-8, [[10, 180], [44, 180], [42, 0]], [[24, 0], [2, 180]]), rArm: [[30, -20], [50, -20], [45, -30], [80, 50], 1], lArm: [[30, -30], [60, 0]] },
+      name: '收拍', pose: { view: 'side', spine: 10, trunk: [15, 0], chest: -8, turnHead: 6, ...planted(-8, [[10, 180], [44, 180], [42, 0]], [[24, 0], [2, 180]]), rArm: [[30, -20], [50, -20], [45, -30], [80, 50], 1], lArm: [[30, -30], [60, 0]] },
       marks: { hi: ['rFore'], racket: 'right_wrist' },
       body: [['球拍', '收回到身前'], ['準備', '回到準備姿勢接下一球']],
       verify: ['no_recover'],
@@ -276,19 +276,19 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
   bs_pitch: [
     {
       name: '抬腿', pose: { view: 'front', turnHead: -90, hips: 18, chest: 12, lLeg: [[98, 24], [8, 204], [48, 18]], rLeg: [[7, -1], [12, 179]], ...GLOVE },
-      marks: { hi: ['lThigh'], ball: { at: 'right_index', r: 0.05 } },
+      marks: { glove: 'left', hi: ['lThigh'], ball: { at: 'right_index', dx: 0, dy: 0 } },
       body: [['身體', '側身，手套那側朝向目標'], ['前腳', '膝蓋往胸前抬，抬到腰的高度'], ['小腿', '自然垂下，腳在膝蓋下面，不要往旁邊甩'], ['兩手', '合在胸前']],
       verify: ['no_leg_lift'],
     },
     {
-      name: '跨步、拉開', pose: { view: 'front', turnHead: -90, trunk: [5, -60], hips: -30, lLeg: [[52, -60], [8, -60], [90, -50]], rLeg: [[42, 120], [30, 120], [90, 25]], rArm: [[95, 90], [130, 90], [140, 90], [90, 0], 0.45], lArm: [[95, -90], [95, -90], null, [60, 0], 0.2] },
-      marks: { hi: ['rUpper', 'rFore', 'lThigh'], ball: { at: 'right_hand', r: 0.045 }, turn: [['rUpper', 'out']] },
+      name: '跨步、拉開', pose: { view: 'front', spine: -8, turnHead: -90, trunk: [5, -60], hips: -30, lLeg: [[52, -60], [8, -60], [90, -50]], rLeg: [[42, 120], [30, 120], [90, 25]], rArm: [[95, 90], [130, 90], [140, 90], [90, 0], 0.45], lArm: [[95, -90], [95, -90], null, [60, 0], 0.2] },
+      marks: { glove: 'left', hi: ['rUpper', 'rFore', 'lThigh'], ball: { at: 'right_hand' }, turn: [['rUpper', 'out']] },
       body: [['前腳', '往目標跨一大步'], ['投球手', '往後拉開，手肘和肩同高'], ['上臂', '往外轉（外旋），手往後倒'], ['手套手', '指向目標']],
       verify: ['low_elbow', 'no_arm_back'],
     },
     {
-      name: '投出去之後', pose: { view: 'side', trunk: [35, 0], lLeg: [[40, 0], [10, 0]], rLeg: [[40, 180], [60, 180], [5, 0]], rArm: [[35, -35], [45, -35], [40, -40], [80, 60], 0.3], lArm: [[34, -50], [124, 10], null, null, 0.7] },
-      marks: { hi: ['rUpper', 'rFore'], turn: [['rUpper', 'in']] },
+      name: '投出去之後', pose: { view: 'side', spine: 24, trunk: [35, 0], lLeg: [[40, 0], [10, 0]], rLeg: [[40, 180], [60, 180], [5, 0]], rArm: [[35, -35], [45, -35], [40, -40], [80, 60], 0.3], lArm: [[34, -50], [124, 10], null, null, 0.7] },
+      marks: { glove: 'left', hi: ['rUpper', 'rFore'], turn: [['rUpper', 'in']] },
       body: [['身體', '轉過來面向目標'], ['上臂', '往內轉（內旋），出手後拇指朝下'], ['投球手', '往下揮到另一邊的腰旁']],
       verify: ['no_follow'],
     },
@@ -323,13 +323,13 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
   track_crouch_start: [
     {
       // 手、兩腳尖的位置和「預備」一樣（前腳尖在手後面約 44 公分、後腳尖約 82 公分），只有屁股和後膝不同
-      name: '各就位', pose: { view: 'side', trunk: [74.9, 0], look: 60, lLeg: [[61.6, 0], [73.1, 180], [51, 0]], rLeg: [[11.2, 0], [107.3, 180], [16.7, 0]], lArm: [[0.8, 0], [0.8, 0], [90, 0], [0, 0], 0], rArm: [[0.8, 0], [0.8, 0], [90, 0], [0, 0], 0] },
+      name: '各就位', pose: { view: 'side', spine: 14, trunk: [74.9, 0], look: 72, lLeg: [[61.6, 0], [73.1, 180], [51, 0]], rLeg: [[11.2, 0], [107.3, 180], [16.7, 0]], lArm: [[0.8, 0], [0.8, 0], [90, 0], [0, 0], 0], rArm: [[0.8, 0], [0.8, 0], [90, 0], [0, 0], 0] },
       // 不標度數：文獻只有「預備」時的膝角，這一格系統也不量膝蓋
       marks: { hi: ['lThigh', 'lShank', 'rShank'], auto: false },
       body: [['手', '與肩同寬，放在起跑線後'], ['前腳', '腳掌踩穩前面的起跑架'], ['後腳', '膝蓋跪在地上']],
     },
     {
-      name: '預備', pose: { view: 'side', trunk: [105.8, 0], look: 60, lLeg: [[29.5, 0], [60.5, 180], [62.2, 0]], rLeg: [[9.8, 180], [69.7, 180], [33.6, 0]], lArm: [[9.1, 180], [9.1, 180], [90, 0], [0, 0], 0], rArm: [[9.1, 180], [9.1, 180], [90, 0], [0, 0], 0] },
+      name: '預備', pose: { view: 'side', spine: 10, trunk: [105.8, 0], look: 74, lLeg: [[29.5, 0], [60.5, 180], [62.2, 0]], rLeg: [[9.8, 180], [69.7, 180], [33.6, 0]], lArm: [[9.1, 180], [9.1, 180], [90, 0], [0, 0], 0], rArm: [[9.1, 180], [9.1, 180], [90, 0], [0, 0], 0] },
       marks: { hi: ['lThigh', 'lShank', 'rThigh', 'rShank'], arc: [['left_hip', 'left_knee', 'left_ankle'], ['right_hip', 'right_knee', 'right_ankle']] },
       body: [['前腳', '膝蓋約 90 度'], ['後腳', '膝蓋約 115–130 度'], ['臀部', '抬高，略高於肩膀'], ['肩膀', '往前，略超過雙手']],
       verify: ['set_front_knee', 'set_rear_knee', 'shoulders_back', 'hips_low'],
@@ -439,7 +439,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       verify: ['feet_square', 'low_toss'],
     },
     {
-      name: '拉弓', pose: { view: 'side', hips: 22, chest: 36, turnHead: -34, look: -34, ...planted(22, [[18, 0], [4, 180]], [[11, 180], [21, 180], [76, 0]]), lArm: [[132, -14], [126, 0]], rArm: [[108, 120], [165, 120], [150, 170], [118, -10], 0.1] },
+      name: '拉弓', pose: { view: 'side', spine: -16, hips: 22, chest: 36, turnHead: -34, look: -34, ...planted(22, [[18, 0], [4, 180]], [[11, 180], [21, 180], [76, 0]]), lArm: [[132, -14], [126, 0]], rArm: [[108, 120], [165, 120], [150, 170], [118, -10], 0.1] },
       marks: { hi: ['rUpper', 'rFore'], ball: { at: 'nose', dx: 0.34, dy: -0.66 }, turn: [['rUpper', 'out']] },
       body: [['擊球手', '手肘抬到肩膀以上，像拉弓'], ['上臂', '往外轉（外旋），手掌往後倒'], ['拋球手那一側的腳', '往球的方向踏一步'], ['眼睛', '看著球']],
       verify: ['feet_square', 'low_elbow'],
@@ -496,7 +496,7 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       verify: ['over_arch'],
     },
     {
-      name: '側身起跳', pose: { view: 'side', trunk: [4, 180], air: 0.3, hips: 42, chest: 58, turnHead: -50, look: -22, lLeg: [[8, 0], [40, 180], [24, 0]], rLeg: [[4, 180], [44, 180], [20, 0]], lArm: [[148, -50], [155, -50]], rArm: [[112, 88], [160, 40], [150, 60], [96, -20], 0.1] },
+      name: '側身起跳', pose: { view: 'side', spine: -14, trunk: [4, 180], air: 0.3, hips: 42, chest: 58, turnHead: -50, look: -22, lLeg: [[8, 0], [40, 180], [24, 0]], rLeg: [[4, 180], [44, 180], [20, 0]], lArm: [[148, -50], [155, -50]], rArm: [[112, 88], [160, 40], [150, 60], [96, -20], 0.1] },
       marks: { hi: ['lUpper', 'rUpper', 'trunk'], auto: false },
       body: [['身體', '側身跳起來，擊球手另一邊的肩在前'], ['另一手', '指向球'], ['擊球手', '手肘往後拉，像拉弓']],
       verify: ['over_arch'],
@@ -517,13 +517,13 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
 
   volleyball_bump: [
     {
-      name: '準備（側面）', pose: { view: 'side', trunk: [30, 0], ...legs(130, 0), lArm: [[46.4, 18], [46.4, 18], [26, 14], [116, 14], 0.6], rArm: [[46.4, -18], [46.4, -18], [26, -14], [116, -14], 0.6] },
+      name: '準備（側面）', pose: { view: 'side', spine: 10, trunk: [30, 0], ...legs(130, 0), lArm: [[46.4, 18], [46.4, 18], [26, 14], [116, 14], 0.6], rArm: [[46.4, -18], [46.4, -18], [26, -14], [116, -14], 0.6] },
       marks: { hi: ['rUpper', 'rFore', 'rThigh'], arc: [['right_hip', 'right_knee', 'right_ankle']], turn: [['rFore', 'out']] },
       body: [['膝蓋', '彎曲，重心放低'], ['手臂', '打直，往前下方伸'], ['前臂', '往外轉（外旋），手腕往下壓'], ['上身', '微微前傾']],
       verify: ['straight', 'overswing', 'legs', 'platform'],
     },
     {
-      name: '擊球（正面）', pose: { view: 'front', trunk: [20, 0], ...legs(145, 12), lArm: [[70, 18], [70, 18], [48, 14], [138, 14], 0.6], rArm: [[70, -18], [70, -18], [48, -14], [138, -14], 0.6] },
+      name: '擊球（正面）', pose: { view: 'front', spine: 10, trunk: [20, 0], ...legs(145, 12), lArm: [[70, 18], [70, 18], [48, 14], [138, 14], 0.6], rArm: [[70, -18], [70, -18], [48, -14], [138, -14], 0.6] },
       marks: { hi: ['lFore', 'rFore'], ball: { at: 'right_wrist', dx: 0.11, dy: -0.12 } },
       body: [['雙手', '併攏，做出平台'], ['擊球', '用前臂碰球，靠腳往上送'], ['手', '不要揮過肩膀']],
       verify: ['straight', 'overswing', 'legs', 'platform'],

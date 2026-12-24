@@ -4,8 +4,10 @@ import { DEMO_MOVES } from './demoMoves';
 import { paintDemo } from './figurePaint';
 import { html, setHtml, type SafeHtml } from './html';
 import { ICON } from './icons';
-import { buildDemo, nameAt, stageOf, type Stage, type StdDemo } from './stdDemo';
+import { buildDemo, demoPoseFrame, nameAt, stageOf, type Stage, type StdDemo } from './stdDemo';
 import type { View } from './figure';
+import { jointAngles } from '../kinematics/joints';
+import { jointTable } from './jointTable';
 
 const VIEWS: [View, string][] = [['side', '側面'], ['front', '正面'], ['oblique', '斜 45 度']];
 /** 播放用每秒 90 幀算：慢動作時才不會一格一格跳 */
@@ -31,6 +33,7 @@ export function demoHtml(id: string, name: string, mirrored: boolean): SafeHtml 
       <button type="button" class="btn" id="std-slow" aria-pressed="true">慢動作</button>
       <span class="seg" role="radiogroup" aria-label="從哪邊看">${views.map(([v, t]) => html`<button type="button" role="radio" data-view="${v}" aria-checked="${v === m.view}">${t}</button>`)}</span>
     </div>
+    <details class="std-joints" id="std-joints"><summary>關節角度</summary><div></div></details>
     <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。手上顏色比較亮的那一面是掌心。</p>
   </section>`;
 }
@@ -45,13 +48,25 @@ export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () =
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!playing) t = m.keyAt;
 
+  const box = root.querySelector<HTMLDetailsElement>('#std-joints')!, list = box.querySelector('div')!;
+  let listed = 0;
+  /** 關節角度表：播放時每 0.15 秒換一次數字就好，太快看不清楚 */
+  const angles = (i: number, now: number) => {
+    if (!box.open || (playing && now - listed < 150)) return;
+    listed = now;
+    const { world, visibility } = demoPoseFrame(d.frames[i], stage), v = jointAngles(world, visibility, 0.5);
+    // 左撇子：畫面左右翻轉，數字也要換邊
+    const now2 = mirrored ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k.includes('left_') ? k.replace('left_', 'right_') : k.replace('right_', 'left_'), x])) : v;
+    setHtml(list, jointTable([{ now: now2 }], m.second ? '接棒的人，跟著動畫變' : '跟著動畫變'));
+  };
   const draw = () => {
     const i = Math.min(d.frames.length - 1, Math.max(0, Math.round((t / d.ms) * (d.frames.length - 1))));
-    const w = Math.max(1, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))), h = Math.round((w * stage.h) / stage.w), key = `${i}|${w}|${d.view}`;
+    const w = Math.max(1, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))), h = Math.round((w * stage.h) / stage.w), key = `${i}|${w}|${d.view}|${box.open}`;
+    angles(i, performance.now());
     if (key === shown) return;
     shown = key;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    paintDemo(g, d.frames[i], d, stage, w, h, mirrored);
+    paintDemo(g, d.frames[i], d, stage, w, h, mirrored, 1, box.open);
     const n = nameAt(m, d.frames[i].t);
     if (phase.textContent !== n) phase.textContent = n;
   };
@@ -72,6 +87,7 @@ export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () =
     draw();
   };
   play.addEventListener('click', () => { playing = !playing; if (playing && t >= d.ms) t = 0; label(); go(); });
+  box.addEventListener('toggle', () => { listed = 0; draw(); });
   slow.addEventListener('click', () => { speed = speed === 1 ? 0.5 : 1; slow.setAttribute('aria-pressed', String(speed !== 1)); });
   const tabs = [...root.querySelectorAll<HTMLButtonElement>('.std-ctl [data-view]')];
   tabs.forEach((b) => b.addEventListener('click', () => { tabs.forEach((x) => x.setAttribute('aria-checked', String(x === b))); view(b.dataset.view as View); }));

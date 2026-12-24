@@ -4,7 +4,7 @@
 // 右撇子；左撇子看的時候左右翻轉。每一個都要通過 stdDemo.test.ts：用系統自己的規則跑，被辨識成這個動作、而且「已達成」。
 // 時間照一般人做這個動作的快慢寫，不是量某個人的；不是專家認證的標準動作。
 
-import { ballKindOf, inPalm, LEN, planted, type Arm, type Dir, type Figure, type Leg, type PoseSpec } from './figure';
+import { ballKindOf, inGlove, inPalm, LEN, planted, racketOf, type Arm, type Dir, type Figure, type Leg, type PoseSpec } from './figure';
 import { GLOVE, HOW_TO_POSES, SOFT } from './howToPoses';
 import type { Move, MoveKey, P3, Pose } from './stdDemo';
 
@@ -43,6 +43,20 @@ function fly(a: P3, b: P3, t0: number, t1: number, t: number): P3 {
 }
 /** 往身體前方 */
 const ahead = (f: Figure, d: number): P3 => { const e = midP(f.left_ear, f.right_ear), v = { x: f.nose.x - e.x, z: f.nose.z - e.z }, n = Math.hypot(v.x, v.z) || 1; return { x: (v.x / n) * d, y: 0, z: (v.z / n) * d }; };
+/** 身體的右邊 */
+const beside = (f: Figure, d: number): P3 => { const a = ahead(f, 1); return { x: a.z * d, y: 0, z: -a.x * d }; };
+/**
+ * 羽球：從前上方掉下來（羽球落下時幾乎是直的），hit 那一刻剛好在拍面上，然後往 up 的方向飛出去（正 = 往上）。
+ * 飛出去的速度畫得比真的慢很多：照真的速度，一格就飛出畫面了。
+ */
+const shuttle = (hit: number, up: number): NonNullable<Move['ball']> => (t, at) => {
+  const f = at(hit), c = racketOf(f, 'right_wrist').c, s = (t - hit) / 1000;
+  if (s <= 0) return s < -0.5 ? null : plus(c, plus(ahead(f, -1.5 * s), { x: 0, y: 5.5 * s, z: 0 }));
+  const d = 3.2 * (1 - Math.exp(-4 * s));
+  return s > 0.45 ? null : plus(c, plus(ahead(f, d * Math.cos(up)), { x: 0, y: -d * Math.sin(up), z: 0 }));
+};
+/** 桌球桌面的高度（公尺） */
+const TABLE = 0.76;
 const plus = (a: P3, b: P3): P3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 
 const STAND: Pose = {};
@@ -140,11 +154,11 @@ const overhead = (id: 'bd_clear' | 'bd_overhead', side: string): MoveKey[] => {
     k(300, { trunk: [10, 0], ...legs(150, 14), rArm: ready, lArm: [[35, -30], [90, 0]] }),
     k(1250, p(id, side, { ...back, rArm: R([98, 100], [168, 100], [152, 100], [98, -5]) }), side),
     k(1480, p(id, side, { ...back, rArm: R([98, 100], [168, 100], [152, 100], [98, -5]) })),
-    k(1735, { trunk: [4, 180], chest: 45, hips: 20, turnHead: -45, look: -25, rArm: R([124, 58], [82, 165], [48, 178], [80, -82]), lArm: [[100, -40], [120, -30]], ...back }, '前臂外旋，拍頭垂到背後'),
-    k(1785, { trunk: [1, 0], chest: 25, hips: 11, turnHead: -25, look: -22, rArm: R([140, 34], [104, 166], [92, 172], [98, -74]), lArm: [[72, -36], [92, -16]], rLeg: [[21, 165], [18, 178], [70, 0]], lLeg: [[14, -18], [5, 160]] }),
+    k(1735, { spine: -20, trunk: [4, 180], chest: 45, hips: 20, turnHead: -45, look: -25, rArm: R([124, 58], [82, 165], [48, 178], [80, -82]), lArm: [[100, -40], [120, -30]], ...back }, '前臂外旋，拍頭垂到背後'),
+    k(1785, { spine: -12, trunk: [1, 0], chest: 25, hips: 11, turnHead: -25, look: -22, rArm: R([140, 34], [104, 166], [92, 172], [98, -74]), lArm: [[72, -36], [92, -16]], rLeg: [[21, 165], [18, 178], [70, 0]], lLeg: [[14, -18], [5, 160]] }),
     k(1840, p(id, '擊球', { rArm: R([165, 0], [172, 0], [168, 0], [84, 12]), ...back, hips: -4, rLeg: [[22, 180], [32, 180], [46, 0]], lLeg: [[14, 0], [4, 180]] }), '擊球'),
-    k(1930, { trunk: [8, 0], chest: -6, look: -10, rArm: R([142, -4], [140, -8], [112, -12], [80, 80]), lArm: [[34, -30], [54, 0]], hips: -9, rLeg: [[15, 180], [38, 180], [38, 0]], lLeg: [[9, 0], [6, 180]] }, '前臂內旋，把拍頭甩出去'),
-    k(2080, { trunk: [12, 0], chest: -15, rArm: R([95, -10], [100, -15], [72, -25], [98, 78]), lArm: [[30, -30], [50, 0]], hips: -13, rLeg: [[8, 180], [52, 180], [25, 0]], lLeg: [[4, 0], [8, 180]] }),
+    k(1930, { spine: 6, trunk: [8, 0], chest: -6, look: -10, rArm: R([142, -4], [140, -8], [112, -12], [80, 80]), lArm: [[34, -30], [54, 0]], hips: -9, rLeg: [[15, 180], [38, 180], [38, 0]], lLeg: [[9, 0], [6, 180]] }, '前臂內旋，把拍頭甩出去'),
+    k(2080, { spine: 10, trunk: [12, 0], chest: -15, rArm: R([95, -10], [100, -15], [72, -25], [98, 78]), lArm: [[30, -30], [50, 0]], hips: -13, rLeg: [[8, 180], [52, 180], [25, 0]], lLeg: [[4, 0], [8, 180]] }),
     k(2380, p(id, '收拍', front), '收拍'),
     k(2650, p(id, '收拍', front)),
     k(2960, { trunk: [12, 0], ...legs(150, 14), rArm: R([36, 2], [80, -20], [92, -18], [92, -35]), lArm: [[32, -30], [76, 0]] }),
@@ -211,7 +225,7 @@ export const DEMO_MOVES: Record<string, Move> = {
     ],
   },
   bd_ready: { view: 'front', keyAt: 2000, lock: still(9999), keys: [k(0, p('bd_ready', '準備姿勢（正面）'), '準備姿勢'), k(1200, p('bd_ready', '準備姿勢（正面）', { trunk: [18, 0] })), k(2400, p('bd_ready', '準備姿勢（正面）', { trunk: [14, 0] })), k(3600, p('bd_ready', '準備姿勢（正面）'))], marks: { racket: 'right_wrist' } },
-  tt_ready: { marks: { racket: 'right_wrist', bat: true }, view: 'front', keyAt: 2000, lock: still(9999), keys: [k(0, p('tt_ready', '準備姿勢（正面）'), '準備姿勢'), k(1200, p('tt_ready', '準備姿勢（正面）', { trunk: [23, 0] })), k(2400, p('tt_ready', '準備姿勢（正面）', { trunk: [18, 0] })), k(3600, p('tt_ready', '準備姿勢（正面）'))] },
+  tt_ready: { marks: { racket: 'right_wrist', bat: true }, table: { ahead: 0.62 }, view: 'front', keyAt: 2000, lock: still(9999), keys: [k(0, p('tt_ready', '準備姿勢（正面）'), '準備姿勢'), k(1200, p('tt_ready', '準備姿勢（正面）', { trunk: [23, 0] })), k(2400, p('tt_ready', '準備姿勢（正面）', { trunk: [18, 0] })), k(3600, p('tt_ready', '準備姿勢（正面）'))] },
   basketball_shot: {
     slow: [940, 1300], ballIn: [0, 1250], view: 'side', keyAt: 1150, lock: [{ from: 0, to: 1020, parts: [...BOTH] }], jump: [{ from: 1030, to: 1400 }],
     keys: [
@@ -253,31 +267,31 @@ export const DEMO_MOVES: Record<string, Move> = {
       return t <= 1560 ? one(t) : t < 2150 ? (() => { const a = one(1560); return fly(a, plus(a, plus(ahead(at(1560), 0.6), { x: 0, y: 0.05, z: 0 })), 1560, 2150, t); })() : null;
     },
   },
-  bd_clear: { turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', cam: 'oblique', keyAt: 1840, keys: overhead('bd_clear', '引拍'), marks: { racket: 'right_wrist' } },
-  bd_overhead: { turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', keyAt: 1840, keys: overhead('bd_overhead', '側身準備'), marks: { racket: 'right_wrist' } },
+  bd_clear: { turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', cam: 'oblique', keyAt: 1840, keys: overhead('bd_clear', '引拍'), marks: { racket: 'right_wrist' }, ballIn: [1790, 1850], ball: shuttle(1840, 0.7) },
+  bd_overhead: { turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', keyAt: 1840, keys: overhead('bd_overhead', '側身準備'), marks: { racket: 'right_wrist' }, ballIn: [1790, 1850], ball: shuttle(1840, -0.3) },
   bs_pitch: {
     turns: [{ from: 1480, to: 1780, turn: ['rUpper', 'out'] }, { from: 1810, to: 2160, turn: ['rUpper', 'in'] }], slow: [1450, 2160],
-    ballR: BASEBALL, ballIn: [0, 1900], view: 'front', keyAt: 1880,
+    marks: { glove: 'left' }, ballIn: [0, 1900], view: 'front', keyAt: 1880,
     keys: [
       k(0, { turnHead: -90, ...GLOVE }, '準備'), k(250, { turnHead: -90, ...GLOVE }),
       k(850, p('bs_pitch', '抬腿'), '抬腿'), k(1050, p('bs_pitch', '抬腿')),
       // 膝蓋先往下放、再往目標跨出去；兩手往下分開，球留在投球手裡
       k(1250, { turnHead: -90, hips: 6, chest: 6, trunk: [3, -60], lLeg: [[62, -28], [10, 170], [70, -30]], rLeg: [[17, 60], [15, 160]], rArm: [[34, 74], [52, 84], [58, 84], [70, 190], 0.5], lArm: [[46, -74], [66, -74], null, null, 0.5] }),
       k(1450, p('bs_pitch', '跨步、拉開', { hips: -18, lLeg: [[55, -72], [10, -72], [90, -62]], rLeg: [[30, 108], [8, 108], [90, 14]], rArm: [[95, 90], [118, 90], [112, 90], [22, 90], 0.45] }), '跨步、拉開'),
-      k(1590, { hips: -44, chest: -8, turnHead: -82, trunk: [6, -46], lLeg: [[52, -48], [12, -50], [90, -44]], rLeg: [[44, 122], [46, 129], [55, 50]], rArm: [[95, 86], [146, 112], [136, 122], [96, -4], 0.45], lArm: [[90, -82], [92, -82]] }),
+      k(1590, { spine: -16, hips: -44, chest: -8, turnHead: -82, trunk: [6, -46], lLeg: [[52, -48], [12, -50], [90, -44]], rLeg: [[44, 122], [46, 129], [55, 50]], rArm: [[95, 86], [146, 112], [136, 122], [96, -4], 0.45], lArm: [[90, -82], [92, -82]] }),
       // 上臂外旋：手肘和肩同高，前臂往後倒、掌心朝上；接著內旋，前臂甩到前面，出手後拇指朝下
-      k(1720, { hips: -70, chest: -40, turnHead: -60, trunk: [6, -30], lLeg: [[48, -23], [14, -25], [90, -20]], rLeg: [[44, 150], [46, 150], [34, 0]], rArm: [[95, 80], [112, 170], [92, 180], [176, 0], 0.45], lArm: [[72, -66], [108, -44], null, null, 0.4] }, '上臂外旋，手往後倒'),
-      k(1880, { hips: -80, chest: -75, turnHead: -15, trunk: [18, -5], lLeg: [[42, -8], [8, -10]], rLeg: [[42, 170], [45, 170], [22, 0]], rArm: [[112, 25], [130, 10], [122, 5], [34, 5], 0.35], lArm: [[44, -56], [122, -8], null, null, 0.6] }, '出手'),
-      k(1960, { hips: -86, chest: -90, turnHead: 0, trunk: [24, 0], lLeg: [[41, -3], [8, -4]], rLeg: [[42, 176], [50, 176], [16, 0]], rArm: [[94, 8], [104, -4], [84, -8], [60, 90], 0.3], lArm: [[38, -52], [124, 2], null, null, 0.7] }, '上臂內旋，拇指朝下'),
-      k(2060, { hips: -90, chest: -100, turnHead: 10, trunk: [28, 0], lLeg: [[40, 0], [8, 0]], rLeg: [[42, 180], [55, 180], [10, 0]], rArm: [[75, -5], [80, -15], [66, -22], [84, 76], 0.3], lArm: [[34, -50], [124, 8], null, null, 0.7] }),
+      k(1720, { spine: -26, hips: -70, chest: -40, turnHead: -60, trunk: [6, -30], lLeg: [[48, -23], [14, -25], [90, -20]], rLeg: [[44, 150], [46, 150], [34, 0]], rArm: [[95, 80], [112, 170], [92, 180], [176, 0], 0.45], lArm: [[72, -66], [108, -44], null, null, 0.4] }, '上臂外旋，手往後倒'),
+      k(1880, { spine: 0, hips: -80, chest: -75, turnHead: -15, trunk: [18, -5], lLeg: [[42, -8], [8, -10]], rLeg: [[42, 170], [45, 170], [22, 0]], rArm: [[112, 25], [130, 10], [122, 5], [34, 5], 0.35], lArm: [[44, -56], [122, -8], null, null, 0.6] }, '出手'),
+      k(1960, { spine: 12, hips: -86, chest: -90, turnHead: 0, trunk: [24, 0], lLeg: [[41, -3], [8, -4]], rLeg: [[42, 176], [50, 176], [16, 0]], rArm: [[94, 8], [104, -4], [84, -8], [60, 90], 0.3], lArm: [[38, -52], [124, 2], null, null, 0.7] }, '上臂內旋，拇指朝下'),
+      k(2060, { spine: 20, hips: -90, chest: -100, turnHead: 10, trunk: [28, 0], lLeg: [[40, 0], [8, 0]], rLeg: [[42, 180], [55, 180], [10, 0]], rArm: [[75, -5], [80, -15], [66, -22], [84, 76], 0.3], lArm: [[34, -50], [124, 8], null, null, 0.7] }),
       k(2220, p('bs_pitch', '投出去之後', { hips: -90, chest: -105, turnHead: 15 }), '投出去之後'), k(2500, p('bs_pitch', '投出去之後', { hips: -90, chest: -105, turnHead: 15 })),
-      k(2760, { hips: -90, chest: -96, turnHead: 6, trunk: [20, 0], lLeg: [[28, 0], [10, 90]], rLeg: [[20, 180], [44, 180], [22, 0]], rArm: [[20, -6], [28, -12], null, [88, -16]], lArm: [[26, -70], [45, -20]] }),
+      k(2760, { spine: 14, hips: -90, chest: -96, turnHead: 6, trunk: [20, 0], lLeg: [[28, 0], [10, 90]], rLeg: [[20, 180], [44, 180], [22, 0]], rArm: [[20, -6], [28, -12], null, [88, -16]], lArm: [[26, -70], [45, -20]] }),
       k(3000, { hips: -90, chest: -90, trunk: [12, 0], lLeg: [[18, 0], [10, 180]], rLeg: [[6, 180], [30, 180], [48, 0]] }), k(3300, { hips: -90, chest: -90, trunk: [8, 0], ...legs(165) }),
     ],
     ball: (t, at) => {
       const hand = (f: Figure): P3 => inPalm(f, 'right', BASEBALL);
-      if (t < 1100) return inHands(at(t));
-      if (t <= 1880) { const f = at(t); return mixP(inHands(f), hand(f), Math.min(1, (t - 1100) / 60)); }
+      if (t < 1100) return inGlove(at(t), 'left');
+      if (t <= 1880) { const f = at(t); return mixP(inGlove(f, 'left'), hand(f), Math.min(1, (t - 1100) / 60)); }
       const a = hand(at(1880));
       return t < 2050 ? fly(a, plus(a, plus(ahead(at(1880), 1.6), { x: 0, y: 0.05, z: 0 })), 1880, 2050, t) : null;
     },
@@ -289,7 +303,13 @@ export const DEMO_MOVES: Record<string, Move> = {
   },
   tt_forehand: {
     marks: { racket: 'right_wrist', bat: true }, turns: [{ from: 960, to: 1420, turn: ['rUpper', 'in'] }], slow: [880, 1320],
-    view: 'front', keyAt: 1100, lock: still(9999),
+    view: 'front', keyAt: 1100, lock: still(9999), table: { ahead: 0.62 }, ballIn: [900, 1200],
+    // 球從對面斜斜過來，在桌上彈一下，往上彈到拍子；打回對角
+    ball: (t, at) => {
+      const f = at(1100), c = racketOf(f, 'right_wrist', true).c, on = (a: number, r: number, y: number): P3 => { const q = plus(c, plus(ahead(f, a), beside(f, r))); return { ...q, y: -y }; };
+      const from = on(2.3, -0.95, 1.05), bounce = on(0.5, -0.2, TABLE + 0.03);
+      return t < 480 ? null : t < 900 ? fly(from, bounce, 480, 900, t) : t < 1100 ? fly(bounce, c, 900, 1100, t) : t < 1500 ? fly(c, on(2.3, -0.95, TABLE + 0.03), 1100, 1500, t) : null;
+    },
     keys: [
       k(0, p('tt_ready', '準備姿勢（正面）'), '準備'), k(200, p('tt_ready', '準備姿勢（正面）')), k(750, p('tt_forehand', '引拍'), '引拍'), k(880, p('tt_forehand', '引拍')),
       k(1100, { trunk: [18, 0], chest: 0, hips: -6, rArm: [[60, 30], [100, 10], [98, 32], [74, -46], 1], lArm: [[45, -30], [85, 0]], lLeg: [[40, -45], [8, -95]], rLeg: [[40, 45], [8, 95]] }, '擊球'),
@@ -316,9 +336,9 @@ export const DEMO_MOVES: Record<string, Move> = {
       k(TOSS, { hips: 22, chest: 30, turnHead: -28, look: -14, ...strideLegs(-0.01, 0.88, [0.3, 0, 90], [0, 0, 90], 22), lArm: [[102, -2], [102, -2], [96, -2], [172, 180], 0.05], rArm: [[102, 128], [160, 40], [165, 150], [108, 0], 0.1] }, '拋球：手到肩膀的高度就離手'),
       k(1080, { hips: 22, chest: 33, turnHead: -31, look: -30, ...strideLegs(0.08, 0.87, [0.44, 0.07, 84], [0, 0, 84], 22), lArm: [[130, -8], [128, -4], [118, -4], [160, 180], 0.1], rArm: [[105, 124], [166, 80], [158, 165], [113, -5], 0.1] }),
       k(1230, { hips: 20, chest: 36, turnHead: -34, look: -34, ...strideLegs(0.19, 0.86, [0.62, 0.02, 98], [0, 0, 72], 20), lArm: [[124, -16], [118, 0]], rArm: [[108, 120], [165, 120], [150, 170], [118, -10], 0.1] }, '拉弓，腳往前踏一步'),
-      k(1350, { trunk: [3, 0], hips: 6, chest: 22, turnHead: -18, look: -32, ...strideLegs(0.29, 0.865, [0.62, 0, 90], [0, 0, 60], 6), lArm: [[80, -20], [85, -10]], rArm: [[118, 92], [118, 176], [104, 180], [150, -50], 0.1] }, '上臂外旋，手掌往後倒'),
+      k(1350, { spine: -22, trunk: [3, 0], hips: 6, chest: 22, turnHead: -18, look: -32, ...strideLegs(0.29, 0.865, [0.62, 0, 90], [0, 0, 60], 6), lArm: [[80, -20], [85, -10]], rArm: [[118, 92], [118, 176], [104, 180], [150, -50], 0.1] }, '上臂外旋，手掌往後倒'),
       k(SERVE_HIT, { ...p('vb_serve_over', '擊球', { rArm: [[156, 40], [168, -24], [168, -14], [82, 0], 0.05] }), hips: -4, ...strideLegs(0.36, 0.875, [0.62, 0, 90], [0, 0, 48], -4) }, '擊球：上臂內旋，手腕固定'),
-      k(1630, { trunk: [16, 0], hips: -12, chest: -16, turnHead: 12, ...strideLegs(0.44, 0.865, [0.62, 0, 90], [0.06, 0.01, 34], -12), lArm: [[35, -20], [55, 0]], rArm: [[95, -5], [100, -8], [100, -8], [40, 84], 0.1] }, '順勢揮下'),
+      k(1630, { spine: 10, trunk: [16, 0], hips: -12, chest: -16, turnHead: 12, ...strideLegs(0.44, 0.865, [0.62, 0, 90], [0.06, 0.01, 34], -12), lArm: [[35, -20], [55, 0]], rArm: [[95, -5], [100, -8], [100, -8], [40, 84], 0.1] }, '順勢揮下'),
       k(1930, { trunk: [12, 0], hips: -8, chest: -12, turnHead: 8, ...strideLegs(0.49, 0.865, [0.62, 0, 90], [0.26, 0.05, 60], -8), lArm: [[30, -20], [55, 0]], rArm: [[45, -10], [55, -10], [52, -12], [60, 130], 0.25] }),
       k(2500, { trunk: [4, 0], ...strideLegs(0.42, 0.885, [0.62, 0, 90], [0.4, 0, 90]) }),
     ],
@@ -389,11 +409,11 @@ function spikeMove(): Move {
     keys: [
       k(0, ready(0.87, -12), '等球：看著舉球員'), k(420, ready(0.85, -14)), k(SET, ready(0.86, -18), '球舉出來了'), ...run(GO, -20), ...crouch(GO, -20),
       k(UP - 10, { trunk: [5, -20], hips: 48, chest: 52, turnHead: -46, look: -18, ...pushOff, lArm: [[140, -40], [150, -40]], rArm: [[130, 10], [150, 10]] }, '側身起跳，還沒轉正'),
-      k(UP + 90, { trunk: [4, 180], hips: 42, chest: 60, turnHead: -52, look: -22, lLeg: [[8, 0], [48, 180], [20, 0]], rLeg: [[4, 180], [52, 180], [14, 0]], lArm: [[148, -50], [155, -50]], rArm: [[112, 88], [160, 40], [150, 60], [96, -20], 0.1] }),
-      k(UP + 205, { trunk: [4, 180], hips: 20, chest: 42, turnHead: -36, look: -25, lLeg: [[8, 0], [50, 180], [18, 0]], rLeg: [[4, 180], [55, 180], [12, 0]], lArm: [[136, -36], [144, -36]], rArm: [[116, 92], [116, 176], [100, 180], [150, -50], 0.1] }, '拉弓：上臂外旋，手掌往後倒'),
+      k(UP + 90, { spine: -16, trunk: [4, 180], hips: 42, chest: 60, turnHead: -52, look: -22, lLeg: [[8, 0], [48, 180], [20, 0]], rLeg: [[4, 180], [52, 180], [14, 0]], lArm: [[148, -50], [155, -50]], rArm: [[112, 88], [160, 40], [150, 60], [96, -20], 0.1] }),
+      k(UP + 205, { spine: -28, trunk: [4, 180], hips: 20, chest: 42, turnHead: -36, look: -25, lLeg: [[8, 0], [50, 180], [18, 0]], rLeg: [[4, 180], [55, 180], [12, 0]], lArm: [[136, -36], [144, -36]], rArm: [[116, 92], [116, 176], [100, 180], [150, -50], 0.1] }, '拉弓：上臂外旋，手掌往後倒'),
       k(HIT, p(id, '最高點揮臂', { rArm: [[158, 52], [174, -30], [162, -10], [72, 0], 0.05] }), '最高點揮臂'),
-      k(HIT + 80, { trunk: [9, 0], hips: -4, chest: -14, turnHead: 10, look: -10, lLeg: [[25, 0], [36, 180], [28, 0]], rLeg: [[18, 0], [41, 180], [24, 0]], lArm: [[88, 0], [100, 0]], rArm: [[146, -4], [138, -8], [80, -10], [40, 95], 0.1] }, '上臂內旋，手腕往下壓'),
-      k(HIT + 180, { trunk: [14, 0], hips: -4, chest: -16, turnHead: 12, lLeg: [[25, 0], [30, 180], [40, 0]], rLeg: [[20, 0], [35, 180], [36, 0]], lArm: [[60, 0], [80, 0]], rArm: [[108, -8], [106, -14], [62, -20], [74, 86], 0.2] }),
+      k(HIT + 80, { spine: 12, trunk: [9, 0], hips: -4, chest: -14, turnHead: 10, look: -10, lLeg: [[25, 0], [36, 180], [28, 0]], rLeg: [[18, 0], [41, 180], [24, 0]], lArm: [[88, 0], [100, 0]], rArm: [[146, -4], [138, -8], [80, -10], [40, 95], 0.1] }, '上臂內旋，手腕往下壓'),
+      k(HIT + 180, { spine: 18, trunk: [14, 0], hips: -4, chest: -16, turnHead: 12, lLeg: [[25, 0], [30, 180], [40, 0]], rLeg: [[20, 0], [35, 180], [36, 0]], lArm: [[60, 0], [80, 0]], rArm: [[108, -8], [106, -14], [62, -20], [74, 86], 0.2] }),
       ...spikeLand(UP + AIR),
     ],
     // 右手扣球手從左邊上：舉球員在他的右手邊、同一側的球網前，面向他。身體側開就是面向舉球員

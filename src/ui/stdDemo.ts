@@ -50,7 +50,7 @@ export interface Move extends Body {
   marks?: Marks;
   /** 畫面要放得下的球：從第幾毫秒到第幾毫秒（其他時間球可以飛出畫面，人才不會被縮得很小）。省略 = 整段 */
   ballIn?: [number, number];
-  /** 球的半徑（公尺）；省略 = 籃球、排球 0.11 */
+  /** 球的半徑（公尺）；省略 = 照球的種類（figure.ts 的 BALL_R） */
   ballR?: number;
   /** 哪一種球（照動作決定，demoMoves.ts 最後面填） */
   ballKind?: BallKind;
@@ -63,6 +63,8 @@ export interface Move extends Body {
   mate?: Body & { ahead: number; right: number; turn: number; /** 腳邊寫的字 */ name: string };
   /** 球網：在第一個人 keyAt 那一刻的前方 ahead 公尺、上緣 top 公尺高 */
   net?: { ahead: number; top: number };
+  /** 桌球桌：靠近人的那一邊在第一個人 keyAt 那一刻的前方 ahead 公尺 */
+  table?: { ahead: number };
   /** 第二個人（接力的傳棒手）：behind = 起點離第一個人多遠（公尺，負的 = 後面）；從 chaseFrom 開始追，give.at 那一刻手剛好搆得到前面那個人的手（追多近由手臂長度算出來） */
   second?: Body & { behind: number; chaseFrom: number; give: { from: number; at: number; to: number } };
   roles?: string[];
@@ -71,7 +73,7 @@ export interface Move extends Body {
   /** 起跑口令的時間（各就位、預備、槍響） */
   signals?: Record<string, number>;
 }
-export interface DemoFrame { t: number; figs: Figure[]; ball: P3 | null; baton?: [P3, P3]; mate?: Figure }
+export interface DemoFrame { t: number; figs: Figure[]; ball: P3 | null; /** 羽球：球頭朝哪邊（飛的方向） */ aim?: P3; baton?: [P3, P3]; mate?: Figure }
 export interface StdDemo { frames: DemoFrame[]; view: View; yaw: number; ms: number; move: Move; /** 第一個人 keyAt 那一刻髖部在哪裡：隊友、球、球網的遠近從這裡算 */ at0: P3 }
 
 const RAD = Math.PI / 180, G = 9.8;
@@ -151,8 +153,8 @@ function trackOf(b: Body): (t: number) => Pose {
   };
   // 上身：離垂直幾度、傾向哪邊。用「往上的方向」內插，站直時方位不重要
   const up = dir((p) => { const [lean, az] = p.trunk ?? [0, 0]; return [180 - lean, az]; });
-  const hips = num((p) => p.hips), chest = num((p) => p.chest), look = num((p) => p.look), turnHead = num((p) => p.turnHead), lArm = arm('l'), rArm = arm('r'), lLeg = leg('l'), rLeg = leg('r');
-  return (t) => { const u = up(t); return { trunk: [180 - u[0], u[1]], hips: hips(t), chest: chest(t), look: look(t), turnHead: turnHead(t), lArm: lArm(t), rArm: rArm(t), lLeg: lLeg(t), rLeg: rLeg(t) }; };
+  const hips = num((p) => p.hips), chest = num((p) => p.chest), spine = num((p) => p.spine), look = num((p) => p.look), turnHead = num((p) => p.turnHead), lArm = arm('l'), rArm = arm('r'), lLeg = leg('l'), rLeg = leg('r');
+  return (t) => { const u = up(t); return { trunk: [180 - u[0], u[1]], hips: hips(t), chest: chest(t), spine: spine(t), look: look(t), turnHead: turnHead(t), lArm: lArm(t), rArm: rArm(t), lLeg: lLeg(t), rLeg: rLeg(t) }; };
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -282,7 +284,12 @@ export function buildDemo(m: Move, view: View = m.view, fps = DEMO_FPS): StdDemo
   const pair = m.second ? relay(m.second, first, times, yaw, fps) : null;
   const nth = (t: number) => Math.max(0, Math.min(first.length - 1, Math.round((t / 1000) * fps))), at = (t: number) => first[nth(t)];
   const mates = m.mate ? besides(m.mate, at(m.keyAt), times, yaw, fps) : null, mateAt = (t: number) => (mates ?? first)[nth(t)];
-  const frames = times.map((t, i) => ({ t, figs: pair ? [first[i], pair.figs[i]] : [first[i]], ball: m.ball?.(t, at, mateAt) ?? null, ...(pair ? { baton: pair.baton[i] } : {}), ...(mates ? { mate: mates[i] } : {}) }));
+  // 羽球的球頭永遠朝著飛的方向：看下一小段時間往哪裡走（快要消失時看上一小段）
+  const aim = (t: number): { aim?: P3 } => {
+    const b = m.ball?.(t, at, mateAt), n = b && m.ball!(t + 8, at, mateAt), l = b && !n ? m.ball!(t - 8, at, mateAt) : null;
+    return b && n ? { aim: sub(n, b) } : b && l ? { aim: sub(b, l) } : {};
+  };
+  const frames = times.map((t, i) => ({ t, figs: pair ? [first[i], pair.figs[i]] : [first[i]], ball: m.ball?.(t, at, mateAt) ?? null, ...(m.ballKind === 'sc' ? aim(t) : {}), ...(pair ? { baton: pair.baton[i] } : {}), ...(mates ? { mate: mates[i] } : {}) }));
   const key = at(m.keyAt);
   return { frames, view, yaw, ms, move: m, at0: mid(key.left_hip, key.right_hip) };
 }
@@ -305,6 +312,15 @@ export function netOf(d: StdDemo): { top: [P3, P3]; low: [P3, P3]; foot: P3; hea
   if (!n) return null;
   const c = Math.cos(d.yaw * RAD), s = Math.sin(d.yaw * RAD), at = (side: number, up: number): P3 => { const p = { x: d.at0.x + c * n.ahead + s * side, y: -up, z: d.at0.z + s * n.ahead - c * side }; return { ...p, y: nearer(d, p).y }; };
   return { top: [at(-3.5, n.top), at(3.5, n.top)], low: [at(-3.5, n.top - 1), at(3.5, n.top - 1)], foot: at(0, 0), head: at(0, n.top) };
+}
+
+/** 桌球桌（標準大小：長 2.74、寬 1.525、高 0.76 公尺）：鏡頭平平地看，桌面只剩一條線。front = 桌子在人和鏡頭中間 */
+export function tableOf(d: StdDemo): { x0: number; x1: number; y: number; legs: number[]; front: boolean } | null {
+  const n = d.move.table;
+  if (!n) return null;
+  const c = Math.cos(d.yaw * RAD), s = Math.sin(d.yaw * RAD), at = (a: number, side: number) => ({ x: d.at0.x + c * a + s * side, z: d.at0.z + s * a - c * side });
+  const four = [[0, -1], [0, 1], [1, -1], [1, 1]].map(([a, b]) => at(n.ahead + a * 2.74, b * 0.7625)), xs = four.map((q) => q.x), leg = [[0.25, -0.6], [0.25, 0.6], [2.49, -0.6], [2.49, 0.6]].map(([a, b]) => at(n.ahead + a, b).x);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y: -0.76, legs: leg, front: at(n.ahead, 0).z < d.at0.z - 0.2 };
 }
 
 /** 畫面範圍（公尺）：整段動作、球、球拍都放得下，四周留一點空間 */

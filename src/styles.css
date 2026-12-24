@@ -122,6 +122,17 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .std-stage { position: relative; display: grid; justify-items: center; border-radius: var(--r-md); background: var(--surface-2); overflow: hidden; }
 .std-stage canvas { display: block; width: min(100%, calc(min(46vh, 380px) * var(--ratio, 1))); }
 .std-phase { margin: 0; padding: 0 12px 10px; min-height: 1.5em; font-size: 17px; font-weight: 800; text-align: center; }
+.std-joints { border-top: 1px solid var(--line); } .std-joints summary, .an-joints summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 800; cursor: pointer; list-style: none; }
+:is(.std-joints, .an-joints) summary::-webkit-details-marker { display: none; }
+:is(.std-joints, .an-joints) summary::before { content: "▸"; margin-right: 8px; } :is(.std-joints, .an-joints)[open] > summary::before { content: "▾"; }
+/* 全身關節角度：左右對照。大字是這一格，小字是整段最小到最大 */
+.jt { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.jt caption { text-align: left; color: var(--muted); padding-bottom: 4px; }
+.jt th, .jt td { padding: 5px 8px 5px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.jt thead th { color: var(--muted); font-weight: 700; }
+.jt tbody th { font-weight: 800; } .jt tbody th small { display: block; font-weight: 400; color: var(--muted); }
+.jt td { white-space: nowrap; } .jt td b { font-size: 17px; } .jt td i { font-style: normal; color: var(--muted); padding: 0 6px; }
+.jt-v { display: inline-block; vertical-align: top; } .jt-v small { display: block; color: var(--muted); }
 .std-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .std-ctl .btn { min-height: var(--tap); } .std-ctl .btn [data-icon] { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
 .std-ctl .btn[aria-pressed="true"] { color: var(--pass); box-shadow: inset 0 0 0 2px var(--pass); }
@@ -214,6 +225,18 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 .pose-svg .pf-ball circle { fill: var(--ball-bb); stroke: var(--ball-seam); stroke-width: 0.016; }
 .pose-svg .pf-vb circle { fill: var(--ball-vb); }
 .pose-svg .pf-bs circle { fill: var(--ball-bs); }
+.pose-svg .pf-tt circle { fill: var(--ball-tt); stroke-width: 0.01; }
+/* 羽球：羽毛白色、球頭橘色 */
+.pose-svg .pf-skirt { fill: var(--ball-sc); }
+.pose-svg .pf-cork { fill: var(--ball-bb); stroke: var(--ball-seam); stroke-width: 0.008; }
+/* 棒球手套；桌球拍紅黑兩面 */
+.pose-svg .pf-mitt { fill: var(--mitt); }
+.pose-svg .pf-mitt-web { fill: var(--mitt-web); }
+.pose-svg .pf-mitt.pf-far { fill: color-mix(in srgb, var(--mitt) 70%, var(--surface-2)); }
+.pose-svg .pf-mitt-web.pf-far { fill: color-mix(in srgb, var(--mitt-web) 70%, var(--surface-2)); }
+.pose-svg .pf-mitt-seam { fill: none; stroke: var(--mitt-web); stroke-linecap: round; stroke-linejoin: round; }
+.pose-svg .pf-bat-fore { fill: var(--bat-fore); stroke: var(--ball-seam); }
+.pose-svg .pf-bat-back { fill: var(--bat-back); stroke: var(--muted); }
 .pf-seam { fill: none; stroke: var(--ball-seam); stroke-width: 0.01; }
 :is(.pose-svg, .pose-icon) .pf-prop { fill: none; stroke: var(--muted); stroke-linecap: round; }
 :is(.pose-svg, .pose-icon) .pf-prop-head { fill: color-mix(in srgb, var(--muted) 16%, transparent); stroke: var(--muted); }
@@ -228,6 +251,8 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 :is(.pose-svg, .pose-icon) .pf-baton { stroke: var(--c-vb); stroke-width: 0.055; stroke-linecap: round; }
 /* 小圖示的球：分類顏色和球一樣是橘色時分不出來，改成白底、外框用人形的顏色 */
 .pose-icon .pf-ball circle { fill: var(--surface); stroke: var(--fig); stroke-width: 0.035; }
+.pose-icon :is(.pf-skirt, .pf-cork) { fill: var(--surface); stroke: var(--fig); stroke-width: 0.02; }
+.pose-icon :is(.pf-mitt, .pf-mitt-web) { fill: var(--fig); }
 .pose-icon .pf-seam { stroke: var(--fig); stroke-width: 0.02; opacity: 1; }
 .pose-icon .pf-prop { stroke: var(--fig); }
 .pose-icon .pf-prop-head { fill: var(--tile); stroke: var(--fig); }

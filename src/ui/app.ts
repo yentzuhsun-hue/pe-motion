@@ -57,6 +57,7 @@ import { renderClip } from './exportClip';
 import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
 import { openVideos, videoName, type VideoItem } from './videoDialog';
 import { TeacherPanel } from './teacherPanel';
+import { jointAngles } from '../kinematics/joints';
 import { HandTracker } from '../hands/handTracker';
 import { WRIST_CUE, WRIST_FEATURE, WRIST_LABEL, wristText, type WristResult } from '../hands/wrist';
 import { PerfMonitor } from '../perf/monitor';
@@ -1606,7 +1607,7 @@ export class App {
     const prev = this.replayBuf.frames[this.replayBuf.frames.length - 1];
     if (prev && t - prev.t < (this.degradeLevel >= 3 ? 60 : 28)) return;
     // 重播用未平滑的座標：慢動作時平滑造成的延遲看得出來，骨架會落後身體
-    const f: ReplayFrame = { t, img: null, pose: this.lost ? null : this.pose?.raw?.image ?? this.pose?.image ?? null, highlight: this.lastCoach.highlight, tone: this.lastCoach.tone, values: this.lastValues };
+    const f: ReplayFrame = { t, img: null, pose: this.lost ? null : this.pose?.raw?.image ?? this.pose?.image ?? null, highlight: this.lastCoach.highlight, tone: this.lastCoach.tone, values: this.lost || !this.pose ? this.lastValues : { ...this.lastValues, ...jointAngles(this.pose.world, this.pose.visibility, this.settings.minVisibility) } };
     this.replayBuf.push(f);
     if (!this.settings.skeletonOnly && this.replayBuf.frames[this.replayBuf.frames.length - 1] === f) this.replayRec.capture(video, f);
   }
@@ -2558,6 +2559,7 @@ export class App {
       return { label, vis: v };
     });
     this.teacher.render({
+      joints: () => (this.lost || !this.pose ? {} : jointAngles(this.pose.world, this.pose.visibility, s.minVisibility)),
       action: a, result: this.lastResult, running: this.state === 'running', disabled: new Set(s.disabledChecks[a.id] ?? []),
       range: (c) => effectiveRange(c, s.tolerance, s.overrides[a.id]?.[c.id], a.tolerance), band: (m) => this.bandFor(m),
       ruleVersion: ruleVersion(a), ruleKey: this.ruleInfo().key, toleranceLabel: { beginner: '初學', normal: '一般', advanced: '進階' }[s.tolerance],

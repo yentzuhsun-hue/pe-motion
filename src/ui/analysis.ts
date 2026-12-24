@@ -4,7 +4,8 @@
 //       拍攝條件（模型、規則、校正、鏡頭位置、拍攝方向）不同的兩段，畫面可以並排，數值不並列。
 // 不負責：片段的保存與清除（clips.ts）、即時畫面（app.ts）。畫面只來自記憶體裡的片段，不連網、不寫檔。
 import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
-import type { ActionDef } from '../rules/schema';
+import { JOINT_CURVES } from '../kinematics/joints';
+import type { ActionDef, DisplayDef } from '../rules/schema';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip } from './clips';
 import { clipFeedback, type FeedbackLine } from './clipFeedback';
@@ -12,6 +13,7 @@ import { angle3, compareBlockers, facingSign, fmt, ghostPose, lineAngle, phaseRo
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_INDEX, SKELETON } from '../pose/landmarks';
 import { ICON } from './icons';
+import { JOINT_NOTE, jointTable } from './jointTable';
 import { Overlay } from './overlay';
 import { palette } from './theme/theme';
 
@@ -217,6 +219,7 @@ export class Analysis {
     $<HTMLSelectElement>('an-metric').addEventListener('change', (e) => { this.metric = (e.target as HTMLSelectElement).value; this.drawChart(); });
     $<HTMLSelectElement>('ref-pick').addEventListener('change', (e) => this.pick('a', (e.target as HTMLSelectElement).value));
     $<HTMLSelectElement>('clip-pick').addEventListener('change', (e) => this.pick('b', (e.target as HTMLSelectElement).value));
+    $('an-joints').parentElement!.addEventListener('toggle', () => this.renderJoints());
     $('ref-mirror').addEventListener('click', () => { this.mirrorTouched.a = true; this.a.mirror = !this.a.mirror; this.render(true); });
     $('clip-mirror').addEventListener('click', () => { this.mirrorTouched.b = true; this.b.mirror = !this.b.mirror; this.render(true); });
     const chart = $<HTMLCanvasElement>('an-chart');
@@ -310,9 +313,9 @@ export class Analysis {
     $<HTMLSelectElement>('an-target').disabled = !twoUp;
     $<HTMLButtonElement>('an-ghost').disabled = !twoUp;
     const act = this.host.action();
-    const keys = act.display.map(([m]) => m);
+    const keys = [...act.display.map(([m]) => m), ...JOINT_CURVES.map((j) => j.key)];
     if (!keys.includes(this.metric)) this.metric = keys[0] ?? '';
-    resetHtml($('an-metric'), html`${act.display.map(([m, l]) => html`<option value="${m}" ${m === this.metric ? 'selected' : ''}>${l}</option>`)}`);
+    resetHtml($('an-metric'), html`${act.display.map(([m, l]) => html`<option value="${m}" ${m === this.metric ? 'selected' : ''}>${l}</option>`)}<optgroup label="全身關節">${JOINT_CURVES.map((j) => html`<option value="${j.key}" ${j.key === this.metric ? 'selected' : ''}>${j.label}</option>`)}</optgroup>`);
     $('ref').classList.toggle('empty', !this.a.clip);
     $('ref').classList.toggle('std', !!this.a.clip?.std);
     $('clip-layer').classList.toggle('hidden', !this.b.clip);
@@ -464,6 +467,7 @@ export class Analysis {
     $('an-unnudge').classList.toggle('hidden', !moved.length);
     this.drawChart();
     this.renderPhases();
+    this.renderJoints();
     this.syncButtons();
   }
 
@@ -487,6 +491,16 @@ export class Analysis {
       <tbody>${phases.map((ph) => html`<tr><th scope="row">${ph}</th>${metrics.map(([m]) => html`<td>${cell(ph, m)}</td>`)}</tr>`)}</tbody></table>`);
   }
 
+  /** 全身關節角度：現在這一格，加上整段最小到最大。兩段能並列時每格「參考｜這一次」 */
+  private renderJoints(): void {
+    const el = $('an-joints');
+    if (!(el.parentElement as HTMLDetailsElement).open || el.closest('.hidden')) return;
+    const a = this.a.clip, b = this.b.clip, both = !!a && !!b && !this.blockers.length, main = b ? this.b : this.a;
+    if (!main.clip) return;
+    const col = (p: ClipPane) => ({ now: p.clip!.frames[p.index]?.values, frames: p.clip!.frames });
+    setHtml(el, html`${jointTable(both ? [col(this.a), col(this.b)] : [col(main)], `大字是這一格，小字是整段最小到最大${both ? '（參考｜這一次）' : ''}`)}<p class="note">${main.clip.std ? '這是電腦畫的動畫，度數只是示意。' : JOINT_NOTE}</p>`);
+  }
+
   private syncButtons(): void {
     $('ref-loop').setAttribute('aria-label', this.playing ? '暫停標準示範' : '播放標準示範');
     setHtml($('ref-loop'), html`<span data-icon>${this.playing ? ICON.pause : ICON.play}</span>`);
@@ -503,7 +517,7 @@ export class Analysis {
     // 不能並列時只畫這一次（右邊）的曲線、只列這一次的數值
     const blocked = this.blockers.length > 0;
     const series = [blocked ? null : this.a.clip, this.b.clip].map((c) => (c ? curve({ ...c, keyT: tl.offset(c) } as Clip, this.metric) : []));
-    const d = this.host.action().display.find(([m]) => m === this.metric);
+    const jc = JOINT_CURVES.find((j) => j.key === this.metric), d: DisplayDef | undefined = jc ? [jc.key, jc.label, '°'] : this.host.action().display.find(([m]) => m === this.metric);
     // 目前位置的數值：在時間軸下面一直看得到；曲線收在「工具」裡時也照樣更新
     const unit = d?.[2] ?? '';
     const val = (s: { t: number; v: number }[]) => { const q = s.reduce<{ t: number; v: number } | null>((b, y) => (!b || Math.abs(y.t - this.pos) < Math.abs(b.t - this.pos) ? y : b), null); return q && Math.abs(q.t - this.pos) < 120 ? `${unit === '°' ? Math.round(q.v) : q.v.toFixed(2)}${unit === '°' ? '°' : ` ${unit}`}` : '—'; };

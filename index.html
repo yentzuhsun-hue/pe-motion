@@ -307,6 +307,7 @@
           <p class="an-note">量線、量角量的是<b>畫面上的 2D 角度</b>：會受拍攝方向影響，不等於關節真實角度。點在關節附近會自動吸附。疊上的參考骨架以髖部對齊、依軀幹長度縮放，只用來看姿勢差異。</p>
           <p id="an-notes" class="an-notes" aria-live="polite"></p>
           <div id="an-phase" class="an-phase"></div>
+          <details class="an-joints"><summary>全身關節角度</summary><div id="an-joints"></div></details>
           <canvas id="an-chart" class="an-chart" role="img" aria-label="變化曲線"></canvas>
         </div>
       </section>
@@ -322,6 +323,7 @@
         <section><h4>動作階段與數值</h4><div id="phases" class="stepper"></div><canvas id="t-live" class="t-live" role="img" aria-label="最近 8 秒的變化"></canvas><div id="gauges" class="gauges"></div></section>
         <section><h4>最近一次</h4><div id="t-last"></div><ul id="checks" class="checks"></ul></section>
         <section><h4>教師評分</h4><div id="t-score" class="score"></div></section>
+        <details><summary>全身關節角度</summary><div id="t-joints"></div></details>
         <details open><summary>追蹤品質</summary><div id="t-quality"></div></details>
         <details><summary>效能</summary><div id="t-perf" class="t-perf"></div></details>
         <details><summary>規則依據與限制</summary><div id="t-rules" class="t-rules"></div></details>
