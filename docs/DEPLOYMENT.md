@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.12.0 之後的修正版**（畫面上的版本號還是 0.12.0，建置提交 `00e554f`）：`gh-pages` 提交 `f87efd4`，2026-12-24 00:41 部署（擁有者說「先發布正式網站」）。上一版是 v0.12.0（`gh-pages` 的 `16fd332`）。
+目前是 **v0.13.0**（建置提交 `ec6f74a`）：`gh-pages` 提交 `2eaea80`，2026-12-24 08:06 部署（擁有者說「升到 0.13.0」）。上一版是 `gh-pages` 的 `f87efd4`：程式相同，只是畫面上的版本號還是 0.12.0。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,14 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.13.0 上測試網站和正式網址（2026-12-24）
+
+- 只改版本號和紀錄。和上一次部署的 23 個檔案比對，遮掉版本號、提交編號、檔名雜湊和建置時間後完全相同。
+- 測試網站：`main` 的 `ec6f74a`。正式網址：`gh-pages` 從 `f87efd4` 換成 `2eaea80`。
+- **換回上一次部署**：在 `gh-pages` 用 `git revert 2eaea80` 再推送。功能一樣，只有版本號變回 0.12.0；要回到真正的 v0.12.0，還要再 `git revert f87efd4`。
+- **換版後一兩分鐘內，Cloudflare 會輪流回新版和舊版的檔案**：這時比對會看到雜湊不符，等一下再抓就一致。每個檔案都會核對雜湊，混到舊檔案時不會存成離線版（看程式的規則；這次沒有另外模擬）。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 49 節。
 
 ### v0.12.0 之後的修正版上正式網址（2026-12-24）
 
