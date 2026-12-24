@@ -63,7 +63,7 @@ export function jumpSeries(p: JumpPlan): { t: number; values: Record<string, num
     const z = () => n * r();
     out.push({ t, values: {
       foot_l: foot[0] + z(), foot_r: foot[1] + z(), hip: hip + z(), arms_h: armsH, arm_l: armsH, arm_r: armsH,
-      hit_h: t >= contactT - 100 && t <= contactT + 100 ? (p.hitH ?? 0.3) : 0.1,
+      hit_h: t >= contactT - 100 && t <= contactT + 100 ? (p.hitH ?? 0.3) : Math.min(0.1, p.hitH ?? 0.3), // 其他時間不會比揮擊時高
       dom_up: inAir ? 0.3 : armsH,
       wrist_speed: wrist, trunk: inAir && t - (T0 ?? 0) > air * 0.3 ? (p.airLean ?? 15) : (p.trunk ?? 10), knee, knee_l: knee, knee_r: knee,
       x_l: hipX, x_r: hipX + gap, feet_gap: gap, hip_x: hipX,

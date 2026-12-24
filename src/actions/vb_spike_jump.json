@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.1",
+  "ruleVersion": "2.0.2",
   "id": "vb_spike_jump",
   "name": "起跳扣球",
   "category": "排球",
@@ -52,7 +52,7 @@
     "jump": {"fn": "rise", "metric": "hip", "window": ["takeoff", "landing"]},
     "air_time": {"fn": "duration", "window": ["takeoff", "landing"]},
     "arm_lead": {"fn": "timeBetween", "from": "arm_up", "to": "takeoff"},
-    "contact_h": {"fn": "valueAt", "metric": "hit_h", "at": "contact"},
+    "contact_h": {"fn": "max", "metric": "hit_h", "window": ["takeoff", "landing"]},
     "lean_air": {"fn": "max", "metric": "trunk", "window": ["takeoff", "landing"]},
     "land_knee": {"fn": "min", "metric": "knee", "window": ["landing", "landing+300ms"]},
     "hand_top": {"fn": "max", "metric": "dom_up", "window": ["takeoff-100ms", "landing"]},
@@ -88,7 +88,7 @@
       "id": "low_contact",
       "label": "揮臂最高點手太低",
       "feature": "contact_h",
-      "range": [0.2, null],
+      "range": [0.08, null],
       "slack": 0.05,
       "cue": "手臂伸直，在跳到最高時揮臂",
       "praise": "手舉得夠高，很好！",
@@ -111,14 +111,14 @@
   ],
   "reportFields": [
     {"feature": "air_time", "label": "滯空", "unit": "秒", "digits": 2},
-    {"feature": "contact_h", "label": "揮最快時手高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
+    {"feature": "contact_h", "label": "騰空時手最高點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
   ],
   "science": {
     "teaching": ["雙臂先後擺再上擺，帶動起跳", "空中手肘抬高、手臂伸直在最高點揮擊", "雙腳落地，屈膝緩衝"],
-    "measures": ["雙臂上擺時間相對起跳時間", "空中揮最快時手的高度", "空中軀幹傾斜", "著地後 0.3 秒內最小膝角"],
+    "measures": ["雙臂上擺時間相對起跳時間", "騰空時手腕最高的位置", "空中軀幹傾斜", "著地後 0.3 秒內最小膝角"],
     "thresholds": [
       {"check": "arm_late", "basis": "literature", "note": "方向有文獻：擺臂能增加跳躍高度。時間門檻是教學初值。"},
-      {"check": "low_contact", "basis": "teaching", "note": "在高點揮擊的教學要點。"},
+      {"check": "low_contact", "basis": "teaching", "note": "在高點揮擊的教學要點。看騰空時手腕最高的位置；照人體比例，手臂垂直往上約比鼻子高 0.22 個身高，斜 45 度約 0.12；唯一一支看得清楚的真人影片，系統量的比畫面低約 0.04，所以低於 0.08 才提醒。"},
       {"check": "over_arch", "basis": "teaching", "note": "避免過度後仰的提醒，40 度是初值。"},
       {"check": "stiff_landing", "basis": "teaching", "note": "屈膝緩衝的教學提醒。只看膝角外觀，不是落地衝擊力。"}
     ],
@@ -135,6 +135,6 @@
     ],
     "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "跳起時把手舉高（例：波比跳）也會被當成起跳扣球。", "30 FPS 下，揮擊最快那一刻可能落在兩格之間，手腕常因殘影看不清楚。"],
     "novice": "先確認能穩定雙腳落地再練揮擊。",
-    "validation": {"level": "limited", "note": "起跳與著地時間用波比跳影片標記過 3 次；揮擊的項目沒有固定鏡頭的真人扣球影片可驗證。"}
+    "validation": {"level": "limited", "note": "真的扣球只看過 1 次（公開影片，成人，定點自己拋球跳起來扣，慢動作），系統有數到。起跳與著地時間另外用波比跳影片標記過 3 次。沒有固定鏡頭、有助跑的扣球影片。"}
   }
 }

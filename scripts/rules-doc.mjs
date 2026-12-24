@@ -11,7 +11,7 @@ const BASIS = { literature: '有文獻支持方向，數字仍是教學初值', 
 const SEV = { safety: '優先', form: '動作', polish: '細節' };
 const INFO = { measured: '直接量測', estimated: '模型推估', observe: '教學觀察提示' };
 const r = ([a, b]) => (a !== null && b !== null ? `${a} – ${b}` : a !== null ? `≥ ${a}` : b !== null ? `≤ ${b}` : '不限');
-const order = ['squat', 'volleyball_bump', 'volleyball_set', 'vb_approach_side', 'vb_approach_front', 'vb_spike_jump', 'vb_serve_over', 'basketball_shot', 'bd_clear', 'bd_overhead', 'bs_pitch', 'pushup', 'lunge', 'plank', 'vertical_jump', 'twist_shoulders', 'twist_hips'];
+const order = ['squat', 'volleyball_bump', 'volleyball_set', 'vb_approach_side', 'vb_approach_front', 'vb_spike_jump', 'vb_serve_over', 'basketball_shot', 'bb_dribble', 'bd_clear', 'bd_overhead', 'bs_pitch', 'pushup', 'lunge', 'plank', 'vertical_jump', 'twist_shoulders', 'twist_hips'];
 const done = order.map((id) => A.find((a) => a.id === id)).filter((a) => a?.science);
 const forgot = A.filter((a) => a.science && !order.includes(a.id)).map((a) => a.id);
 if (forgot.length) throw new Error(`這些動作有寫依據，但沒有列進 order，文件會漏掉：${forgot.join('、')}`);

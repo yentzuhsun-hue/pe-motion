@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.1.1",
   "id": "bb_dribble",
   "name": "運球",
   "category": "籃球",
@@ -11,7 +11,7 @@
   "viewHint": "正面對著鏡頭，全身入鏡，原地運球",
   "unit": "下",
   "defaults": {"sets": 2, "reps": 20},
-  "needs": {"calibration": true, "objects": ["ball"]},
+  "needs": {"calibration": true, "objects": ["ball"], "minFps": 15},
   "landmarksRequired": ["mid_hip", "dom_wrist", "best_knee"],
   "metrics": {
     "hand_h": {"fn": "height", "points": ["dom_wrist", "mid_hip"]},
@@ -29,7 +29,7 @@
     {"id": "up", "label": "手在上", "transitions": [{"to": "push", "metric": "hand_sw", "op": "<", "value": -0.03}]},
     {"id": "push", "label": "下壓", "transitions": [{"to": "up", "metric": "hand_sw", "op": ">", "value": 0.03}]}
   ],
-  "repRule": {"type": "cycle", "direction": "up", "metric": "hand_sw", "startAbove": 0.01, "enterAbove": 0.04, "exitBelow": -0.04,
+  "repRule": {"type": "cycle", "direction": "up", "metric": "hand_sw", "startAbove": 0.01, "enterAbove": 0.03, "exitBelow": -0.03,
     "requires": [
       {"feature": "hand_low", "range": [null, 0.12], "ifUnknown": "reject"},
       {"feature": "hand_high", "range": [null, 0.4]},
@@ -99,5 +99,64 @@
       "infoType": "estimated"
     }
   ],
-  "reportFields": [{"feature": "beat", "label": "每下運球", "unit": "秒", "digits": 2}]
+  "reportFields": [{"feature": "beat", "label": "每下運球", "unit": "秒", "digits": 2}],
+  "science": {
+    "teaching": [
+      "用手指控球，手腕放鬆，把球往下壓",
+      "球的高度不要超過腰",
+      "膝蓋彎、重心放低，抬頭看前方",
+      "另一隻手抬在身前護球"
+    ],
+    "measures": [
+      "拍球那隻手一上一下算一下；看得到球時，也量球彈多高",
+      "球（看不到時用手）比腰高多少",
+      "膝角、頭有沒有低下去、另一手的高度"
+    ],
+    "thresholds": [
+      {
+        "check": "high_dribble",
+        "basis": "teaching",
+        "note": "球不超過腰的教學要點；0.08 個身高是教學初值。"
+      },
+      {
+        "check": "upright",
+        "basis": "teaching",
+        "note": "膝蓋微彎的教學要點，160 度是教學初值。"
+      },
+      {
+        "check": "head_down",
+        "basis": "teaching",
+        "note": "抬頭看前方的教學要點。系統只看頭的高低，不知道眼睛看哪裡。"
+      },
+      {
+        "check": "no_guard",
+        "basis": "teaching",
+        "note": "另一手護球的教學要點。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "運球教學單元（加拿大維多利亞大學網站上的課程網頁，沒有寫作者）",
+        "url": "https://web.uvic.ca/~thopper/Unitplan452/invasion2000/MichelleGarth/Links/dribbling.html"
+      },
+      {
+        "title": "運球（加拿大英屬哥倫比亞大學 KIN 366 課程的共編網頁）",
+        "url": "https://wiki.ubc.ca/Course:KIN366/ConceptLibrary/Dribbling"
+      },
+      {
+        "title": "籃球運球教案（美國詹姆斯麥迪遜大學教學網站，2019）",
+        "url": "https://teach.coe.jmu.edu/cta/lesson-plan/physical-education-dribbling-a-basketball/"
+      }
+    ],
+    "limits": [
+      "只算同一隻手連續拍球；左右手換著拍會漏掉一半以上。",
+      "每秒分析少於 15 張時會漏數：同一支影片 21 下，每秒 12 張數到 18–20 下，8 張只數到 15–16 下。",
+      "沒有判斷球有沒有掉、有沒有兩次運球。"
+    ],
+    "novice": "先原地慢慢拍，穩定之後再加快。",
+    "validation": {
+      "level": "limited",
+      "note": "2 支公開影片（成人，2 個人）：一支在原地正面拍 21 下，一支側面邊走邊拍（慢動作）11 下，逐格看過，系統 32 下都數到。第一支原本漏 2 下，看了才把門檻調低，所以不是獨立驗證。其他運動的影片被誤算 30 次，其中 8 次說「已達成」。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
+  }
 }

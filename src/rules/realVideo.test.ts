@@ -256,14 +256,32 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
     expect(run(f, 'vb_serve_over').last!.counts.recognized).toBe(1);
   });
 
-  // 高手發球的 4 支都是站著發 1 次；6216953 擊球時後腳已經跟上來，拋球時才看得到前後站
-  it.skipIf(!hasDump('pxs_vb_6216953.mp4')).each(['pxs_vb_6216953.mp4', 'pxs_vb_6216856.mp4'])('高手發球（慢動作、鏡頭會移動）%s：逐格 1 次 → 1 次，不說兩腳沒有前後站；選錯慣用手不算', (f) => {
+  // 高手發球的 5 支都是站著發 1 次；6216953 擊球時後腳已經跟上來，拋球時才看得到前後站
+  it.skipIf(!hasDump('pxs_vb_6216953.mp4')).each(([['pxs_vb_6216953.mp4', 1], ['pxs_vb_6216856.mp4', 1], ['pxs_vb_6217332.mp4', 2], ['pxs_vb_6217332.mp4', 3]] as const).filter(([f]) => hasDump(f)))('高手發球（慢動作、鏡頭會移動）%s 還原 %d 倍：逐格 1 次 → 1 次，不說兩腳沒有前後站；選錯慣用手不算', (f, slow) => {
     for (const every of [1, 2]) {
-      const { last, events } = run(f, 'vb_serve_over', { every });
+      const { last, events } = run(f, 'vb_serve_over', { every, slow });
       expect(last!.counts.recognized, `每 ${every} 幀`).toBe(1);
       expect(events.flatMap((e) => (e.type === 'rep' ? e.failed : [])), `每 ${every} 幀`).not.toContain('feet_square');
     }
     expect(run(f, 'vb_serve_over', { hand: 'left' }).last!.counts.attempts).toBe(0);
+  });
+  // 運球 2.1.1：門檻 0.04 時，第一支 21 下只算 19 下（另外 2 下手的幅度小）
+  real('pxs_dribble_6070825.mp4')('運球，原地正面單手連續拍：逐格 21 下 → 21 下；每秒 12 張時少 1–3 下', () => {
+    const n = (every: number, offset = 0) => run('pxs_dribble_6070825.mp4', 'bb_dribble', { hand: 'left', every, offset }).last!.counts.recognized;
+    expect(n(1)).toBe(21);
+    for (const offset of [0, 1]) expect(n(2, offset), `從第 ${offset} 幀`).toBeGreaterThanOrEqual(18);
+    expect(run('pxs_dribble_6070825.mp4', 'bb_dribble', { hand: 'right' }).last!.counts.recognized, '選錯手').toBe(0);
+  });
+  real('mk_dribble_2272.mp4')('運球，側面邊走邊拍（慢動作）：逐格做完 11 下 → 11 下，彈到胸口會說「運球太高」', () => {
+    const { last, events } = run('mk_dribble_2272.mp4', 'bb_dribble', { hand: 'left' });
+    expect(last!.counts.recognized).toBe(11);
+    expect(events.filter((e) => e.type === 'rep' && e.failed.includes('high_dribble')).length).toBe(11);
+  });
+  // 起跳扣球 2.0.2：2.0.1 量「手最快那一刻」，門檻 0.2 個身高，手臂伸直擊球也會被說太低
+  real('pxs_spike_10350519.mp4')('起跳扣球，定點自拋自扣（慢動作約 2.3 倍）：逐格 1 次 → 1 次；手臂伸直，不說手太低', () => {
+    const { last, events } = run('pxs_spike_10350519.mp4', 'vb_spike_jump', { slow: 2.3 });
+    expect(last!.counts.recognized).toBe(1);
+    expect(events.flatMap((e) => (e.type === 'rep' ? e.failed : []))).toEqual([]);
   });
   // 低手傳球 2.1.0：連續墊球時手臂不會放下來（最低 57–73 度），2.0.0 要先放到 45 度以下，這支是 0 下
   real('pxs_bump_6217270.mp4')('低手傳球，連續自我墊球（慢動作）：逐格 4 下，影片結束前做完 3 下 → 3 下；手臂打直、雙手併攏，不說做錯', () => {

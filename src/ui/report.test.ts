@@ -25,17 +25,17 @@ describe('課後報告', () => {
 
   // 同一下可以差約 12 公分（AUDIT 44），列出來會被拿去比較；要量跳多高用「原地跳高」
   it('起跳扣球的報告不列「起跳高度」', () => {
-    expect(s1.fields.map((f) => f.label)).toEqual(['滯空', '揮最快時手高於鼻子']);
+    expect(s1.fields.map((f) => f.label)).toEqual(['滯空', '騰空時手最高點高於鼻子']);
     expect(rep.toCSV()).not.toContain('起跳高度');
   });
 
   it('CSV：分數、類別、量測與推估公分各一欄；只有座號或暱稱', () => {
     const csv = parse(rep.toCSV());
     const head = csv[0];
-    expect(head).toEqual(expect.arrayContaining(['分數（教師參考）', '判定', '判定覆蓋率', '規則指紋', '類別', '揮最快時手高於鼻子（個身高）', '揮最快時手高於鼻子（公分，推估）', '沒評到的項目（附註）']));
+    expect(head).toEqual(expect.arrayContaining(['分數（教師參考）', '判定', '判定覆蓋率', '規則指紋', '類別', '騰空時手最高點高於鼻子（個身高）', '騰空時手最高點高於鼻子（公分，推估）', '沒評到的項目（附註）']));
     const row = csv[1];
     expect(row[head.indexOf('分數（教師參考）')]).toBe('100');
-    expect(row[head.indexOf('揮最快時手高於鼻子（公分，推估）')]).toBe('32');
+    expect(row[head.indexOf('騰空時手最高點高於鼻子（公分，推估）')]).toBe('32');
     expect(row[head.indexOf('沒評到的項目（附註）')]).toBe('揮臂最高點手太低');
     expect(csv[3][head.indexOf('類別')]).toBe('殺球');
   });

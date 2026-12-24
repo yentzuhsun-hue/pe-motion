@@ -186,6 +186,32 @@ Wikimedia Commons：
 | pxs_shot_6762830.mp4、pxs_shot_6762831.mp4 | pexels.com/video/6762830、6762831 | Pexels License | 更近的特寫，骨架抓不到，不能用 |
 | pxs_bump_6217270.mp4 | pexels.com/video/6217270 | Pexels License | 直式、慢動作（從球落下的速度估，放慢 3–4 倍）、正面、只拍到膝蓋。自己連續墊球 4 下（觸球約 2.1、7.8、13.4、19.4 秒），墊完把手舉高張開；沒有上手傳球。看手腕時：手張開舉著很準，兩手扣在一起時不能用 |
 
+## 2026-12-24 下載：減少「實驗中」用（擁有者同意；47 支）
+
+只在開發用的電腦上測，不放上網站。內容是逐格看的。Wikimedia 有限流，部分改抓它提供的 240p／480p 轉檔。
+
+**有用到的**
+
+| 檔名 | 來源 | 授權 | 看出來的內容 |
+| --- | --- | --- | --- |
+| pxs_dribble_6070825.mp4 | pexels.com/video/6070825 | Pexels License | 正面、全身、固定鏡頭，左手原地連續拍 21 下（影片開頭那一下已經在落地） |
+| pxs_dribble_6070829.mp4 | pexels.com/video/6070829 | Pexels License | 同一個人，左右手換著拍；運球規則只算同一隻手，不適用 |
+| pxs_dribble_5586521.mp4 | pexels.com/video/5586521 | Pexels License | 鏡頭移動、腳不在畫面裡，換手運球，只當參考 |
+| mk_dribble_2272.mp4 | mixkit.co 2272 | Mixkit Free License | 側面、全身，慢動作邊走邊用左手拍，做完 11 下 |
+| pxs_vb_6217332.mp4 | pexels.com/video/6217332 | Pexels License | 直式、慢動作，站著高手發球 1 次（約 7.9 秒擊球） |
+| pxs_spike_10350519.mp4 | pexels.com/video/10350519 | Pexels License | 黑底、隔著球網正面，慢動作約 2.3 倍，定點自拋自扣 1 次（約 4.5 秒擊球） |
+| pxs_bump_6217340.mp4 | pexels.com/video/6217340 | Pexels License | 和 6217270 同一個人，墊 1 下後手一直舉著，鏡頭移走；後半是別人扣球 |
+| pxs_spike_6217176.mp4、pxs_spike_6216963.mp4 | pexels.com/video/6217176、6216963 | Pexels License | 助跑扣球各 1 次，畫面裡有好幾個人，系統跟到別人 |
+| mk_start_32800.mp4 | mixkit.co 32800 | Mixkit Free License | 側面起跑 1 次，慢動作，後面蹲著另一個人，沒有起跑訊號 |
+| mk_lunge_52101.mp4 | mixkit.co 52101 | Mixkit Free License | 側面，蹲成弓箭步後手撐地伸展，沒有完整的一下 |
+| pxs_tt_992596.mp4 | pexels.com/video/992596 | Pexels License | 戶外桌球，側面、全身，鏡頭慢慢移動 |
+| tt_cozza.webm | [Cozza.webm](https://commons.wikimedia.org/wiki/File:Cozza.webm) | CC BY-SA 4.0 | 桌球一來一往，從背後斜拍，正手拉球約 8 下 |
+| tt_training_2017.webm | [补档 20171101赛前训练.webm](https://commons.wikimedia.org/wiki/File:%E8%A1%A5%E6%A1%A3_20171101%E8%B5%9B%E5%89%8D%E8%AE%AD%E7%BB%83.webm) | CC BY 2.5 | 選手賽前練習，斜前方、鏡頭跟拍，正手反手混著打；開頭有小朋友入鏡，那一段不用。還沒算關節位置 |
+
+**看過、不能用的**：pexels 8053314（只有手和球拍）、5592050（夜間、人太遠）、8533122（起跑近拍，鏡頭從腳移到臉）、5191588（只有腳）、5586538（鏡頭一直移動）、10350707（只有兩個人的臉）、6216955（比賽，好幾個人）、10350521（發球，只有上半身）；mixkit 44464、44468、44469（籃球對打，人小、鏡頭移動）、52098（舉啞鈴，不是弓箭步）；[Zenodo 18142286](https://zenodo.org/records/18142286) 的 Video1Smash、Video2Smash（只拍到手和球拍，CC BY 4.0；同一組的 Video4Slices 因此沒有抓完）；Wikimedia 的兩支 EuroGames Bern 2023 羽球（比賽，人太小）。
+
+**還沒看的**（電腦硬碟快滿，先停）：EVD-relevos-002–009（接力）、EVD-baloncesto-001–003（籃球）、Paris Volley 4 支、La Rochette Volley 2 支。
+
 ## 之後的里程碑會用（尚未下載）
 
 | 里程碑 | 檔案 | 授權 | 備註 |
