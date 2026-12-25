@@ -266,6 +266,20 @@ Wikimedia Commons：
 
 **找過、沒有用的**：TIB AV-Portal（只有體操、鉛球）；ASPset-510（CC0，但要下載 25 GB 的壓縮檔）；MADS（24 GB，沒寫授權）；Open Beelden（一支有小學生，一支是比賽）；1985 年的排球錄影帶（市售影帶翻拍，3.7 GB）；Uppbeat（要付費）。
 
+## 候選影片（2026-12-25 只看過公開頁面的小縮圖，還沒下載，要先問擁有者）
+
+都在網際網路檔案館，頁面沒有寫授權，所以同樣只能在開發用的電腦上測。下載後要先放大看有沒有未成年人。
+
+| 檔案 | 大小 | 可能補到的動作 |
+| --- | --- | --- |
+| [Let's Play Volleyball Drills](https://archive.org/details/cobpca-Let_s_Play_Volleyball_Drills)（2020） | 10.8 MB | 舉球高度：正面、全身，球留在畫面裡。也能用另外的人檢查上手、低手傳球 |
+| [Volleyball Setting Video](https://archive.org/details/copeaz-Volleyball_Setting_Video)（2020） | 43.0 MB | 舉球高度（第二個人） |
+| [Volleyball Footwork](https://archive.org/details/vacavca-Volleyball_Footwork)（2020） | 44.8 MB | 攻擊步伐：全身，有助跑起跳 |
+| [Volleyball Serving](https://archive.org/details/vacavca-Volleyball_Serving)（2020） | 43.9 MB | 低手發球（縮圖看不出有沒有）、高手發球 |
+| [Table Tennis Topnotchers](https://archive.org/details/PinPlHWPjFSjoP5ucytwb0JEnzm78Z)（1944） | 53.2 MB | 桌球準備姿勢 |
+
+看過縮圖、不用的：Sports Short 1 和 18（畫面裡有看起來可能未成年的人）、Sports Short 16（只拍到膝蓋以上）、手語詞彙影片（只是比手語）。
+
 ## 之後的里程碑會用（尚未下載）
 
 | 里程碑 | 檔案 | 授權 | 備註 |
