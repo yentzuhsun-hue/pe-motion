@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "basketball_defense",
   "name": "防守姿勢",
   "category": "籃球",
@@ -15,8 +15,6 @@
   "landmarksRequired": [
     "left_shoulder",
     "right_shoulder",
-    "left_wrist",
-    "right_wrist",
     "left_hip",
     "right_hip",
     "left_knee",
@@ -28,16 +26,20 @@
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
     "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
+    "knee_both": {"fn": "max", "of": ["knee_l", "knee_r"], "all": true},
+    "knee_hold": {"fn": "median", "of": "knee_both", "ms": 300},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "stance": {"fn": "ratio", "points": ["left_ankle", "right_ankle", "left_shoulder", "right_shoulder"]},
+    "stance_hold": {"fn": "median", "of": "stance", "ms": 300},
     "lw_h": {"fn": "height", "points": ["left_wrist", "left_hip"]},
     "rw_h": {"fn": "height", "points": ["right_wrist", "right_hip"]},
     "hands": {"fn": "min", "of": ["lw_h", "rw_h"]},
-    "knee_width": {"fn": "ratio", "points": ["left_knee", "right_knee", "left_ankle", "right_ankle"]}
+    "knee_line": {"fn": "kneeLine", "points": ["left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"]}
   },
   "phases": [
-    {"id": "setup", "label": "準備", "transitions": [{"to": "holding", "metric": "knee", "op": "<", "value": 155}]},
-    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee", "op": ">", "value": 168}]}
+    {"id": "setup", "label": "準備", "transitions": [{"to": "bent", "metric": "knee_hold", "op": "<", "value": 156}]},
+    {"id": "bent", "label": "膝蓋彎了", "transitions": [{"to": "setup", "metric": "knee_hold", "op": ">", "value": 162}, {"to": "holding", "metric": "stance_hold", "op": ">", "value": 1.1}]},
+    {"id": "holding", "label": "維持中", "transitions": [{"to": "setup", "metric": "knee_hold", "op": ">", "value": 162}, {"to": "bent", "metric": "stance_hold", "op": "<", "value": 0.9}]}
   ],
   "repRule": {"type": "hold", "phase": "holding"},
   "display": [["knee", "膝角", "°"], ["stance", "腳距（肩寬倍數）", "×", 0, 2.5], ["trunk", "上身前傾", "°"]],
@@ -45,7 +47,7 @@
     {
       "id": "valgus",
       "label": "膝蓋往內靠",
-      "metric": "knee_width",
+      "metric": "knee_line",
       "range": [0.75, null],
       "phases": ["holding"],
       "cue": "膝蓋朝腳尖方向，不要往內靠",
@@ -102,5 +104,63 @@
       "slack": 0.08,
       "infoType": "estimated"
     }
-  ]
+  ],
+  "science": {
+    "teaching": [
+      "雙腳張開，比肩膀寬",
+      "膝蓋彎，重心放低",
+      "上身抬起來，看著對手",
+      "雙手張開，舉到腰部以上"
+    ],
+    "measures": [
+      "兩個膝角的平均",
+      "兩腳距離是肩寬的幾倍",
+      "軀幹傾斜",
+      "兩膝距離 ÷（兩髖距離與兩踝距離的平均）：膝蓋有沒有往內靠的外觀",
+      "比較低的那隻手，比髖部高多少"
+    ],
+    "thresholds": [
+      {
+        "check": "valgus",
+        "basis": "teaching",
+        "note": "膝蓋朝腳尖的教學要點。腿沒有歪時是 1；兩位真人防守時量到約 1.0–1.2，小於 0.75 才提醒。這是外觀，不是膝關節受力，也不能用來預測受傷。"
+      },
+      {
+        "check": "too_high",
+        "basis": "teaching",
+        "note": "重心放低的教學要點，145 度是教學初值。站直的人多半只量到 152–170 度；兩位真人防守時多半是 121–152 度，都有被提醒「重心太高」。"
+      },
+      {
+        "check": "stance",
+        "basis": "teaching",
+        "note": "比肩膀寬的教學要點，1.3 倍是教學初值。兩位真人正面防守時多半是 1.4–2.3 倍。"
+      },
+      {
+        "check": "lean",
+        "basis": "teaching",
+        "note": "上身抬起來的教學要點，45 度是教學初值。正面拍時前傾量不準。"
+      },
+      {
+        "check": "hands",
+        "basis": "teaching",
+        "note": "雙手張開的教學要點，列為細節，不影響是否達成。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "國際籃球總會（FIBA）WABC 教練手冊",
+        "url": "https://assets.fiba.basketball/image/upload/documents-corporate-wabc-coaches-manual-eng.pdf"
+      }
+    ],
+    "limits": [
+      "膝蓋彎下去、兩腳也張開，才開始算秒數。站著、走路多半不算。",
+      "轉成側面時兩腳會疊在一起，不算。請正面對著鏡頭。",
+      "只看站姿，不看滑步。深蹲、弓箭步這類膝蓋彎、腳張開的動作也會算秒數。"
+    ],
+    "novice": "適合。先練「蹲低、停住 3 秒、站起來」，再加上左右滑步。",
+    "validation": {
+      "level": "limited",
+      "note": "2 支公開影片（成人，2 個人），逐格看過各 1 段正面的防守站姿：約 3.4 秒和 1.85 秒，系統算 3.4 秒和 1.9 秒；張數減半時差 0.2 秒以內。第一位轉成側面後的 0.9 秒沒有算到。第二位一開始腿被擋住，少算約 0.6 秒；轉身走開時又多算約 0.7 秒，剛好抵消。站著、走路的 5 段（約 24 秒）裡，總共多算 1.3 秒，沒有算成任何一次；舊規則是 9.5 秒。兩支都是一對一，鏡頭會動，把防守的人裁切放大後才算。門檻是看著這些影片訂的，不是獨立驗證。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
+  }
 }

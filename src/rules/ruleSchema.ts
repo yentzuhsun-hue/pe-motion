@@ -11,6 +11,7 @@ const range = tuple<[number | null, number | null]>([nullable(val), nullable(val
 /** 關鍵點名稱，可加「角色:」 */
 const point = match(/^(?:[A-Za-z_][A-Za-z0-9_]{0,23}:)?[a-z_]{2,32}$/, '不是關鍵點名稱');
 const pts2 = tuple<[string, string]>([point, point]), pts3 = tuple<[string, string, string]>([point, point, point]), pts4 = tuple<[string, string, string, string]>([point, point, point, point]);
+const pts6 = tuple<[string, string, string, string, string, string]>([point, point, point, point, point, point]);
 const fn = <T extends string>(...v: T[]) => one(...v);
 /** 事件時間：landing+300ms */
 const when = match(/^[A-Za-z_][A-Za-z0-9_]{0,47}(?:[+-]\d{1,5}ms)?$/, '事件時間寫法錯誤（例：takeoff、landing+300ms）');
@@ -20,6 +21,7 @@ const list = arr(ident, 12, 1);
 const metric = variant<unknown>('fn', {
   angle: obj({ fn: fn('angle'), points: pts3 }), incline: obj({ fn: fn('incline'), points: pts2 }), ratio: obj({ fn: fn('ratio'), points: pts4 }),
   lineOffset: obj({ fn: fn('lineOffset'), points: pts3 }), height: obj({ fn: fn('height'), points: pts2 }), vertical: obj({ fn: fn('vertical'), points: pts2 }),
+  kneeLine: obj({ fn: fn('kneeLine'), points: pts6 }),
   lateral: obj({ fn: fn('lateral'), points: pts4 }), absDiff: obj({ fn: fn('absDiff'), of: tuple<[string, string]>([ident, ident]) }),
   min: obj({ fn: fn('min'), of: list }, { all: bool }), max: obj({ fn: fn('max'), of: list }, { all: bool }), avg: obj({ fn: fn('avg'), of: list }, { all: bool }),
   rate: obj({ fn: fn('rate'), of: ident }), median: obj({ fn: fn('median'), of: ident }, { ms: num(30, 600), frames: num(3, 15, true) }),
@@ -50,7 +52,7 @@ const mq = obj({ metric: ident, range }), fq = obj({ feature: ident, range });
 const cross = (k: string) => obj({ detector: fn(k), metric: ident, value: val }, { hysteresis: num(0, 100_000), armedWithinMs: num(1, 60_000) });
 const peak = (k: string) => obj({ detector: fn(k), metric: ident, within: tuple<[string, string]>([when, when]) }, { peakStrict: bool });
 const event = variant<unknown>('detector', {
-  leaveGround: obj({ detector: fn('leaveGround'), metrics: tuple<[string, string]>([ident, ident]) }, { when: arr(mq, 8) }),
+  leaveGround: obj({ detector: fn('leaveGround'), metrics: tuple<[string, string]>([ident, ident]) }, { when: arr(obj({ metric: ident, range }, { must: bool }), 8) }),
   touchGround: obj({ detector: fn('touchGround'), metrics: tuple<[string, string]>([ident, ident]), after: ident }),
   footStrike: obj({ detector: fn('footStrike'), metrics: tuple<[string, string]>([ident, ident]) }),
   crossAbove: cross('crossAbove'), crossBelow: cross('crossBelow'), peak: peak('peak'), trough: peak('trough'),

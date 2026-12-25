@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absDiff, angle, angularVelocity, avgOf, axialTurn, distanceRatio, frontYaw, heightAbove, inclineFromVertical, lateralOffset, lineOffset, minOf, speedAlong, twistOf, velocity, wrapHalfTurn, yawOf } from './index';
+import { absDiff, angle, angularVelocity, avgOf, axialTurn, distanceRatio, frontYaw, heightAbove, inclineFromVertical, kneeLine, lateralOffset, lineOffset, minOf, speedAlong, twistOf, velocity, wrapHalfTurn, yawOf } from './index';
 
 const v = (x: number, y: number, z = 0) => ({ x, y, z });
 
@@ -65,6 +65,19 @@ describe('彙總函式', () => {
 describe('heightAbove（y 軸朝下）', () => {
   it('手腕在鼻子上方 0.2 公尺為 +0.2', () => { expect(heightAbove(v(0, -0.8), v(0, -0.6))).toBeCloseTo(0.2); });
   it('在下方為負', () => { expect(heightAbove(v(0, 0), v(0, -0.6))).toBeCloseTo(-0.6); });
+});
+
+describe('kneeLine（膝蓋有沒有往內靠）', () => {
+  // 髖寬 0.2、腳踝寬 0.8（腳張很開）
+  const legs = (knee: number) => kneeLine(v(0.1, 0), v(-0.1, 0), v(knee / 2, 0.4), v(-knee / 2, 0.4), v(0.4, 0.8), v(-0.4, 0.8));
+  it('腿打直、膝蓋在髖和腳踝的中間 = 1（舊算法「膝距 ÷ 踝距」只有 0.63，會誤說往內靠）', () => {
+    expect(legs(0.5)).toBeCloseTo(1);
+    expect(distanceRatio(v(0.25, 0.4), v(-0.25, 0.4), v(0.4, 0.8), v(-0.4, 0.8))).toBeCloseTo(0.625);
+  });
+  it('膝蓋往內 < 1、往外 > 1；兩腳併攏太近就不判斷', () => {
+    expect(legs(0.35)!).toBeLessThan(0.75); expect(legs(0.6)!).toBeGreaterThan(1);
+    expect(kneeLine(v(0, 0), v(0, 0), v(0, 1), v(0, 1), v(0, 2), v(0, 2))).toBeUndefined();
+  });
 });
 
 describe('lateralOffset', () => {

@@ -175,6 +175,7 @@ function evaluate(
       case 'ratio': geo(d.points, ([a, b, e, f]) => K.distanceRatio(a, b, e, f)); break;
       case 'lineOffset': geo(d.points, ([a, b, e]) => K.lineOffset(a, b, e)); break;
       case 'height': geo(d.points, ([a, b]) => K.heightAbove(a, b)); break;
+      case 'kneeLine': geo(d.points, ([hl, hr, kl, kr, al, ar]) => K.kneeLine(hl, hr, kl, kr, al, ar)); break;
       case 'lateral': geo(d.points, ([a, b, e, f]) => K.lateralOffset(a, b, e, f)); break;
       case 'distance': geo(d.points, ([a, b]) => K.distance(a, b)); break;
       case 'ballAbove': {

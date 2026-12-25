@@ -45,6 +45,7 @@ export type MetricDef =
   | { fn: 'lineOffset'; points: [string, string, string] }    // p1 偏離 p0→p2 直線量，正 = 往下
   | { fn: 'height'; points: [string, string] }               // p0 比 p1 高多少（公尺），正 = 在上方
   | { fn: 'vertical'; points: [string, string] }             // p0 比 p1 高多少，以「身高」為單位（畫面座標，需要對位時的身高校正）
+  | { fn: 'kneeLine'; points: [string, string, string, string, string, string] } // 左右髖、左右膝、左右踝：兩膝距離 ÷（兩髖距離與兩踝距離的平均）。1 = 膝蓋在髖和腳踝連線的中間，變小 = 往內靠；腳張多開都能比
   | { fn: 'lateral'; points: [string, string, string, string] } // p0 相對 p1 往慣用側偏多少（以 p2→p3 距離正規化）
   | { fn: 'absDiff'; of: [string, string] }                   // 兩個 metric 差的絕對值（左右對稱差）
   /** 多個 metric 取最小 / 最大 / 平均。all = 要全部都有值才算（例：前後腳的膝角，只看得到一隻腳時分不出是哪隻） */
@@ -165,8 +166,8 @@ export interface ClassifyDef {
 
 /** trial 模式的事件偵測器（rules/events.ts） */
 export type EventDef =
-  /** 兩腳（elev metric）都離開地面超過門檻：起跳。when = 起跳那一刻還要滿足的條件（例：身體直立，排除波比跳往後跳成棒式） */
-  | { detector: 'leaveGround'; metrics: [string, string]; when?: { metric: string; range: [number | null, number | null] }[] }
+  /** 兩腳（elev metric）都離開地面超過門檻：起跳。when = 起跳那一刻還要滿足的條件（例：身體直立，排除波比跳往後跳成棒式）；must = 量不到也不算起跳 */
+  | { detector: 'leaveGround'; metrics: [string, string]; when?: { metric: string; range: [number | null, number | null]; must?: boolean }[] }
   /** after 事件之後，任一腳回到地面：著地 */
   | { detector: 'touchGround'; metrics: [string, string]; after: string }
   /** 每一次踏步（任一腳從空中回到地面）。會重複發生 */

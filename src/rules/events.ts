@@ -52,13 +52,13 @@ export class FeetState {
   landings: number[] = [];
   strikes: number[] = [];
 
-  /** when：起跳那一刻還要滿足的條件（metric 有值時才檢查） */
-  constructor(readonly metrics: [string, string], private when: { metric: string; range: [number | null, number | null] }[] = []) {}
+  /** when：起跳那一刻還要滿足的條件（metric 有值時才檢查；must = 沒有值也不算起跳，例：手被身體擋住時，跑步的一步不能當成上籃起跳） */
+  constructor(readonly metrics: [string, string], private when: { metric: string; range: [number | null, number | null]; must?: boolean }[] = []) {}
 
   private canTakeOff(v: Values): boolean {
     return this.when.every((q) => {
       const x = v[q.metric];
-      return x === undefined || ((q.range[0] === null || x >= q.range[0]) && (q.range[1] === null || x <= q.range[1]));
+      return x === undefined ? !q.must : ((q.range[0] === null || x >= q.range[0]) && (q.range[1] === null || x <= q.range[1]));
     });
   }
 
@@ -85,6 +85,9 @@ export class FeetState {
         const last = before[before.length - 1];
         let foot = -1;
         if (last && last.a !== undefined && last.b !== undefined && Math.abs(last.a - last.b) > C.onsetThreshold) foot = last.a < last.b ? 0 : 1;
+        // 確認離地的那一幀，另一腳也要還是比較高：上一步的高低差不能拿來當起跳腳（雙腳起跳會被說成同手同腳）
+        const up = this.recent.find((r) => r.t === this.airRun[0]);
+        if (foot >= 0 && up?.a !== undefined && up.b !== undefined && (foot === 0 ? up.b - up.a : up.a - up.b) <= C.onsetThreshold) foot = -1;
         this.airborne = true;
         this.ground.frozen = g;
         this.takeoffs.push(t0);

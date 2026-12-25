@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.2.0",
   "id": "bb_layup",
   "name": "上籃",
   "category": "籃球",
@@ -31,7 +31,7 @@
     "takeoff": {
       "detector": "leaveGround",
       "metrics": ["foot_l", "foot_r"],
-      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee_max", "range": [120, null]}, {"metric": "dom_up", "range": [0.05, null]}]
+      "when": [{"metric": "trunk", "range": [null, 45]}, {"metric": "knee_max", "range": [120, null]}, {"metric": "dom_up", "range": [0.05, null], "must": true}]
     },
     "landing": {"detector": "touchGround", "metrics": ["foot_l", "foot_r"], "after": "takeoff"},
     "release": {"detector": "peak", "metric": "release_h", "within": ["takeoff", "landing"]}
@@ -156,12 +156,13 @@
     ],
     "limits": [
       "沒有看球：不知道球有沒有進，也分不出上籃、跳投和勾射。跑幾步、跳起來、手舉高，都會算一次。",
-      "兩隻腳一起起跳的上籃常常數不到。"
+      "兩隻腳一起起跳的上籃，有時候數不到。",
+      "從背後拍時手會被身體擋住，看不到手就不算。請從斜前方拍，手機固定不動。"
     ],
     "novice": "先不拿球，慢慢走「左、右、跳」的節奏，再加上運球。",
     "validation": {
-      "level": "none",
-      "note": "3 支公開的研究用影片（同一批示範，成人），每支上籃 1 次。單腳起跳的 2 支都數到；雙腳起跳的 1 支，身高比例設得對時數不到。同一批影片裡的頭上投籃、勾射、灌籃也都被算成上籃。還需要另一個人的上籃影片。"
+      "level": "limited",
+      "note": "7 支公開影片（成人，約 4 個人），每支上籃 1 次，逐格看過：4 支數對，3 支沒有。數對的是同一批示範的單腳起跳 2 支，還有另外兩個人的雙腳起跳各 1 支。沒有數對的是：從背後拍的單腳起跳 2 支（手被身體擋住），雙腳起跳 1 支。所以單腳起跳只有一批示範證明過。頭上投籃、勾射、灌籃也會被算成上籃。其中 4 支是慢動作，放慢幾倍是用騰空時身體往下掉的速度推算的。多半的鏡頭會跟著人轉，不是照建議站位拍的。規則看著這些影片改過，不是獨立驗證。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
     }
   }
 }

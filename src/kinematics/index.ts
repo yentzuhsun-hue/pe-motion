@@ -54,6 +54,17 @@ export function distanceRatio(a: Vec3, b: Vec3, c: Vec3, d: Vec3, minDen: number
 }
 
 /**
+ * 膝蓋有沒有往內靠：兩膝距離 ÷（兩髖距離與兩踝距離的平均）。
+ * 腿打直時膝蓋在髖和腳踝的中間，剛好是 1；往內靠會小於 1。
+ * 「雙膝距 ÷ 雙踝距」在腳張很開時，腿沒歪也會小於 0.75，所以寬站姿要用這個。
+ */
+export function kneeLine(hipL: Vec3, hipR: Vec3, kneeL: Vec3, kneeR: Vec3, ankleL: Vec3, ankleR: Vec3, minDen: number = CONFIG.kinematics.minRatioDenominator): number | undefined {
+  const den = (horizontalDistance(hipL, hipR) + horizontalDistance(ankleL, ankleR)) / 2;
+  if (den < minDen || den === 0) return undefined;
+  return horizontalDistance(kneeL, kneeR) / den;
+}
+
+/**
  * 點 p 偏離 a→c 直線的「垂直方向」量，以 a–c 長度正規化。
  * 正值 = p 在直線下方（y 較大，例如棒式塌腰），負值 = 在上方（臀部翹高）。
  * 只在 x–y 平面計算，適用側面站位的身體直線檢查；與身體朝左或朝右無關。

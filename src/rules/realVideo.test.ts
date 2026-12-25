@@ -373,10 +373,38 @@ describe('2026-12-25 減少「實驗中」用的影片（成人；次數與秒�
     }
   });
 
-  // 上籃：單腳起跳的兩支。雙腳起跳的 s006 數不到，頭上投籃和勾射也會被算成上籃，所以還是「實驗中」
+  // 上籃：單腳起跳的兩支（同一批示範）。雙腳起跳的 s006 數不到，頭上投籃和勾射也會被算成上籃
   it.skipIf(!hasDump('bbshot_s003.webm')).each(['bbshot_s003.webm', 'bbshot_s008.webm'])('上籃（單腳起跳）%s：1 次 → 1 次，身高比例差一點、張數減半也一樣', (f) => {
     for (const every of [1, 2]) for (const h of [0.3, 0.4, 0.5, 0.6]) expect(run(f, 'bb_layup', { every, pxPerHeight: loadDump(f).h * h }).last!.counts.attempts, `每 ${every} 幀、比例 ${h}`).toBe(1);
   });
+  // 放慢倍數用騰空時髖部的拋物線估（重力 9.81、身高 1.75–1.95 公尺），身高比例從骨架量，都不是挑數得到的數字
+  it.skipIf(!hasDump('mk_2288.mp4@a')).each([['mk_2288.mp4@a', 'right', [8.1, 8.3, 8.5], [0.5, 0.53, 0.55]], ['mk_44447.mp4@a', 'left', [1.6, 1.7], [0.45, 0.5, 0.55]]] as const)('上籃（另外兩個人）%s（%s 手）：1 次 → 1 次，不會說同手同腳', (f, hand, slows, hs) => {
+    for (const every of [1, 2]) for (const slow of slows) for (const h of hs) {
+      const r = run(f, 'bb_layup', { hand, slow, every, pxPerHeight: loadDump(f).h * h }), e = r.events.find((x) => x.type === 'rep'), name = `每 ${every} 幀、放慢 ${slow}、比例 ${h}`;
+      if (process.env.SHOW) console.log('\n@', f, name, r.last!.counts.attempts, e?.type === 'rep' ? `${e.verdict} ${e.failed}` : '');
+      expect(r.last!.counts.attempts, name).toBe(1);
+      expect(e?.type === 'rep' && e.failed, name).not.toContain('same_hand_foot'); // 兩個人都是雙腳起跳
+    }
+  });
+  it.skipIf(!hasDump('mk_44445.mp4@a')).each([['mk_44445.mp4@a', 0.41], ['mk_44448.mp4@a', 0.52]] as const)('已知問題：從背後拍的上籃 %s，手被身體擋住 → 不判定，也不會把跑步的一步說成做對', (f, h) => {
+    const r = run(f, 'bb_layup', { slow: 1.7, pxPerHeight: loadDump(f).h * h });
+    expect(r.last!.counts.recognized).toBe(0);
+  });
+
+  // 逐格看到的防守站姿：#67 正面 0–3.4 秒（之後轉成側面，兩腳前後重疊，不算）；#75 2.3–4.15 秒（2.8 秒以前腿被擋住）
+  it.skipIf(!hasDump('mk_44462.mp4@d')).each([['mk_44462.mp4@d', 0, 3.4], ['mk_44465.mp4@d', 1.6, 1.85]] as const)('防守站姿 %s（從 %d 秒）：逐格約 %d 秒，系統少 0.5 秒到多 0.5 秒；取一半的張數也一樣', (f, from, sec) => {
+    for (const every of [1, 2]) {
+      const r = run(f, 'basketball_defense', { from, every });
+      if (process.env.SHOW) console.log('\n@', f, every, sec, r.last!.holdSeconds.toFixed(1), r.events.map((e) => e.type === 'rep' ? e.failed.join('+') : '').join(' '));
+      expect(Math.abs(r.last!.holdSeconds - sec), `每 ${every} 幀`).toBeLessThan(0.5);
+      for (const e of r.events) if (e.type === 'rep') expect(e.failed, '腳張開、膝蓋沒有往內靠').not.toContain('valgus');
+    }
+  });
+  it.skipIf(!hasDump(`${euro}@rb1`)).each([[`${euro}@rb1`, 38, 42.6], [`${euro}@rb2`, 80, 85.4], [`${euro}@rb3`, 11, 14.8], [`${euro}@rc1`, 80, 85.6], ['pxs_bd_8053487.mp4', 0, 5]] as const)('防守站姿：站著、走路（%s 的 %d–%d 秒）→ 一次都不算', (f, from, to) => {
+    const r = run(f, 'basketball_defense', { from, to });
+    expect(r.last!.counts.attempts).toBe(0); expect(r.last!.holdSeconds).toBeLessThan(1);
+  });
+
   real('bbshot_s006.webm')('已知問題：雙腳起跳的上籃（s006）數不到', () => {
     expect(run('bbshot_s006.webm', 'bb_layup', { pxPerHeight: loadDump('bbshot_s006.webm').h * 0.5 }).last!.counts.attempts).toBe(0);
   });
