@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.1",
+  "ruleVersion": "2.1.0",
   "id": "vb_approach_side",
   "name": "攻擊步伐（側面）",
   "category": "排球",
@@ -24,7 +24,7 @@
     "knee": {"fn": "angle", "points": ["best_hip", "best_knee", "best_ankle"]}
   },
   "events": {
-    "step": {"detector": "footStrike", "metrics": ["foot_l", "foot_r"]},
+    "step": {"detector": "footPlant", "feet": [["x_l", "foot_l"], ["x_r", "foot_r"]], "minStep": 0.2},
     "takeoff": {
       "detector": "leaveGround",
       "metrics": ["foot_l", "foot_r"],
@@ -47,7 +47,7 @@
     "evidence": [{"feature": "steps", "range": [2, null], "label": "起跳前至少踏兩步"}, {"feature": "run_x", "range": [0.5, null], "label": "起跳前往前移動"}]
   },
   "features": {
-    "steps": {"fn": "count", "event": "step", "window": ["takeoff-3000ms", "takeoff+50ms"]},
+    "steps": {"fn": "count", "event": "step", "window": ["takeoff-2000ms", "takeoff"]},
     "last_iv": {"fn": "interval", "event": "step", "index": -1, "before": "takeoff"},
     "prev_iv": {"fn": "interval", "event": "step", "index": -2, "before": "takeoff"},
     "tempo": {"fn": "ratio", "a": "last_iv", "b": "prev_iv"},
@@ -98,7 +98,7 @@
       "id": "feet_apart",
       "label": "起跳時雙腳沒併上",
       "feature": "stagger",
-      "range": [null, 0.2],
+      "range": [null, 0.25],
       "slack": 0.05,
       "cue": "最後一步把後腳併上來，雙腳一起起跳",
       "praise": "雙腳一起起跳，很好！",
@@ -114,12 +114,12 @@
   ],
   "science": {
     "teaching": ["三步助跑，步幅逐步加大", "最後一步短而快，後腳快速併上", "雙臂後擺再往上帶動起跳"],
-    "measures": ["起跳前 3 秒內的踏步次數", "最後兩步的時間比", "倒數第二步步幅（身高的倍數）", "起跳前兩腳前後距離", "是不是攻擊步伐：起跳前有踏步或往前移動"],
+    "measures": ["起跳前 2 秒內、最後一趟的踏步次數", "最後兩步的時間比", "倒數第二步步幅（身高的倍數）", "起跳前兩腳前後距離", "是不是攻擊步伐：起跳前有踏步或往前移動"],
     "thresholds": [
       {"check": "too_few_steps", "basis": "teaching", "note": "三步助跑是常見教法；兩步、四步助跑也有人用，教學目標不同時請調整。"},
       {"check": "short_penult", "basis": "literature", "note": "方向有文獻：越靠近起跳步幅越大。0.3 個身高是教學初值。"},
       {"check": "last_step_slow", "basis": "teaching", "note": "最後一步要快的教學要點。"},
-      {"check": "feet_apart", "basis": "teaching", "note": "雙腳併上的教學要點。"}
+      {"check": "feet_apart", "basis": "teaching", "note": "雙腳併上的教學要點。雙腳本來就會打開到大約肩寬；教學影片裡的示範量到 0.15–0.22，所以 0.25 以內都算併上。"}
     ],
     "sources": [
       {
@@ -129,8 +129,8 @@
       {"title": "橋原孝博（1987）排球扣球技術的運動學研究，廣島大學博士論文：1981 年世界盃選手，步幅越接近起跳越大", "url": "https://hiroshima.repo.nii.ac.jp/records/2001585"},
       {"title": "擺臂對反向跳高度的影響（菁英排球員）", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5260575"}
     ],
-    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "需要鏡頭固定、先站直做身高校正。", "踏步偵測沒有用真實助跑影片量過誤差。", "沒有跳起來就不會切出一次：只練步伐不起跳時不會計次。"],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "需要鏡頭固定、先站直做身高校正。", "踏步偵測只用 1 支影片、1 個人對過；腳在畫面上停不到 0.08 秒，或移動不到 0.2 個身高，不算一步。", "沒有跳起來就不會切出一次：只練步伐不起跳時不會計次。"],
     "novice": "先分解練步伐（用教師模式看慢動作），再加起跳。",
-    "validation": {"level": "none", "note": "公開的扣球影片都是跟拍，鏡頭在動，不能用來驗證步數與步幅。起跳與著地時間用波比跳影片標記 3 次，誤差在 2 幀內。"}
+    "validation": {"level": "none", "note": "只有 1 支鏡頭固定的教學片（2020 年，1 位成人）：逐格看過 6 次助跑起跳，都是 3 步，系統 6 次都數到、也都數成 3 步；張數減半時一樣。18 個踏步的時間平均差不到 0.03 秒，最多差 0.21 秒（第一步）；起跳時間平均晚 0.04 秒，最多 0.08 秒。停在蹲姿再跳、站著直接跳都沒有算進次數。還要第二支不同人的影片，才能拿掉「實驗中」；其他公開的扣球影片都是跟拍，鏡頭在動，不能用。規則是看著這支影片改的，不是獨立驗證。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"}
   }
 }

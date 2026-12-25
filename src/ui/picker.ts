@@ -28,7 +28,7 @@ export function matches(a: ActionDef, q: string): boolean {
 const SECTIONS: { levels: ValidationLevel[]; title: string; note: string; experimental: boolean }[] = [
   { levels: ['class', 'videos'], title: '比對過次數', note: '用公開影片比對過次數（開發時用過的影片）；動作品質沒有和專家比對。', experimental: false },
   { levels: ['limited'], title: '少數影片看過', note: '只用少數公開影片看過，沒有量化準確率。', experimental: false },
-  { levels: ['none'], title: '實驗中', note: '還沒有用真人影片驗證：次數與回饋都只能參考，請以老師觀察為準。', experimental: true },
+  { levels: ['none'], title: '實驗中', note: '還沒有用真人影片驗證，或拿新影片核對時次數不對：次數與回饋都只能參考，請以老師觀察為準。', experimental: true },
 ];
 
 /** teacher = 教師模式：回饋項目列出資訊類型（「模型推估」這類字只給老師看） */

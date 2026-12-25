@@ -266,19 +266,26 @@ Wikimedia Commons：
 
 **找過、沒有用的**：TIB AV-Portal（只有體操、鉛球）；ASPset-510（CC0，但要下載 25 GB 的壓縮檔）；MADS（24 GB，沒寫授權）；Open Beelden（一支有小學生，一支是比賽）；1985 年的排球錄影帶（市售影帶翻拍，3.7 GB）；Uppbeat（要付費）。
 
-## 候選影片（2026-12-25 只看過公開頁面的小縮圖，還沒下載，要先問擁有者）
+## 2026-12-25 第四批：網際網路檔案館的教學影片 5 支（擁有者同意；共 196 MB）
 
-都在網際網路檔案館，頁面沒有寫授權，所以同樣只能在開發用的電腦上測。下載後要先放大看有沒有未成年人。
+頁面**都沒有寫授權**，所以只在開發用的電腦上測，不放上網站，影片也不放進這個專案（只留關節位置和球的位置，沒有影像）。逐格的次數先看圖寫好，再跑系統比對；看圖的是 AI 助理，沒有經過老師確認。
 
-| 檔案 | 大小 | 可能補到的動作 |
+**有用到的 3 支**（放大看過，畫面裡都是成人）
+
+| 檔名 | 來源 | 看出來的內容 |
 | --- | --- | --- |
-| [Let's Play Volleyball Drills](https://archive.org/details/cobpca-Let_s_Play_Volleyball_Drills)（2020） | 10.8 MB | 舉球高度：正面、全身，球留在畫面裡。也能用另外的人檢查上手、低手傳球 |
-| [Volleyball Setting Video](https://archive.org/details/copeaz-Volleyball_Setting_Video)（2020） | 43.0 MB | 舉球高度（第二個人） |
-| [Volleyball Footwork](https://archive.org/details/vacavca-Volleyball_Footwork)（2020） | 44.8 MB | 攻擊步伐：全身，有助跑起跳 |
-| [Volleyball Serving](https://archive.org/details/vacavca-Volleyball_Serving)（2020） | 43.9 MB | 低手發球（縮圖看不出有沒有）、高手發球 |
-| [Table Tennis Topnotchers](https://archive.org/details/PinPlHWPjFSjoP5ucytwb0JEnzm78Z)（1944） | 53.2 MB | 桌球準備姿勢 |
+| ia_bp.mp4 | [Let's Play Volleyball Drills](https://archive.org/details/cobpca-Let_s_Play_Volleyball_Drills)（2020） | 正面。低手傳球 6 次（57.0–65.2 秒）；連續舉球 5 次（81.9–86.4 秒，最後一次剛推出去就換畫面）；一下低手、一下上手輪流 4 次（86.8–92.5 秒）。灰球。**鏡頭從頭到尾慢慢移動** |
+| ia_pe.mp4 | [Volleyball Setting Video](https://archive.org/details/copeaz-Volleyball_Setting_Video)（2020） | 正面、全身、鏡頭固定。舉球 7 次（106–122 秒）；自己拋球再接住 8 次，不是舉球。藍球。頭上方的牆上剛好有一塊圓形標誌 |
+| ia_vf.mp4 | [Volleyball Footwork](https://archive.org/details/vacavca-Volleyball_Footwork)（2020） | 斜前方、全身、鏡頭固定。助跑起跳 6 次，每次 3 步。沒有球 |
 
-看過縮圖、不用的：Sports Short 1 和 18（畫面裡有看起來可能未成年的人）、Sports Short 16（只拍到膝蓋以上）、手語詞彙影片（只是比手語）。
+**沒有用的 2 支**
+
+- [Volleyball Serving](https://archive.org/details/vacavca-Volleyball_Serving)（2020）：全部是高手發球，沒有低手，補不到「低手發球」。
+- [Table Tennis Topnotchers](https://archive.org/details/PinPlHWPjFSjoP5ucytwb0JEnzm78Z)（1944）：年輕的那位看不出是不是成年，頁面也沒有寫年紀，所以不用（移到專案外）。
+
+**裁切後的關節位置**（檔名後面的 @）：`ia_bp` 的 `@bpA` 低手傳球、`@setB` 連續舉球、`@mixC` 輪流做；`ia_pe` 的 `@set3a`、`@set3b` 舉球（`@wide3b` 同一段、整張橫的畫面），`@toss1a`–`@toss2b` 自己拋球再接住；`ia_vf` 的 `@spA`–`@spF` 助跑起跳、`@pauseX` 停在蹲姿再跳、`@jumpJ` 站著直接跳。以前的 `ia_vbdrills` 多了 `@setMball`、`@setRball`、`@setLball`、`@set11ball`：同一段，多錄球的位置。結果在 AUDIT 第 57 節和 `docs/BALL.md`。
+
+看過縮圖、沒有下載的：Sports Short 1 和 18（畫面裡有看起來可能未成年的人）、Sports Short 16（只拍到膝蓋以上）、手語詞彙影片（只是比手語）。
 
 ## 之後的里程碑會用（尚未下載）
 

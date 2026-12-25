@@ -1,5 +1,5 @@
 // 負責：trial 模式的「線上」事件偵測器——每幀吃一次 metric 數值，事件發生時回報時間。
-//   leaveGround（起跳）、touchGround（著地）、footStrike（每一步踩地）、crossAbove / crossBelow（穿過門檻）。
+//   leaveGround（起跳）、touchGround（著地）、footStrike／footPlant（每一步踩地）、crossAbove / crossBelow（穿過門檻）。
 //   peak / trough 需要整段資料，在 trial.ts 結算時才算，不在這裡。
 // 不負責：決定何時切出一次評量（trial.ts）、計分（score.ts）。
 //
@@ -75,7 +75,9 @@ export class FeetState {
 
     if (!this.airborne) {
       // 起跳：兩腳都看得到、而且較低的那隻腳也離地，持續 minAirMs；剛落地的回彈不算
-      if (both && low - g > C.liftThreshold && t - this.lastLanding >= C.minGroundMs && this.canTakeOff(v)) this.airRun.push(t); else this.airRun = [];
+      // 兩隻腳各自都要在短時間內往上升：往後退一步時，前面那隻腳在畫面上會變高，另一隻本來就比較高，看起來像兩腳都離地
+      const rose = (now: number, k: 'a' | 'b') => now - Math.min(...this.recent.flatMap((r) => (t - r.t <= C.liftWithinMs && r[k] !== undefined ? [r[k]!] : []))) > C.liftOwn;
+      if (both && low - g > C.liftThreshold && rose(a, 'a') && rose(b, 'b') && t - this.lastLanding >= C.minGroundMs && this.canTakeOff(v)) this.airRun.push(t); else this.airRun = [];
       if (this.airRun.length >= C.minAirSamples && t - this.airRun[0] >= C.minAirMs) {
         // 門檻要腳抬到一定高度才確認，實際離地更早：往回找最後一幀還貼近地面的時間，起跳 = 它的下一幀
         let t0 = this.airRun[0];
@@ -139,6 +141,84 @@ export class FeetState {
     this.recent = []; this.lastLanding = -Infinity;
     this.takeoffs = []; this.landings = []; this.strikes = []; this.takeoffFeet = [];
   }
+}
+
+interface Spot { x: number; y: number }
+const gapOf = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * 踏步，看腳在畫面上停住了沒：踩住的腳不動，擺動的腳一直在動，和離鏡頭多遠、地面在畫面上多高都沒有關係。
+ * 腳離開上次踩住的地方，又在另一個地方停住，而且移動夠遠，就是一步；時間往回找到「剛到那個位置」的那一刻。
+ * FeetState 的踏步看的是「離地面多高」，人往鏡頭跑過來時地面在畫面上一直往下移，會漏數或多數。
+ */
+export class PlantState {
+  /** 兩隻腳最近一小段的位置、上次踩住的位置 */
+  private hist: (Spot & { t: number })[][] = [[], []];
+  private at: (Spot | null)[] = [null, null];
+  private moving = [false, false];
+  private lastStrike = [-Infinity, -Infinity];
+  /** 腳每一次停住：哪隻腳、從上次停住的地方移動了多少。哪幾次才是助跑的步子，等知道什麼時候起跳再挑（strikes） */
+  private steps: { t: number; foot: number; dx: number; dy: number }[] = [];
+
+  /** feet：左、右腳各自的 [水平, 垂直] 位置；minStep：移動至少幾個身高才算一步（小於它是在調整站姿） */
+  constructor(readonly feet: [[string, string], [string, string]], private minStep: number) {}
+
+  /** 起跳（start）前最後這一趟的每一步。起跳之後的先拿掉再挑：跳到最高點時腳在畫面上也會停一下，不能拿它來蓋掉最後一步 */
+  strikes(start: number): number[] {
+    let run: typeof this.steps = [];
+    for (const s of this.steps) {
+      if (s.t > start) break;
+      const prev = run[run.length - 1];
+      // 和前一步方向相反（走回起點、轉身再助跑）：從這裡開始是新的一趟
+      if (prev && prev.dx * s.dx + prev.dy * s.dy < 0) run = [s];
+      // 同一隻腳連續兩次：前一次是擺動到一半停了一下，不是踩地
+      else if (prev?.foot === s.foot && s.t - prev.t < CONFIG.trial.sameFootMs) run[run.length - 1] = { ...s, dx: prev.dx + s.dx, dy: prev.dy + s.dy };
+      else run.push(s);
+    }
+    return run.map((s) => s.t);
+  }
+
+  update(t: number, v: Values): void {
+    const C = CONFIG.trial, last = this.hist.map((h) => h[h.length - 1]);
+    let now = this.feet.map(([mx, my]) => (v[mx] === undefined || v[my] === undefined ? null : { x: v[mx]!, y: v[my]! }));
+    // 兩腳靠近時，模型偶爾會把左右腳對調一兩幀：換過來比較連得上，就照位置接，不照名稱
+    if (now[0] && now[1] && last[0] && last[1] && gapOf(now[0], last[0]) + gapOf(now[1], last[1]) > gapOf(now[0], last[1]) + gapOf(now[1], last[0]) + C.plantRadius * 2) now = [now[1], now[0]];
+    now.forEach((p, i) => {
+      if (!p) return;
+      const h = this.hist[i];
+      // 太久沒看到腳：不知道中間踩了幾步，重新開始
+      if (h.length && t - h[h.length - 1].t > CONFIG.rules.maxRateGapMs) { h.length = 0; this.at[i] = null; this.moving[i] = false; }
+      h.push({ t, ...p });
+      while (t - h[0].t > 700) h.shift();
+      const from = this.at[i];
+      if (from && !this.moving[i] && gapOf(p, from) > C.plantRadius) this.moving[i] = true;
+      // 停住了 = plantHoldMs 之前的位置和現在幾乎一樣，中間也沒有離開。放寬到兩倍時間：中間偶爾有一幀看錯
+      let held = false;
+      for (let k = h.length - 2; k >= 0 && !held && t - h[k].t <= C.plantHoldMs * 2 + 5 && gapOf(h[k], p) <= C.plantRadius; k--) held = t - h[k].t >= C.plantHoldMs - 25 && gapOf(h[k], p) <= C.plantStill;
+      if (!held) return;
+      const step = !!from && this.moving[i] && gapOf(p, from) >= this.minStep;
+      if (step) {
+        let k = h.length - 1;
+        while (k > 0 && gapOf(h[k - 1], p) <= C.plantRadius) k--;
+        this.add({ t: h[k].t, foot: i, dx: p.x - from!.x, dy: p.y - from!.y });
+      }
+      // 移動不到一步：真的停在那裡一陣子，才換成新的起點
+      const rested = t - h[0].t >= C.plantRestMs && h.every((q) => t - q.t > C.plantRestMs || gapOf(q, p) <= C.plantRestStill);
+      if (!from || step || rested) { this.at[i] = p; this.moving[i] = false; }
+    });
+  }
+
+  private add(s: { t: number; foot: number; dx: number; dy: number }): void {
+    const both = s.t - this.lastStrike[1 - s.foot] < CONFIG.trial.minFeetGapMs;
+    this.lastStrike[s.foot] = s.t;
+    if (both) return; // 兩隻腳同時踩：算一步
+    // 兩隻腳各自往回找時間，先確認的不一定先踩到
+    this.steps.push(s); this.steps.sort((a, b) => a.t - b.t);
+  }
+
+  prune(before: number): void { this.steps = this.steps.filter((x) => x.t >= before); }
+
+  reset(): void { this.hist = [[], []]; this.at = [null, null]; this.moving = [false, false]; this.lastStrike = [-Infinity, -Infinity]; this.steps = []; }
 }
 
 /**

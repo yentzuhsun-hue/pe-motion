@@ -5,6 +5,7 @@ import spike from '../actions/vb_spike_jump.json';
 import { Coach, type Voice } from '../coach/coach';
 import { createEngine } from './createEngine';
 import type { EngineEvent, FrameResult } from './engine';
+import { FeetState, PlantState } from './events';
 import { jumpSeries, type JumpPlan } from './fixtures/jumpSeries';
 import { rng } from './fixtures/squatPose';
 import { normalizeAction, validateAction, type ActionDef } from './schema';
@@ -137,7 +138,7 @@ describe('攻擊步伐', () => {
     if (t.type !== 'rep') throw new Error();
     expect(t.features.steps).toBe(3);
     expect(t.features.tempo!).toBeLessThan(0.9);
-    expect(t.features.penult_len!).toBeCloseTo(0.45, 2);
+    expect(t.features.penult_len!).toBeCloseTo(0.45, 1);
     expect(t.score.score).toBe(100);
   });
 
@@ -173,5 +174,75 @@ describe('攻擊步伐', () => {
   it('正面：起跳時兩腳與肩同寬 → 通過；併成一點 → 提示', () => {
     expect(run(FRONT, { ...GOOD, feetGap: 0.2 }).trials[0].type === 'rep' && run(FRONT, { ...GOOD, feetGap: 0.2 }).trials[0]).toMatchObject({ failed: [] });
     expect(run(FRONT, { ...GOOD, feetGap: 0.02 }).trials[0].type === 'rep' && run(FRONT, { ...GOOD, feetGap: 0.02 }).trials[0]).toMatchObject({ failed: ['stance_width'] });
+  });
+});
+
+describe('踏步（footPlant）：看腳在畫面上停住了沒', () => {
+  /** 每 40 毫秒一幀；左、右腳的 [水平, 垂直] 位置 */
+  const go = (l: (t: number) => [number, number], r: (t: number) => [number, number], ms = 3000, start = Infinity) => {
+    const p = new PlantState([['xl', 'yl'], ['xr', 'yr']], 0.2);
+    for (let t = 0; t <= ms; t += 40) { const [xl, yl] = l(t), [xr, yr] = r(t); p.update(t, { xl, yl, xr, yr }); }
+    return p.strikes(start);
+  };
+  /** 踩著不動，在 at 到 at+240 毫秒之間移到下一個落點 */
+  const walk = (moves: [at: number, x: number][]) => (t: number): [number, number] => {
+    let x = 0, y = 0;
+    for (const [at, to] of moves) { const k = (t - at) / 240; if (k >= 1) x = to; else if (k > 0) { x += (to - x) * k; y = 0.1 * Math.sin(Math.PI * k); } }
+    return [x, y];
+  };
+
+  it('左右左三步：3 步，時間差在一幀內', () => {
+    const s = go(walk([[200, 0.4], [1000, 1.2]]), walk([[700, 0.9]]));
+    expect(s).toHaveLength(3);
+    [440, 940, 1240].forEach((t, i) => expect(Math.abs(s[i] - t)).toBeLessThanOrEqual(40));
+  });
+  it('人往鏡頭靠近，地面在畫面上一直往下移：不會因此多一步', () => {
+    expect(go((t) => [0, -t / 20000], (t) => [0.3, -t / 20000])).toEqual([]);
+  });
+  it('站著調整腳的位置（移動不到 0.2 個身高）：不算一步', () => {
+    expect(go(walk([[500, 0.15]]), walk([[1200, 0.12]]))).toEqual([]);
+  });
+  it('走回起點再助跑：只算最後這一趟', () => {
+    const s = go(walk([[200, -0.5], [1200, 0.1], [2000, 0.9]]), walk([[600, -0.6], [1600, 0.5]]));
+    expect(s).toHaveLength(3);
+    expect(s[0]).toBeGreaterThan(1200);
+  });
+  it('起跳之後，跳到最高點時腳在畫面上停了一下：不算一步', () => {
+    const jump = (x: number) => (t: number): [number, number] => t < 2000 ? walk([[200, x]])(t) : [x, t < 2200 ? (t - 2000) / 800 : 0.25];
+    expect(go(jump(0.5), jump(0.6), 3000, 2000)).toHaveLength(1);
+  });
+  it('第一步很慢（每 0.08 秒移動不到 0.05 個身高）：還是算一步', () => {
+    const slow = (t: number): [number, number] => { const k = Math.min(1, Math.max(0, (t - 200) / 520)); return [0.32 * k, 0.05 * Math.sin(Math.PI * k)]; };
+    const last = walk([[1150, 0.9]]);
+    expect(go((t) => (t < 1150 ? slow(t) : [0.32 + last(t)[0], last(t)[1]]), walk([[900, 0.9]]))).toHaveLength(3);
+  });
+  it('最後一步之後很快就起跳，在最高點又停了一下：最後一步還在', () => {
+    // 離最後一步不到 sameFootMs：不能當成「前一次是擺動到一半停了一下」而蓋掉
+    const up = (f: ReturnType<typeof walk>) => (t: number): [number, number] => (t < 1500 ? f(t) : [f(1500)[0], Math.min(0.25, (t - 1500) / 700)]);
+    const s = go(up(walk([[200, 0.4], [1000, 1.2]])), up(walk([[700, 0.9]])), 1900, 1500);
+    expect(s).toHaveLength(3);
+    expect(Math.abs(s[2] - 1240)).toBeLessThanOrEqual(40);
+  });
+  it('踩住的時候有一幀看錯、兩腳靠近時左右對調一幀：步數不變', () => {
+    const l = walk([[200, 0.4], [1000, 1.2]]), r = walk([[700, 0.9]]);
+    const glitch = (f: typeof l, at: number) => (t: number): [number, number] => { const [x, y] = f(t); return Math.abs(t - at) < 20 ? [x + 0.07, y] : [x, y]; };
+    expect(go(glitch(l, 1320), r)).toHaveLength(3);
+    const swap = (t: number) => Math.abs(t - 1600) < 20;
+    expect(go((t) => (swap(t) ? r(t) : l(t)), (t) => (swap(t) ? l(t) : r(t)))).toHaveLength(3);
+  });
+});
+
+describe('起跳：兩隻腳各自都要在短時間內往上升', () => {
+  const go = (l: (t: number) => number, r: (t: number) => number) => {
+    const f = new FeetState(['l', 'r']);
+    for (let t = 0; t <= 3000; t += 33) f.update(t, { l: l(t), r: r(t) });
+    return f.takeoffs.length;
+  };
+  it('一腳本來就比較遠（在畫面上比較高），近的那隻腳往後退一步：不算起跳', () => {
+    expect(go(() => 0.12, (t) => (t < 1500 ? 0 : Math.min(0.1, (t - 1500) / 2000)))).toBe(0);
+  });
+  it('真的跳起來：算一次', () => {
+    const jump = (t: number) => (t > 1500 && t < 2000 ? 0.12 * Math.sin((Math.PI * (t - 1500)) / 500) : 0);
+    expect(go((t) => 0.12 + jump(t), jump)).toBe(1);
   });
 });

@@ -12,6 +12,7 @@ import { PoseSmoother } from '../../pose/smoother';
 import { SubjectGuard } from '../../pose/subjectGuard';
 import type { PosePoint } from '../../pose/landmarker';
 import type { Vec3 } from '../../kinematics';
+import { BallTrack, type BallOwner } from '../../objects/ballTrack';
 import { createEngine } from '../createEngine';
 import type { EngineEvent, EngineOptions, FrameResult } from '../engine';
 import { MetricComputer, missingPoints, type PoseFrame } from '../metrics';
@@ -19,7 +20,8 @@ import type { ActionDef } from '../schema';
 import type { TrialEngine } from '../trial';
 
 const DIR = join(__dirname, '../../..', process.env.POSES ?? 'dev/poses');
-export interface PoseDump { src: string; model: string; w: number; h: number; frames: number[][] }
+/** balls：每幀 [毫秒, 每顆候選的 x, y, 寬, 高（×10000）, 分數（×100）…]，沒看到球只有毫秒（BALL=1 才有）。分數是負的 = 那一塊和背景一樣、沒有動過 */
+export interface PoseDump { src: string; model: string; w: number; h: number; frames: number[][]; balls?: number[][] }
 export const hasDump = (f: string): boolean => existsSync(join(DIR, `${f}.json.gz`));
 export function loadDump(f: string): PoseDump { return JSON.parse(gunzipSync(readFileSync(join(DIR, `${f}.json.gz`))).toString()) as PoseDump; }
 
@@ -64,6 +66,20 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
   let lastSeen = -Infinity, lost = true, i = 0;
   if (o.start) for (const k of ['marks', 'set', 'signal'] as const) (eng as TrialEngine).notify(k, 1000 + (o.start[k] / (o.slow ?? 1)) * 1000);
   const hidden = new Set((o.hide?.points ?? []).map((n) => LANDMARK_INDEX[n]));
+  // 球：和正式流程一樣，最快每 minIntervalMs 看一次；姿態等到後面又看到球（或很久沒看到、等太久）才一起判斷
+  const ball = action.needs?.objects?.includes('ball') && d.balls ? new BallTrack() : null, balls = ball ? d.balls!.filter((b) => b[0] / 1000 >= (o.from ?? 0) - 0.5) : [];
+  let bi = 0, ballT = -Infinity, owner: BallOwner | null = null;
+  const ballAt = (t: number) => {
+    const O = CONFIG.objects, wait = () => t > ball!.lastT && !(t <= ballT && ballT - ball!.lastT > O.maxGapMs) && ballT - t <= O.maxWaitMs;
+    while (bi < balls.length && wait()) {
+      const b = balls[bi++], bt = 1000 + (b[0] / (o.slow ?? 1));
+      if (bt - ballT < CONFIG.objects.minIntervalMs - 1) continue;
+      ballT = bt;
+      const all = Array.from({ length: (b.length - 1) / 5 }, (_, k) => { const [x, y, w, h, s] = b.slice(1 + k * 5); return { x: x / 1e4, y: y / 1e4, w: w / 1e4, h: h / 1e4, score: Math.abs(s) / 100, still: s < 0, t: bt }; });
+      ball!.push(all, owner);
+    }
+    return ball!.at(t);
+  };
   for (const f of d.frames) {
     const sec = f[0] / 1000;
     if (sec < (o.from ?? 0) || sec > (o.to ?? Infinity)) continue;
@@ -94,7 +110,8 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
       out.calibrated = !!scale;
       if (!scale) continue;
     }
-    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null, cameraMoving: !!o.guard };
+    owner = scale && { x: rawI[0].x, y: rawI[0].y, h: scale.pxPerHeight / d.h, aspect, hands: [rawI[15], rawI[16]] };
+    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null, cameraMoving: !!o.guard, ...(ball ? { ball: ballAt(t) } : {}) };
     const s = mc.compute(frame, CONFIG.pose.minVisibility, t);
     const missing = missingPoints(action.landmarksRequired, frame, CONFIG.pose.minVisibility);
     const r = eng.update(t, s.values, missing, s.conf);

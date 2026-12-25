@@ -363,7 +363,7 @@ export function demoPoseFrame(f: DemoFrame, s: Stage, m0: Pick<Move, 'roles' | '
   return {
     ...all[0], hand, aspect: s.w / s.h, scale: { pxPerHeight: (PX_H / s.h) * 1.65, videoW, videoH: PX_H },
     ...(roles.length ? { people: Object.fromEntries(roles.map((r, i) => [r, all[i]])) } : {}),
-    ...(f.ball ? { ball: { x: (f.ball.x - s.x0) / s.w, y: (f.ball.y - s.y0) / s.h, r: (m0.ballR ?? 0.11) / s.h } } : {}),
+    ...(f.ball ? { ball: { x: (f.ball.x - s.x0) / s.w, y: (f.ball.y - s.y0) / s.h, r: (m0.ballR ?? 0.11) / s.w } } : {}),
   };
 }
 export const demoSize = (s: Stage): { w: number; h: number } => ({ w: Math.round((PX_H * s.w) / s.h), h: PX_H });

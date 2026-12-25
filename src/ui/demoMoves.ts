@@ -435,15 +435,18 @@ function spikeMove(): Move {
 /** 上手傳球、舉球：額前接 → 用腿往上推 */
 function setMove(id: 'vb_set_height' | 'volleyball_set', catchName: string): Move {
   const low: Pose = { trunk: [6, 0], ...legs(150, 10), lArm: [[35, -20], [110, 10]], rArm: [[35, 20], [110, -10]] };
+  // 舉球高度是自己連續往上舉：開頭球就在最高點，直直落下來，比別人傳過來早 0.26 秒碰到
+  const self = id === 'vb_set_height', c = self ? 540 : 800, out = c + 400, drift = self ? 0.08 : 0.4;
   return {
     // 舉球高度要看得到球的最高點；上手傳球不用
-    ...(id === 'volleyball_set' ? { ballIn: [500, 1400] as [number, number] } : {}),
-    view: 'front', keyAt: 1200, lock: still(9999),
-    keys: [k(0, low, '準備'), k(250, low), k(800, p(id, catchName), '額前接球'), k(950, p(id, catchName)), k(1200, p(id, '推出', { lArm: [[170, -90], [175, -90], [168, 180], [100, 0], 0.1], rArm: [[170, 90], [175, 90], [168, 180], [100, 0], 0.1] }), '用腿往上推'), k(1360, p(id, '推出'), '手腕往前撥'), k(1550, p(id, '推出')), k(2300, low), k(2700, low)],
+    ...(self ? {} : { ballIn: [500, 1400] as [number, number] }),
+    view: 'front', keyAt: out, lock: still(9999),
+    keys: [k(0, low, '準備'), k(self ? 80 : 250, low), k(c, p(id, catchName), '額前接球'), k(c + 150, p(id, catchName)), k(out, p(id, '推出', { lArm: [[170, -90], [175, -90], [168, 180], [100, 0], 0.1], rArm: [[170, 90], [175, 90], [168, 180], [100, 0], 0.1] }), '用腿往上推'), k(out + 160, p(id, '推出'), '手腕往前撥'), k(out + 350, p(id, '推出')), k(out + 1100, low), k(out + 1500, low)],
     ball: (t, at) => {
-      const a = above(inHands(at(Math.min(Math.max(t, 800), 1200))), 0.1), up = above(inHands(at(1200)), 0.1), start = above(inHands(at(800)), 0.1);
-      if (t < 800) return fly({ ...start, x: start.x + 0.5, y: start.y - 1 }, start, 0, 800, t);
-      return t <= 1200 ? a : t < 2250 ? fly(up, { ...up, x: up.x - 0.4 }, 1200, 2250, t) : null;
+      const a = above(inHands(at(Math.min(Math.max(t, c), out))), 0.1), up = above(inHands(at(out)), 0.1), start = above(inHands(at(c)), 0.1);
+      // 從靜止掉 0.54 秒 = 1.43 公尺
+      if (t < c) return fly({ ...start, x: start.x + (self ? drift : 0.5), y: start.y - (self ? 1.43 : 1) }, start, 0, c, t);
+      return t <= out ? a : t < out + 1050 ? fly(up, { ...up, x: up.x - drift }, out, out + 1050, t) : null;
     },
   };
 }

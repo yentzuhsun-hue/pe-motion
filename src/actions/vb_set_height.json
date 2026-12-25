@@ -1,35 +1,47 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.2.0",
   "id": "vb_set_height",
   "name": "舉球高度",
   "category": "排球",
   "mode": "trial",
-  "summary": "自己往上舉球：量出手點與球的最高點",
-  "cannot": ["舉球的準確度（球的落點）。", "球的高度靠球體偵測；畫面看不到球時不評。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
+  "summary": "自己往上舉球，可以連續舉：量出手點與球的最高點",
+  "cannot": ["舉球的準確度（球的落點）。", "看不到球的時候：畫面上沒有圓圈圈住球，就不算次數，也不評高度。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
-  "viewHint": "正面對著鏡頭，鏡頭放遠一點、頭上留空間，球的最高點也要在畫面內",
+  "viewHint": "正面對著鏡頭。手機放在腳架或桌上、離遠一點，頭上留空間，球的最高點也要在畫面內",
   "unit": "次",
   "defaults": {"sets": 1, "reps": 10},
-  "needs": {"calibration": true, "objects": ["ball"]},
+  "needs": {"calibration": true, "objects": ["ball"], "overheadBall": true},
   "landmarksRequired": ["nose", "left_wrist", "right_wrist"],
   "metrics": {
     "ball_head": {"fn": "ballAbove", "point": "nose"},
+    "ball_v": {"fn": "rate", "of": "ball_head"},
     "hand_l": {"fn": "vertical", "points": ["left_wrist", "nose"]},
     "hand_r": {"fn": "vertical", "points": ["right_wrist", "nose"]},
     "hands_h": {"fn": "avg", "of": ["hand_l", "hand_r"]}
   },
   "events": {
-    "up": {"detector": "crossAbove", "metric": "ball_head", "value": 0.35, "hysteresis": 0.05},
+    "up": {"detector": "crossAbove", "metric": "ball_v", "value": 1.2, "hysteresis": 0.8},
+    "down": {"detector": "crossBelow", "metric": "ball_v", "value": -1.2, "hysteresis": 0.8},
     "done": {"detector": "timer", "after": "up", "ms": 1800},
-    "apex": {"detector": "peak", "metric": "ball_head", "within": ["up-200ms", "done"], "peakStrict": true}
+    "apex": {"detector": "peak", "metric": "ball_head", "within": ["up", "down"], "peakStrict": true}
   },
-  "eventLabels": {"up": "球過額頭", "apex": "球最高點"},
-  "trigger": {"start": "up", "end": "done", "endPlusMs": 0, "preRollMs": 1500, "cooldownMs": 1000, "maxMs": 2500},
+  "eventLabels": {"up": "球往上飛", "apex": "球最高點", "down": "球往下掉"},
+  "trigger": {
+    "start": "up", "end": "down", "orEnd": "done", "restartMs": 700, "endPlusMs": 0, "preRollMs": 1500, "cooldownMs": 0, "maxMs": 2500,
+    "requires": [{"metric": "ball_head", "range": [-0.15, null]}],
+    "accept": [
+      {"feature": "ball_clear", "range": [0.25, null]},
+      {"feature": "hands_low", "range": [-0.2, null]}
+    ]
+  },
   "features": {
     "release_h": {"fn": "max", "metric": "hands_h", "window": ["up-300ms", "up+100ms"]},
+    "hands_low": {"fn": "min", "metric": "hands_h", "window": ["up-350ms", "up"]},
     "apex_h": {"fn": "valueAt", "metric": "ball_head", "at": "apex"},
-    "set_height": {"fn": "diff", "a": "apex_h", "b": "release_h"}
+    "set_height": {"fn": "diff", "a": "apex_h", "b": "release_h"},
+    "ball_peak": {"fn": "max", "metric": "ball_head", "window": ["up", "down"]},
+    "ball_clear": {"fn": "diff", "a": "ball_peak", "b": "release_h"}
   },
   "display": [["ball_head", "球高於鼻子", "個身高", -0.5, 2], ["hands_h", "手高於鼻子", "個身高", -0.3, 0.5]],
   "checks": [
@@ -62,5 +74,58 @@
   "reportFields": [
     {"feature": "set_height", "label": "舉球高度（高於出手點）", "unit": "個身高", "digits": 2, "heightCm": true},
     {"feature": "release_h", "label": "出手點高於鼻子", "unit": "個身高", "digits": 2, "heightCm": true}
-  ]
+  ],
+  "science": {
+    "teaching": [
+      "雙手舉在額頭前上方，手指張開成碗的形狀",
+      "人先移動到球的下面，再用手指接",
+      "膝蓋和手肘一起往上伸，把球往上推"
+    ],
+    "measures": [
+      "舉球高度：球的最高點 − 出手時兩手手腕的平均高度，以身高為單位",
+      "出手點：兩手手腕平均比鼻子高多少",
+      "一次怎麼算：球從手上快速往上飛，再往下掉；球要比出手點高出 0.25 個身高以上，出手前兩手也不能低到肩膀以下",
+      "球在哪裡：找球模型，加上「頭上方哪裡在動」"
+    ],
+    "thresholds": [
+      {
+        "check": "low_set",
+        "basis": "teaching",
+        "note": "舉高一點，自己或隊友才有時間準備下一球。0.5 個身高（約 80 公分）是初值，沒有研究說高中生自己練習該舉多高。"
+      },
+      {
+        "check": "low_release",
+        "basis": "teaching",
+        "note": "在額頭前上方出手的教學要點。看手腕有沒有比鼻子高 0.05 個身高（約 8 公分）。"
+      }
+    ],
+    "sources": [
+      {
+        "title": "特殊奧運（Special Olympics）排球教練手冊，2008：舉球的教法與常見錯誤（給初學者用）",
+        "url": "https://media.specialolympics.org/soi/files/sports/Volleyball+Coaching+Guide.pdf"
+      },
+      {
+        "title": "國際排球總會（FIVB）教練手冊 Level II：舉球的技術重點（對象是競技選手）",
+        "url": "https://www.fivb.com/wp-content/uploads/2024/03/Coaches_Manual_Level_II_EN.pdf"
+      },
+      {
+        "title": "Ridgway & Wilkerson（1986）：前舉與背舉的運動學分析（7 位大學女選手、14 次）",
+        "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1517/1422"
+      }
+    ],
+    "limits": [
+      "看不到球就不算次數，也不說做對做錯。畫面上有圓圈圈住球，才是有看到。",
+      "手機一定要放在腳架或桌上。用手拿、鏡頭一直在動時，白色、灰色的球會找不到。",
+      "站好後約 1 秒才認得背景，太快開始的第一次可能沒數到。",
+      "球飛出畫面會算一次，但不評高度。",
+      "出手前手低到肩膀以下的，當成拋球，不算。自己拋球再接住也不算。",
+      "只適合自己往上舉。兩個人對傳，球會飛出要看的範圍。",
+      "旁邊有人走動、窗簾或電扇在動時會怎樣，還沒有測過。"
+    ],
+    "novice": "適合。先練自己拋、自己接，手勢穩了再連續往上舉。",
+    "validation": {
+      "level": "limited",
+      "note": "2 支鏡頭固定的公開影片（成人，5 個人），逐格看過舉球 29 次，系統數到 25 次；少的 4 次都在最開頭（背景還沒認好）或最後面（球還沒掉下來，影片就結束或人走出畫面）。1962 年教學片的 4 個人 22 次數到 18 次；2020 年教學片的 1 個人 7 次都數到，自己拋球再接住 8 次都沒有算進去。姿態張數減半、身高估錯 8% 也一樣。另一支鏡頭慢慢移動、用灰球的影片，7 次全部沒有數到。規則和找球的做法就是看著這些影片調的，不是獨立驗證。高度沒有和尺比過，也沒有在手機上測過。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
+  }
 }

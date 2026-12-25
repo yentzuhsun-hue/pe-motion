@@ -16,7 +16,7 @@ import { PLACEMENT_TEXT, placementCue, SteadyCue, type Calibration, type Placeme
 import { framingNeeds } from './framing';
 import { PeopleTracker } from '../pose/people';
 import { BallDetector } from '../objects/detector';
-import { BallTrack } from '../objects/ballTrack';
+import { BallTrack, type BallOwner } from '../objects/ballTrack';
 import { boxOf, CameraMotion, type Box } from '../capture/cameraMotion';
 import { clipWindow, focusClip, judgedFrame, ReplayBuffer, ReplayPlayer, ReplayRecorder, type ReplayFrame } from '../capture/replay';
 import { LANDMARK_INDEX, LANDMARK_LABEL, type LandmarkName } from '../pose/landmarks';
@@ -983,10 +983,11 @@ export class App {
   private async ensureBall(): Promise<void> {
     const need = !!this.action.needs?.objects?.includes('ball');
     this.ballTrack.reset();
+    this.ballDet?.forget();
     if (!need) { this.ballDet?.close(); this.ballDet = null; return; }
     if (this.ballDet) return;
-    const d = new BallDetector((box) => {
-      this.ballTrack.push(box);
+    const d = new BallDetector((boxes) => {
+      this.ballTrack.push(boxes, this.ballOwner());
       this.perf.ball.tick(performance.now());
       this.perf.ballMs = d.lastMs;
       if (d.results === 1) log.info('球體偵測第一個結果', { 背景執行緒毫秒: Math.round(d.lastMs) });
@@ -994,6 +995,12 @@ export class App {
     this.ballDet = d;
     try { await d.load(); log.info('球體偵測已載入（背景執行緒、CPU）', { 最短間隔毫秒: CONFIG.objects.minIntervalMs }); }
     catch (e) { console.error('球體偵測載入失敗，球相關的檢查列為無法判定', e); d.close(); if (this.ballDet === d) this.ballDet = null; }
+  }
+
+  /** 練習的人在畫面上的位置和身高：從幾顆候選裡挑出他的球，不拿隔壁的球、牆上的圓形標誌。還沒對好位、看不到人時沒有 */
+  private ballOwner(): BallOwner | null {
+    const v = this.camera.video, cal = this.gate.calibration, p = this.lost ? null : this.pose?.raw.image;
+    return cal && p && v.videoHeight ? { x: p[0].x, y: p[0].y, h: cal.pxPerHeight / cal.videoH, aspect: v.videoWidth / v.videoHeight, hands: [p[15], p[16]] } : null;
   }
 
   /** 投籃才載入手部模型（背景執行緒）。太慢而降級時不送圖（loop），先顧骨架 */
@@ -1435,7 +1442,7 @@ export class App {
 
     const frameT = this.frameClock.timeOf(video) ?? now;
     if (fresh) {
-      this.ballDet?.offer(video, frameT);
+      this.ballDet?.offer(video, frameT, this.pose && !this.lost ? { image: this.pose.raw.image, h: this.ballOwner()?.h ?? 0 } : undefined, !!this.action.needs?.overheadBall && !this.settings.skeletonOnly);
       if (this.state === 'running' && !this.lost && !this.demo && !this.recordingDemo && this.degradeLevel < 2) this.hands?.offer(video, res && res !== 'same' ? { image: res.raw.image, visibility: res.visibility } : null, this.settings.hand, frameT);
       else this.hands?.reset();
       this.process(now);
@@ -1473,7 +1480,7 @@ export class App {
         ? s.mode === 'student' ? this.coachArcs(pose, this.lastValues) : this.detailArcs(pose, this.lastValues)
         : [],
       others: (this.action.numPoses ?? 1) > 1 && this.pose ? (this.pose.people ?? []).slice(1).map((pp) => pp.image) : [],
-      ball: this.ballDet ? this.ballTrack.at(frameT) : null,
+      ball: this.ballDet ? this.ballTrack.now(frameT) : null,
       mirror: this.mirrorLive(), skeletonOnly: s.skeletonOnly, minVisibility: s.minVisibility,
       highlight: this.lastCoach.highlight, highlightTone: this.lastCoach.tone, hand: s.hand,
     };
@@ -1863,6 +1870,7 @@ export class App {
   /** 換下一位、切到別的分頁、關掉重播：畫面全部丟掉 */
   private clearReplay(): void {
     this.clipStamp++;
+    this.ballDet?.forget();
     this.phaseLog = [];
     this.replayBuf.clear();
     this.replayRec.reset();
@@ -1898,7 +1906,7 @@ export class App {
       log.info('追蹤對象換人，中斷進行中的動作', { 次數: this.guard.switches });
       this.engine.interrupt(); this.metricComp.reset(); this.tracker.resetSmoothing(); this.queue = []; this.hands?.reset();
     }
-    const ballNow = this.ballDet ? this.ballTrack.at(frameT) : null;
+    const ballNow = this.ballDet ? this.ballTrack.now(frameT) : null;
     if (this.guardsCamera()) {
       const boxes: Box[] = [];
       for (const pp of this.pose?.people?.length ? this.pose.people : this.pose ? [this.pose] : []) { const b = boxOf(pp.image); if (b) boxes.push(b); }
@@ -1909,9 +1917,11 @@ export class App {
     }
     this.missingSince = missing.length ? (this.missingSince ?? now) : null;
     if (!this.ballDet) { this.evaluate(now, frame, frameT, missing); this.updatePanel(); return; }
-    // 球在背景執行緒算，比姿態晚到：先排隊，等球的結果涵蓋那個時間（或等太久）再一起判斷
+    // 球在背景執行緒算，比姿態晚到：先排隊，等到後面又看到球（前後都有才量得準），再一起判斷。
+    // 已經很久沒看到球，或等太久，就不等了
+    const O = CONFIG.objects, covered = this.ballDet.coveredT, seen = this.ballTrack.lastT;
     this.queue.push({ frame, t: frameT, missing });
-    while (this.queue.length && (this.queue[0].t <= this.ballDet.coveredT || frameT - this.queue[0].t > CONFIG.objects.maxWaitMs)) {
+    while (this.queue.length && (this.queue[0].t <= seen || (this.queue[0].t <= covered && covered - seen > O.maxGapMs) || frameT - this.queue[0].t > O.maxWaitMs)) {
       const q = this.queue.shift()!;
       q.frame.ball = this.ballTrack.at(q.t);
       this.evaluate(now, q.frame, q.t, q.missing);
@@ -2836,6 +2846,7 @@ export class App {
     this.replayShown = null;
     this.clips.stripImages();
     this.setRec.dropImages();
+    this.ballDet?.forget();
     this.overlay.clear();
   }
 

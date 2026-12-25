@@ -58,7 +58,15 @@ export function jumpSeries(p: JumpPlan): { t: number; values: Record<string, num
     const contactT = T0 !== undefined ? T0 + air * 0.45 : -1;
     const wrist = T0 !== undefined && inAir ? 2 + 10 * Math.exp(-(((t - contactT) / 40) ** 2)) : 1;
     let hipX = 0;
-    strikes.forEach((s, i) => { if (t >= s) hipX += p.stepLen?.[i] ?? 0.4; });
+    // 兩隻腳的水平位置：踩著不動，著地前 SWING_MS 從上一個落點擺到下一個落點
+    const footX = [0, 0];
+    strikes.forEach((s, i) => {
+      const next = strikes.slice(0, i + 1).reduce((q, _, j) => q + (p.stepLen?.[j] ?? 0.4), 0), k = i % 2;
+      if (t >= s) { hipX = next; footX[k] = next; } else if (t > s - SWING_MS) footX[k] += (next - footX[k]) * ((t - (s - SWING_MS)) / SWING_MS);
+      // 髖部在兩次踏步之間連續往前（第一步從 0.4 秒前開始）
+      const from = i ? strikes[i - 1] : s - 400, step = p.stepLen?.[i] ?? 0.4;
+      if (t < s && t > from) hipX = next - step * ((s - t) / (s - from));
+    });
     const gap = T0 !== undefined && t >= T0 - 300 ? (p.feetGap ?? 0.1) : 0.3;
     const z = () => n * r();
     out.push({ t, values: {
@@ -66,7 +74,7 @@ export function jumpSeries(p: JumpPlan): { t: number; values: Record<string, num
       hit_h: t >= contactT - 100 && t <= contactT + 100 ? (p.hitH ?? 0.3) : Math.min(0.1, p.hitH ?? 0.3), // 其他時間不會比揮擊時高
       dom_up: inAir ? 0.3 : armsH,
       wrist_speed: wrist, trunk: inAir && t - (T0 ?? 0) > air * 0.3 ? (p.airLean ?? 15) : (p.trunk ?? 10), knee, knee_l: knee, knee_r: knee,
-      x_l: hipX, x_r: hipX + gap, feet_gap: gap, hip_x: hipX,
+      x_l: footX[0], x_r: footX[1], feet_gap: gap, hip_x: hipX,
     } });
   }
   return out;

@@ -182,7 +182,8 @@ function evaluate(
         const b = frame.ball, sc = frame.scale;
         const p0 = resolve(frame, d.point, minVis, undefined, 'image');
         // 球碰到畫面上下緣：位置不可信（可能已經飛出畫面），不給值
-        if (!b || !sc || !p0 || b.y - b.r < 0.01 || b.y + b.r > 0.99) break;
+        const ry = b ? b.r * (sc ? sc.videoW / sc.videoH : 1) : 0; // r 是畫面寬的比例，換成畫面高
+        if (!b || !sc || !p0 || b.y - ry < 0.01 || b.y + ry > 0.99) break;
         v = ((p0.p.y - b.y) * sc.videoH) / sc.pxPerHeight;
         c = p0.vis;
         break;

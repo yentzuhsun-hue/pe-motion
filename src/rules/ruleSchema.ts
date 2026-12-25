@@ -56,6 +56,7 @@ const event = variant<unknown>('detector', {
   leaveGround: obj({ detector: fn('leaveGround'), metrics: tuple<[string, string]>([ident, ident]) }, { when: arr(obj({ metric: ident, range }, { must: bool }), 8) }),
   touchGround: obj({ detector: fn('touchGround'), metrics: tuple<[string, string]>([ident, ident]), after: ident }),
   footStrike: obj({ detector: fn('footStrike'), metrics: tuple<[string, string]>([ident, ident]) }),
+  footPlant: obj({ detector: fn('footPlant'), feet: tuple<[[string, string], [string, string]]>([tuple<[string, string]>([ident, ident]), tuple<[string, string]>([ident, ident])]), minStep: num(0.01, 5) }),
   crossAbove: cross('crossAbove'), crossBelow: cross('crossBelow'), peak: peak('peak'), trough: peak('trough'),
   system: obj({ detector: fn('system') }), timer: obj({ detector: fn('timer'), after: ident, ms: num(1, 60_000) }),
   rise: obj({ detector: fn('rise'), metric: ident, after: ident, delta: num(0.0001, 100_000) }, { within: ms }),
@@ -85,7 +86,7 @@ export const actionShape = obj({
   category: one(...CATEGORIES), summary: text(120), guide: one('tall', 'wide'), features: rec(IDENT, feature, 60),
   phases: arr(obj({ id: ident, label, transitions: arr(obj({ to: ident, metric: ident, op: one('<', '>'), value: val }), 12) }), 12),
   repRule, events: rec(IDENT, event, 30),
-  trigger: obj({ start: ident, end: ident, preRollMs: ms, cooldownMs: ms }, { endPlusMs: ms, maxMs: ms, requires: arr(mq, 12), accept: arr(fq, 12) }),
+  trigger: obj({ start: ident, end: ident, preRollMs: ms, cooldownMs: ms }, { orEnd: ident, restartMs: ms, endPlusMs: ms, maxMs: ms, requires: arr(mq, 12), accept: arr(fq, 12) }),
   identify: obj({ need: num(1, 12, true), evidence: arr(obj({ feature: ident, range, label }), 12, 1) }, { hint: label }),
   ruleVersion: match(/^[0-9A-Za-z][0-9A-Za-z.\-]{0,19}$/, '規則版本格式錯誤（例：1.0.0）'), eventLabels: rec(IDENT, label, 30),
   science: obj({
@@ -94,6 +95,6 @@ export const actionShape = obj({
   }),
   classify: obj({ rules: arr(obj({ class: ident, when: arr(fq, 8, 1) }), 8, 1), default: ident }, { labels: rec(IDENT, label, 8) }),
   reportFields: arr(measure, 16), announce: measure, cannot: arr(note, 20),
-  needs: obj({}, { calibration: bool, startSignal: bool, objects: arr(one('ball'), 1), minFps: num(1, 60), wristSnap: bool }),
+  needs: obj({}, { calibration: bool, startSignal: bool, objects: arr(one('ball'), 1), minFps: num(1, 60), overheadBall: bool, wristSnap: bool }),
   tolerance: obj({}, { beginner: num(0.1, 10), normal: num(0.1, 10), advanced: num(0.1, 10) }),
 }) as unknown as Check<ActionDef>;

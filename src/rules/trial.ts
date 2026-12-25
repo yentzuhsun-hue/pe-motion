@@ -12,7 +12,7 @@ import { log } from '../log';
 import { effectiveRange, inRange, type EngineEvent, type EngineOptions, type FrameResult, type Range, type RepOutcome, type Sample } from './engine';
 import { gradeCounts, gradeRep, type Grade } from './grade';
 import { countAttempts, judge, type AttemptKind, type Verdict } from './verdict';
-import { CrossDetector, FeetState } from './events';
+import { CrossDetector, FeetState, PlantState } from './events';
 import { parseEventRef, SEVERITY_RANK, type ActionDef, type CheckDef, type EventDef, type FeatureDef, type TriggerDef } from './schema';
 import { scoreRep, summarizeSet, type RepScore, type SetScore } from './score';
 
@@ -26,6 +26,7 @@ export class TrialEngine {
   private checks: CheckDef[] = [];
   private buf: Sample[] = [];
   private feet = new Map<string, FeetState>();
+  private plants = new Map<string, PlantState>();
   private cross = new Map<string, CrossDetector>();
   private state: 'waiting' | 'inTrial' | 'closing' = 'waiting';
   private startT = 0;
@@ -34,6 +35,8 @@ export class TrialEngine {
   private reviewUntil = -Infinity;
   /** 已經處理過的最後一個開始事件時間 */
   private lastStartSeen = -Infinity;
+  /** 這次還沒結束，開始事件又發生了：這次結束在這裡，下一次從這裡開始（trigger.restartMs） */
+  private nextStart: number | null = null;
   private trials = 0;
   private attempts: { kind: AttemptKind; verdict: Verdict; grade: Grade | null }[] = [];
   private scores: RepScore[] = [];
@@ -65,7 +68,8 @@ export class TrialEngine {
         const when = e.detector === 'leaveGround' ? e.when ?? [] : [];
         const prev = this.feet.get(key);
         if (!prev || when.length) this.feet.set(key, new FeetState(e.metrics, when));
-      } else if (e.detector === 'crossAbove' || e.detector === 'crossBelow') this.cross.set(name, new CrossDetector(e));
+      } else if (e.detector === 'footPlant') this.plants.set(name, new PlantState(e.feet, e.minStep));
+      else if (e.detector === 'crossAbove' || e.detector === 'crossBelow') this.cross.set(name, new CrossDetector(e));
     }
   }
 
@@ -94,8 +98,9 @@ export class TrialEngine {
   /** 人離開畫面：放棄進行中的那一次，保留成績 */
   interrupt(): void {
     this.buf = []; this.state = 'waiting'; this.cooldownUntil = -Infinity; this.reviewUntil = -Infinity;
-    this.feet.forEach((f) => f.reset()); this.cross.forEach((c) => c.reset());
+    this.feet.forEach((f) => f.reset()); this.plants.forEach((f) => f.reset()); this.cross.forEach((c) => c.reset());
     this.lastStartSeen = -Infinity;
+    this.nextStart = null;
     this.sys.clear();
     this.timerSeen.clear();
   }
@@ -122,6 +127,7 @@ export class TrialEngine {
     if (e.detector === 'rise') return [];
     if (e.detector === 'crossAbove' || e.detector === 'crossBelow') return this.cross.get(name)!.times;
     if (e.detector === 'peak' || e.detector === 'trough') return [];
+    if (e.detector === 'footPlant') return this.plants.get(name)!.strikes(this.startT);
     const f = this.feet.get((e as Extract<EventDef, { metrics: [string, string] }>).metrics.join('|'))!;
     return e.detector === 'leaveGround' ? f.takeoffs : e.detector === 'touchGround' ? f.landings : f.strikes;
   }
@@ -457,6 +463,7 @@ export class TrialEngine {
     const keep = this.trig.preRollMs + (this.trig.maxMs ?? CONFIG.trial.defaultMaxMs) + (this.trig.endPlusMs ?? 0) + 1000;
     while (this.buf.length && t - this.buf[0].t > keep) this.buf.shift();
     this.feet.forEach((f) => { f.update(t, values); f.prune(t - keep); });
+    this.plants.forEach((f) => { f.update(t, values); f.prune(t - keep); });
     this.cross.forEach((c) => { c.update(t, values); c.prune(t - keep); });
     // 計時事件：after 是線上事件（例：球往上穿過頭頂之後 1.5 秒）時，在這裡排時間
     for (const [n, e] of Object.entries(this.action.events ?? {})) {
@@ -471,11 +478,17 @@ export class TrialEngine {
     for (const ts of this.occurrences(this.trig.start).filter((x) => x > this.lastStartSeen)) {
       this.lastStartSeen = ts;
       if (this.state === 'waiting' && ts >= this.cooldownUntil && this.startOk(ts)) { this.state = 'inTrial'; this.startT = ts; }
+      else if (this.state === 'inTrial' && this.nextStart === null && ts - this.startT >= (this.trig.restartMs ?? Infinity) && this.startOk(ts)) this.nextStart = ts;
     }
 
     if (this.state === 'inTrial') {
-      const ends = this.occurrences(this.trig.end).filter((x) => x >= this.startT);
-      if (ends.length) { this.endT = ends[0]; this.state = 'closing'; }
+      const ends = [this.trig.end, ...(this.trig.orEnd ? [this.trig.orEnd] : [])].flatMap((n) => {
+        // 從開始事件起算的計時：只看這一次的（連續做的時候，上一次的計時會落在這一次裡面）
+        const e = this.action.events?.[n], from = e?.detector === 'timer' && e.after === this.trig.start ? this.startT + e.ms : this.startT;
+        return this.occurrences(n).filter((x) => x >= from);
+      });
+      if (this.nextStart !== null) ends.push(this.nextStart);
+      if (ends.length) { this.endT = Math.min(...ends); this.state = 'closing'; }
       else if (t - this.startT > (this.trig.maxMs ?? CONFIG.trial.defaultMaxMs)) {
         this.state = 'waiting'; this.cooldownUntil = t; // 等不到結束：這次不算，也不說話
       }
@@ -495,6 +508,8 @@ export class TrialEngine {
         this.finalize(t, events);
         this.reviewUntil = t + CONFIG.trial.reviewMs;
       }
+      if (this.nextStart !== null && this.nextStart >= this.cooldownUntil) { this.state = 'inTrial'; this.startT = this.nextStart; }
+      this.nextStart = null;
     }
 
     const phase = this.state === 'waiting' ? (t < this.reviewUntil ? 'review' : 'waiting') : 'inTrial';

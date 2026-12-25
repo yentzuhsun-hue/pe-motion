@@ -175,6 +175,8 @@ export type EventDef =
   | { detector: 'touchGround'; metrics: [string, string]; after: string }
   /** 每一次踏步（任一腳從空中回到地面）。會重複發生 */
   | { detector: 'footStrike'; metrics: [string, string] }
+  /** 每一次踏步，看腳在畫面上停住了沒（不看離地多高，助跑朝鏡頭來也能用）。feet = 左、右腳的 [水平, 垂直] 位置（xpos、elev）；minStep = 移動至少幾個身高才算一步。會重複發生 */
+  | { detector: 'footPlant'; feet: [[string, string], [string, string]]; minStep: number }
   /** metric 往上（下）穿過 value，含遲滯。會重複發生 */
   | { detector: 'crossAbove' | 'crossBelow'; metric: string; value: number; hysteresis?: number; armedWithinMs?: number }
   /** within 兩個事件之間 metric 的最大（最小）值發生的時間 */
@@ -195,6 +197,13 @@ export interface TriggerDef {
   start: string;
   /** 結束事件（例：landing） */
   end: string;
+  /** 另一個結束事件：和 end 哪個先發生就用哪個（例：球落回手上，或球飛出畫面沒回來、等滿 1.8 秒） */
+  orEnd?: string;
+  /**
+   * 連續做的動作：還沒等到結束事件，開始事件又發生，而且離這次開始至少這麼久（毫秒）→ 這次到此為止，下一次從那裡開始。
+   * 例：連續舉球，球落回來那一段沒看到，下一次碰球又往上飛。太接近的不理（球在最高點附近的跳動）。省略 = 不理
+   */
+  restartMs?: number;
   /** 結束事件之後再收多久的資料（看落地緩衝、收臂） */
   endPlusMs?: number;
   /** 開始事件之前要保留多久的資料（看助跑、擺臂） */
@@ -308,6 +317,8 @@ export interface ActionDef {
     calibration?: boolean; startSignal?: boolean; objects?: 'ball'[];
     /** 每秒至少要分析幾張才抓得到這個動作（快速揮臂、起跳）。達不到時提醒老師會漏掉，不影響判斷 */
     minFps?: number;
+    /** 球在頭上方飛的動作（舉球）：另外用「哪裡在動」找球（objects/ballMotion.ts），鏡頭要固定。要和 objects: ["ball"] 一起寫 */
+    overheadBall?: boolean;
     /** 出手後看手腕有沒有往下壓（hands/）：側面拍才看得到；只是提醒，不影響評等 */
     wristSnap?: boolean;
   };
@@ -323,7 +334,7 @@ export interface ActionDef {
 /** 真人影片驗證程度：none = 沒有；limited = 少數幾支公開影片；videos = 有逐格計數比對（開發集）；class = 真實課堂 */
 export type ValidationLevel = 'none' | 'limited' | 'videos' | 'class';
 export const VALIDATION_LABEL: Record<ValidationLevel, string> = {
-  none: '還沒有用真人影片驗證', limited: '只用少數公開影片看過，沒有量化準確率', videos: '用公開影片和逐格計數比對過次數（開發時用過的影片，不是獨立驗證）；動作品質沒有和專家比對', class: '在真實課堂驗證過',
+  none: '還沒有用真人影片驗證，或拿影片核對時沒有通過', limited: '只用少數公開影片看過，沒有量化準確率', videos: '用公開影片和逐格計數比對過次數（開發時用過的影片，不是獨立驗證）；動作品質沒有和專家比對', class: '在真實課堂驗證過',
 };
 export interface ScienceNote {
   /** 技術教學要點 */
@@ -494,6 +505,7 @@ export function validateAction(raw: unknown): string[] {
   const has = (m: string) => Object.hasOwn(metrics, m);
   const usesScale = Object.values(metrics).some((m) => m.fn === 'vertical' || m.fn === 'elev' || m.fn === 'xpos' || m.fn === 'ballAbove');
   if (Object.values(metrics).some((m) => m.fn === 'ballAbove') && !a.needs?.objects?.includes('ball')) errs.push('有用到 ballAbove 的動作要寫 "needs": { "objects": ["ball"] }');
+  if (a.needs?.overheadBall && !(a.needs.objects?.includes('ball') && a.needs.calibration)) errs.push('needs.overheadBall 要和 "objects": ["ball"]、"calibration": true 一起寫（要知道身高才知道球多大）');
   if (usesScale && !a.needs?.calibration) errs.push('有用到 vertical / elev / xpos 的動作要寫 "needs": { "calibration": true }');
 
   // 事件與觸發（trial）
@@ -509,7 +521,9 @@ export function validateAction(raw: unknown): string[] {
     else {
       if (!Object.hasOwn(a.events ?? {}, tr.start)) errs.push(`trigger.start ${tr.start} 必須是 events 裡的事件`);
       if (!Object.hasOwn(a.events ?? {}, tr.end)) errs.push(`trigger.end ${tr.end} 必須是 events 裡的事件`);
+      if (tr.orEnd !== undefined && !Object.hasOwn(a.events ?? {}, tr.orEnd)) errs.push(`trigger.orEnd ${tr.orEnd} 必須是 events 裡的事件`);
       if (!(tr.preRollMs >= 0) || !(tr.cooldownMs >= 0)) errs.push('trigger.preRollMs / cooldownMs 要是非負數');
+      if (tr.restartMs !== undefined && (!(tr.restartMs > 0) || tr.endPlusMs)) errs.push('trigger.restartMs 要是正數，而且不能有 endPlusMs（下一次已經開始了，不能再等）');
       for (const q of tr.requires ?? []) {
         if (!has(q.metric)) errs.push(`trigger.requires 用了不存在的 metric ${q.metric}`);
         if (!isRange(q.range)) errs.push('trigger.requires 的 range 格式錯誤');
@@ -520,9 +534,10 @@ export function validateAction(raw: unknown): string[] {
       }
     }
     for (const [name, e] of Object.entries(a.events ?? {})) {
-      const ms: string[] = 'metrics' in e ? e.metrics : 'metric' in e ? [e.metric] : [];
+      const ms: string[] = 'metrics' in e ? e.metrics : 'feet' in e ? e.feet.flat() : 'metric' in e ? [e.metric] : [];
+      if (e.detector === 'footPlant' && !(e.minStep > 0)) errs.push(`event ${name} 的 minStep 要是正數`);
       for (const m of ms) if (!has(m)) errs.push(`event ${name} 用了不存在的 metric ${m}`);
-      if (!['leaveGround', 'touchGround', 'footStrike', 'crossAbove', 'crossBelow', 'peak', 'trough', 'system', 'timer', 'rise'].includes(e.detector)) errs.push(`event ${name} 的 detector 錯誤`);
+      if (!['leaveGround', 'touchGround', 'footStrike', 'footPlant', 'crossAbove', 'crossBelow', 'peak', 'trough', 'system', 'timer', 'rise'].includes(e.detector)) errs.push(`event ${name} 的 detector 錯誤`);
       if ((e.detector === 'crossAbove' || e.detector === 'crossBelow') && e.armedWithinMs !== undefined && !(e.armedWithinMs > 0)) errs.push(`event ${name} 的 armedWithinMs 要大於 0`);
       if ((e.detector === 'timer' || e.detector === 'rise') && !evNames.has(e.after)) errs.push(`event ${name} 的 after 事件 ${e.after} 不存在`);
       if (e.detector === 'timer' && !(e.ms > 0)) errs.push(`event ${name} 的 ms 要是正數`);
