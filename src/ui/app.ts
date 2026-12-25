@@ -229,6 +229,8 @@ export class App {
   private lastCoach: CoachOutput = { text: '', tone: 'info', highlight: [] };
   /** 計數必要的點從什麼時候開始看不到（給指引要先等一下，避免一閃而過的遮擋也講話） */
   private missingSince: number | null = null;
+  /** 一定要看到球的動作（舉球高度）：從什麼時候開始沒看到球 */
+  private noBallSince: number | null = null;
   private restMessage = '';
 
   // 效能
@@ -1129,7 +1131,7 @@ export class App {
     this.placement = null;
     this.placementSteady.reset();
     this.placementRaw = null;
-    this.missingSince = null;
+    this.missingSince = null; this.noBallSince = null;
     this.lastResult = null;
     this.lastRejected = null;
     this.lastValues = {};
@@ -1942,7 +1944,7 @@ export class App {
       if (this.lastEvalT !== null && (moving || this.lastEvalMoving)) this.repGapMax = Math.max(this.repGapMax, frameT - this.lastEvalT);
       this.lastEvalT = frameT;
       this.lastEvalMoving = moving;
-    } else this.lastEvalT = null;
+    } else { this.lastEvalT = null; this.noBallSince = null; }
 
     if (this.state === 'align') {
       missing = this.updateAlign(now, missing);
@@ -1966,12 +1968,16 @@ export class App {
       // 老師示範時不提示動作問題（示範的目的就是找出會誤判的項目），只顯示進度
       if (this.recordingDemo && !startText) this.lastCoach = { text: '老師示範：請做一次', tone: 'info', highlight: [] };
       if (this.demo && !startText) this.lastCoach = { text: `老師示範：第 ${Math.min(this.demo.length + 1, CONFIG.demo.attempts)} / ${CONFIG.demo.attempts} 次`, tone: 'info', highlight: [] };
+      this.noBallSince = this.action.needs?.overheadBall && !frame.ball ? (this.noBallSince ?? now) : null;
       // 計數必要的點持續看不到才給指引；只影響單項檢查的點看不到時，那些檢查已在引擎裡安靜跳過
       if (this.camMovingSince !== null && now - this.camMovingSince >= CONFIG.pose.missingGuideMs) {
         this.lastCoach = { text: '鏡頭請固定不動，放在腳架或桌上', tone: 'info', highlight: [] };
       } else if (missing.length && now - (this.missingSince ?? now) >= CONFIG.pose.missingGuideMs) {
         this.updatePlacement(now, this.pose && !this.lost ? this.pose : null);
         this.lastCoach = { text: this.missingText(missing.slice(0, 1)), tone: 'info', highlight: [] };
+      } else if (this.noBallSince !== null && now - this.noBallSince >= CONFIG.objects.missingGuideMs) {
+        // 看不到球就不會計次：要說出來，不然同學只看到一直是 0 次
+        this.lastCoach = { text: '還沒看到球：手機放穩，球留在畫面裡', tone: 'info', highlight: [] };
       }
       this.teacher.push(frameT, this.action.display[0] ? sample.values[this.action.display[0][0]] : undefined, r.phase);
       for (const e of r.events) {

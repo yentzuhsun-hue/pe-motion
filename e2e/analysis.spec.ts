@@ -98,6 +98,22 @@ test('需要球的動作：球體偵測在背景執行緒跑，而且不對外�
   expect(outside).toEqual([]);
 });
 
+test('舉球高度：一直沒看到球 → 畫面上會說怎麼辦，不是只顯示 0 次；字沒有被切到', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseURL!);
+  await pickAction(page, 'vb_set_height');
+  await openFile(page, SQUAT); // 深蹲的影片，沒有排球
+  await page.tap('#btn-primary');
+  await waitState(page, 'running');
+  await expect(page.locator('#cue')).toContainText('還沒看到球', { timeout: 60_000 });
+  const [box, over] = await page.locator('#cue').evaluate((e) => { const r = e.getBoundingClientRect(), t = e.querySelector('.cue-text')!; return [[r.left, r.right], t.scrollWidth - t.clientWidth] as const; });
+  expect(box[0]).toBeGreaterThanOrEqual(0);
+  expect(box[1]).toBeLessThanOrEqual(390);
+  expect(over, '字被切到').toBeLessThanOrEqual(1);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});
+
 test('手機轉向：鏡頭畫面的寬高對調後，畫布跟著變、不變形，重新對位', async ({ page, baseURL, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright 的 WebKit 不會更新 canvas 串流的尺寸，無法模擬');
   await page.addInitScript(() => {
