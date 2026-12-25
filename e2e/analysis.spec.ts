@@ -1,5 +1,6 @@
 // 驗收：老師示範、逐格、時間軸、曲線、兩段對齊比較、鏡像、只看骨架；手機轉向；隱私（沒有任何請求離開自己的網站）。
-import { expect, fakeCamera, hasVideo, openCamera, openFile, pickAction, shotDir, test, text, toSetup, V, waitState } from './helpers';
+import type { Page } from '@playwright/test';
+import { expect, fakeCamera, hasVideo, leaveLive, openCamera, openFile, pickAction, shotDir, test, text, toSetup, V, waitState } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
 test.skip(() => !hasVideo(SQUAT), '沒有測試影片');
@@ -98,20 +99,45 @@ test('需要球的動作：球體偵測在背景執行緒跑，而且不對外�
   expect(outside).toEqual([]);
 });
 
+/** 等到畫面上出現這句提示，並檢查字完整留在手機寬度裡 */
+async function seeCue(page: Page, words: string): Promise<void> {
+  await expect(page.locator('#cue')).toContainText(words, { timeout: 60_000 });
+  const [left, right, over] = await page.locator('#cue').evaluate((e) => { const r = e.getBoundingClientRect(), t = e.querySelector('.cue-text')!; return [r.left, r.right, t.scrollWidth - t.clientWidth]; });
+  expect(left).toBeGreaterThanOrEqual(0);
+  expect(right).toBeLessThanOrEqual(390);
+  expect(over, '字被切到').toBeLessThanOrEqual(1);
+}
+/** 用深蹲的影片（沒有排球）練「舉球高度」 */
+async function setWithoutBall(page: Page): Promise<void> {
+  await openFile(page, SQUAT);
+  await page.tap('#btn-primary');
+  await waitState(page, 'running');
+}
+
 test('舉球高度：一直沒看到球 → 畫面上會說怎麼辦，不是只顯示 0 次；字沒有被切到', async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(baseURL!);
   await pickAction(page, 'vb_set_height');
-  await openFile(page, SQUAT); // 深蹲的影片，沒有排球
-  await page.tap('#btn-primary');
-  await waitState(page, 'running');
-  await expect(page.locator('#cue')).toContainText('還沒看到球', { timeout: 60_000 });
-  const [box, over] = await page.locator('#cue').evaluate((e) => { const r = e.getBoundingClientRect(), t = e.querySelector('.cue-text')!; return [[r.left, r.right], t.scrollWidth - t.clientWidth] as const; });
-  expect(box[0]).toBeGreaterThanOrEqual(0);
-  expect(box[1]).toBeLessThanOrEqual(390);
-  expect(over, '字被切到').toBeLessThanOrEqual(1);
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await setWithoutBall(page);
+  await seeCue(page, '看不到球：手機放穩，球留在畫面裡');
+  await page.evaluate(() => document.getElementById('btn-skeleton')!.click()); // 開「只看骨架」：原因不一樣
+  await seeCue(page, '看不到球：開著「只看骨架」時常常看不到');
+});
+
+test('舉球高度：看球的模型下載不到 → 不會叫人把手機放穩；照提示關掉再開，就會重新載入', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  let down = true;
+  await page.context().route(/efficientdet_lite0\.tflite/, (r) => (down ? r.abort() : r.continue()));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseURL!);
+  await pickAction(page, 'vb_set_height');
+  await setWithoutBall(page);
+  await seeCue(page, '看球的功能沒有載入：請關閉影片，再開一次');
+  down = false;
+  await leaveLive(page);
+  await setWithoutBall(page);
+  await seeCue(page, '看不到球：手機放穩');
 });
 
 test('手機轉向：鏡頭畫面的寬高對調後，畫布跟著變、不變形，重新對位', async ({ page, baseURL, browserName }) => {

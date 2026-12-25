@@ -1977,7 +1977,7 @@ export class App {
         this.lastCoach = { text: this.missingText(missing.slice(0, 1)), tone: 'info', highlight: [] };
       } else if (this.noBallSince !== null && now - this.noBallSince >= CONFIG.objects.missingGuideMs) {
         // 看不到球就不會計次：要說出來，不然同學只看到一直是 0 次
-        this.lastCoach = { text: '還沒看到球：手機放穩，球留在畫面裡', tone: 'info', highlight: [] };
+        this.lastCoach = { text: this.noBallText(), tone: 'info', highlight: [] };
       }
       this.teacher.push(frameT, this.action.display[0] ? sample.values[this.action.display[0][0]] : undefined, r.phase);
       for (const e of r.events) {
@@ -2170,6 +2170,13 @@ export class App {
     const parts = [...new Set(missing.map(pointLabel))].join('、');
     const how = this.placement && this.placement !== 'forward' ? PLACEMENT_TEXT[this.placement] : '請往後退一步';
     return `${how}，讓鏡頭看到你的${parts}`;
+  }
+
+  /** 一定要看到球的動作一直沒看到球：原因不同，要做的事也不同（模型沒載好時，叫人把手機放穩沒有用） */
+  private noBallText(): string {
+    if (!this.ballDet) return `看球的功能沒有載入：請${this.camera.isFile ? '關閉影片' : '停止相機'}，再開一次`;
+    if (this.settings.skeletonOnly) return '看不到球：開著「只看骨架」時常常看不到';
+    return '看不到球：手機放穩，球留在畫面裡';
   }
 
   /** 對位：位置指引 → 站好（要用到身高的動作順便量身高）→ 可以開始。回傳真的要提醒的缺點 */
