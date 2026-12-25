@@ -24,6 +24,7 @@ const metric = variant<unknown>('fn', {
   kneeLine: obj({ fn: fn('kneeLine'), points: pts6 }),
   lateral: obj({ fn: fn('lateral'), points: pts4 }), absDiff: obj({ fn: fn('absDiff'), of: tuple<[string, string]>([ident, ident]) }),
   min: obj({ fn: fn('min'), of: list }, { all: bool }), max: obj({ fn: fn('max'), of: list }, { all: bool }), avg: obj({ fn: fn('avg'), of: list }, { all: bool }),
+  mix: obj({ fn: fn('mix'), of: list, weights: arr(val, 12, 1) }),
   rate: obj({ fn: fn('rate'), of: ident }), median: obj({ fn: fn('median'), of: ident }, { ms: num(30, 600), frames: num(3, 15, true) }),
   stanceHeight: obj({ fn: fn('stanceHeight') }), imgX: obj({ fn: fn('imgX'), point }), torsoLen: obj({ fn: fn('torsoLen') }),
   speed: obj({ fn: fn('speed'), point }, { axis: one('any', 'h', 'up') }), elev: obj({ fn: fn('elev'), point }), xpos: obj({ fn: fn('xpos'), point }),
@@ -62,7 +63,7 @@ const event = variant<unknown>('detector', {
 
 const requires = arr(obj({ feature: ident, range }, { ifUnknown: one('count', 'reject') }), 12);
 const repRule = either<unknown>(obj({ type: fn('hold'), phase: ident }), either<unknown>(
-  obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires, restBelow: val, relative: obj({ rise: val, fall: val, phases: tuple<[string, string, string]>([ident, ident, ident]) }) }),
+  obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires, restBelow: val, relative: obj({ rise: val, fall: val, phases: tuple<[string, string, string]>([ident, ident, ident]) }, { floor: val }) }),
   obj({ type: fn('cycle'), metric: ident, startBelow: val, enterBelow: val, exitAbove: val }, { direction: fn('down'), requires }),
 ));
 

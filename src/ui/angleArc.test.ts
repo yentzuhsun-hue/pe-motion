@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import squat from '../actions/squat.json';
 import lunge from '../actions/lunge.json';
 import pushup from '../actions/pushup.json';
+import volleySet from '../actions/volleyball_set.json';
 import { LANDMARK_INDEX, type LandmarkName } from '../pose/landmarks';
 import type { PosePoint } from '../pose/landmarker';
-import type { ActionDef } from '../rules/schema';
+import { checkMetric, type ActionDef } from '../rules/schema';
 import { angleGeom, buildArc, correction, inclineGeom, rayAt, resolveAngleMetric } from './angleArc';
 
 const A = (x: unknown) => x as ActionDef;
@@ -31,6 +32,15 @@ describe('找出關節角', () => {
   it('弓箭步前腳（左右取小的）：看這一幀是哪一腳', () => {
     expect(resolveAngleMetric(A(lunge), 'knee_front', { knee_front: 95, knee_l: 95, knee_r: 160 })?.metric).toBe('knee_l');
     expect(resolveAngleMetric(A(lunge), 'knee_front', { knee_front: 92, knee_l: 150, knee_r: 92 })?.metric).toBe('knee_r');
+  });
+
+  // 計次看兩手平均（不是某一個關節，畫不出來），所以提示要另外看其中一隻手，不然角度和箭頭會不見
+  it('上手傳球提示「推球沒伸直」「直臂接球」時，都找得到要畫的手肘', () => {
+    const v = { elbow: 150, elbow_lo: 120, elbow_l: 120, elbow_r: 150 }, set = A(volleySet);
+    const joint = (id: string) => resolveAngleMetric(set, checkMetric(set, set.checks.find((c) => c.id === id)!)!, v)?.metric;
+    expect(joint('extend')).toBe('elbow_r');
+    expect(joint('shape')).toBe('elbow_l');
+    expect(resolveAngleMetric(set, 'elbow_avg', v)).toBeNull();
   });
 });
 

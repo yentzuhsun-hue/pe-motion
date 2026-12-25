@@ -299,6 +299,13 @@ function evaluate(
       case 'min': agg(d.of, K.minOf, d.all); break;
       case 'max': agg(d.of, K.maxOf, d.all); break;
       case 'avg': agg(d.of, K.avgOf, d.all); break;
+      case 'mix': {
+        const xs = d.of.map(calc);
+        if (xs.length !== d.weights.length || xs.some((x) => x === undefined)) break;
+        v = xs.reduce<number>((s, x, k) => s + x! * d.weights[k], 0);
+        c = Math.min(...d.of.map((n) => conf[n]));
+        break;
+      }
       case 'median': {
         // 往回看最近 win 毫秒（含這一幀）取中位數，各種幀率的濾波效果才一樣；
         // 幀率很低時至少看 3 個樣本。看不到的幀不放進去，有效樣本不到一半就不給值

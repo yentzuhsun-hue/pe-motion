@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.2.0",
   "id": "volleyball_bump",
   "name": "低手傳球",
   "category": "排球",
@@ -54,7 +54,7 @@
     "relative": {"rise": 15, "fall": 10, "phases": ["ready", "swing", "contact"]},
     "requires": [
       {"feature": "arm_max", "range": [null, 165]},
-      {"feature": "trunk_max", "range": [null, 70]},
+      {"feature": "trunk_max", "range": [null, 80]},
       {"feature": "gap_min", "range": [null, 1.1], "ifUnknown": "reject"},
       {"feature": "rep_time", "range": [0.25, null]}
     ]
@@ -70,6 +70,7 @@
     "gap_min": {"fn": "min", "metric": "hands_gap", "window": "rep"},
     "gap_mean": {"fn": "mean", "metric": "hands_gap", "window": "rep"},
     "elbow_mean": {"fn": "mean", "metric": "elbow", "window": "rep"},
+    "elbow_max": {"fn": "max", "metric": "elbow", "window": "rep"},
     "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
     "rep_time": {"fn": "duration", "window": "rep"}
   },
@@ -78,8 +79,8 @@
     {
       "id": "straight",
       "label": "手臂彎曲",
-      "feature": "elbow_mean",
-      "range": [125, null],
+      "feature": "elbow_max",
+      "range": [135, null],
       "cue": "手臂打直，用前臂擊球",
       "severity": "form",
       "parts": ["left_elbow", "right_elbow"],
@@ -90,7 +91,7 @@
       "id": "overswing",
       "label": "手揮太高",
       "feature": "arm_max",
-      "range": [null, 100],
+      "range": [null, 110],
       "cue": "手不要揮過肩膀，用腳往上送",
       "severity": "form",
       "parts": ["left_shoulder", "right_shoulder", "left_wrist", "right_wrist"],
@@ -124,9 +125,9 @@
     "teaching": ["先移動到位、屈膝降低重心", "雙手併攏、手臂打直做出平台", "用腿往上送，手臂不要大幅揮動"],
     "measures": ["手臂抬起角（髖—肩—腕）", "手肘角", "最低膝角", "兩手腕水平距離 ÷ 肩寬", "是不是低手傳球：雙手靠近、手臂伸直；手臂從最低點往上抬 15 度以上才算一下"],
     "thresholds": [
-      {"check": "overswing", "basis": "literature", "note": "方向有文獻：低技巧者手臂擺動多約 10 度。100 度這個數字是教學初值。"},
+      {"check": "overswing", "basis": "literature", "note": "方向有文獻：低技巧者手臂擺動多約 10 度。示範選手量到 71–106 度，所以超過 110 度才提醒；這個數字是看影片訂的。"},
       {"check": "legs", "basis": "literature", "note": "方向有文獻：技巧好的人較多用腿。150 度是教學初值。"},
-      {"check": "straight", "basis": "teaching", "note": "手臂打直的教學要點。真人影片裡，手臂朝著鏡頭時，打直也只量到平均約 137 度，所以整下的平均低於 125 度才提醒。"},
+      {"check": "straight", "basis": "teaching", "note": "手臂打直的教學要點。看這一下裡手臂最直的時候：公開影片的 2 位選手打直時，系統量到 139–157 度，所以低於 135 度才提醒。不看整下的平均，因為球離手後把手收回來會彎。"},
       {"check": "platform", "basis": "teaching", "note": "雙手併攏的教學要點。只看這一下兩手最近的時候：球離手後把手分開不算錯。側面看兩手會重疊，量不到就不評。"}
     ],
     "sources": [
@@ -137,8 +138,11 @@
         "url": "https://preprints.jmir.org/preprint/102399"
       }
     ],
-    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "研究者指出低手傳球的最佳技術在文獻和教練之間沒有共識。", "兩手腕常被手臂擋住，手腕位置會跳動。", "手臂太彎或雙手分開時不算一下，會提示「雙手併攏、手臂伸直」。"],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "研究者指出低手傳球的最佳技術在文獻和教練之間沒有共識。", "兩手腕常被手臂擋住，手腕位置會跳動。", "手臂太彎或雙手分開時不算一下，會提示「雙手併攏、手臂伸直」。", "球離手後把手舉到臉前面，可能會再提示一次「雙手併攏、手臂伸直」，不會多算一下。", "頭或上半身出畫面時數不到。"],
     "novice": "適合先練沒有來球的動作或自拋自傳。初學者先看手臂打直和屈膝兩項。",
-    "validation": {"level": "none", "note": "只有 1 支公開影片、1 位成人（慢動作、正面、只拍到膝蓋）：逐格 4 下，影片結束前做完的 3 下都有數到。門檻就是看這支調的，要再有別的影片才能拿掉「實驗中」。其他運動的影片被誤算 1 次。"}
+    "validation": {
+      "level": "limited",
+      "note": "2 支公開影片（成人，2 個人），逐格看過做完整、身體都在畫面裡的低手傳球 7 次，系統 7 次都數到；張數減半也一樣。一支是 1962 年教學片的 4 次，一支是慢動作自己墊球的 3 次。教學片另外 3 次，頭或上半身出了畫面，沒有數到；3 次單手救球沒有被算成低手傳球。規則是看著這兩支影片改的，不是獨立驗證：教學片的第一次，前傾上限從 70 度放寬到 80 度才數到。掃過 144 段影片，只有正面拍的低手發球被誤算 2 次。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
   }
 }

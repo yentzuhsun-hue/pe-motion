@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "volleyball_set",
   "name": "上手傳球",
   "category": "排球",
@@ -33,37 +33,40 @@
     "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
     "lw_h": {"fn": "height", "points": ["left_wrist", "nose"]},
     "rw_h": {"fn": "height", "points": ["right_wrist", "nose"]},
-    "hands_h": {"fn": "min", "of": ["lw_h", "rw_h"]},
+    "hands_h": {"fn": "avg", "of": ["lw_h", "rw_h"], "all": true},
+    "hands_low": {"fn": "min", "of": ["lw_h", "rw_h"], "all": true},
     "hand_level": {"fn": "absDiff", "of": ["lw_h", "rw_h"]},
     "elbow_l": {"fn": "angle", "points": ["left_shoulder", "left_elbow", "left_wrist"]},
     "elbow_r": {"fn": "angle", "points": ["right_shoulder", "right_elbow", "right_wrist"]},
-    "elbow": {"fn": "min", "of": ["elbow_l", "elbow_r"]},
+    "elbow": {"fn": "max", "of": ["elbow_l", "elbow_r"]},
+    "elbow_lo": {"fn": "min", "of": ["elbow_l", "elbow_r"]},
+    "elbow_avg": {"fn": "avg", "of": ["elbow_l", "elbow_r"], "all": true},
+    "push": {"fn": "mix", "of": ["hands_h", "elbow_avg"], "weights": [1, 0.0033]},
     "hands_d": {"fn": "distance", "points": ["left_wrist", "right_wrist"]},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]}
   },
   "phases": [
-    {"id": "ready", "label": "準備", "transitions": [{"to": "setpoint", "metric": "hands_h", "op": ">", "value": 0}]},
-    {
-      "id": "setpoint",
-      "label": "額前彎肘",
-      "transitions": [{"to": "push", "metric": "hands_h", "op": ">", "value": 0.22}, {"to": "ready", "metric": "hands_h", "op": "<", "value": -0.3}]
-    },
-    {"id": "push", "label": "推出", "transitions": [{"to": "ready", "metric": "hands_h", "op": "<", "value": -0.3}]}
+    {"id": "ready", "label": "準備", "transitions": []},
+    {"id": "setpoint", "label": "額前彎肘", "transitions": []},
+    {"id": "push", "label": "推出", "transitions": []}
   ],
   "repRule": {
     "type": "cycle",
     "direction": "up",
-    "metric": "hands_h",
-    "startAbove": 0,
-    "enterAbove": 0.1,
-    "exitBelow": -0.3,
+    "metric": "push",
+    "startAbove": 0.25,
+    "enterAbove": 0.4,
+    "exitBelow": 0.1,
+    "relative": {"rise": 0.15, "fall": 0.12, "floor": 0.4, "phases": ["ready", "setpoint", "push"]},
     "requires": [
-      {"feature": "trunk_max", "range": [null, 40]},
-      {"feature": "hands_d_mean", "range": [null, 0.6]},
+      {"feature": "both_up", "range": [-0.2, null]},
+      {"feature": "trunk_max", "range": [null, 50]},
+      {"feature": "hands_d_mean", "range": [0.17, 0.6]},
       {"feature": "rep_time", "range": [0.25, null]}
     ]
   },
   "features": {
+    "both_up": {"fn": "max", "metric": "hands_low", "window": "rep"},
     "elbow_max": {"fn": "max", "metric": "elbow", "window": "rep"},
     "knee_min": {"fn": "min", "metric": "knee", "window": "rep"},
     "hands_d_mean": {"fn": "mean", "metric": "hands_d", "window": "rep"},
@@ -76,7 +79,7 @@
       "id": "extend",
       "label": "推球沒伸直",
       "feature": "elbow_max",
-      "range": [150, null],
+      "range": [125, null],
       "cue": "傳出去時手臂向前上方伸直",
       "severity": "form",
       "parts": ["left_elbow", "right_elbow"],
@@ -97,7 +100,7 @@
     {
       "id": "shape",
       "label": "直臂接球",
-      "metric": "elbow",
+      "metric": "elbow_lo",
       "range": [null, 140],
       "phases": ["setpoint"],
       "cue": "手在額頭前上方先彎肘接球，再伸直推出",
@@ -110,7 +113,7 @@
       "id": "level",
       "label": "兩手不同高",
       "metric": "hand_level",
-      "range": [null, 0.08],
+      "range": [null, 0.12],
       "phases": ["setpoint", "push"],
       "cue": "兩手同高，球在額頭正上方",
       "severity": "polish",
@@ -121,12 +124,12 @@
   ],
   "science": {
     "teaching": ["移動到球下方，雙手在額頭前上方", "手肘先彎、再和膝蓋一起伸展把球推出", "兩手同高"],
-    "measures": ["兩手腕都高過鼻子的高度", "手肘角（準備時與推出後）", "最低膝角", "兩手腕高度差"],
+    "measures": ["兩手腕都高過鼻子的高度", "手肘角：「推球沒伸直」看比較直的那隻手，「直臂接球」看比較彎的那隻手", "最低膝角", "兩手腕高度差", "一下怎麼算：雙手往上推、手肘一起張開（兩手平均），加起來夠多才算一下。連續自傳時手不用放下來"],
     "thresholds": [
       {"check": "shape", "basis": "literature", "note": "研究中準備時手肘約 121 度、觸球時約 140 度，用「準備時 ≤ 140 度」。樣本是大學球員。"},
-      {"check": "extend", "basis": "teaching", "note": "推出後手臂伸展的教學要點。"},
+      {"check": "extend", "basis": "literature", "note": "研究中大學女選手觸球時手肘約 140 度；公開影片裡 5 位成年選手推到最高時，比較直的那隻手量到 131–178 度。連比較直的那隻手都低於 125 度才提醒，只抓明顯沒伸直的。"},
       {"check": "legs", "basis": "literature", "note": "方向有文獻：膝、肘都會伸展；哪一個先開始，兩篇研究的結果不一樣，所以系統不判斷先後。160 度是教學初值。"},
-      {"check": "level", "basis": "teaching", "note": "兩手同高的教學要點，8 公分容許誤差。"}
+      {"check": "level", "basis": "teaching", "note": "兩手同高的教學要點。正面拍的選手，逐格圖上兩手看起來一樣高，系統也常量到差 8–12 公分，所以差超過 12 公分才提醒。"}
     ],
     "sources": [
       {"title": "Ridgway & Wilkerson（1986）：前舉與背舉的運動學分析（7 位大學女選手、14 次：8 次手肘先伸展，6 次膝、肘差不多同時）", "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/1517/1422"},
@@ -136,8 +139,11 @@
         "url": "https://preprints.jmir.org/preprint/102399"
       }
     ],
-    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "手指動作、觸球時間、持球犯規都看不到。", "雙手舉高的其他動作（例：跳起舉手）可能被當成上手傳球。"],
+    "limits": ["沒有看球：只量身體動作，不確認有沒有碰到球，也不評價球的落點或命中。", "手指動作、觸球時間、持球犯規都看不到。", "投籃、上籃、低手傳球、扣球這些手會舉高的動作，可能被當成上手傳球。", "先把手舉高才接第一球，或自己拋球再傳，可能多算 1 下。"],
     "novice": "適合。先練徒手動作，再加球。",
-    "validation": {"level": "none", "note": "沒有固定鏡頭的上手傳球影片；只做過合成數據測試與誤判檢查。"}
+    "validation": {
+      "level": "limited",
+      "note": "2 支公開影片（1962 年同一系列的教學片，成人，5 個人），逐格看過上手傳球 34 次，系統數到 32 次、沒有多算：正面拍的 25 次數到 24 次，從斜前方拍的 9 次數到 8 次。張數減半時，正面拍的還有 22–23 次。規則是看著這些影片改的，不是獨立驗證。其他運動也會被算到：144 段影片裡有 22 段，共 25 次。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+    }
   }
 }

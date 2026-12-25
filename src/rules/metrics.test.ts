@@ -56,6 +56,7 @@ describe('可信度', () => {
     kr: { fn: 'angle', points: ['right_hip', 'right_knee', 'right_ankle'] },
     avg: { fn: 'avg', of: ['kl', 'kr'] },
     diff: { fn: 'absDiff', of: ['kl', 'kr'] },
+    mix: { fn: 'mix', of: ['kl', 'kr'], weights: [1, 0.5] },
   };
   it('= 用到的關鍵點 visibility 的最小值', () => {
     const f = stand();
@@ -65,6 +66,8 @@ describe('可信度', () => {
     expect(s.conf.kr).toBeCloseTo(0.9);
     expect(s.conf.avg).toBeCloseTo(0.7);
     expect(s.conf.diff).toBeCloseTo(0.7);
+    expect(s.values.mix).toBeCloseTo(s.values.kl! + s.values.kr! * 0.5);
+    expect(s.conf.mix).toBeCloseTo(0.7);
   });
   it('一側低於門檻時，平均只用看得到的那一側，可信度也只看那一側', () => {
     const f = stand();
@@ -75,6 +78,7 @@ describe('可信度', () => {
     expect(s.conf.avg).toBeCloseTo(0.9);
     expect(s.values.diff).toBeUndefined();
     expect('diff' in s.conf).toBe(false);
+    expect(s.values.mix, '加權相加：少一個就不給值，不能拿一半的數字當全部').toBeUndefined();
   });
 });
 

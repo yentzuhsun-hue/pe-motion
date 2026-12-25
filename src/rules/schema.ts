@@ -50,6 +50,7 @@ export type MetricDef =
   | { fn: 'absDiff'; of: [string, string] }                   // 兩個 metric 差的絕對值（左右對稱差）
   /** 多個 metric 取最小 / 最大 / 平均。all = 要全部都有值才算（例：前後腳的膝角，只看得到一隻腳時分不出是哪隻） */
   | { fn: 'min' | 'max' | 'avg'; of: string[]; all?: boolean }
+  | { fn: 'mix'; of: string[]; weights: number[] }           // 幾個 metric 各乘上權重再相加；少一個就不給值。例：手抬多高（公尺）＋手肘張開幾度 ÷ 300
   | { fn: 'rate'; of: string }                                // 另一個 metric 每秒的變化量（角度 → 角速度）
   | { fn: 'median'; of: string; ms?: number; frames?: number } // 另一個 metric 最近 ms 毫秒（預設 133）的中位數：濾掉單幀跳動（手腕偶爾被認錯邊），延遲約 ms/2。frames 是舊寫法，當作 30 FPS 的幀數換算成毫秒
   | { fn: 'stanceHeight' }                                    // 髖部離較低那隻腳多高 ÷ 腿長（大腿＋小腿）：站直約 0.95，深蹲約 0.5。和身高、拍攝距離無關，用來分辨「身體有沒有往下」
@@ -94,8 +95,10 @@ export interface UpCycle { type: 'cycle'; direction: 'up'; metric: string; start
  * 往上型動作改看「相對變化」：連續墊球時手臂一直伸在前面，不會放到 exitBelow，只看固定門檻會一下都不算。
  * 從這一下之前（最近 0.6 秒）的最低點往上抬超過 rise 才算（startAbove、enterAbove 也要過）；從最高點放下 fall 以上、
  * 而且放下這一下幅度的一半，就算做完。phases 是「準備、進行中、到位」三個階段，由計次決定，不看 transitions。
+ * floor：算幅度時，最低點最多只從這個高度算起。例：連續自傳時手一直舉在頭上，第一下是從身體旁邊舉上來的，
+ * 不能要求手放回一半那麼低才算做完。
  */
-export interface RelativeCycle { rise: number; fall: number; phases: [string, string, string] }
+export interface RelativeCycle { rise: number; fall: number; floor?: number; phases: [string, string, string] }
 
 export type RepRule =
   /** 往下再回來的週期動作。遲滯：須先 < enterBelow，再 > exitAbove 才算一次；只過 startBelow 就回來算「半次」 */
@@ -481,6 +484,7 @@ export function validateAction(raw: unknown): string[] {
   for (const [name, m] of Object.entries(metrics)) {
     for (const p of metricPoints(m)) if (!isPointName(p, a.roles?.names)) errs.push(`metric ${name} 有未知關鍵點 ${p}`);
     for (const ref of metricRefs(m)) if (!Object.hasOwn(metrics, ref)) errs.push(`metric ${name} 參照不存在的 metric ${ref}`);
+    if (m.fn === 'mix' && m.weights.length !== m.of.length) errs.push(`metric ${name} 的 weights 要和 of 一樣多個`);
     if (m.fn === 'sizeRate' && m.role !== undefined && !a.roles?.names.includes(m.role)) errs.push(`metric ${name} 的 role ${m.role} 不存在`);
     if (m.fn === 'median' && m.frames !== undefined && (!Number.isInteger(m.frames) || m.frames < 3 || m.frames > 15)) errs.push(`metric ${name} 的 frames 要是 3–15 的整數`);
     if (m.fn === 'median' && m.ms !== undefined && !(m.ms >= 30 && m.ms <= 600)) errs.push(`metric ${name} 的 ms 要在 30–600`);

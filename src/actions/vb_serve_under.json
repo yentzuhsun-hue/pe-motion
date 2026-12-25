@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.0.0",
+  "ruleVersion": "2.1.0",
   "id": "vb_serve_under",
   "name": "低手發球",
   "category": "排球",
@@ -16,7 +16,7 @@
   "landmarksRequired": ["dom_shoulder", "dom_elbow", "dom_wrist", "dom_hip"],
   "metrics": {
     "wrist_speed": {"fn": "speed", "point": "dom_wrist"},
-    "front_w_raw": {"fn": "forward", "points": ["dom_wrist", "dom_hip"]},
+    "front_w_raw": {"fn": "forward", "points": ["dom_wrist", "dom_shoulder"]},
     "dom_up_raw": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]},
     "elbow_up_raw": {"fn": "height", "points": ["dom_elbow", "dom_shoulder"]},
     "elbow_raw": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
@@ -36,7 +36,7 @@
   },
   "events": {
     "pass": {"detector": "crossAbove", "metric": "front_w", "value": 0.1, "hysteresis": 0.16, "armedWithinMs": 1000},
-    "contact": {"detector": "peak", "metric": "speed_m", "within": ["pass-250ms", "pass+300ms"]},
+    "contact": {"detector": "peak", "metric": "speed_m", "within": ["pass-100ms", "pass+150ms"]},
     "done": {"detector": "timer", "after": "pass", "ms": 900}
   },
   "eventLabels": {"contact": "手最快", "pass": "手過身體"},
@@ -52,14 +52,14 @@
       {"metric": "elbow_up", "range": [null, -0.1]},
       {"metric": "elbow", "range": [105, null]},
       {"metric": "dom_up", "range": [null, -0.25]},
-      {"metric": "trunk", "range": [null, 50]},
-      {"metric": "feet_speed", "range": [null, 2.5]}
+      {"metric": "trunk", "range": [null, 65]},
+      {"metric": "feet_speed", "range": [null, 3.5]}
     ]
   },
   "identify": {
-    "need": 2,
+    "need": 3,
     "evidence": [
-      {"feature": "backswing", "range": [null, -0.1], "label": "揮臂前手往後擺"},
+      {"feature": "backswing", "range": [null, -0.12], "label": "揮臂前手往後擺"},
       {"feature": "follow", "range": [-0.45, null], "label": "揮臂後手往前上送"},
       {"feature": "contact_elbow", "range": [130, null], "label": "手臂大致伸直"},
       {"feature": "stance_d", "range": [0.05, null], "label": "兩腳前後站"}

@@ -536,7 +536,7 @@ export class RuleEngine {
   private relativeEnd(v: number, r: UpCycle, rel: RelativeCycle): boolean {
     if (this.cycle !== 'inRep' && this.cycle !== 'reachedLow') return false;
     // 抬得越高，要放下越多才算做完：手舉在上面晃動不會被切成好幾下
-    return v < r.exitBelow || (this.cycle === 'reachedLow' && v <= this.top - Math.max(rel.fall, (this.top - this.low) / 2));
+    return v < r.exitBelow || (this.cycle === 'reachedLow' && v <= this.top - Math.max(rel.fall, (this.top - Math.max(this.low, rel.floor ?? -Infinity)) / 2));
   }
 
   /** 進行中的這一次：已經過了有效幅度，而且到目前為止沒有「不是這個動作」的跡象 */
