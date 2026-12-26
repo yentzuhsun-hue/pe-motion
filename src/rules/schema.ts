@@ -219,6 +219,8 @@ export interface TriggerDef {
    * 例：投球前身體是直立的、投完身體前傾不超過 90 度（不是波比跳趴下）。算不出來的項目不擋。
    */
   accept?: { feature: string; range: [number | null, number | null] }[];
+  /** 重看、並排比較時對齊哪個事件；省略 = 開始事件。例：羽球的開始是舉手，每個人舉多久不一樣，要對齊「揮到最高」 */
+  keyEvent?: string;
 }
 
 export interface CheckDef {
@@ -522,6 +524,7 @@ export function validateAction(raw: unknown): string[] {
       if (!Object.hasOwn(a.events ?? {}, tr.start)) errs.push(`trigger.start ${tr.start} 必須是 events 裡的事件`);
       if (!Object.hasOwn(a.events ?? {}, tr.end)) errs.push(`trigger.end ${tr.end} 必須是 events 裡的事件`);
       if (tr.orEnd !== undefined && !Object.hasOwn(a.events ?? {}, tr.orEnd)) errs.push(`trigger.orEnd ${tr.orEnd} 必須是 events 裡的事件`);
+      if (tr.keyEvent !== undefined && !Object.hasOwn(a.events ?? {}, tr.keyEvent)) errs.push(`trigger.keyEvent ${tr.keyEvent} 必須是 events 裡的事件`);
       if (!(tr.preRollMs >= 0) || !(tr.cooldownMs >= 0)) errs.push('trigger.preRollMs / cooldownMs 要是非負數');
       if (tr.restartMs !== undefined && (!(tr.restartMs > 0) || tr.endPlusMs)) errs.push('trigger.restartMs 要是正數，而且不能有 endPlusMs（下一次已經開始了，不能再等）');
       for (const q of tr.requires ?? []) {

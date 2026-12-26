@@ -26,7 +26,6 @@ describe('回饋文字與資訊類型', () => {
 
   it('比例、左右差這類代理指標，一律標成「教學觀察提示」', () => {
     expect(ALL.find((a) => a.id === 'squat')!.checks.filter((c) => infoTypeOf(c) === 'observe').map((c) => c.id).sort()).toEqual(['asymmetry', 'knee_valgus']);
-    expect(infoTypeOf(ALL.find((a) => a.id === 'bd_overhead')!.checks.find((c) => c.id === 'drop_tells')!)).toBe('observe');
   });
 
   it('「優先」不叫「安全」：系統不從外觀判斷受傷風險', () => {

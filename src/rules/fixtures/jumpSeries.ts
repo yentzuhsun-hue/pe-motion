@@ -125,33 +125,36 @@ export function layupSeries(p: LayupPlan): { t: number; values: Record<string, n
 }
 
 export interface SwingPlan {
-  /** 擊球時間 */
+  /** 手舉到最高的時間 */
   contact: number;
-  /** 前臂角速度峰值（度/秒）：殺球高、切球低 */
-  faPeak: number;
-  /** 揮拍前肩線轉動幅度（度） */
+  /** 肩線轉了幾度 */
   rotation?: number;
-  contactH?: number;
-  front?: number;
+  /** 手最高時比鼻子高多少（公尺） */
+  top?: number;
+  /** 持拍手的手肘最直幾度 */
+  elbow?: number;
+  /** 手肘比肩膀高多少（公尺） */
+  elbowLift?: number;
+  /** 非持拍手比肩膀高多少（公尺） */
   offRaise?: number;
-  recover?: number;
+  /** 揮拍前手先舉在頭旁邊多久 */
+  holdMs?: number;
+  /** 前臂角速度峰值（度/秒）：只有測分類時用 */
+  faPeak?: number;
   durationMs: number;
 }
 
-/** 合成羽球頭頂擊球：準備（轉肩、抬肘、非持拍手指球）→ 揮拍（手腕速度峰值）→ 收拍 */
+/** 合成羽球過頭揮拍：側身引拍（手舉到頭旁邊）→ 轉肩揮到最高 → 手放下 */
 export function swingSeries(p: SwingPlan): { t: number; values: Record<string, number | undefined> }[] {
-  const dt = 1000 / 30, out = [];
+  const dt = 1000 / 30, out = [], up = p.contact - 700 - (p.holdMs ?? 0), top = p.top ?? 0.2;
+  const ramp = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)));
   for (let t = 0; t <= p.durationMs; t += dt) {
-    const u = (t - p.contact) / 90;
-    const speed = 0.5 + 9 * Math.exp(-u * u);
-    const prep = t > p.contact - 900 && t < p.contact;
-    const yaw = 90 + (prep ? (p.rotation ?? 40) * Math.min(1, (t - (p.contact - 900)) / 600) : t >= p.contact ? (p.rotation ?? 40) : 0);
+    const raised = t >= up && t <= p.contact + 100, u = (t - p.contact) / 120;
+    const hand = t < p.contact ? -0.4 + 0.42 * ramp(t, up, up + 250) + (top - 0.02) * ramp(t, p.contact - 200, p.contact) : top - (top + 0.5) * ramp(t, p.contact + 50, p.contact + 350);
     out.push({ t, values: {
-      wrist_speed: speed, contact_h: Math.abs(t - p.contact) < 100 ? (p.contactH ?? 0.3) : 0.1,
-      front: Math.abs(t - p.contact) < 100 ? (p.front ?? 0.15) : 0,
-      shoulder_yaw: yaw, forearm_w: 100 + p.faPeak * Math.exp(-u * u),
-      off_up: prep ? (p.offRaise ?? 0.15) : -0.4, dom_up: t > p.contact + 300 ? (p.recover ?? -0.2) : 0.2,
-      elbow_up: prep ? 0.05 : -0.1, hit_m: Math.abs(t - p.contact) < 150 ? 0.25 : 0, trunk: 8,
+      hand, dom_hand: hand, elbow: 90 + ((p.elbow ?? 160) - 90) * Math.exp(-u * u), elbow_lift: raised ? (p.elbowLift ?? 0.12) : -0.2,
+      shoulder_yaw: 60 + (p.rotation ?? 110) * ramp(t, p.contact - 250, p.contact + 100), off_hand: raised ? (p.offRaise ?? 0.25) : -0.4,
+      trunk: 12, forearm_w: 100 + (p.faPeak ?? 1000) * Math.exp(-u * u),
     } });
   }
   return out;

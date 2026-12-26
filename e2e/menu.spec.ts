@@ -16,7 +16,7 @@ test('動作選單：依驗證程度分區，實驗中的動作有標記；卡�
   const squat = dlg.locator('.a-card[data-id=squat]');
   await expect(squat).toContainText('斜 45 度拍'); await expect(squat).toContainText('只看身體'); await expect(squat).toContainText('回饋 4 項');
   await expect(squat).toContainText('不判定：兩腳實際出力是否平均'); await expect(squat.locator('.lv')).toContainText('不是獨立驗證');
-  await expect(dlg.locator('.a-card[data-id=bd_overhead]')).toContainText('每秒至少 20 張');
+  await expect(dlg.locator('.a-card[data-id=bs_pitch]')).toContainText('每秒至少 20 張');
   await expect(dlg.locator('.a-card[data-id=bb_dribble]')).toContainText('要看到球');
   expect(await dlg.textContent()).not.toMatch(/推估|信心|偵測失敗/);
   await page.screenshot({ path: 'docs/audit/menu-1366.jpg', type: 'jpeg', quality: 72 });

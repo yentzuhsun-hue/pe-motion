@@ -105,7 +105,7 @@ export function clipMarks(a: ActionDef, trace: TrialTrace | null, frames: Replay
   if (trace) {
     const L = a.eventLabels ?? {};
     for (const [k, t] of Object.entries(trace.events)) if (t !== undefined && L[k] && t >= t0 && t <= t1) marks.push({ t, label: L[k] });
-    keyT = trace.start;
+    keyT = trace.events[a.trigger?.keyEvent ?? ''] ?? trace.start;
   } else if (rule?.type === 'cycle') {
     const sign = rule.direction === 'up' ? -1 : 1;
     let best = Infinity;

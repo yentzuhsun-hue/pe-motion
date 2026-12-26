@@ -236,13 +236,13 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       name: '引拍', pose: { view: 'side', spine: -10, chest: 80, hips: 50, turnHead: -80, look: -25, rArm: [[100, 100], [170, 100], [118, 100], [142, -70], 1], lArm: [[140, -80], [150, -80], null, [90, 0]] },
       marks: { hi: ['rUpper', 'lUpper', 'lFore'], racket: 'right_wrist', turn: [['rFore', 'out']] },
       body: [['身體', '側身，持拍手在後'], ['手肘', '抬到肩膀以上'], ['前臂', '往外轉（外旋），拍頭往後倒'], ['另一手', '舉起來指向來球']],
-      verify: ['elbow_up', 'balance'],
+      verify: ['elbow_up', 'balance', 'no_rotation'],
     },
     {
       name: '擊球', pose: { view: 'side', trunk: [5, 0], look: -20, rArm: [[165, 0], [170, 0], [160, -10], [85, 25], 1], lArm: [[40, -30], [60, 0]] },
       marks: { hi: ['rUpper', 'rFore'], arc: [['right_shoulder', 'right_elbow', 'right_wrist']], racket: 'right_wrist', ball: { at: 'racket', dx: 0.08, dy: -0.08, aim: { x: -0.5, y: 0.86, z: 0 } }, turn: [['rFore', 'in']] },
       body: [['手臂', '往上伸直'], ['前臂', '往內轉（內旋），把拍頭甩出去'], ['擊球點', '在頭的前上方最高點']],
-      verify: ['extend'],
+      verify: ['extend', 'no_rotation'],
     },
     {
       name: '收拍', pose: { view: 'side', spine: 10, trunk: [15, 0], chest: -15, turnHead: 12, ...planted(-12, [[10, 180], [44, 180], [42, 0]], [[24, 0], [2, 180]]), rArm: [[45, -40], [60, -60], [48, -65], [80, 35], 1], lArm: [[30, -30], [60, 0]] },
@@ -256,19 +256,18 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       name: '側身準備', pose: { view: 'side', spine: -10, chest: 80, hips: 50, turnHead: -80, look: -25, rArm: [[100, 100], [170, 100], [118, 100], [142, -70], 1], lArm: [[140, -80], [150, -80], null, [90, 0]] },
       marks: { hi: ['lUpper', 'lFore'], racket: 'right_wrist', turn: [['rFore', 'out']] },
       body: [['身體', '側身，持拍手在後'], ['另一手', '抬起來指向來球'], ['前臂', '往外轉（外旋），拍頭往後倒']],
-      verify: ['no_point', 'no_rotation'],
+      verify: ['no_point', 'elbow_up', 'no_rotation'],
     },
     {
       name: '擊球', pose: { view: 'side', trunk: [5, 0], look: -20, rArm: [[155, 0], [165, 0], [150, -10], [70, 25], 1], lArm: [[40, -30], [60, 0]] },
       marks: { hi: ['rUpper', 'rFore'], racket: 'right_wrist', ball: { at: 'racket', dx: 0.08, dy: -0.08, aim: { x: -0.5, y: 0.86, z: 0 } }, turn: [['rFore', 'in']] },
       body: [['肩膀', '先轉過來面向球網'], ['手臂', '伸直，在頭的前上方揮拍'], ['前臂', '往內轉（內旋），把拍頭甩出去']],
-      verify: ['no_rotation', 'low_contact', 'behind'],
+      verify: ['no_rotation', 'extend'],
     },
     {
       name: '收拍', pose: { view: 'side', spine: 10, trunk: [15, 0], chest: -8, turnHead: 6, ...planted(-8, [[10, 180], [44, 180], [42, 0]], [[24, 0], [2, 180]]), rArm: [[30, -20], [50, -20], [45, -30], [80, 50], 1], lArm: [[30, -30], [60, 0]] },
       marks: { hi: ['rFore'], racket: 'right_wrist' },
       body: [['球拍', '收回到身前'], ['準備', '回到準備姿勢接下一球']],
-      verify: ['no_recover'],
     },
   ],
 

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import layup from '../actions/bb_layup.json';
 import dribble from '../actions/bb_dribble.json';
+import clear from '../actions/bd_clear.json';
 import overhead from '../actions/bd_overhead.json';
 import { createEngine } from './createEngine';
 import { RuleEngine, type EngineEvent } from './engine';
@@ -13,6 +14,7 @@ import { TrialEngine } from './trial';
 const LAYUP = normalizeAction(layup as unknown as ActionDef);
 const DRIBBLE = dribble as unknown as ActionDef;
 const OVERHEAD = normalizeAction(overhead as unknown as ActionDef);
+const CLEAR = normalizeAction(clear as unknown as ActionDef);
 
 function runTrial(a: ActionDef, frames: { t: number; values: Record<string, number | undefined> }[], eng = createEngine(a, { tolerance: 'normal', hand: 'right' })) {
   const events: EngineEvent[] = [];
@@ -25,7 +27,7 @@ const one = (r: ReturnType<typeof runTrial>) => { const t = r.trials[0]; if (!t 
 const GOOD: LayupPlan = { gather: 1500, steps: [1800, 2150], takeoff: 2300, takeoffFoot: 'l', durationMs: 4000 };
 
 describe('定義檔', () => {
-  it.each([['上籃', layup], ['運球', dribble], ['切球與殺球', overhead]])('%s 通過驗證', (_n, a) => expect(validateAction(a)).toEqual([]));
+  it.each([['上籃', layup], ['運球', dribble], ['高遠球揮拍', clear], ['切球與殺球', overhead]])('%s 通過驗證', (_n, a) => expect(validateAction(a)).toEqual([]));
 });
 
 describe('上籃', () => {
@@ -127,44 +129,98 @@ describe('運球高度：看得到球時用球，看不到用手', () => {
   });
 });
 
-describe('羽球：切球與殺球', () => {
-  it('前臂甩得快 → 殺球；慢 → 切球（類別與信心度在結果裡）', () => {
-    const s = one(runTrial(OVERHEAD, swingSeries({ contact: 1600, faPeak: 2200, durationMs: 3000 })));
-    expect(s.class).toBe('smash');
-    expect(s.classConf!).toBeGreaterThan(0.8);
-    const d = one(runTrial(OVERHEAD, swingSeries({ contact: 1600, faPeak: 400, durationMs: 3000 })));
-    expect(d.class).toBe('drop');
+const shift = (fr: ReturnType<typeof swingSeries>, ms: number) => fr.map((f) => ({ ...f, t: f.t + ms }));
+
+// 高遠球、切球與殺球用同一套量法：手舉到頭的高度開始算，放到胸口高結束，中間肩膀要有轉
+describe.each([['高遠球揮拍', CLEAR], ['切球與殺球', OVERHEAD]])('羽球：%s', (_n, action) => {
+  it('側身引拍、轉身揮到最高、手放下 → 剛好 1 次，每一項都做到', () => {
+    const r = runTrial(action, swingSeries({ contact: 1800, durationMs: 3500 }));
+    expect(r.trials).toHaveLength(1);
+    expect(one(r)).toMatchObject({ verdict: 'achieved', failed: [], skipped: [] });
   });
 
-  it('殺球才檢查甩臂速度；切球不檢查這項', () => {
-    const s = one(runTrial(OVERHEAD, swingSeries({ contact: 1600, faPeak: 1000, durationMs: 3000 })));
-    expect(s.class).toBe('smash');
-    expect(s.failed).toContain('smash_soft');
-    const d = one(runTrial(OVERHEAD, swingSeries({ contact: 1600, faPeak: 400, durationMs: 3000 })));
-    expect(d.score.items.map((x) => x.id)).not.toContain('smash_soft');
+  it('連續揮兩次 → 2 次', () => {
+    const a = swingSeries({ contact: 1800, durationMs: 3000 });
+    expect(runTrial(action, [...a, ...shift(a, 3030)]).trials).toHaveLength(2);
   });
 
-  it('切球的準備轉肩比自己的殺球少很多：提示動作露餡；還沒殺過球時不判斷', () => {
-    const eng = createEngine(OVERHEAD, { tolerance: 'normal', hand: 'right' });
-    const first = one(runTrial(OVERHEAD, swingSeries({ contact: 1600, faPeak: 400, rotation: 10, durationMs: 3000 }), eng));
-    expect(first.skipped).toContain('drop_tells');
-    const shift = (fr: ReturnType<typeof swingSeries>, ms: number) => fr.map((f) => ({ ...f, t: f.t + ms }));
-    runTrial(OVERHEAD, shift(swingSeries({ contact: 1600, faPeak: 2200, rotation: 45, durationMs: 3000 }), 3100), eng);
-    const r = runTrial(OVERHEAD, shift(swingSeries({ contact: 1600, faPeak: 400, rotation: 10, durationMs: 3000 }), 6200), eng);
-    const drop = one(r);
-    expect(drop.class).toBe('drop');
-    expect(drop.failed).toContain('drop_tells');
+  it('手先舉在頭旁邊等球 4 秒、老師喊停檢查引拍 12 秒，再揮 → 都是 1 次', () => {
+    expect(runTrial(action, swingSeries({ contact: 6000, holdMs: 4000, durationMs: 7500 })).trials).toHaveLength(1);
+    expect(runTrial(action, swingSeries({ contact: 14_000, holdMs: 12_000, durationMs: 15_500 })).trials).toHaveLength(1);
   });
 
-  it('擊球點在頭後面、沒轉肩、非持拍手沒抬、沒收拍：各自提示', () => {
-    const t = one(runTrial(OVERHEAD, swingSeries({ contact: 1600, faPeak: 2200, front: -0.2, rotation: 5, offRaise: -0.3, recover: 0.3, durationMs: 3000 })));
-    expect(t.failed).toEqual(expect.arrayContaining(['behind', 'no_rotation', 'no_point', 'no_recover']));
+  // 重看時的標記。以前抓「兩隻手裡比較高的」，常常標到非持拍手指著球的那一刻，早了約 0.4 秒
+  it('「揮到最高」標在持拍手最高的時候，不是非持拍手指著球的時候', () => {
+    const fr = swingSeries({ contact: 2500, holdMs: 800, durationMs: 4200 }).map((f) => ({ ...f, values: { ...f.values, hand: f.t > 1200 && f.t < 1700 ? 0.5 : f.values.hand } }));
+    const { eng, trials } = runTrial(action, fr);
+    expect(trials).toHaveLength(1);
+    expect(Math.abs(eng.lastTrace!.events.contact! - 2500)).toBeLessThan(120);
   });
 
-  it('沒揮拍（手腕慢慢動）：一次都不切', () => {
-    const eng = createEngine(OVERHEAD, { tolerance: 'normal' });
-    let n = 0;
-    for (let t = 0; t < 4000; t += 33) n += eng.update(t, { wrist_speed: 1.2 + Math.sin(t / 300), dom_up: 0.1 }).events.filter((e) => e.type === 'rep').length;
-    expect(n).toBe(0);
+  // 真人影片（BadminSense）看到的：打完手已經放下，模型又把手臂畫到頭的高度，閃一下就沒了
+  it('打完之後手閃到頭的高度 0.15 秒（骨架抓錯）→ 不會多算一次', () => {
+    const fr = swingSeries({ contact: 1800, durationMs: 4500 }).map((f) => ({ ...f, values: { ...f.values, hand: f.t > 3000 && f.t < 3150 ? 0.1 : f.values.hand } }));
+    expect(runTrial(action, fr).trials).toHaveLength(1);
+  });
+
+  it('引拍時骨架有半秒上下顛倒 → 照樣算；手放下時身體是橫的（趴下）→ 不算', () => {
+    const lean = (from: number, to: number, deg: number) => swingSeries({ contact: 1800, durationMs: 3500 }).map((f) => ({ ...f, values: { ...f.values, trunk: f.t > from && f.t < to ? deg : 12 } }));
+    expect(runTrial(action, lean(1200, 1700, 172)).trials).toHaveLength(1);
+    expect(runTrial(action, lean(1700, 3500, 85)).trials).toHaveLength(0);
+  });
+
+  it('肩膀沒有轉、只用手臂打 → 不算次數，告訴學生少了什麼', () => {
+    const eng = createEngine(action, { tolerance: 'normal', hand: 'right' }), ev: EngineEvent[] = [];
+    for (const f of swingSeries({ contact: 1800, rotation: 15, durationMs: 3500 })) ev.push(...eng.update(f.t, f.values).events);
+    expect(ev.filter((e) => e.type === 'rep')).toHaveLength(0);
+    expect(ev.filter((e) => e.type === 'partial')).toEqual([expect.objectContaining({ lacking: ['肩膀有轉動'], verdict: 'improve' })]);
+  });
+
+  it('手臂彎著、手肘太低、肩膀轉太少、非持拍手沒舉：照樣算 1 次，各自提示', () => {
+    const t = one(runTrial(action, swingSeries({ contact: 1800, elbow: 125, elbowLift: -0.1, rotation: 60, offRaise: -0.2, durationMs: 3500 })));
+    expect(t.verdict).toBe('improve');
+    expect([...t.failed].sort()).toEqual(action.checks.map((c) => c.id).sort());
+  });
+
+  it('手只舉到肩膀高、揮動一下：一次都不切', () => {
+    const fr = swingSeries({ contact: 1800, durationMs: 3500 }).map((f) => ({ ...f, values: { ...f.values, hand: f.values.hand! - 0.35 } }));
+    expect(runTrial(action, fr).trials).toHaveLength(0);
+  });
+});
+
+// 內建動作現在沒有用到分類（殺球、切球分不出來，見 AUDIT.md 58）；匯入的規則還可以用，所以拿過頭揮拍加上分類來測引擎
+describe('一次一評的分類（classify、onlyFor、vsClass）', () => {
+  const base = overhead as unknown as ActionDef;
+  const extra = { label: '測試用', cue: '測試用', severity: 'polish' as const, infoType: 'observe' as const, parts: [] };
+  const CLASSY = normalizeAction({
+    ...base,
+    metrics: { ...base.metrics, forearm_w: { fn: 'angSpeed', points: ['dom_elbow', 'dom_wrist'] } },
+    features: { ...base.features, fa_peak: { fn: 'max', metric: 'forearm_w', window: ['swing-200ms', 'settle'] }, turn_vs_fast: { fn: 'vsClass', feature: 'turn', class: 'fast' } },
+    classify: { rules: [{ class: 'fast', when: [{ feature: 'fa_peak', range: [900, null] }] }], default: 'slow', labels: { fast: '快', slow: '慢' } },
+    checks: [...base.checks, { ...extra, id: 'soft', feature: 'fa_peak', range: [1500, null], onlyFor: ['fast'] }, { ...extra, id: 'tells', feature: 'turn_vs_fast', range: [-15, null], onlyFor: ['slow'] }],
+  } as ActionDef);
+  const swing = (faPeak: number, rotation = 110) => swingSeries({ contact: 1800, faPeak, rotation, durationMs: 3000 });
+
+  it('規則寫法正確', () => expect(validateAction(CLASSY)).toEqual([]));
+
+  it('依特徵分成兩類，類別與信心度在結果裡', () => {
+    const f = one(runTrial(CLASSY, swing(2200)));
+    expect(f.class).toBe('fast');
+    expect(f.classConf!).toBeGreaterThan(0.8);
+    expect(one(runTrial(CLASSY, swing(400))).class).toBe('slow');
+  });
+
+  it('只有那一類才檢查的項目，別類不檢查也不計分', () => {
+    expect(one(runTrial(CLASSY, swing(1000))).failed).toContain('soft');
+    expect(one(runTrial(CLASSY, swing(400))).score.items.map((x) => x.id)).not.toContain('soft');
+  });
+
+  it('和自己前幾次的另一類比；還沒有另一類時不判斷', () => {
+    const eng = createEngine(CLASSY, { tolerance: 'normal', hand: 'right' });
+    expect(one(runTrial(CLASSY, swing(400, 80), eng)).skipped).toContain('tells');
+    runTrial(CLASSY, shift(swing(2200, 150), 3100), eng);
+    const t = one(runTrial(CLASSY, shift(swing(400, 80), 6200), eng));
+    expect(t.class).toBe('slow');
+    expect(t.failed).toContain('tells');
   });
 });

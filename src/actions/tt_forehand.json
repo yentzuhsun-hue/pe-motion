@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "2.2.0",
   "id": "tt_forehand",
   "name": "正手攻球",
   "category": "桌球",
@@ -8,30 +8,17 @@
   "summary": "轉腰帶臂、手肘微彎、收拍到額頭前",
   "cannot": ["球有沒有打到、打在哪裡：系統說的「擊球點／揮擊點」是手臂揮到最高或最前的那一刻，不代表真的碰到球。", "球速與落點：骨架的揮臂速度不等於球速。", "球拍角度與旋轉。", "受傷風險：系統不從動作外觀判斷受傷風險，「優先」項目只是先提醒。"],
   "view": "front",
-  "viewHint": "正面對著鏡頭，像面對球桌一樣揮拍，全身入鏡",
+  "viewHint": "正面對著鏡頭揮拍；手機放在球桌另一端也可以，腿被桌子擋住沒關係",
   "guide": "tall",
   "unit": "下",
   "defaults": {"sets": 3, "reps": 15},
-  "landmarksRequired": [
-    "nose",
-    "left_shoulder",
-    "right_shoulder",
-    "dom_elbow",
-    "dom_wrist",
-    "left_hip",
-    "right_hip",
-    "left_knee",
-    "right_knee",
-    "left_ankle",
-    "right_ankle"
-  ],
+  "landmarksRequired": ["nose", "left_shoulder", "right_shoulder", "dom_elbow", "dom_wrist", "left_hip", "right_hip"],
   "metrics": {
     "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
     "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
     "knee": {"fn": "avg", "of": ["knee_l", "knee_r"]},
     "lift": {"fn": "height", "points": ["dom_wrist", "dom_shoulder"]},
     "off_h": {"fn": "height", "points": ["off_wrist", "off_shoulder"]},
-    "gap": {"fn": "distance", "points": ["dom_wrist", "off_wrist"]},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "elbow": {"fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"]},
     "finish_h": {"fn": "height", "points": ["dom_wrist", "nose"]}
@@ -52,7 +39,6 @@
     "requires": [
       {"feature": "trunk_max", "range": [null, 60]},
       {"feature": "off_max", "range": [null, 0.05]},
-      {"feature": "gap_min", "range": [0.12, null]},
       {"feature": "rep_time", "range": [0.25, null]}
     ]
   },
@@ -60,7 +46,6 @@
     "finish_h_max": {"fn": "max", "metric": "finish_h", "window": "rep"},
     "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
     "off_max": {"fn": "max", "metric": "off_h", "window": "rep"},
-    "gap_min": {"fn": "min", "metric": "gap", "window": "rep"},
     "rep_time": {"fn": "duration", "window": "rep"}
   },
   "display": [["lift", "持拍手比肩膀高", "公尺", -0.5, 0.4], ["elbow", "持拍手肘角", "°"], ["knee", "膝角", "°"]],
@@ -92,7 +77,7 @@
       "id": "finish",
       "label": "收拍太低",
       "feature": "finish_h_max",
-      "range": [-0.15, null],
+      "range": [-0.32, null],
       "cue": "往前上方揮，收拍到額頭前",
       "severity": "polish",
       "parts": ["dom_wrist"],
@@ -125,8 +110,8 @@
       },
       {
         "check": "finish",
-        "basis": "teaching",
-        "note": "往前上方收拍的教學要點；比鼻子低 0.15 公尺以上才提醒，是教學初值。"
+        "basis": "video",
+        "note": "往前上方收拍是教學要點。量的是手腕，不是球拍：看 6 位成人的影片，球拍舉到臉的高度時，從側面拍，手腕比鼻子低 10–25 公分；同一下從球桌對面拍，會再低 5–6 公分。所以低超過 32 公分才提醒。原本訂 15 公分，球拍已經在臉前面的人，幾乎每一下都被說太低。"
       }
     ],
     "sources": [
@@ -137,17 +122,22 @@
       {
         "title": "美國桌球協會 桌球教學手冊",
         "url": "https://archive.teamusa.com/usa-table-tennis/membership/-/media/usatt%20instructors_guide.pdf"
+      },
+      {
+        "title": "T3Set（2025）：業餘球員的桌球訓練影片和感測器資料，用來核對次數、訂收拍的門檻",
+        "url": "https://github.com/jima-cs/T3Set"
       }
     ],
     "limits": [
       "只看手有沒有從低處往上揮：正手和反手分不出來，其他把手舉高再放下的動作也可能算一下。",
-      "收拍的手停在高處沒有放下，那一下不會算。",
-      "沒有看球，也沒有看轉腰。"
+      "打完以後球拍一直舉著，那一下要等手放下才會算。",
+      "沒有看球，也沒有看轉腰。",
+      "腿被球桌擋住的時候照樣計次，但是不看膝蓋有沒有彎。"
     ],
     "novice": "先不用球，慢慢做揮拍動作，每一下都回到準備姿勢。",
     "validation": {
-      "level": "limited",
-      "note": "2 支公開影片（成人，2 個人），逐格看過，清楚的正手 10 下全部數到：一支從斜後方拍、和對手一來一往，6 下；一支在戶外從側面拍，4 下。每秒分析 7–8 張時也一樣。門檻是看著這兩支訂的，所以不是獨立驗證。舊規則只數到 3 下。建議的正面拍還沒有影片可以對。其他運動的影片被誤算 67 次，其中 55 次說「已達成」。逐格看圖的是 AI 助理，沒有經過老師確認。沒有高中生影片；動作品質沒有和專家比對。"
+      "level": "videos",
+      "note": "研究資料集 T3Set 的 9 支影片，6 位業餘成人（3 位同時從正面和側面拍），一共 253 下；次數用資料集的感測器標記，沒標到的由 AI 助理逐格看過補上。改之前的規則，正面 89 下數到 85 下，側面 164 下只數到 115 下（兩隻手靠近就不算）；拿掉那個條件後一共數到 250 下，沒有多算。條件是看過結果才拿掉的，所以不是獨立驗證。每秒只分析 7 張時數到 247 下。另外 2 支公開影片的 10 下全部數到。其他運動的 168 段影片被誤算 118 次。沒有高中生影片；動作品質沒有和專家比對。"
     }
   }
 }

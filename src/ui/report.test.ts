@@ -7,6 +7,8 @@ import { readCsv } from './readCsv.fixture';
 import { SessionReport } from './report';
 
 const parse = (csv: string) => readCsv(csv);
+/** 內建動作現在沒有分類的了，匯入的規則可以有：加上分類標籤來測報告的欄位 */
+const classy = { ...overhead, classify: { rules: [], default: 'drop', labels: { smash: '殺球', drop: '切球' } } } as unknown as ActionDef;
 
 describe('課後報告', () => {
   const rep = new SessionReport();
@@ -14,7 +16,7 @@ describe('課後報告', () => {
   const s1 = rep.begin('7號', spike as unknown as ActionDef);
   s1.reps.push({ t: 0, set: 1, n: 1, partial: false, failed: [], skipped: ['low_contact'], score: 100, measures: { contact_h: 0.2, air_time: 0.5 } });
   s1.reps.push({ t: 1, set: 1, n: 2, partial: false, failed: ['stiff_landing'], skipped: [], score: 67, measures: { contact_h: 0.1, air_time: 0.4 } });
-  const s2 = rep.begin('小明', overhead as unknown as ActionDef);
+  const s2 = rep.begin('小明', classy);
   s2.reps.push({ t: 2, set: 1, n: 1, partial: false, failed: [], score: 90, cls: 'smash', classConf: 0.92, measures: { fa_peak: 1800 } });
 
   it('平均分數與平均量測（含推估公分）', () => {

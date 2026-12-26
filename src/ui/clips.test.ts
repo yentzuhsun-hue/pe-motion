@@ -1,6 +1,7 @@
 // 片段暫存：數量上限、換人與只看骨架時清乾淨、兩段對齊
 import { describe, expect, it } from 'vitest';
-import { ClipStore, curve, frameIndexAt, MAX_STUDENT_CLIPS, timeline, type Clip } from './clips';
+import type { ActionDef } from '../rules/schema';
+import { clipMarks, ClipStore, curve, frameIndexAt, MAX_STUDENT_CLIPS, timeline, type Clip } from './clips';
 
 const img = () => new Blob([new Uint8Array(100)]);
 const clip = (o: Partial<Clip> = {}, t0 = 0): Omit<Clip, 'id'> => ({
@@ -44,6 +45,14 @@ describe('對齊', () => {
     expect([tl.from, tl.to]).toEqual([-500, 700]);
     expect(curve(b, 'knee')[0].t).toBe(-300);
     expect(timeline([a, b], 'start')).toMatchObject({ from: 0, to: 1000 });
+  });
+  it('一次一次做的動作：對齊規則指定的事件；沒有指定、或那個事件沒看到，就對齊開始事件', () => {
+    const at = (keyEvent: string | undefined, contact: number | undefined) => clipMarks(
+      { trigger: { start: 'swing', end: 'settle', preRollMs: 0, cooldownMs: 0, keyEvent }, eventLabels: { swing: '手舉起來', contact: '揮到最高' } } as unknown as ActionDef,
+      { start: 200, end: 900, events: { swing: 200, contact } }, clip().frames, { t: 900, durationMs: 700 }, []);
+    expect(at('contact', 700)).toEqual({ keyT: 700, marks: [{ t: 200, label: '手舉起來' }, { t: 700, label: '揮到最高' }] });
+    expect(at(undefined, 700).keyT).toBe(200);
+    expect(at('contact', undefined).keyT).toBe(200);
   });
   it('找最近的一幀', () => expect(frameIndexAt([{ t: 0 }, { t: 100 }, { t: 200 }], 160)).toBe(2));
 });

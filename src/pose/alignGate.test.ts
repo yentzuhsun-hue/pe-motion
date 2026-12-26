@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
 import type { Vec3 } from '../kinematics';
+import forehand from '../actions/tt_forehand.json';
 import { hasDump, loadDump } from '../rules/fixtures/replayPose';
 import { squatFrame } from '../rules/fixtures/squatPose';
+import { missingPoints } from '../rules/metrics';
 import { AlignGate, blockingMissing, type AlignInput } from './alignGate';
 import type { CalibInput } from './calibration';
 import { LANDMARK_INDEX } from './landmarks';
@@ -63,6 +65,11 @@ describe('對位時哪些缺點要擋', () => {
   it('側面站，另一側的手腳被身體擋住：不擋；兩側都看不到：擋', () => {
     expect(blockingMissing(['dom_wrist', 'left_foot_index'], vis({ right_wrist: 0.1, left_foot_index: 0.2 }), 0.5)).toEqual([]);
     expect(blockingMissing(['dom_wrist'], vis({ right_wrist: 0.1, left_wrist: 0.1 }), 0.5)).toEqual(['dom_wrist']);
+  });
+  it('桌球正手：腿被球桌擋住，照樣可以開始；看不到持拍手的肩膀、頭才擋', () => {
+    const f = (hidden: string[]) => { const v = vis(Object.fromEntries(hidden.map((n) => [n, 0.1]))); return blockingMissing(missingPoints(forehand.landmarksRequired, { world: stand().world, image: stand().image, visibility: v, hand: 'right' }, 0.5), v, 0.5); };
+    expect(f(['left_knee', 'right_knee', 'left_ankle', 'right_ankle', 'left_heel', 'right_heel', 'left_foot_index', 'right_foot_index'])).toEqual([]);
+    expect(f(['nose'])).toEqual(['nose']);
   });
   it('頭、整側看不到、傳接棒的人：照樣擋', () => {
     expect(blockingMissing(['nose', 'best_hip', 'receiver:mid_hip'], vis({ nose: 0.1 }), 0.5)).toEqual(['nose', 'best_hip', 'receiver:mid_hip']);

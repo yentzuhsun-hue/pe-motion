@@ -18,6 +18,7 @@ function howToMeasure(a: ActionDef, c: CheckDef): { metric: string; agg?: 'min' 
   if (!f) return null;
   if (f.fn === 'valueAt') return { metric: f.metric };
   if (f.fn === 'min' || f.fn === 'max' || f.fn === 'mean' || f.fn === 'range') return { metric: f.metric, agg: f.fn };
+  if (f.fn === 'turn') return { metric: f.metric, agg: 'range' }; // 轉了幾度：兩張圖的方向相減
   return null;
 }
 

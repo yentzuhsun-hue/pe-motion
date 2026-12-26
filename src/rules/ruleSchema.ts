@@ -86,7 +86,7 @@ export const actionShape = obj({
   category: one(...CATEGORIES), summary: text(120), guide: one('tall', 'wide'), features: rec(IDENT, feature, 60),
   phases: arr(obj({ id: ident, label, transitions: arr(obj({ to: ident, metric: ident, op: one('<', '>'), value: val }), 12) }), 12),
   repRule, events: rec(IDENT, event, 30),
-  trigger: obj({ start: ident, end: ident, preRollMs: ms, cooldownMs: ms }, { orEnd: ident, restartMs: ms, endPlusMs: ms, maxMs: ms, requires: arr(mq, 12), accept: arr(fq, 12) }),
+  trigger: obj({ start: ident, end: ident, preRollMs: ms, cooldownMs: ms }, { orEnd: ident, keyEvent: ident, restartMs: ms, endPlusMs: ms, maxMs: ms, requires: arr(mq, 12), accept: arr(fq, 12) }),
   identify: obj({ need: num(1, 12, true), evidence: arr(obj({ feature: ident, range, label }), 12, 1) }, { hint: label }),
   ruleVersion: match(/^[0-9A-Za-z][0-9A-Za-z.\-]{0,19}$/, '規則版本格式錯誤（例：1.0.0）'), eventLabels: rec(IDENT, label, 30),
   science: obj({

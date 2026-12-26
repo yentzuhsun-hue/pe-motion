@@ -4,6 +4,7 @@ import { createEngine } from './createEngine';
 import { normalizeAction, validateAction, type ActionDef } from './schema';
 import bump from '../actions/volleyball_bump.json';
 import volleySet from '../actions/volleyball_set.json';
+import forehand from '../actions/tt_forehand.json';
 
 const act = normalizeAction(bump as unknown as ActionDef);
 /** 依序走過這些手臂角度，每段 0.4 秒、每秒 25 張 */
@@ -80,5 +81,39 @@ describe('相對變化切次：上手傳球', () => {
   it('只舉一隻手（另一手垂著）、雙手張得很開，都不算有效', () => {
     expect(sets([-0.3, 0.1, -0.3], { hands_low: -0.5 }).n).toBe(0);
     expect(sets([-0.55, 0.38, -0.55], { hands_d: 0.9 }).n).toBe(0);
+  });
+});
+
+describe('相對變化切次：桌球正手', () => {
+  const def = normalizeAction(forehand as unknown as ActionDef);
+  /** 持拍手比肩膀高多少（公尺），依序走過；每段 [到哪裡, 幾秒]，每秒 25 張 */
+  function strokes(path: [number, number][], extra: Record<string, number> = {}) {
+    const eng = createEngine(def, { tolerance: 'normal' });
+    let t = 1000, last = eng.update(t, {}), from = -0.45;
+    const failed: string[] = [];
+    for (const [to, sec] of path) {
+      const n = Math.round(sec * 25);
+      for (let k = 1; k <= n; k++) {
+        t += 40;
+        const lift = from + ((to - from) * k) / n;
+        last = eng.update(t, { lift, finish_h: lift - 0.22, elbow: 100, knee: 150, off_h: -0.3, trunk: 15, ...extra });
+        for (const e of last.events) if (e.type === 'rep') failed.push(...e.failed);
+      }
+      from = to;
+    }
+    return { n: last.counts.recognized, failed };
+  }
+  const one: [number, number][] = [[-0.45, 0.3], [0, 0.25], [-0.45, 0.6]];
+  it('揮 3 下 → 3 下；收拍時兩隻手靠在一起也照樣算（以前規定要分開 12 公分，真人影片因此漏掉 50 下）', () => {
+    expect(strokes([...one, ...one, ...one], { gap: 0.03 }).n).toBe(3);
+  });
+  it('打完球拍一直舉著 8 秒，手放下的時候才算這 1 下', () => {
+    const held: [number, number][] = [[-0.45, 0.3], [0, 0.25], [0, 8]];
+    expect(strokes(held).n).toBe(0);
+    expect(strokes([...held, [-0.45, 0.6]]).n).toBe(1);
+  });
+  it('收拍時手腕到肩膀的高度（球拍在臉前面）不提醒；手停在肩膀下面 15 公分才說收拍太低', () => {
+    expect(strokes(one).failed).not.toContain('finish');
+    expect(strokes([[-0.45, 0.3], [-0.15, 0.25], [-0.45, 0.6]]).failed).toContain('finish');
   });
 });

@@ -428,20 +428,38 @@ describe('2026-12-25 教學影片（成人；次數由 AI 助理先看逐格圖�
   const FRAMES = [[1, 0], [2, 0], [2, 1], [3, 0], [3, 1], [3, 2]] as const;
   const times = (r: ReturnType<typeof replay>) => r.events.flatMap((e) => (e.type === 'rep' ? [(e.t - 1000) / 1000] : []));
 
-  // 高遠球：規則沒有為這兩支改過。教練從斜前方示範 2 次；另一支是兩個人在場上打，左邊那位打 1 次
-  it.skipIf(!hasDump('ia_bdfund.mp4@cl1')).each([['ia_bdfund.mp4@cl1', [325.1, 328.1]], ['pxs_bd_8053487.mp4@p1', [7.1]]] as const)('高遠球 %s：逐格在 %j 秒揮拍 → 每一次都數到，沒有多算；張數減到一半、三分之一也一樣', (f, swings) => {
-    for (const [every, offset] of FRAMES) {
-      const at = times(run(f, 'bd_clear', { every, offset })), name = `每 ${every} 幀、從第 ${offset} 幀`;
-      expect(at, name).toHaveLength(swings.length);
-      swings.forEach((t, i) => { expect(at[i], name).toBeGreaterThan(t); expect(at[i], name).toBeLessThan(t + 1); });
-    }
-  });
-  real('ia_bdfund.mp4@cl2')('已知問題：同一位教練從背後拍，揮拍 6 次（高遠球 3、切球 3）→ 一次都沒有數到（手放下來時被身體擋住）', () => {
-    expect(run('ia_bdfund.mp4@cl2', 'bd_clear').last!.counts.attempts).toBe(0);
-  });
-  real('bd_euro23_wankdorf.webm@m2')('已知問題：比賽影片的 6 次過頭揮拍只數到 1 次（畫面糊，或骨架跳到後面的人）', () => {
-    const n = ['m1', 'm2', 'm3', 'w1', 'w2', 'f1'].filter((k) => hasDump(`bd_euro23_wankdorf.webm@${k}`)).map((k) => run(`bd_euro23_wankdorf.webm@${k}`, 'bd_clear').last!.counts.recognized);
-    expect(n.reduce((a, b) => a + b, 0)).toBe(1);
+  // 高遠球、切球與殺球 3.0.0（同一套量法）：門檻看著 BadminSense 4 位球員的影片訂，那些影片不放進專案，結果寫在 AUDIT.md 58。
+  // 轉肩選 45 度而不是 60 度的時候也看過下面這幾支，所以這裡不是獨立驗證
+  describe.each(['bd_clear', 'bd_overhead'])('過頭揮拍（%s）', (id) => {
+    const waits = ['ra1', 'ra2', 'rb1', 'rb2', 'rb3', 'rc1', 'rc2'].map((k) => `bd_euro23_wankdorf.webm@${k}`);
+    real('ia_bdfund.mp4@cl1')('教練從斜前方示範，逐格在 325.1、328.1 秒揮拍 → 剛好 2 次，沒有多算；張數減到一半、三分之一也一樣', () => {
+      for (const [every, offset] of FRAMES) {
+        const at = times(run('ia_bdfund.mp4@cl1', id, { every, offset })), name = `每 ${every} 幀、從第 ${offset} 幀`;
+        expect(at, name).toHaveLength(2);
+        [325.1, 328.1].forEach((t, i) => { expect(at[i], name).toBeGreaterThan(t); expect(at[i], name).toBeLessThan(t + 1); });
+      }
+    });
+    real('pxs_bd_8053487.mp4@p1')('場上那 1 次：全程正面站著、只用手臂打，肩膀沒有轉 → 不算次數，但是有說少了什麼', () => {
+      for (const every of [1, 2]) {
+        const ev = run('pxs_bd_8053487.mp4@p1', id, { every }).events;
+        expect(ev.filter((e) => e.type === 'rep')).toHaveLength(0);
+        expect(ev.filter((e) => e.type === 'partial')).toEqual([expect.objectContaining({ lacking: ['肩膀有轉動'], verdict: 'improve' })]);
+      }
+    });
+    real('ia_bdfund.mp4@cl2')('已知問題：同一位教練從背後拍，揮拍 6 次只數到 1 次（手和臉被身體擋住）', () => {
+      expect(run('ia_bdfund.mp4@cl2', id).last!.counts.recognized).toBe(1);
+    });
+    // 逐格看到球拍揮到最高的時間（秒）。m1 是肩膀高度的平抽，不是過頭揮拍
+    const strokes = { m1: [], m2: [75.08], m3: [95.05], w1: [4.04], w2: [20.8], f1: [86, 88.15] } as Record<string, number[]>, seg = (k: string) => `bd_euro23_wankdorf.webm@${k}`;
+    it.skipIf(!Object.keys(strokes).every((k) => hasDump(seg(k))))('比賽影片的 6 次過頭揮拍數對 5 次，平抽那 1 次不算；已知問題：m3 的骨架跳到後面的人，揮拍前就先算了（2.0.0 只數到 1 次）', () => {
+      const at = Object.fromEntries(Object.keys(strokes).map((k) => [k, times(run(seg(k), id, { tail: 1.2 }))]));
+      expect(at.m1).toEqual([]);
+      const hit = Object.entries(strokes).flatMap(([k, ts]) => ts.filter((t) => at[k].some((x) => x > t && x < t + 1)).map(() => k));
+      expect(hit).toEqual(['m2', 'w1', 'w2', 'f1', 'f1']);
+    });
+    it.skipIf(!waits.every(hasDump))('比賽中等球、走動的 7 段，另一位球員站著 → 一次都不算', () => {
+      for (const f of [...waits, 'pxs_bd_8053487.mp4@p2']) expect(run(f, id).last!.counts.recognized, f).toBe(0);
+    });
   });
 
   // 上手傳球 2.1.0：看「手往上推＋手肘張開」。2.0.0 要手放回身體旁邊才算下一下，連續自傳會全部黏成 1 下。規則就是看著這兩支影片改的
