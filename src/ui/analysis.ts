@@ -6,6 +6,7 @@
 import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { JOINT_CURVES } from '../kinematics/joints';
 import type { ActionDef, DisplayDef } from '../rules/schema';
+import { atLowest } from '../rules/standRef';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip } from './clips';
 import { clipFeedback, fitLines, type FeedbackLine } from './clipFeedback';
@@ -156,6 +157,9 @@ class ClipPane {
   clearNotes(): void { this.notes = []; this.pending = []; this.draw(); }
 }
 
+/** 選單裡的寫法短一點：「第1組第10下 無法判定」。手機上旁邊還有三個按鈕，寫成「第 1 組第 10 下・無法判定」最後兩個字會被切掉 */
+const shortName = (c: Clip): string => `${c.label.replace(/\s/g, '')} ${VERDICT_LABEL[c.verdict]}`;
+
 export interface AnalysisHost {
   action(): ActionDef;
   clips(): { student: Clip[]; demo: Clip[] };
@@ -304,7 +308,7 @@ export class Analysis {
     const opts = (cur: number | null, first: string, withStd: boolean) => html`<option value="">${first}</option>${
       std && withStd ? html`<optgroup label="電腦畫的動畫"><option value="${std.id}" ${std.id === cur ? 'selected' : ''}>${std.label}</option></optgroup>` : ''}${
       demo.length ? html`<optgroup label="老師示範">${demo.map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.label}</option>`)}</optgroup>` : ''}${
-      student.length ? html`<optgroup label="這位同學">${[...student].reverse().map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.label}・${VERDICT_LABEL[c.verdict]}</option>`)}</optgroup>` : ''}`;
+      student.length ? html`<optgroup label="這位同學">${[...student].reverse().map((c) => html`<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${shortName(c)}</option>`)}</optgroup>` : ''}`;
     resetHtml($('ref-pick'), opts(this.aId, all.length ? '選一段當參考' : '還沒有片段', true));
     resetHtml($('clip-pick'), opts(this.bId, '即時畫面', false));
     // 對齊方式：關鍵時刻、開頭，加上兩段都有的動作階段
@@ -403,7 +407,9 @@ export class Analysis {
     };
     if (!fb.clientHeight || !items.length) return; // 沒有顯示
     if (side && fitLines(boxes(), fb.clientHeight)) fb.classList.add('tight'); // 在旁邊：放不下才排緊
-    const now = boxes(), room = fb.clientHeight;
+    // 影像至少留三分之一，小手機上播放區會被壓扁，最下面「膝角 這一次」那一列只露出半截：多出來的高度從建議裡扣
+    const tr = $('transport'), over = side ? 0 : Math.max(0, tr.scrollHeight - tr.clientHeight);
+    const now = boxes(), room = fb.clientHeight - over;
     if (!fitLines(now, room)) return;
     // 放了「還有幾項」可能會多換一行：先放再量
     const more = document.createElement('span');
@@ -412,10 +418,16 @@ export class Analysis {
     const top = Math.min(...now.map((b) => b.top));
     items[now.findIndex((b) => b.top === top)].querySelector('.fb-body')?.prepend(more);
     const say = (n: number) => { more.textContent = `還有 ${n} 項${side ? '' : ' ↓'}`; }; // 旁邊比較窄，省下箭頭才不會多一行
-    say(9);
-    const fit = fitLines(boxes(), room);
+    // 數字寬窄不同（「1」比「9」窄），換了數字可能少一行：寫上去的和量的要是同一個數字，不然會露出下一項的半截
+    let n = items.length - 1, fit: ReturnType<typeof fitLines> = null;
+    for (let i = 0; i < 4; i++) {
+      say(n);
+      fit = fitLines(boxes(), room);
+      if (!fit || !fit.hidden || fit.hidden === n) break;
+      n = fit.hidden;
+    }
     if (!fit) { more.remove(); return; }
-    if (fit.hidden) { say(fit.hidden); fb.tabIndex = 0; } else more.remove();
+    if (fit.hidden) fb.tabIndex = 0; else more.remove();
     const h = Math.ceil(fit.height);
     // 在旁邊時整塊要蓋住後面的影像：外框不變矮，多的用下框線填滿
     if (side) fb.style.setProperty('--fill', `${Math.max(0, room - h)}px`);
@@ -531,7 +543,8 @@ export class Analysis {
     const cell = (phase: string, m: string) => {
       const r = rows.find((x) => x.phase === phase && x.metric === m);
       if (!r) return '—';
-      return [showA ? fmt(r.a, r.unit) : '', showB ? fmt(r.b, r.unit) : ''].filter(Boolean).join(' ｜ ');
+      const show = (v: number | null) => `${v !== null && atLowest(act, m, v) ? '≤ ' : ''}${fmt(v, r.unit)}`;
+      return [showA ? show(r.a) : '', showB ? show(r.b) : ''].filter(Boolean).join(' ｜ ');
     };
     const order = showA && showB ? '每格：參考 ｜ 這一次' : showB ? '只列這一次' : '只列參考';
     setHtml(el, html`<table class="an-phase-t"><caption>同一階段的數值（${order}）${blocked ? (this.a.clip?.std ? '：標準示範是電腦畫的，度數只是示意，不並列' : '：拍攝條件不同，不並列') : ''}</caption>
@@ -568,7 +581,7 @@ export class Analysis {
     const jc = JOINT_CURVES.find((j) => j.key === this.metric), d: DisplayDef | undefined = jc ? [jc.key, jc.label, '°'] : this.host.action().display.find(([m]) => m === this.metric);
     // 目前位置的數值：在時間軸下面一直看得到；曲線收在「工具」裡時也照樣更新
     const unit = d?.[2] ?? '';
-    const val = (s: { t: number; v: number }[]) => { const q = s.reduce<{ t: number; v: number } | null>((b, y) => (!b || Math.abs(y.t - this.pos) < Math.abs(b.t - this.pos) ? y : b), null); return q && Math.abs(q.t - this.pos) < 120 ? `${unit === '°' ? Math.round(q.v) : q.v.toFixed(2)}${unit === '°' ? '°' : ` ${unit}`}` : '—'; };
+    const val = (s: { t: number; v: number }[]) => { const q = s.reduce<{ t: number; v: number } | null>((b, y) => (!b || Math.abs(y.t - this.pos) < Math.abs(b.t - this.pos) ? y : b), null); return q && Math.abs(q.t - this.pos) < 120 ? `${atLowest(this.host.action(), this.metric, q.v) ? '≤ ' : ''}${unit === '°' ? Math.round(q.v) : q.v.toFixed(2)}${unit === '°' ? '°' : ` ${unit}`}` : '—'; };
     setHtml($('an-values'), html`${d ? html`<span class="an-vname">${d[1]}</span>` : ''}${this.a.clip && !blocked ? html`<span class="ln ref">參考 <b>${val(series[0])}</b></span>` : ''}${this.b.clip ? html`<span class="ln me">這一次 <b>${val(series[1])}</b></span>` : ''}`);
     const cv = $<HTMLCanvasElement>('an-chart');
     const r = cv.getBoundingClientRect();

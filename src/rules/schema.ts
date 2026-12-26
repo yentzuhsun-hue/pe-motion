@@ -55,6 +55,15 @@ export type MetricDef =
   | { fn: 'median'; of: string; ms?: number; frames?: number } // 另一個 metric 最近 ms 毫秒（預設 133）的中位數：濾掉單幀跳動（手腕偶爾被認錯邊），延遲約 ms/2。frames 是舊寫法，當作 30 FPS 的幀數換算成毫秒
   | { fn: 'stanceHeight' }                                    // 髖部離較低那隻腳多高 ÷ 腿長（大腿＋小腿）：站直約 0.95，深蹲約 0.5。和身高、拍攝距離無關，用來分辨「身體有沒有往下」
   | { fn: 'imgX'; point: string }                             // 點在畫面的水平位置（以畫面高為單位）：看整個人有沒有移動
+  /**
+   * 膝蓋角度，從畫面上「髖部比腳踝高多少 ÷ 站直時高多少」換算（rules/standRef.ts）。只適用兩腳踩在原地一起蹲的動作。
+   * of = 立體座標的膝角，只用來認「現在是不是站直」。還沒看過站直、人換了位置、鏡頭在動時不給值。
+   * leg = 只看這一條腿，用髖到腳踝的直線距離（前後腳分開的弓箭步）；只在側面拍時給值，腿朝向鏡頭時畫面上會變短
+   * fallback = 鏡頭動過、換算不出來時，改用立體座標的膝角扣掉平均偏差。沒動過鏡頭、只是還沒看過站直：count（計次用）用原本的立體角度；depth（評深度用）不給值
+   */
+  | { fn: 'kneeByHeight'; of: string; leg?: 'left' | 'right'; fallback?: 'count' | 'depth' }
+  | { fn: 'coalesce'; of: string[] }                          // 依序取第一個有值的 metric
+  | { fn: 'imgSpread'; points: [string, string, string, string] } // 畫面上的左右距離比 (p0−p1) ÷ (p2−p3)：不用推深度，斜著拍也準；側面拍（p2、p3 疊在一起）時不給值
   | { fn: 'torsoLen' }                                        // 軀幹在畫面上的長度（以畫面高為單位）：和 imgX 相除 = 移動了幾個軀幹長
   | { fn: 'speed'; point: string; axis?: SpeedAxis }          // 關鍵點相對髖部中心的速度（公尺/秒），見 kinematics.velocity
   | { fn: 'elev'; point: string }                             // 點在畫面中的高度，以「身高」為單位、往上為正（需要身高校正；用來判斷離地、著地、起跳高度）
@@ -401,6 +410,12 @@ export function checkMetric(a: Pick<ActionDef, 'features'>, c: CheckDef): string
   return f ? featureMetric(f) : undefined;
 }
 
+/** 這項要先看過這個人站直才量得到（髖部高度換算的膝角）。沒評到時該說「先站直停一下」，不是換個角度拍 */
+export function needsStanding(a: Pick<ActionDef, 'features' | 'metrics'>, c: CheckDef): boolean {
+  const m = checkMetric(a, c);
+  return !!m && a.metrics[m]?.fn === 'kneeByHeight';
+}
+
 /** metric 用到的關鍵點（不展開 of 參照） */
 export function metricPoints(m: MetricDef): string[] {
   if ('points' in m) return m.points;
@@ -410,7 +425,7 @@ export function metricPoints(m: MetricDef): string[] {
 
 /** metric 參照的其他 metric */
 export function metricRefs(m: MetricDef): string[] {
-  if (m.fn === 'rate' || m.fn === 'median' || m.fn === 'detrend' || m.fn === 'abs') return [m.of];
+  if (m.fn === 'rate' || m.fn === 'median' || m.fn === 'detrend' || m.fn === 'abs' || m.fn === 'kneeByHeight') return [m.of];
   if ('of' in m && Array.isArray(m.of)) return m.of;
   return [];
 }

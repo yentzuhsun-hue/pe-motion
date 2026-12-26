@@ -9,6 +9,7 @@ import { DEMO_MOVES } from './demoMoves';
 import { handFrame, LEN, racketOf, seamPath, turnArrow, type Figure } from './figure';
 import { footTags, mix, tagSizeAt, tagSpot } from './figurePaint';
 import { buildDemo, nameAt, pchip, stageOf, type StdDemo, netOf, sceneOf, type DemoFrame } from './stdDemo';
+import { stdClip } from './stdClip';
 import { runDemo } from './stdDemoRun';
 
 const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
@@ -28,6 +29,15 @@ describe('標準示範', () => {
     expect(r.rep, '要有一下是「已達成」').not.toBeNull();
     expect(reps.map((e) => [e.verdict, e.grade, e.failed])).toEqual(reps.map(() => ['achieved', 'A', []]));
     expect(r.events.filter((e) => e.type === 'rejected' || e.type === 'violation')).toEqual([]);
+  });
+
+  it('深蹲、弓箭步示範標的膝角就是畫的角度，不用給真人影像的換算；用系統的量法跑時，每一項都有評到', () => {
+    const of = (id: string) => ACTIONS.find((x) => x.id === id)!, vals = (id: string) => stdClip(of(id))!.frames.map((f) => f.values!);
+    const sq = vals('squat'), lu = vals('lunge');
+    expect(Math.min(...sq.map((x) => x.knee_h!))).toBeCloseTo(90, 0);
+    for (const x of sq) { expect(x.knee_h).toBe(x.knee_3d); expect(x.knee).toBe(x.knee_3d); }
+    for (const x of lu) expect(x.knee_front).toBe(Math.min(x.knee_l3!, x.knee_r3!));
+    for (const id of ['squat', 'lunge']) expect(runDemo(demoOf(id), of(id)).rep!.e.skipped, id).toEqual([]);
   });
 
   it.each(Object.keys(DEMO_MOVES))('%s：骨頭長度不變、不會瞬間跳動、腳不會陷進地面', (id) => {

@@ -9,6 +9,7 @@ import { gradeCounts, gradeSet, type Grade, type SetGrade } from '../rules/grade
 import { arr, bool, ident, IDENT, match, nullable, num, obj, one, orDefault, parseJson, rec, run, text, tuple, type Check } from '../security/guard';
 import { VERSION } from '../version';
 import { numCell, pctCell, toCsv, type Cell } from './csv';
+import { atFloor, REP_NUMBER } from './repNumbers';
 import { missingSeats, seatRanges, type ClassRoster } from './roster';
 import { palette, type Palette } from './theme/theme';
 
@@ -319,10 +320,16 @@ export class SessionReport {
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   }
 
-  /** 量的文字：例「0.21 個身高（約 34 公分，推估）」 */
-  fmtMeasure(f: StudentRecord['fields'][number], v: number | null): string {
+  /** 有幾下量到底了（深蹲的膝角最低只給到 45 度，實際可能更低） */
+  floorReps(actionId: string, feature: string, reps: RepRecord[]): number {
+    const spec = REP_NUMBER[actionId];
+    return spec?.feature === feature ? reps.filter((r) => { const v = r.measures?.[feature]; return typeof v === 'number' && atFloor(v, spec); }).length : 0;
+  }
+
+  /** 量的文字：例「0.21 個身高（約 34 公分，推估）」。low = 裡面有量到底的，平均是「這麼多或更低」 */
+  fmtMeasure(f: StudentRecord['fields'][number], v: number | null, low = false): string {
     if (v === null) return '—';
-    const base = `${v.toFixed(f.digits ?? 2)}${f.unit ? ' ' + f.unit : ''}`;
+    const base = `${low ? '≤ ' : ''}${v.toFixed(f.digits ?? 2)}${f.unit ? ' ' + f.unit : ''}`;
     return f.heightCm ? `${base}（約 ${Math.round(v * this.classHeightCm)} 公分，推估）` : base;
   }
 
@@ -371,6 +378,8 @@ export class SessionReport {
         out.push(`${name}：${all.length} 次嘗試裡有 ${un.length} 次無法確認是不是這個動作（${[...why].map(([k, n]) => `${k} ${n} 次`).join('、')}），不列入達成率。`);
       }
       if (all.some((r) => r.measures?.[WRIST_FEATURE] !== undefined)) out.push(`${name}：手腕往前彎的度數只看平面，單格誤差中間約 8–14 度、有時到 28 度，彎得多時常量得比較少；${all.length} 次裡看清楚 ${all.filter((r) => r.measures?.[WRIST_FEATURE] !== undefined).length} 次；只當提醒，不算進評等。`);
+      const spec = REP_NUMBER[aid], low = spec ? this.floorReps(aid, spec.feature, all) : 0;
+      if (spec && low) out.push(`${name}・${spec.label}：最低只給到 ${spec.floor} 度。有 ${low} 下量到底，實際可能更低（匯出的 CSV 裡寫 ${spec.floor}）。`);
       const src = new Map<string, number>();
       all.forEach((r) => Object.values(r.sources ?? {}).forEach((x) => src.set(x, (src.get(x) ?? 0) + 1)));
       if (src.size) out.push(`${name}・量測來源：${[...src].map(([k, n]) => `${SOURCE_LABEL[k] ?? k} ${n} 次`).join('、')}。`);
@@ -378,7 +387,7 @@ export class SessionReport {
       const skipped = new Map<string, number>();
       reps.forEach((r) => r.skipped?.forEach((id) => skipped.set(id, (skipped.get(id) ?? 0) + 1)));
       for (const [id, n] of [...skipped].sort((a, b) => b[1] - a[1])) {
-        out.push(`${name}・${this.checkLabel(aid, id)}：${n} / ${reps.length} 次因為看不清楚（可信度不足或被擋住）沒有評，也沒有計分。`);
+        out.push(`${name}・${this.checkLabel(aid, id)}：${n} / ${reps.length} 次因為看不清楚（可信度不足或被擋住${aid.startsWith('squat') && id === 'depth' ? '，或蹲之前沒有先站直' : ''}）沒有評，也沒有計分。`);
       }
       const cls = reps.filter((r) => r.cls);
       if (cls.length) {

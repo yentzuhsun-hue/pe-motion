@@ -171,7 +171,7 @@ export class RuleEngine {
   /** 每項檢查目前連續違規：從什麼時候開始、幾個樣本 */
   private streak = new Map<string, { t0: number; n: number }>();
   /** 每項檢查從什麼時候開始看不清楚 */
-  private gap = new Map<string, number>();
+  private clearAt = new Map<string, number>();
   private lastHoldSecond = 0;
   /** 目前的評分區間；null = 不在一次動作中。lead = 開始前的一小段（只給有 leadMs 的彙總量用） */
   private win: { start: number; samples: Sample[]; lead: Sample[] } | null = null;
@@ -220,7 +220,7 @@ export class RuleEngine {
 
   /** 人離開畫面時呼叫：中斷進行中的一次，但保留次數與分數 */
   interrupt(): void {
-    this.cycle = 'idle'; this.low = Infinity; this.top = -Infinity; this.recent = []; this.win = null; this.idleSamples = []; this.acc.clear(); this.streak.clear(); this.gap.clear(); this.lastT = null;
+    this.cycle = 'idle'; this.low = Infinity; this.top = -Infinity; this.recent = []; this.win = null; this.idleSamples = []; this.acc.clear(); this.streak.clear(); this.clearAt.clear(); this.lastT = null;
     this.phase = this.action.phases[0].id;
   }
 
@@ -434,12 +434,11 @@ export class RuleEngine {
       // 看不清楚超過 violationMinMs 的 1.5 倍就歸零，避免把相隔很久的零星幾幀串成一次違規
       if (v === undefined || (conf[metric] ?? 1) < this.minConf(c)) {
         state.status = 'skipped';
-        const g0 = this.gap.get(c.id) ?? t;
-        this.gap.set(c.id, g0);
-        if (t - g0 > this.opts.violationMinMs * 1.5) { this.streak.delete(c.id); if (acc) acc.recent = []; }
+        // 從最後一格看得清楚的時間算起（從第一格看不清楚的算起會少算一格，每秒只分析 10 張時差 0.1 秒）
+        if (t - (this.clearAt.get(c.id) ?? -Infinity) > this.opts.violationMinMs * 1.5) { this.streak.delete(c.id); if (acc) acc.recent = []; }
         continue;
       }
-      this.gap.delete(c.id);
+      this.clearAt.set(c.id, t);
       if (acc) {
         acc.confident++;
         acc.t0 = Math.min(acc.t0, t); acc.t1 = t;

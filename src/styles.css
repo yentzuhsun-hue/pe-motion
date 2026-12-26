@@ -363,8 +363,8 @@ body[data-mode="compare"][data-solo="ref"] .stage, body[data-mode="compare"][dat
 /* 比較：一直標示哪一邊是參考、哪一邊是學生 */
 .pane-tag { flex: none; display: inline-grid; place-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; background: var(--text); color: var(--bg); }
 .clip-tools .pane-tag { margin-right: auto; }
-/* 手機直放：多了「存影片」，選單的字縮小一點，才看得到完整的「第 1 組第 3 下・已達成」 */
-@media (max-width: 480px) { .clip-tools select { font-size: 14px; padding: 0 4px 0 8px; } .clip-tools .pbtn.wide { padding: 0 7px; font-size: 14px; } }
+/* 手機直放：多了「存影片」，選單的字縮小一點，才看得到完整的「第1組第10下 無法判定」 */
+@media (max-width: 480px) { :is(.pane-head, .clip-tools) select { font-size: 14px; padding: 0 4px 0 8px; } .clip-tools .pbtn.wide { padding: 0 7px; font-size: 14px; } }
 /* 按鈕不縮：縮的是選單，不然「回即時」的字會跑出按鈕外 */
 .clip-tools .pbtn { flex: none; }
 /* 選片段那一列、比較時參考畫面的選單：放在影像外面一條，不蓋在影像上（腳、起跳那一刻常常就在畫面最下面） */
@@ -503,7 +503,7 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .rn-bars li.rn-target span { top: auto; bottom: 2px; left: auto; right: 0; transform: none; padding: 0 4px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
 .rn-trend { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.4; }
 /* 評等 A／B／C：字母是主要資訊，顏色只是輔助（A 主色、B 形式色、C 安全色） */
-.rep-grade, .res-grade { --c: var(--dim); }
+.rep-grade, .res-grade { --c: var(--muted); } /* 「無法判定」：--dim 在深色主題的淡底上只有 2.96，看不清楚 */
 .rep-grade.g-A, .res-grade.g-A { --c: var(--pass); } .rep-grade.g-B, .res-grade.g-B { --c: var(--form); } .rep-grade.g-C, .res-grade.g-C { --c: var(--safety); }
 .rg-letter { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 16px; background: var(--c); color: var(--bg); font-size: 38px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .res-grade.g-none .rg-letter, .rep-grade.g-none .rg-letter { background: none; color: var(--c); box-shadow: inset 0 0 0 2px var(--c); }
@@ -536,8 +536,9 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .count { grid-area: count; position: relative; display: none; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "big last" "side side"; align-items: center; gap: 8px 16px; min-width: 0; padding: 10px 14px 17px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 body[data-state="running"] .count, body[data-state="paused"] .count { display: grid; }
 .big { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
-.count .big { grid-area: big; }
+.count .big { grid-area: big; pointer-events: none; } /* 數字的字框比那一行高，遠距大字時會伸到下面的按鈕上，按不到 */
 .count .big > span { font-size: clamp(52px, 9vh, 120px); font-weight: 900; line-height: .9; letter-spacing: -.04em; }
+.count .big.n3 > span { zoom: .74; } /* 三位數（棒式 120 秒） */
 .count .big > small { font-size: clamp(17px, 2.4vh, 30px); font-weight: 700; color: var(--muted); white-space: nowrap; }
 .last-rep { grid-area: last; display: grid; justify-items: start; align-content: center; gap: 4px; min-width: 0; }
 .count-side { grid-area: side; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
@@ -619,7 +620,7 @@ body[data-mode="compare"] .fb-body small { display: inline; margin-left: .5em; }
 /* 手機上最先看到「最需要改善」，不能被稱讚的話擠到看不見 */
 @media (max-width: 480px), (max-height: 500px) { .fb-line.focus { order: -1; } }
 /* 橫放的手機只有兩行的高度：卡片收緊，影像才不會變小 */
-@media (max-height: 500px) { .tight .fb-line.focus { padding-block: 0; line-height: 1.35; } body[data-mode="compare"] .an-feedback { max-height: max(12vh, 47px); gap: 1px 16px; padding-bottom: 0; } }
+@media (max-height: 500px) { .tight .fb-line.focus { padding-block: 0; line-height: 1.35; } .tight .fb-mk { width: 20px; height: 20px; padding: 3px; } body[data-mode="compare"] .an-feedback { max-height: max(12vh, 47px); gap: 1px 16px; padding-bottom: 0; } }
 /* 影像旁邊有空白（直拍的片段、橫放的手機）：建議放在影像右邊（不蓋在影像上） */
 .stage.fb-side > .clip-layer { right: calc(var(--fbw) + 8px); }
 .stage.fb-side > .an-feedback { position: absolute; z-index: 2; top: 0; right: 0; bottom: var(--strip); width: calc(var(--fbw) + 8px); max-height: none; align-content: start; gap: 8px; padding: 10px 10px 10px 12px; border: 0 solid var(--stage-bg); border-bottom-width: var(--fill, 0px); background: var(--stage-bg); }
@@ -641,17 +642,18 @@ body[data-mode="compare"] .fb-body small { display: inline; margin-left: .5em; }
   .transport { overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-height: 500px) { body[data-mode="compare"] :is(#ref-mirror, #clip-mirror) { display: none; } } /* 橫放時兩邊各只有 250 寬；左右翻轉會自動對好 */
-/* 360 寬的手機：選單要放得下「第 1 組第 1 下・無法判定」。上面那格還標著「參考」，下面的「學生」先收起來 */
+@media (max-width: 1100px) and (orientation: landscape) { body[data-mode="compare"] #an-close { display: none; } } /* 平板橫放、左右並排：一邊不到 500 寬，選單才放得下「第1組第10下 無法判定」 */
+/* 360 寬的手機：選單要放得下「第1組第10下 無法判定」。上面那格還標著「參考」，下面的「學生」先收起來 */
 @media (max-width: 374px) { .clip-tools .pane-tag, body[data-mode="teacher"] #clip-mirror { display: none; } .clip-tools select { padding: 0 2px 0 6px; } }
 @media (max-width: 345px) {
   .pane-tag { display: none; }
   /* 播放列排得進一行：「工具」不會掉到下一行被切掉 */
   .transport { padding: 4px 8px; gap: 0; }
-  .tr-main { gap: 4px; } .tr-main .sel select { width: 70px; padding: 0 2px 0 6px; } #an-more { padding: 0 8px; }
+  .tr-main { gap: 4px; } .tr-main .sel select { width: 74px; padding: 0 2px 0 6px; } #an-more { padding: 0 8px; } /* 74：放得下「0.25×」 */
 }
 @media (max-width: 480px) and (max-height: 640px) { body[data-mode="compare"] .an-feedback { display: none; } }
-@media (max-height: 500px) and (max-width: 800px) { .pane-tag { display: none; } } /* 橫放時選單要放得下「第 1 組第 10 下・無法判定」 */
-@media (max-height: 500px) { .clip-tools select { font-size: 14px; padding: 0 2px 0 6px; } }
+@media (max-height: 500px) and (max-width: 800px) { .pane-tag { display: none; } } /* 橫放時選單要放得下「第1組第10下 無法判定」 */
+@media (max-height: 500px) { :is(.pane-head, .clip-tools) select { font-size: 14px; padding: 0 2px 0 6px; } }
 @media (max-width: 480px) and (orientation: portrait) { body:not([data-mode="compare"]) .layout { grid-template-rows: minmax(34vh, 1fr) minmax(0, auto); } }
 /* 每一列照內容的高度：放不下就捲，不能把某一列壓扁（字會疊到下一列） */
 .an-tools { display: grid; grid-auto-rows: max-content; align-content: start; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); max-height: min(26vh, 230px); overflow-y: auto; overscroll-behavior: contain; }
@@ -938,11 +940,13 @@ select {
 }
 
 /* ─────────── 遠距大字（全螢幕、次數與提示放大，給站遠的學生或投影） ─────────── */
-body.far .count .big > span { font-size: clamp(96px, 19vh, 220px); }
-body.far .count .big > small { font-size: clamp(24px, 4vh, 48px); }
-body.far .rep-grade .rg-letter { width: clamp(64px, 13vh, 150px); height: clamp(64px, 13vh, 150px); border-radius: 22%; font-size: clamp(44px, 9vh, 110px); }
+/* 看高度也看寬度：平板直拿時只看高度，數字會寬到把評等擠出畫面 */
+body.far .count .big > span { font-size: clamp(96px, min(19vh, 20vw), 220px); } body.far .count .big.n3 > span { zoom: .66; }
+body.far .count .big > small { font-size: clamp(24px, min(4vh, 4.4vw), 48px); }
+body.far .count { --rg: clamp(64px, min(13vh, 14vw), 150px); --rb: clamp(20px, min(3.4vh, 3.6vw), 40px); --rn: clamp(15px, min(2.4vh, 2.8vw), 28px); }
+body.far .rep-grade .rg-letter { width: var(--rg); height: var(--rg); border-radius: 22%; font-size: clamp(44px, min(9vh, 9.6vw), 110px); }
 body.far .rep-grade { border-radius: clamp(20px, 3vh, 36px); padding-right: clamp(16px, 2.4vh, 32px); }
-body.far .rg-text small { font-size: clamp(14px, 2vh, 24px); } body.far .rg-text b { font-size: clamp(20px, 3.4vh, 40px); }
+body.far .rg-text small { font-size: clamp(14px, 2vh, 24px); }
 body.far .cue { font-size: clamp(32px, 6vw, 96px); max-width: 98%; }
 body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 
@@ -959,7 +963,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 @media (max-width: 600px), (max-height: 500px) { #btn-far { display: none; } }
 /* 手機（直放、橫放）：運動選擇排成清單，放得下就排兩欄。
    橫放時標題列下面只剩 260 點左右，大卡片一張就比它高，一次看不到完整的一張 */
-@media (max-width: 700px), (max-height: 500px) {
+@media (max-width: 699.98px), (max-height: 500px) {
   .grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
   .a-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "icon name" "icon meta"; column-gap: 12px; row-gap: 2px; align-items: center; min-height: 72px; padding: 10px 64px 10px 12px; }
   .a-card::before { inset: 0 auto 0 0; width: 4px; height: auto; }
@@ -970,7 +974,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 }
 
 /* 手機（窄）：對位卡精簡；比較時的選單變小 */
-@media (max-width: 700px) {
+@media (max-width: 699.98px) {
   .dlg-head { padding: 8px 12px; flex-wrap: wrap; }
   .dlg-head > .row { flex: 0 1 auto; flex-wrap: nowrap; gap: 6px; }
   .dlg-body { padding: 12px; }
@@ -986,14 +990,14 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .sel select { max-width: 130px; }
   .an-chart { height: 72px; }
 }
-@media (max-width: 700px), (max-height: 520px) {
+@media (max-width: 699.98px), (max-height: 520px) {
   dialog:not(.page) { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
   /* fit-content：height 寫 auto 的話，瀏覽器會把對話框拉滿整個螢幕，下面空一塊 */
   .ask-dialog:not(.page) { height: fit-content; max-height: calc(100dvh - 16px); width: min(480px, 94vw); margin: auto; border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 0; }
 }
 
 /* 手機直放（窄而且直）：比較時上下兩個畫面；可以只看一邊 */
-@media (max-width: 700px) and (orientation: portrait) {
+@media (max-width: 699.98px) and (orientation: portrait) {
   .live-top { min-height: 52px; }
   .live-top .icon-btn { width: var(--tap); }
   .live-head { padding: 0 2px; }
@@ -1024,6 +1028,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   #count-chips { grid-area: chips; align-self: start; }
   .dots { gap: 4px; } .dots i { width: 8px; height: 8px; }
   .count-side .vchip { font-size: 0; gap: 5px; padding: 3px 10px 3px 7px; } .count-side .vchip b { font-size: 17px; } .count-side .vchip i { width: 18px; height: 18px; }
+  .count:has(.n3) .count-side .vchip { gap: 2px; padding-inline: 3px 5px; } /* 次數三位數：三種結果排緊一點，才整排放得下 */
   /* 評等字母和次數一樣高 */
   .rg-letter { width: 50px; height: 50px; border-radius: 15px; font-size: 34px; }
   /* 重看時：下面的次數、暫停時的「結束這組／重來這組」先收起來（即時畫面被片段蓋住，用不到），讓影像和建議有地方放 */
@@ -1141,7 +1146,8 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   body[data-state="align"] .align-status { font-size: clamp(18px, 2vw, 30px); }
 }
 
-/* 平板以上（寬 ≥ 700、高 > 500）：首頁三張卡並排；操作列橫排 */
+/* 平板以上（寬 ≥ 700、高 > 500）：首頁三張卡並排；操作列橫排。
+   手機的排法只到 699.98：以前也寫 700，剛好 700 寬時兩套同時生效，三種結果會蓋到「關閉影片」 */
 @media (min-width: 700px) and (min-height: 501px) {
   .home-start { grid-template-columns: 1.4fr 1fr 1fr; }
   .start-card.main { grid-column: auto; }
@@ -1150,44 +1156,87 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .live-top { padding-inline: 10px; }
   .layout { padding: 0 12px; gap: 10px; }
   /* 平板：其他操作（暫停、對位時才出現）一排在上；次數在左、主要按鈕在右 */
-  /* 主要按鈕那一欄最寬 380：計數卡（次數＋評等並排）才放得下，評等方塊不會凸出卡片 */
+  /* 主要按鈕那一欄最寬 380（窄一點的平板更窄，看下面）：計數卡（次數＋評等並排）才放得下，評等方塊不會凸出卡片 */
   .bar { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-areas: "acts acts" "count main"; align-items: center; column-gap: 14px; row-gap: 8px; padding: 10px 12px calc(10px + var(--sab)); }
   body:is([data-state="rest"], [data-state="done"]) .bar { grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); }
   .acts { justify-content: flex-end; }
   .act { flex: 0 1 auto; }
   .primary-btn { min-height: 72px; }
   .side-btn { width: 96px; min-height: 72px; font-size: 15px; }
+  /* 主要按鈕的字比較長時（「從頭再看」「先選慣用手」「下一次起跑」）：兩邊讓一點，「下一位」才不會被切掉 */
+  .bar-main > .side-btn { flex: 0 1 auto; min-width: 76px; }
+  .primary-btn.long > [data-icon] { display: none; }
   .bar-main { gap: 12px; } .acts { gap: 10px; }
   /* 影像優先：卡片內距收小、次數字 9vh → 8vh、評等字母 60 */
-  .count { column-gap: 20px; row-gap: 6px; padding: 6px 16px 14px; }
-  .count .big > span { font-size: clamp(52px, 8vh, 110px); }
+  .count { --big: clamp(52px, 8vh, 110px); --rg: 60px; --rb: 22px; --rn: 15px; column-gap: 20px; row-gap: 6px; padding: 6px 16px 14px; }
+  .count .big > span { font-size: var(--big); }
   .hud-bar { left: 16px; right: 16px; bottom: 5px; }
-  .rg-letter { width: 60px; height: 60px; border-radius: 17px; font-size: 40px; }
-  .rg-text small { font-size: 14px; } .rg-text b { font-size: 22px; }
+  .rg-letter { width: var(--rg); height: var(--rg); border-radius: 17px; font-size: 40px; }
+  .rg-text small { font-size: 14px; } .rg-text b { font-size: var(--rb); }
+  /* 「膝角 約 105°」收進評等方塊裡，排在「大致做到」下面。以前排在方塊下面（或右邊），平板直放時跑出卡片、
+     蓋到「關閉影片」，影像也少一行高。字和數字各留對方的高度，兩行疊起來剛好置中 */
+  .last-rep { width: max-content; max-width: 100%; --rh: calc(var(--rn) * 1.25); }
+  .last-rep:has(.jump) { --rh: calc(var(--rn) * 2.1); }
+  .last-rep > * { grid-area: 1 / 1; }
+  #rep-grade { justify-self: stretch; }
+  #rep-num, #rep-num .rn-v { line-height: var(--rh); } #rep-num { font-size: var(--rn); }
+  #rep-grade:not(.hidden) + #rep-num { align-self: center; padding: calc(var(--rb) * 1.15 + 1px) 16px 0 calc(var(--rg) + 14px); }
+  #rep-grade:not(.hidden) + #rep-num.no { color: color-mix(in srgb, var(--form) 80%, var(--text)); } /* 疊在淡底上，深一點才清楚（5.3） */
+  #rep-grade:not(.hidden) + #rep-num .rn-head { display: none; }
+  #rep-grade:has(+ #rep-num:not(.hidden)) .rg-text { padding-bottom: calc(var(--rh) + 1px); }
   /* 三種結果只留圖示和數字（和手機一樣），第幾組和三個結果排一行 */
   .count-side { flex-wrap: nowrap; }
   .count-side .vchip { font-size: 0; gap: 6px; padding: 4px 12px 4px 9px; } .count-side .vchip b { font-size: 19px; } .count-side .vchip i { width: 20px; height: 20px; }
   .setup-svg { width: 120px; height: 120px; }
 }
-/* 平板橫放（960–1199 寬，例如 1024×768）：計數卡左邊夠寬，次數、評等、右邊三行（第幾組／三種結果／角度）排成一列，不用兩行 */
-@media (min-width: 960px) and (max-width: 1199px) and (min-height: 501px) {
-  .count { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "big grade sub" "big grade chips" "big grade num"; row-gap: 4px; }
-  .last-rep, .count-side { display: contents; }
-  .count .big { align-self: center; }
-  #rep-grade { grid-area: grade; align-self: center; }
-  .hud-sub { grid-area: sub; } #count-chips { grid-area: chips; } #rep-num { grid-area: num; }
+/* 平板直放：計數卡和三個按鈕擠在同一列。兩邊的按鈕、「/10 下」小一點，把寬度讓給次數和評等 */
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 501px) {
+  .bar { grid-template-columns: minmax(0, 1fr) minmax(300px, 350px); }
+  .side-btn { width: 84px; }
+  .count { column-gap: 14px; padding-inline: 14px; }
+  .count .big > small { font-size: clamp(17px, 2vw, 20px); }
+}
+@media (min-width: 700px) and (max-width: 799px) and (min-height: 501px) {
+  body:not([data-state="rest"]):not([data-state="done"]) .bar { grid-template-columns: minmax(0, 1fr) 310px; }
+  .bar-main { gap: 10px; } .side-btn { width: 76px; } .primary-btn { padding: 0 10px; gap: 8px; }
+  .count { --big: clamp(52px, min(8vh, calc(90vw - 570px)), 110px); --rg: 56px; }
+  .rep-grade { gap: 8px; padding-right: 12px; } #rep-grade:not(.hidden) + #rep-num { padding-inline: calc(var(--rg) + 12px) 12px; }
+}
+/* 平板橫放、筆電（≥960）：次數、評等、右邊兩行（第幾組／三種結果）排成一列，不用兩行 */
+@media (min-width: 960px) and (min-height: 501px) {
+  .count { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "big last side"; }
+  .count-side { display: grid; gap: 6px; }
 }
 /* 夠寬（≥1200）：次數、其他操作、主要按鈕排成一列，影像區留得最多 */
 @media (min-width: 1200px) and (min-height: 501px) {
-  .bar { grid-template-columns: auto minmax(0, 1fr) minmax(320px, 400px); grid-template-areas: "count acts main"; }
+  /* 中間那一欄至少放得下一排按鈕：暫停時三個按鈕以前會排成三排，影像從 635 高縮到 538（1280×800） */
+  .bar { grid-template-columns: max-content minmax(max-content, 1fr) minmax(320px, 400px); grid-template-areas: "count acts main"; }
   /* 一組做完：按鈕是「開始第 2 組」，字比較長，400 放不下，「下一位」會被切掉 */
   body:is([data-state="rest"], [data-state="done"]) .bar { grid-template-columns: auto minmax(0, 1fr) minmax(320px, 500px); }
-  /* 一列排開時，計數卡裡次數、評等、組數三個並排 */
-  .count { grid-template-columns: auto auto auto; grid-template-areas: "big last side"; }
-  /* 「上一下 膝角 約 45°」放在徽章右邊（兩行），卡片不用為它多長一行 */
-  .last-rep { display: flex; align-items: center; gap: 12px; } .rep-num { line-height: 1.25; } .rep-num .rn-head { display: block; }
-  /* 第幾組在上、三種結果在下（只有圖示和數字，和平板、手機一樣）；卡片窄一點，暫停時的三個按鈕才排得成一排 */
-  .count-side { display: grid; gap: 6px; }
+  .count { grid-template-columns: auto auto auto; }
+}
+/* 1200–1359 寬：暫停時的三個按鈕圖示放上面（和旁邊「關閉影片」「下一位」一樣），一排才放得下 */
+@media (min-width: 1200px) and (max-width: 1359px) and (min-height: 501px) {
+  body[data-state="paused"] .act { flex-direction: column; gap: 3px; min-height: 60px; padding: 4px 10px; font-size: 14px; line-height: 1.15; }
+}
+/* 遠距大字（平板、筆電）：站遠看得到的是次數、評等、提示。以前字放大了、排法沒變，
+   iPad 上評等方塊整個蓋住「暫停」「下一位」 */
+@media (max-width: 1799px) {
+  body.far .count-side { display: none; } /* 第幾組、三種結果是小字，遠了也看不到；先收起來，寬度讓給評等 */
+}
+@media (min-width: 700px) and (max-width: 1199px) and (orientation: landscape) {
+  body.far:not([data-state="rest"]):not([data-state="done"]) .bar { grid-template-columns: max-content minmax(300px, 380px); justify-content: space-between; }
+}
+@media (max-width: 899px) and (orientation: landscape) { body.far .count .big > span { font-size: 96px; } } /* 800×600 的舊投影機 */
+@media (min-width: 1200px) and (max-width: 1439px) { body.far[data-state="paused"] .act { flex-direction: column; gap: 3px; min-height: 60px; padding: 4px 7px; font-size: 14px; line-height: 1.15; } }
+/* 次數、評等、按鈕排成一列時，字的大小也看寬度：1200×900 這種比較方的螢幕，只看高度會把「下一位」擠出去 */
+@media (min-width: 1200px) {
+  body.far .count .big > span { font-size: min(19vh, 11.5vw, 220px); } body.far .count .big > small { font-size: min(4vh, 2.6vw, 48px); }
+  body.far .count { --rg: min(13vh, 8.5vw, 150px); --rb: min(3.4vh, 2.2vw, 40px); --rn: min(2.4vh, 1.6vw, 28px); }
+}
+/* 平板直拿：次數和評等自己一整列，按鈕在下面 */
+@media (min-width: 700px) and (orientation: portrait) {
+  body.far:not([data-state="rest"]):not([data-state="done"]) .bar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "acts" "count" "main"; }
 }
 /* 寬螢幕：一般頁面的導覽改成左邊的直欄；教師數據固定在右邊 */
 @media (min-width: 840px) and (min-height: 501px) {

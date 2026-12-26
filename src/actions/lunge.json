@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "ruleVersion": "2.1.0",
+  "ruleVersion": "3.0.0",
   "id": "lunge",
   "name": "弓箭步",
   "category": "體能",
@@ -13,8 +13,12 @@
   "defaults": {"sets": 2, "reps": 10},
   "landmarksRequired": ["best_shoulder", "best_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"],
   "metrics": {
-    "knee_l": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
-    "knee_r": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee_l3": {"fn": "angle", "points": ["left_hip", "left_knee", "left_ankle"]},
+    "knee_r3": {"fn": "angle", "points": ["right_hip", "right_knee", "right_ankle"]},
+    "knee_lh": {"fn": "kneeByHeight", "of": "knee_l3", "leg": "left"},
+    "knee_rh": {"fn": "kneeByHeight", "of": "knee_r3", "leg": "right"},
+    "knee_l": {"fn": "coalesce", "of": ["knee_lh", "knee_l3"]},
+    "knee_r": {"fn": "coalesce", "of": ["knee_rh", "knee_r3"]},
     "knee_front": {"fn": "min", "of": ["knee_l", "knee_r"]},
     "trunk": {"fn": "incline", "points": ["mid_hip", "mid_shoulder"]},
     "stance_h": {"fn": "stanceHeight"},
@@ -55,7 +59,7 @@
     "trunk_max": {"fn": "max", "metric": "trunk", "window": "rep"},
     "rep_time": {"fn": "duration", "window": "rep"}
   },
-  "display": [["knee_front", "前腳膝角", "°"], ["trunk", "軀幹前傾", "°"]],
+  "display": [["knee_front", "膝角", "°"], ["trunk", "軀幹前傾", "°"]],
   "checks": [
     {
       "id": "trunk_lean",
@@ -83,17 +87,24 @@
   ],
   "science": {
     "teaching": ["往前跨一大步，上身保持直立", "兩膝都彎，後腳膝蓋往地板靠近", "前腳推地，兩腳收回來站直才算一下，換腳再做"],
-    "measures": ["前腳膝角最低幾度", "上身前傾幾度", "兩膝都彎、前後腳有分開才算；骨盆回到站直的高度才算做完"],
+    "measures": ["比較彎的那個膝蓋最低幾度：先記住站直時髖部到腳踝多遠，再看畫面上剩多少，換算成角度；只有側面拍時這樣算，正面、斜前方拍、手機在動，或還沒站直過，改用立體座標的角度", "上身前傾幾度（立體座標）", "兩膝都彎、前後腳有分開才算；骨盆回到站直的高度才算做完"],
     "thresholds": [
       {"check": "trunk_lean", "basis": "teaching", "note": "上身直立的教學要點，25 度是教學初值。研究裡上身前傾會改變用力的部位，不代表一定錯。"},
-      {"check": "depth", "basis": "teaching", "note": "100 度是教學初值，不要求後膝碰地。"}
+      {"check": "depth", "basis": "teaching", "note": "100 度是教學初值，不要求後膝碰地。規則 2.x 量到的角度少彎約 11 度，側面拍的 88 下裡有 21 下其實夠低卻量成超過 100 度；3.0.0 起修正，剩 7 下。"}
     ],
     "sources": [
+      {"title": "REHAB24-6 資料集：10 位 25–50 歲成人的復健動作，影片、動作捕捉的關節位置、每一下的起訖和對錯（CC BY-NC 4.0）；這裡用其中 8 位的弓箭步", "url": "https://zenodo.org/records/13305826"},
       {"title": "Farrokhi 等（2008）弓箭步的上身位置，JOSPT 38(7)：10 位成人，只讀到摘要", "url": "https://pubmed.ncbi.nlm.nih.gov/18591759/"},
       {"title": "Song 等（2023）分腿蹲的步伐長度，Front Bioeng Biotechnol：20 位男大學生，前後腳固定", "url": "https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2023.1277493/full"}
     ],
-    "limits": ["前後腳不收回來的原地弓箭步不算一下。", "選了弓箭步卻做深蹲，可能會多算。", "側面拍時，遠的那隻腳常被擋住。"],
+    "limits": [
+      "前後腳不收回來的原地弓箭步（分腿蹲）依規定不算一下，但系統分不乾淨：8 位成人的 174 下，有 78 下被算成一下、5 下算成兩下。請照步驟把兩腳收回來站直，再做下一下。",
+      "膝角和動作捕捉逐下比過（同一批分腿蹲，側面 88 下）：差的中位數 3 度，90% 在 13 度內，最多差 30 度。斜著拍差比較多（中位數 8 度、90% 在 22 度內），請照說明從側面拍。",
+      "上身前傾：側面拍差的中位數 2 度、90% 在 5 度內；斜著拍差 7 度、常常多估，會多提醒。",
+      "選了弓箭步卻做深蹲，可能會多算。",
+      "側面拍時，遠的那隻腳常被擋住。"
+    ],
     "novice": "適合。站不穩時步子先小一點，或旁邊放椅子扶著。",
-    "validation": {"level": "videos", "note": "3 支固定鏡頭的公開影片（成人），逐格數完整的 6 下，系統數到 6 下；每 1–4 張取一張也一樣。另外 3 支是前後腳不收回來的做法，依規定不算，系統多算 1 下（把中間的深蹲算進去）。1 支剪接的教學影片，前 45 秒 2 下只數到 1 下。其他運動的影片被誤算 17 次，其中 2 次說「已達成」，都是扣球助跑。逐格看圖的是 AI 助理，沒有經過老師確認。這些影片也用來調辨識條件，不是獨立驗證。沒有高中生影片；動作品質沒有和專家比對。"}
+    "validation": {"level": "videos", "note": "3 支公開影片（成人，鏡頭都有移動過），逐格數完整的 6 下，系統數到 6 下；每 1–4 張取一張也一樣。另外 3 支是前後腳不收回來的做法，依規定不算，系統多算 1 下（把中間的深蹲算進去）。1 支剪接的教學影片，前 45 秒 2 下只數到 1 下。148 段其他運動的影片被誤算 23 次（排球 13 次、投球 5 次最多）。逐格看圖的是 AI 助理，沒有經過老師確認。這些影片也用來調辨識條件，不是獨立驗證。沒有高中生影片；提醒的內容沒有和專家評分比對過。"}
   }
 }

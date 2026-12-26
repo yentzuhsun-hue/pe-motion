@@ -62,9 +62,10 @@ test('整堂課只用觸控：開影片 → 開始 → 暫停 → 繼續 → 重
   const bars = await page.locator('#res-reps .rn-bars li:not(.rn-target)').count();
   if (bars) {
     expect(bars).toBe(1);
-    const t = await text(page, 'res-reps-chart'), m = /^目標 100°(\d+)°1$/.exec(t);
+    const t = await text(page, 'res-reps-chart'), m = /^目標 100°(≤)?(\d+)°1$/.exec(t);
     expect(m, t).not.toBeNull();
-    expect(Number(m![1]) % 5).toBe(0);
+    if (m![1]) expect(m![2]).toBe('45'); // 量到底：最低只給到 45 度
+    expect(Number(m![2]) % 5).toBe(0);
   }
   else expect(await text(page, 'res-reps-trend')).toContain('分析得太慢');
   expect(await label(page)).toBe('開始第 2 組');

@@ -6,11 +6,12 @@
 // 學生畫面不出現「推估」「信心」「偵測失敗」「看不清楚」。結果只看拍得到的項目，所以沒評到的（細節類除外）要寫出來，不能讓人以為也做到了。
 import type { Clip } from './clips';
 import { FRAMING_TEXT, framingIssues } from './framing';
+import { atFloor, REP_NUMBER } from './repNumbers';
 import { rangeText, unitOf } from './units';
-import { SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
+import { needsStanding, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 
 export interface FeedbackLine {
-  /** focus = 最需要改善的那一項、fail = 其他沒做到的、pass = 做到了、framing = 手機的位置、none = 這一次沒有結果、unseen = 這個角度沒評到的 */
+  /** focus = 最需要改善的那一項、fail = 其他沒做到的、pass = 做到了、framing = 手機的位置、none = 這一次沒有結果、unseen = 沒評到的 */
   kind: 'focus' | 'fail' | 'pass' | 'framing' | 'none' | 'unseen';
   /** 顏色與圖示：safety／form／polish = 沒做到（依嚴重程度），good = 做到了，info = 拍攝位置或沒有結果 */
   tone: Severity | 'good' | 'info';
@@ -32,7 +33,18 @@ function valueText(a: ActionDef, c: CheckDef, v: number): { v: string; unit: str
   const rf = c.feature ? a.reportFields?.find((r) => r.feature === c.feature) : undefined;
   const unit = rf ? (rf.unit === '°' ? '°' : rf.unit ? ` ${rf.unit}` : '') : unitOf(a, c);
   const digits = rf?.digits ?? (unit === '°' ? 0 : 2);
-  return { v: String(Number(v.toFixed(digits))), unit };
+  // 量到底的角度（深蹲最低只給到 45 度）：寫「≤ 45°」，不裝成剛好 45 度
+  const rn = REP_NUMBER[a.id], low = rn && rn.feature === c.feature && atFloor(v, rn);
+  return { v: `${low ? '≤ ' : ''}${Number(v.toFixed(digits))}`, unit };
+}
+
+/** 沒評到的項目：拍的角度看不到的，和還沒看過這個人站直、量不到蹲多深的，下一次要做的事不一樣，分開寫 */
+export function unseenNotes(a: ActionDef, checks: CheckDef[]): { title: string; text: string }[] {
+  const names = (l: CheckDef[]) => l.map((c) => c.label).join('、'), stand = checks.filter((c) => needsStanding(a, c)), angle = checks.filter((c) => !stand.includes(c));
+  return [
+    ...(angle.length ? [{ title: '這個角度沒評到', text: `${names(angle)}。想看這${angle.length > 1 ? '幾' : ''}項：${VIEW_LABEL[a.view]}站、全身入鏡。` }] : []),
+    ...(stand.length ? [{ title: '還沒評到', text: `${names(stand)}。想看這項：先站直停一下，再往下蹲。` }] : []),
+  ];
 }
 
 /** 做得好最多列幾句（其他合成「另外 N 項也做到了」），重看時字不要太多 */
@@ -62,7 +74,7 @@ export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks'
   const [worst, ...rest] = fails;
   if (worst) lines.push({ kind: 'focus', tone: worst.c.severity, title: worst.c.label, text: worst.c.cue, detail: detail(worst.c, worst.x.value, worst.x.range, true) });
   const unseen = clip.verdict === 'undetermined' ? [] : a.checks.filter((c) => c.severity !== 'polish' && clip.skipped?.includes(c.id));
-  if (unseen.length) lines.push({ kind: 'unseen', tone: 'info', title: '這個角度沒評到', text: `${unseen.map((c) => c.label).join('、')}。想看這${unseen.length > 1 ? '幾' : ''}項：${VIEW_LABEL[a.view]}站、全身入鏡。` });
+  for (const n of unseenNotes(a, unseen)) lines.push({ kind: 'unseen', tone: 'info', ...n });
   // 拍攝位置：下一次拍的時候手機怎麼放（拍不好，結果也不準）
   for (const f of framingIssues(clip.frames, a, clip.keyT)) lines.push({ kind: 'framing', tone: 'info', title: '手機的位置', text: FRAMING_TEXT[f.issue] });
   // 其他沒做到的：放最後，一次只專心改一項

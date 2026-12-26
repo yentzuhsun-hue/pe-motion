@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RepRecord } from './report';
-import { about, REP_NUMBER, repBarsHtml, repNumbers, TREND_MIN_DEG, trendDelta, trendText } from './repNumbers';
+import { about, atFloor, degText, REP_NUMBER, repBarsHtml, repNumbers, TREND_MIN_DEG, trendDelta, trendText } from './repNumbers';
 import { normalizeAction, type ActionDef } from '../rules/schema';
 
 const ALL = import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>;
@@ -31,6 +31,15 @@ describe('每一下的數字', () => {
 
   it('取到 5 度', () => {
     expect([92, 93, 97.4, 97.6, 45].map(about)).toEqual([90, 95, 95, 100, 45]);
+  });
+
+  it('深蹲量到底（45 度）寫「≤ 45°」，不裝成剛好 45 度；伏地挺身沒有這個下限', () => {
+    expect([45, 45.1, 52, 88].map((d) => degText(d, squat))).toEqual(['≤ 45°', '約 45°', '約 50°', '約 90°']);
+    expect(degText(45, REP_NUMBER.pushup)).toBe('約 45°');
+    expect([atFloor(45, squat), atFloor(45.1, squat), atFloor(30, REP_NUMBER.pushup)]).toEqual([true, false, false]);
+    const s = repBarsHtml(nums([45, 80]), squat, [null, 100]).toString();
+    expect(s).toContain('<b>≤45°</b>');
+    expect(s).toContain('第 1 下 45 度以下、第 2 下約 80 度');
   });
 
   it('前後差不到 10 度不說；做不到 6 下不比', () => {

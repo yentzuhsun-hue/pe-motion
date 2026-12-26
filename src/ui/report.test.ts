@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import spike from '../actions/vb_spike_jump.json';
 import overhead from '../actions/bd_overhead.json';
+import squat from '../actions/squat.json';
+import { CONFIG } from '../config';
 import type { ActionDef } from '../rules/schema';
 import { readCsv } from './readCsv.fixture';
 import { SessionReport } from './report';
@@ -23,6 +25,19 @@ describe('課後報告', () => {
     expect(rep.avgScore(s1)).toBe(84);
     const f = s1.fields.find((x) => x.feature === 'contact_h')!;
     expect(rep.fmtMeasure(f, rep.avgMeasure(s1, 'contact_h'))).toBe('0.15 個身高（約 24 公分，推估）');
+  });
+
+  // 換算的膝角最低只給到 45 度，再低沒有依據（AUDIT 58）：學生畫面寫「≤ 45°」，報告不能寫成剛好 45 度
+  it('深蹲量到底的：平均前面寫「≤」，附註說實際可能更低', () => {
+    const r = new SessionReport(), s = r.begin('1號', squat as unknown as ActionDef), f = s.fields.find((x) => x.feature === 'depth')!;
+    const push = (n: number, depth: number) => s.reps.push({ t: n, set: 1, n, partial: false, failed: [], score: 100, measures: { depth } });
+    const shown = () => r.fmtMeasure(f, r.avgMeasure(s, 'depth'), r.floorReps(s.actionId, 'depth', s.reps) > 0);
+    push(1, 62); push(2, 58);
+    expect(shown()).toBe('60 °');
+    expect(r.notes().join('')).not.toContain('量到底');
+    push(3, CONFIG.standing.minDeg);
+    expect(shown()).toBe('≤ 55 °');
+    expect(r.notes().join('')).toContain('有 1 下量到底');
   });
 
   // 同一下可以差約 12 公分（AUDIT 44），列出來會被拿去比較；要量跳多高用「原地跳高」

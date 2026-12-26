@@ -91,12 +91,19 @@ describe('深蹲：計數', () => {
     }
   }, 120_000); // 約 18 萬幀，整條管線跑完要十幾秒
 
-  it('半蹲（底部 110–125 度）：8 次都有效辨識、都是待改善（深度），不會消失', () => {
+  it('蹲得淺（底部 102–114 度）：8 次都有效辨識、都是待改善（深度），不會消失', () => {
     const r = rng(5);
-    const poses: SquatPose[] = [{ knee: 172 }];
-    for (let k = 0; k < 8; k++) squatCurve(110 + (r() + 0.5) * 15, 50).forEach((knee) => poses.push({ knee }));
+    const poses: SquatPose[] = Array.from({ length: 12 }, () => ({ knee: 172 }));
+    for (let k = 0; k < 8; k++) squatCurve(102 + (r() + 0.5) * 12, 50).forEach((knee) => poses.push({ knee }));
     const { last } = run(poses);
     expect(last.counts).toEqual({ attempts: 8, recognized: 8, achieved: 0, improve: 8, undetermined: 0 });
+  });
+
+  it('做得快（一秒一下）、蹲得深或淺都數得到；一開始沒站好就蹲，次數照算，深度不評（不知道站直時多高）', () => {
+    for (const yaw of [0, 45, 80]) for (const bottom of [60, 85, 105, 112]) expect(run(reps(8, { bottom, frames: 30, extra: () => ({ yaw }) })).last.repCount, `轉 ${yaw} 度、蹲到 ${bottom} 度`).toBe(8);
+    const first = run(squatCurve(85, 60).slice(8).concat(172, 172).map((knee) => ({ knee }))), e = first.events.find((x) => x.type === 'rep')!;
+    expect(first.last.repCount).toBe(1);
+    expect(e.type === 'rep' && [e.skipped.includes('depth'), e.failed]).toEqual([true, []]);
   });
 
   it('原地踏步、走路（一次只彎一邊膝蓋、髖部沒往下）：不算嘗試，也不糾正', () => {
@@ -119,10 +126,10 @@ describe('深蹲：計數', () => {
     expect(run(poses).last.repCount).toBe(1);
   });
 
-  it('在上門檻（148 度）邊緣慢慢上下 3 秒，只算 1 次', () => {
+  it('在上門檻（142 度）邊緣慢慢上下 3 秒，只算 1 次', () => {
     const r = rng(9);
     const poses: SquatPose[] = [...squatCurve(85, 60).slice(0, 45).map((knee) => ({ knee }))];
-    for (let i = 0; i < 90; i++) poses.push({ knee: 148 + 5 * Math.sin(i / 3) + r() * 3, noise: 0.008, rand: r });
+    for (let i = 0; i < 90; i++) poses.push({ knee: 142 + 5 * Math.sin(i / 3) + r() * 3, noise: 0.008, rand: r });
     poses.push({ knee: 172 }, { knee: 172 });
     expect(run(poses).last.repCount).toBe(1);
   });
@@ -170,7 +177,7 @@ describe('深蹲：膝蓋內夾', () => {
     expect(last.repCount).toBe(10);
 
     // 內夾開始：第一次「在檢查階段內、且膝距/踝距低於門檻」的那一幀
-    const onset = steps.find((s) => s.r.phase !== 'standing' && (s.r.metrics.knee_width ?? 1) < 0.8)!;
+    const onset = steps.find((s) => s.r.phase !== 'standing' && (s.r.metrics.knee_width ?? 1) < 0.75)!;
     const firstCue = steps.find((s) => s.cue.text === VALGUS_CUE)!;
     expect(firstCue.t - onset.t).toBeLessThanOrEqual(2000);
     expect(firstCue.t - onset.t).toBeLessThan(300); // 實際上約 4 幀（≈ 133 毫秒）的去抖動

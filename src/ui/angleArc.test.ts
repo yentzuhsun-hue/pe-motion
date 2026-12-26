@@ -4,6 +4,7 @@ import squat from '../actions/squat.json';
 import lunge from '../actions/lunge.json';
 import pushup from '../actions/pushup.json';
 import volleySet from '../actions/volleyball_set.json';
+import { CONFIG } from '../config';
 import { LANDMARK_INDEX, type LandmarkName } from '../pose/landmarks';
 import type { PosePoint } from '../pose/landmarker';
 import { checkMetric, type ActionDef } from '../rules/schema';
@@ -23,6 +24,23 @@ describe('找出關節角', () => {
     expect(resolveAngleMetric(A(squat), 'trunk')).toMatchObject({ kind: 'incline', points: ['mid_hip', 'mid_shoulder'] });
   });
 
+  it('深蹲：位置照膝蓋畫，度數用換算過的那個（和判定同一個數字）；還沒換算時用立體角度', () => {
+    const side = pose({ left_hip: [0.4, 0.5], left_knee: [0.5, 0.6], left_ankle: [0.45, 0.8], right_hip: [0.4, 0.5, 0.2], right_knee: [0.5, 0.6, 0.2], right_ankle: [0.45, 0.8, 0.2] });
+    const o = { w: 600, h: 900, hand: 'right' as const, minVis: 0.5, range: [null, 100] as [null, number], label: '膝角', tone: 'form' as const };
+    for (const m of ['knee', 'knee_h', checkMetric(A(squat), A(squat).checks.find((c) => c.id === 'depth')!)!]) {
+      expect(buildArc(A(squat), m, side, { knee: 88, knee_h: 88, knee_3d: 110 }, o)?.value, m).toBe(88);
+    }
+    expect(buildArc(A(squat), 'knee', side, { knee: 110, knee_3d: 110 }, o)?.value).toBe(110);
+  });
+
+  it('換算量到底（45 度）的寫「≤」，其他的不寫；上身前傾沒有這回事', () => {
+    const p = pose({ left_hip: [0.4, 0.5], left_knee: [0.5, 0.6], left_ankle: [0.45, 0.8], left_shoulder: [0.5, 0.2], right_shoulder: [0.5, 0.2], right_hip: [0.4, 0.5] });
+    const o = { w: 600, h: 900, hand: 'right' as const, minVis: 0.5, range: null, label: '膝角', tone: 'form' as const }, low = CONFIG.standing.minDeg;
+    expect(buildArc(A(squat), 'knee_h', p, { knee_h: low, knee_3d: 60 }, o)).toMatchObject({ value: low, low: true });
+    expect(buildArc(A(squat), 'knee_h', p, { knee_h: low + 1, knee_3d: 60 }, o)).toMatchObject({ value: low + 1, low: false });
+    expect(buildArc(A(squat), 'trunk', p, { trunk: 30 }, o)).toMatchObject({ value: 30, low: false });
+  });
+
   it('距離、比例不是角度：不畫', () => {
     expect(resolveAngleMetric(A(squat), 'knee_width')).toBeNull();
     expect(resolveAngleMetric(A(pushup), 'body_offset')).toBeNull();
@@ -30,8 +48,10 @@ describe('找出關節角', () => {
   });
 
   it('弓箭步前腳（左右取小的）：看這一幀是哪一腳', () => {
-    expect(resolveAngleMetric(A(lunge), 'knee_front', { knee_front: 95, knee_l: 95, knee_r: 160 })?.metric).toBe('knee_l');
-    expect(resolveAngleMetric(A(lunge), 'knee_front', { knee_front: 92, knee_l: 150, knee_r: 92 })?.metric).toBe('knee_r');
+    const at = (v: Record<string, number>) => { const m = resolveAngleMetric(A(lunge), 'knee_front', v)!; return [m.points[1], m.metric]; };
+    // 度數用換算過的（knee_lh、knee_rh）；還沒換算時用立體角度
+    expect(at({ knee_front: 95, knee_l: 95, knee_lh: 95, knee_l3: 106, knee_r: 160, knee_r3: 160 })).toEqual(['left_knee', 'knee_lh']);
+    expect(at({ knee_front: 92, knee_l: 150, knee_l3: 150, knee_r: 92, knee_r3: 92 })).toEqual(['right_knee', 'knee_r3']);
   });
 
   // 計次看兩手平均（不是某一個關節，畫不出來），所以提示要另外看其中一隻手，不然角度和箭頭會不見

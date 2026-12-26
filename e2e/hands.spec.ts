@@ -83,10 +83,15 @@ test('計數旁邊的「手腕 再往下壓」和結果頁那句話：各種大�
       el.className = 'rep-num no'; el.replaceChildren();
       ['上一下', '手腕', '再往下壓'].forEach((t, i) => { const s = document.createElement('span'); s.className = ['rn-head', 'rn-k', 'rn-v'][i]; s.textContent = t; el.append(s, ' '); });
       const g = document.getElementById('rep-grade')!; g.className = 'rep-grade g-B'; g.querySelector('.rg-letter')!.textContent = 'B'; g.querySelector('.rg-text b')!.textContent = '大致做到';
-      const a = r(el), hit = (b: DOMRect) => b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      // 量看得到的字，不量外框：平板以上，數字收在評等方塊裡，外框本來就和方塊疊在一起
+      const seen = [...el.children].map(r).filter((b) => b.width), a = { left: Math.min(...seen.map((b) => b.left)), right: Math.max(...seen.map((b) => b.right)), top: Math.min(...seen.map((b) => b.top)), bottom: Math.max(...seen.map((b) => b.bottom)) };
+      const hit = (b: DOMRect) => b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const inside = (b: DOMRect) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
       if (a.left < 0 || a.right > w + 1 || a.bottom > h + 1 || a.top < 0) out.push(`${w}×${h} 跑出畫面`);
-      for (const s of el.children) if (r(s).right > a.right + 1 || r(s).bottom > a.bottom + 1) out.push(`${w}×${h}「${s.textContent}」被切掉`);
-      for (const id of ['reps', 'rep-grade', 'count-chips']) { const o = document.getElementById(id); if (o && !o.contains(el) && !el.contains(o) && hit(r(o))) out.push(`${w}×${h} 疊到 #${id}`); }
+      for (const x of el.children) if (r(x).right > r(el).right + 1 || r(x).bottom > r(el).bottom + 1) out.push(`${w}×${h}「${x.textContent}」被切掉`);
+      if (a.right > r(document.querySelector('.count')!).right + 1) out.push(`${w}×${h} 跑出計數卡`);
+      for (const q of ['#reps', '#reps-target', '#rep-grade .rg-letter', '#rep-grade .rg-text b', '#count-chips']) if (hit(r(document.querySelector(q)!))) out.push(`${w}×${h} 疊到 ${q}`);
+      if (hit(r(g)) && !inside(r(g))) out.push(`${w}×${h} 壓在評等方塊的邊上`);
       return out;
     }, [width, height] as const));
   }

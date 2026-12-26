@@ -1,5 +1,5 @@
 // 負責：單元測試用的合成深蹲骨架——給定膝角、膝蓋內夾程度、軀幹前傾、站位角度與雜訊，
-// 產生 33 點的世界座標（公尺，y 朝下，原點在髖部中心）與 visibility，格式和 MediaPipe 輸出相同。
+// 產生 33 點的世界座標（公尺，y 朝下，原點在髖部中心）、畫面座標（平行投影，腳踩在同一個地方）與 visibility，格式和 MediaPipe 輸出相同。
 // 不負責：模擬模型本身的誤差特性（那要用真實影片量，見 dev/videoBench.js）。只給測試用，不會進到正式版。
 
 import type { Vec3 } from '../../kinematics';
@@ -22,7 +22,13 @@ export interface SquatPose {
   rand?: () => number;
   /** 個別關鍵點的 visibility（其餘 0.95） */
   visibility?: Partial<Record<LandmarkName, number>>;
+  /** 整個人在畫面上往右移多少、離鏡頭近多少（公尺、倍數）：走動、走近用 */
+  shiftX?: number;
+  scale?: number;
 }
+
+/** 畫面：直式 9:16，一公尺是畫面高的 0.5，站的地方在畫面高 0.95 */
+export const VIEW = { aspect: 9 / 16, perMeter: 0.5, ground: 0.95 };
 
 // 髖寬與站距相同，膝蓋沒內夾時腿在同一個平面上，膝角會精確等於指定值
 const THIGH = 0.45, SHANK = 0.43, TRUNK = 0.5, FOOT_HALF = 0.13, HIP_HALF = 0.13, SHOULDER_HALF = 0.18;
@@ -81,7 +87,13 @@ export function squatFrame(o: SquatPose): PoseFrame {
     return { x: x * c - z * s + n * r(), y: y + n * r(), z: x * s + z * c + n * r() };
   });
   const visibility = LANDMARK_NAMES.map((name) => o.visibility?.[name] ?? 0.95);
-  return { world, visibility };
+  // 畫面座標：以腳踝的位置為準（不是髖部中心），蹲下去時髖部往下往後、腳不動
+  const k = VIEW.perMeter * (o.scale ?? 1);
+  const image: Vec3[] = LANDMARK_NAMES.map((name) => {
+    const p = pts[name] ?? pts.nose!;
+    return { x: 0.5 + (((p.x * c - p.z * s) + (o.shiftX ?? 0) + n * r()) * k) / VIEW.aspect, y: VIEW.ground + (p.y + n * r()) * k, z: (p.x * s + p.z * c) * k };
+  });
+  return { world, visibility, image, aspect: VIEW.aspect };
 }
 
 /** 一次深蹲的膝角序列：from → bottom → from，餘弦曲線，n 幀 */

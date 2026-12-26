@@ -6,6 +6,7 @@ import { CONFIG } from '../config';
 import type { PerfSnapshot } from '../perf/monitor';
 import type { EngineEvent, FrameResult, Range, RepOutcome } from '../rules/engine';
 import { INFO_LABEL, INFO_NOTE, infoTypeOf, SEVERITY_LABEL, VALIDATION_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
+import { atLowest } from '../rules/standRef';
 import { REASON_LABEL, VERDICT_LABEL } from '../rules/verdict';
 import { countsText, gradeSet } from '../rules/grade';
 import { ICON } from './icons';
@@ -85,7 +86,7 @@ export class TeacherPanel {
       const min = lo ?? (unit === '°' ? 0 : -1), max = hi ?? (unit === '°' ? 180 : 1);
       const pos = (x: number) => Math.max(0, Math.min(100, ((x - min) / (max - min)) * 100));
       const v = r?.metrics[m], b = d.band(m);
-      return html`<div class="gauge"><div class="g-head"><span class="g-label">${label}</span><span class="g-val">${v === undefined ? '—' : fmt(v, unit)}<small>${v === undefined ? '' : unit === '°' ? '°' : ` ${unit}`}</small></span></div>
+      return html`<div class="gauge"><div class="g-head"><span class="g-label">${label}</span><span class="g-val">${v === undefined ? '—' : `${atLowest(a, m, v) ? '≤ ' : ''}${fmt(v, unit)}`}<small>${v === undefined ? '' : unit === '°' ? '°' : ` ${unit}`}</small></span></div>
         <div class="g-track">${b ? html`<i class="g-band" data-css="left:${pos(b[0] ?? min)}%;width:${pos(b[1] ?? max) - pos(b[0] ?? min)}%"></i>` : ''}${v === undefined ? '' : html`<i class="g-mark" data-css="left:${pos(v)}%"></i>`}</div></div>`;
     })}`);
     const o = r?.lastRep ?? null;

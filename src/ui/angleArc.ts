@@ -9,24 +9,27 @@
 import type { Range } from '../rules/engine';
 import { resolveImagePoints, type PoseFrame } from '../rules/metrics';
 import type { ActionDef } from '../rules/schema';
+import { atLowest } from '../rules/standRef';
 import type { PosePoint } from '../pose/landmarker';
 import type { Tone } from '../coach/coach';
 
 export type ArcKind = 'angle' | 'incline';
 
-/** metric 最後落在哪一種角度、用哪幾個點。不是角度類（距離、比例、速度…）就回傳 null */
+/** metric 最後落在哪一種角度、用哪幾個點、度數看哪個 metric。不是角度類（距離、比例、速度…）就回傳 null */
 export function resolveAngleMetric(
   a: Pick<ActionDef, 'metrics'>, metric: string, values: Record<string, number | undefined> = {},
 ): { kind: ArcKind; points: string[]; metric: string } | null {
-  let name = metric;
+  let name = metric, shown: string | null = null;
   for (let depth = 0; depth < 6; depth++) {
     const d = a.metrics[name];
     if (!d) return null;
-    if (d.fn === 'angle') return { kind: 'angle', points: d.points, metric: name };
-    if (d.fn === 'incline') return { kind: 'incline', points: d.points, metric: name };
+    if (d.fn === 'angle') return { kind: 'angle', points: d.points, metric: shown ?? name };
+    if (d.fn === 'incline') return { kind: 'incline', points: d.points, metric: shown ?? name };
     if (d.fn === 'median') { name = d.of; continue; }
-    if ((d.fn === 'min' || d.fn === 'max') && Array.isArray(d.of)) {
-      // 左右膝取較小的那個：看這一幀是哪一個
+    // 位置照關節點畫，度數要用換算出來的那個（判定用的也是它）
+    if (d.fn === 'kneeByHeight') { if (values[name] !== undefined) shown = name; name = d.of; continue; }
+    if ((d.fn === 'min' || d.fn === 'max' || d.fn === 'coalesce') && Array.isArray(d.of)) {
+      // 左右膝取較小的那個、或依序取第一個有值的：看這一幀是哪一個
       const cur = values[name];
       const subs = d.of as string[];
       let best = subs[0], diff = Infinity;
@@ -72,6 +75,8 @@ export const rayAt = (g: ArcGeom, deg: number): number => g.ref + g.sign * (deg 
 export interface AngleArc extends ArcGeom {
   /** 目前度數（引擎算的值） */
   value: number;
+  /** 量到底了：實際是這麼多或更低，寫成「≤ 45°」 */
+  low?: boolean;
   /** 目標範圍；null = 只顯示度數 */
   range: Range | null;
   label: string;
@@ -103,7 +108,7 @@ export function buildArc(
   const px = pts.map((p) => ({ x: p.x * o.w, y: p.y * o.h }));
   const g = m.kind === 'angle' ? angleGeom(px[0], px[1], px[2]) : inclineGeom(px[0], px[1]);
   if (!(g.r > 4)) return null;
-  return { ...g, value, range: o.range, label: o.label, tone: o.tone, goal: o.goal, arrow: o.arrow };
+  return { ...g, value, low: atLowest(a, m.metric, value), range: o.range, label: o.label, tone: o.tone, goal: o.goal, arrow: o.arrow };
 }
 
 /**

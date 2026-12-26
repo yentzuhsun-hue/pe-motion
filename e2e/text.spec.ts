@@ -7,7 +7,7 @@ import { expect, fakeCamera, hasVideo, openFile, pickAction, test, toSetup, V } 
 // @ts-expect-error 純 JS 模組，一次性的檢查腳本共用
 import { findTextProblems } from './textcheck.mjs';
 
-const SIZES: [number, number][] = [[320, 568], [360, 740], [411, 890], [667, 375], [740, 360], [844, 390], [820, 1180], [1280, 800]];
+const SIZES: [number, number][] = [[320, 568], [360, 740], [375, 667], [411, 890], [667, 375], [740, 360], [844, 390], [820, 1180], [1280, 800]];
 const CAM = 'cdc_half_squat.webm', FILE = 'squat_demo_side.webm';
 /** 班名、座號、次數用比較長的 */
 const setup = (page: Page, mode: string) => page.addInitScript((m) => localStorage.setItem('pe-motion.settings', JSON.stringify({ themeVersion: 2, ruleDefaultsVersion: 2, mode: m, actionId: 'squat', reps: 12, sets: 3, classes: [{ name: '體育一甲', size: 40 }], currentClass: '體育一甲', classesUsedAt: Date.now() })), mode);
@@ -24,7 +24,7 @@ async function check(page: Page, tag: string, root = 'body', sizes = SIZES): Pro
   return bad;
 }
 
-test('檢查方法本身抓得到：切掉、跑出框外、被蓋住、選單放不下、圖示太大、捲動區裡疊在一起、要左右捲才看得到、字太小', async ({ page, baseURL }) => {
+test('檢查方法本身抓得到：切掉、跑出框外、被蓋住、選單放不下、圖示太大、疊在一起、要左右捲才看得到、字太小；只是框疊到、字沒碰到的不報', async ({ page, baseURL }) => {
   await page.goto(baseURL!);
   const r = await page.evaluate(`(() => {
     // 網站開著 Trusted Types，不能用 innerHTML
@@ -44,9 +44,21 @@ test('檢查方法本身抓得到：切掉、跑出框外、被蓋住、選單�
     const el = (tag, at) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
     const svg = el('svg', { viewBox: '0 0 400 80', width: 100, height: 20 }), small = el('text', { y: 40, 'font-size': 20 }); small.textContent = '圖裡的小字'; svg.append(small);
     add('div', '', { top: '560px' }).firstChild.append(svg);
+    // 很大的數字：框比字高很多。下面那行離數字 8 點（只有框疊到）不報，往上疊進數字 12 點要報
+    const g = document.createElement('canvas').getContext('2d');
+    for (const [left, txt, gap] of [['600px', '大字下面沒碰到', 8], ['900px', '大字下面真的疊到', -12]]) {
+      const n = add('span', '10', { top: '100px', left, lineHeight: '1' }, { fontSize: '94px', fontWeight: '900' }).firstChild, c = getComputedStyle(n), box = n.getBoundingClientRect();
+      g.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; const m = g.measureText('10');
+      add('span', txt, { top: box.bottom - (m.fontBoundingBoxDescent - m.actualBoundingBoxDescent) + gap + 'px', left, background: 'none', whiteSpace: 'nowrap' });
+    }
+    // 三個並排的字，外面有一層藏起來的框、再外面可以捲：捲到中間再量會變成同一個位置
+    const row = document.createElement('div'), clip = document.createElement('div'); Object.assign(clip.style, { width: '300px', height: '120px', overflow: 'hidden' }); Object.assign(row.style, { width: '600px', display: 'flex' }); clip.append(row);
+    for (const t of ['並排的甲', '並排的乙', '並排的丙']) { const p = document.createElement('span'); p.textContent = t; p.style.width = '90px'; row.append(p); }
+    add('div', '', { top: '620px', width: '300px', height: '40px', overflowY: 'auto' }).firstChild.append(clip);
     return (${findTextProblems})('body');
   })()`) as string[];
-  for (const k of ['左右被切掉 「這行字會被切掉一半」', '跑出框外 「回即時」', '被蓋住', '選單放不下', '圖示太大（300×150）', '疊到「下面那張表的標題」', '要左右捲才看得到（120／400） 「這一欄要往右滑才看得到」', '字太小（5.0 點） 「圖裡的小字」']) expect(r.join('\n')).toContain(k);
+  for (const k of ['左右被切掉 「這行字會被切掉一半」', '跑出框外 「回即時」', '被蓋住', '選單放不下', '圖示太大（300×150）', '疊到「下面那張表的標題」', '要左右捲才看得到（120／400） 「這一欄要往右滑才看得到」', '字太小（5.0 點） 「圖裡的小字」', '疊到「大字下面真的疊到」']) expect(r.join('\n')).toContain(k);
+  expect(r.filter((x) => /疊到「(大字下面沒碰到」 「10|並排的)/.test(x))).toEqual([]);
 });
 
 // 紀錄要在「有資料」時檢查：真的跑過一組的紀錄（e2e/make-report.mjs），複製成 6 位同學
@@ -173,6 +185,10 @@ for (const [mode, name] of [['student', '學生練習'], ['compare', '動作比�
   if (mode !== 'student') {
     const id = await page.locator('#clip-pick optgroup[label=這位同學] option').first().getAttribute('value');
     await page.selectOption('#clip-pick', id!);
+    // 2026-12-27：做到第 10 下、又是「無法判定」時名稱最長，最後兩個字變成「…」。這支影片只有兩下，把選項換成最長的寫法再看
+    const names = page.locator(':is(#clip-pick, #ref-pick) optgroup[label=這位同學] option');
+    expect(await names.first().textContent()).toMatch(/^第1組第\d下 (已達成|待改善|無法判定)$/);
+    await names.evaluateAll((os) => { for (const o of os) o.textContent = '第1組第10下 無法判定'; });
     bad.push(...await check(page, '看片段'));
     await page.click('#an-more');
     bad.push(...await check(page, '工具'));

@@ -72,6 +72,20 @@ describe('攻擊步伐（正面）重看一次', () => {
     expect(l.text).not.toContain(sq.checks.find((c) => c.id === 'asymmetry')!.label);
     expect(clipFeedback(sq, clip({ verdict: 'undetermined', skipped: ['knee_valgus'], checks: [ok] })).some((x) => x.kind === 'unseen')).toBe(false);
   });
+  it('還沒看過站直、量不到蹲多深：說「先站直停一下」，不叫人換角度拍', () => {
+    const sq = act('squat'), ok: ClipCheck = { id: 'trunk_lean', status: 'pass', range: [null, 50] };
+    const un = (skipped: string[]) => clipFeedback(sq, clip({ verdict: 'achieved', skipped, checks: [ok] })).filter((x) => x.kind === 'unseen');
+    const [l] = un(['depth']);
+    expect(un(['depth'])).toHaveLength(1);
+    expect(l.text).toMatch(/先站直停一下/); expect(l.text).not.toMatch(/45|入鏡/);
+    expect(un(['knee_valgus', 'depth']).map((x) => x.title)).toEqual(['這個角度沒評到', '還沒評到']);
+    // 弓箭步換算不出來時用立體座標，不會因為沒站直過而沒評到：照原本的說法
+    expect(clipFeedback(act('lunge'), clip({ verdict: 'achieved', skipped: ['depth'], checks: [] })).find((x) => x.kind === 'unseen')!.title).toBe('這個角度沒評到');
+  });
+  it('深蹲量到底：寫「≤ 45°」，不裝成剛好 45 度', () => {
+    const sq = act('squat'), of = (value: number) => clipFeedback(sq, clip({ verdict: 'achieved', checks: [{ id: 'depth', status: 'pass', value, range: [null, 100] }] }))[0].detail;
+    expect([of(45), of(63.2)]).toEqual(['這一次 ≤ 45°', '這一次 63°']);
+  });
   it('做到很多項：最多列兩句稱讚（優先的在前），其他合成一句', () => {
     const sq = act('squat');
     const lines = clipFeedback(sq, clip({ verdict: 'achieved', checks: sq.checks.map((c) => ({ id: c.id, status: 'pass' as const, range: c.range })) }));

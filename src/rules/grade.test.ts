@@ -109,11 +109,11 @@ describe('引擎：每一下帶等第，FrameResult 有這組的等第統計', (
 
   it('只有算次數、判得出來的有等第；沒做完整的那一下是待改善、沒有等第；蹲不夠低是 B', () => {
     const eng = new RuleEngine(SQUAT, { tolerance: 'normal' });
-    const seq = [170, ...repSeq(85), ...repSeq(122), ...repSeq(134, 70)];
+    const seq = [170, ...repSeq(85), ...repSeq(112), ...repSeq(125, 70)];
     let last;
     const reps: (Grade | null)[] = [];
     seq.forEach((k, i) => {
-      last = eng.update(i * 33, { knee: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1.0 });
+      last = eng.update(i * 33, { knee: k, knee_h: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1.0 });
       for (const e of last.events) if (e.type === 'rep' || e.type === 'partial') reps.push(e.grade);
     });
     const g = last!.grades, n = last!.counts;

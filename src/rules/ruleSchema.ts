@@ -26,6 +26,7 @@ const metric = variant<unknown>('fn', {
   min: obj({ fn: fn('min'), of: list }, { all: bool }), max: obj({ fn: fn('max'), of: list }, { all: bool }), avg: obj({ fn: fn('avg'), of: list }, { all: bool }),
   mix: obj({ fn: fn('mix'), of: list, weights: arr(val, 12, 1) }),
   rate: obj({ fn: fn('rate'), of: ident }), median: obj({ fn: fn('median'), of: ident }, { ms: num(30, 600), frames: num(3, 15, true) }),
+  kneeByHeight: obj({ fn: fn('kneeByHeight'), of: ident }, { leg: one('left', 'right'), fallback: one('count', 'depth') }), coalesce: obj({ fn: fn('coalesce'), of: list }), imgSpread: obj({ fn: fn('imgSpread'), points: pts4 }),
   stanceHeight: obj({ fn: fn('stanceHeight') }), imgX: obj({ fn: fn('imgX'), point }), torsoLen: obj({ fn: fn('torsoLen') }),
   speed: obj({ fn: fn('speed'), point }, { axis: one('any', 'h', 'up') }), elev: obj({ fn: fn('elev'), point }), xpos: obj({ fn: fn('xpos'), point }),
   distance: obj({ fn: fn('distance'), points: pts2 }), forward: obj({ fn: fn('forward'), points: pts2 }), yaw: obj({ fn: fn('yaw'), points: pts2 }),

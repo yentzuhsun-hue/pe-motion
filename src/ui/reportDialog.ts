@@ -50,7 +50,7 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     s.reps.filter((r) => !r.partial).forEach((r) => r.failed.forEach((f) => counts.set(f, (counts.get(f) ?? 0) + 1)));
     const worst = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
     const avg = report.avgScore(s), cov = report.avgCoverage(s);
-    const meas = s.fields.map((f) => html`<div class="note">${f.label}：${report.fmtMeasure(f, report.avgMeasure(s, f.feature))}</div>`);
+    const meas = s.fields.map((f) => html`<div class="note">${f.label}：${report.fmtMeasure(f, report.avgMeasure(s, f.feature), report.floorReps(s.actionId, f.feature, s.reps) > 0)}</div>`);
     const sets = s.sets.map((x) => `第 ${x.no} 組${x.status === 'complete' ? '' : `（${SET_STATUS_LABEL[x.status]}）`}`).join('、');
     const obs = isObserved(s);
     const g = obs ? null : report.gradeOf(s);

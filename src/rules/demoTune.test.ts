@@ -15,8 +15,8 @@ function demoReps(n: number, o: { bottom?: number; trunk?: number; width?: numbe
   for (let k = 0; k < n; k++) {
     for (let i = 0; i <= 60; i++) {
       const knee = (o.bottom ?? 85) + (170 - (o.bottom ?? 85)) * Math.abs(Math.cos((Math.PI * i) / 60));
-      const values = { knee, knee_l: knee, knee_r: knee, knee_diff: 3, trunk: o.trunk ?? 30, knee_width: o.width ?? 1 };
-      const conf = { knee: 1, knee_l: 1, knee_r: 1, knee_diff: 1, trunk: 1, knee_width: o.widthVisible === false ? 0.2 : 1 };
+      const values = { knee, knee_h: knee, knee_l: knee, knee_r: knee, knee_diff: 3, trunk: o.trunk ?? 30, knee_width: o.width ?? 1 };
+      const conf = { knee: 1, knee_h: 1, knee_l: 1, knee_r: 1, knee_diff: 1, trunk: 1, knee_width: o.widthVisible === false ? 0.2 : 1 };
       const r = eng.update((t += 33), values, [], conf);
       for (const e of r.events) if (e.type === 'rep') out.push(e);
     }
@@ -57,7 +57,7 @@ describe('老師示範校正', () => {
   });
 
   it('安全項目（膝蓋內夾）：示範沒過也不放寬、不建議關掉', () => {
-    for (const width of [0.75, 0.4]) {
+    for (const width of [0.7, 0.4]) {
       const r = tuneFromDemo(SQUAT, demoReps(3, { width }), 'normal');
       expect(r.items.find((x) => x.id === 'knee_valgus')!.status).toBe('safety');
       expect(r.overrides.knee_valgus).toBeUndefined();

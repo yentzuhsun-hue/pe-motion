@@ -51,7 +51,8 @@ test('同一次拍攝：依階段對齊、只動一邊、量角量線、軌跡�
   await expect(table.locator('thead th').first()).toHaveText('階段');
   await expect(table.locator('thead th').nth(1)).toHaveText('膝角');
   const low = table.locator('tbody tr', { has: page.locator('th', { hasText: '最低點' }) });
-  await expect(low.locator('td').first()).toHaveText(/^\d+° ｜ \d+°$/);
+  // 蹲到底時換算的膝角最低只給到 45 度，寫「≤ 45°」（這支影片就是）
+  await expect(low.locator('td').first()).toHaveText(/^(≤ 45|\d+)° ｜ (≤ 45|\d+)°$/);
 
   // 依階段對齊
   await expect(page.locator('#an-align option', { hasText: '階段：最低點' })).toHaveCount(1);
@@ -120,7 +121,7 @@ test('規則設定不同的兩段：畫面並排，數值不並列（曲線只�
   if ((await page.getAttribute('#an-more', 'aria-expanded')) !== 'true') await page.click('#an-more'); // 工具可能還開著（改設定時打開的）
   await expect(page.locator('.an-phase-t caption')).toContainText('只列這一次');
   await expect(page.locator('.an-phase-t caption')).toContainText('不並列');
-  await expect(page.locator('.an-phase-t tbody tr', { has: page.locator('th', { hasText: '最低點' }) }).locator('td').first()).toHaveText(/^\d+°$/);
+  await expect(page.locator('.an-phase-t tbody tr', { has: page.locator('th', { hasText: '最低點' }) }).locator('td').first()).toHaveText(/^(≤ 45|\d+)°$/);
   await page.screenshot({ path: 'docs/audit/compare-blocked-1366.jpg', type: 'jpeg', quality: 72 });
 });
 

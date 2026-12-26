@@ -1,6 +1,6 @@
 // 真人影片回歸測試：用公開影片的關鍵點（dev/poses，沒有影像）重跑整條規則管線。
 // 能證明的：次數和逐格數（開發時由 AI 助理數，未經老師確認）的一致、非目標動作不會被算成達成、遮擋與低幀率時的行為。
-// 不能證明的：動作品質判定的科學效度（沒有專家評分或動作捕捉可比），也不代表高中生的課堂表現。
+// 不能證明的：動作品質判定的科學效度（沒有專家評分可比；和動作捕捉比過的只有深蹲、弓箭步的角度，見 AUDIT.md 第 58 節），也不代表高中生的課堂表現。
 // 注意：這些影片也用來調整辨識條件，不是獨立的測試資料。
 import { describe, expect, it } from 'vitest';
 import { hasDump, loadDump, replay, type ReplayOptions } from './fixtures/replayPose';
@@ -20,7 +20,7 @@ describe('次數：和逐格數的比', () => {
   // [檔案, 動作, 逐格數的次數, 系統有效辨識, 說明]
   it.skipIf(!hasDump('kb_goblet_squat.webm')).each([
     ['kb_goblet_squat.webm', 'squat', 2, 2, ''], ['kb_racked_squat.webm', 'squat', 5, 5, ''], ['kb_racked_squats_side.webm', 'squat', 5, 5, '側面'],
-    ['squat_demo_side.webm', 'squat', 2, 2, ''], ['cdc_half_squat.webm', 'squat', 2, 2, '第 3 次被影片剪接切斷，不算在內'], ['squat_frontal_raise.webm', 'squat', 6, 7, '已知問題：10.8 秒甩壺鈴被多算一次'], ['pushups_interval.webm', 'pushup', 5, 5, ''],
+    ['squat_demo_side.webm', 'squat', 2, 2, ''], ['cdc_half_squat.webm', 'squat', 2, 2, '第 3 次被影片剪接切斷，不算在內'], ['squat_frontal_raise.webm', 'squat', 6, 6, '10.8 秒甩壺鈴不算（3.0.0 以前會多算一次）'], ['pushups_interval.webm', 'pushup', 5, 5, ''],
   ])('%s（%s）逐格數 %d 次 → 系統 %d 次 %s', (file, id, _truth, want) => {
     if (!hasDump(file)) return;
     expect(run(file, id).last!.counts.recognized).toBe(want);
@@ -241,11 +241,18 @@ describe('2026-12-21 新影片（成人、Pexels／Commons；次數由 AI 助理
   real('pxs_lunge_8233162.mp4')('弓箭步：前後腳不收回來的原地弓箭步（逐格 2 下）不算，教學步驟寫「兩腳收回來站直才算一下」', () => {
     expect(run('pxs_lunge_8233162.mp4', 'lunge').last!.counts.recognized).toBe(0);
   });
+  // 鏡頭從頭跟拍的影片：用網站自己的偵測程式（capture/cameraMotion.ts）跑出來的「鏡頭在動」時間。重播只有骨架、沒有背景，要另外給
+  const MOVING: Record<string, [number, number][]> = { 'pxs_bs_5182917.mp4': [[0.48, 3.68], [4.72, 5.76], [6, 8.56], [8.8, 16], [16.32, 17]] };
+  real('pxs_bs_5182917.mp4')('投球（鏡頭一直跟著動，人在畫面上小了一成）選成弓箭步：不會把變小看成膝蓋彎到 84 度', () => {
+    const deep = (o: ReplayOptions) => run('pxs_bs_5182917.mp4', 'lunge', o).events.flatMap((e) => (e.type === 'rep' ? [e.features.knee_front_min] : []));
+    expect(Math.min(...deep({}) as number[]), '不知道鏡頭在動時').toBeLessThan(90);
+    expect(Math.min(...deep({ guard: MOVING['pxs_bs_5182917.mp4'] }) as number[])).toBeGreaterThan(100);
+  });
   it('弓箭步的非目標影片：誤算不比 2.0.0 多（17 次，其中 2 次「已達成」，都是扣球助跑）', () => {
     const files = poseFiles().filter((f) => !f.includes('lunge'));
     let n = 0; const achieved: string[] = [];
     // 裁切出來的新影片（檔名有 @）不算進 17 次的上限：桌球教學 tt_lesson_ko 另外誤算 1 次，待改善
-    for (const f of files) { if (!hasDump(f)) continue; const c = run(f, 'lunge').last?.counts; n += f.includes('@') ? 0 : c?.recognized ?? 0; if (c?.achieved) achieved.push(f); }
+    for (const f of files) { if (!hasDump(f)) continue; const c = run(f, 'lunge', { guard: MOVING[f] }).last?.counts; n += f.includes('@') ? 0 : c?.recognized ?? 0; if (c?.achieved) achieved.push(f); }
     expect(n).toBeLessThanOrEqual(17);
     expect(achieved.filter((f) => !f.startsWith('pxs_spike'))).toEqual([]);
   }, 60_000);

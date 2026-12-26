@@ -21,10 +21,18 @@ export function stdClip(a: ActionDef): Clip | null {
   return cache.get(key)!;
 }
 
+/**
+ * 示範是畫出來的，關節角直接照骨架量。深蹲、弓箭步的膝角在真人影像上是用髖部到腳踝的距離換算（修正模型的偏差），
+ * 套在畫的骨架上會差幾度，標出來就和畫面不一樣，所以換回骨架自己的角度。
+ */
+export function drawnAction(a: ActionDef): ActionDef {
+  return { ...a, metrics: Object.fromEntries(Object.entries(a.metrics).map(([k, d]) => [k, d.fn === 'kneeByHeight' ? { fn: 'coalesce', of: [d.of] } : d])) };
+}
+
 function make(a: ActionDef): Clip | null {
   const m = DEMO_MOVES[a.id];
   if (!m) return null;
-  const d = buildDemo(m, m.cam ?? m.view), run = runDemo(d, a), rep = run.rep;
+  const d = buildDemo(m, m.cam ?? m.view), run = runDemo(d, drawnAction(a)), rep = run.rep;
   if (!rep) return null;
   const frames = run.frames.map((f, i) => ({ t: d.frames[i].t, img: null, pose: demoPoints(f), highlight: [], tone: 'info' as const, values: { ...run.values[i], ...jointAngles(f.world, f.visibility, 0.5) } }));
   const { marks, keyT } = a.repRule?.type === 'hold' ? { marks: [], keyT: m.keyAt } : clipMarks(a, rep.trace, frames, rep.e, []);

@@ -52,27 +52,34 @@ export function findTextProblems(root = 'body') {
           if (stack[0].closest('.result') && !el.closest('.result')) continue; // 結果頁本來就蓋住整個影像區
           for (const top of stack) { if (top === el || top.contains(el) || el.contains(top)) break; if (paints(top)) { say(`被蓋住（上面是 ${top.id || top.className || top.tagName}）`, el, s); break; } }
         }
-        // 可以捲的地方：換成「在內容裡的位置」再比；黏在邊上不跟著捲的（標題列）不算
         if (!scroller) lines.push([el, s, r, null]);
-        else if (!stuck(el, scroller)) { const b = scroller.getBoundingClientRect(), page = scroller === document.scrollingElement; lines.push([el, s, new DOMRect(r.left - b.left + (page ? 0 : scroller.scrollLeft), r.top - b.top + (page ? 0 : scroller.scrollTop), r.width, r.height), scroller]); }
       }
       for (const [x, t, l] of keep) { if (x.scrollTop !== t) x.scrollTop = t; if (x.scrollLeft !== l) x.scrollLeft = l; }
+      // 可以捲的地方：全部捲回原位再量，大家的位置才是同一個基準；黏在邊上不跟著捲的（標題列）不算。
+      // 上面「捲到中間」會連藏起來的外框一起左右捲：用那時候的位置，並排的三個字會量到同一個地方
+      if (scroller && !stuck(el, scroller)) for (const r of rects()) lines.push([el, n.data, r, scroller]);
     }
-    // 4 選單：選到的字放不下
+    // 4 選單：放不下的選項（每一個都可能被選到，不只看現在選的）
     const g = document.createElement('canvas').getContext('2d');
     for (const e of R.querySelectorAll('select')) {
-      if (!shown(e) || !e.clientWidth || !e.selectedOptions[0]) continue;
+      if (!shown(e) || !e.clientWidth || !e.options.length) continue;
       const c = st(e); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-      const s = e.selectedOptions[0].textContent.trim(), room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), need = g.measureText(s).width;
+      const room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+      // 參考選單：旁邊那顆「暫停標準示範」換成別的片段就收起來，選單會變寬。它還在的時候只看選到的
+      const loop = e.id === 'ref-pick' && document.getElementById('ref-loop'), opts = loop && shown(loop) ? [...e.selectedOptions] : [...e.options];
+      const [s, need] = opts.map((o) => o.textContent.trim()).map((t) => [t, g.measureText(t).width]).sort((a, b) => b[1] - a[1])[0];
       if (need > room + 1) say(`選單放不下（${Math.round(room)}／${Math.round(need)}）`, e, s);
     }
     // 5 單行縮成 …
     for (const e of R.querySelectorAll('*')) if (st(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && shown(e) && e.textContent.trim() && !e.matches('select')) say('被縮成…', e, e.textContent);
-    // 6 字疊在字上
+    // 6 字疊在字上。大字的框比看到的字高很多（94 點的數字，上面空 23、下面空 19 點）：超過 40 點的字先扣掉一部分空白
+    const ink = (e, r) => { const f = parseFloat(st(e).fontSize), d = f > 40 ? f * 0.16 : 0; return [r.top + d, r.bottom - d]; };
     for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
       const [a, sa, p, wa] = lines[i], [b, sb, q, wb] = lines[j];
       if (wa !== wb || a === b || a.contains(b) || b.contains(a)) continue;
-      if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 5) say(`疊到「${sb.trim().slice(0, 12)}」`, a, sa);
+      if (Math.min(p.right, q.right) - Math.max(p.left, q.left) <= 3) continue;
+      const [pt, pb] = ink(a, p), [qt, qb] = ink(b, q);
+      if (Math.min(pb, qb) - Math.max(pt, qt) > 5) say(`疊到「${sb.trim().slice(0, 12)}」`, a, sa);
     }
     // 7 圖示忘了指定大小：會變成 300 點寬，把旁邊的字擠開
     for (const e of R.querySelectorAll('[data-icon]')) { const b = e.getBoundingClientRect(); if ((b.width > 96 || b.height > 96) && shown(e)) say(`圖示太大（${Math.round(b.width)}×${Math.round(b.height)}）`, e, e.parentElement.textContent); }

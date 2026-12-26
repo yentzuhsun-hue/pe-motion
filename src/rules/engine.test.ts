@@ -15,7 +15,7 @@ function runSquat(knees: number[], extra: (i: number) => Record<string, number> 
   const events: EngineEvent[] = [];
   let last;
   knees.forEach((k, i) => {
-    last = eng.update(i * DT, { knee: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1.0, ...extra(i) });
+    last = eng.update(i * DT, { knee: k, knee_h: k, knee_3d: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1.0, ...extra(i) });
     events.push(...last.events);
   });
   return { events, eng, last: last! };
@@ -96,13 +96,13 @@ describe('深蹲計數', () => {
   });
 
   it('蹲得不夠低仍然是一次下蹲：有效辨識、判為待改善（深度）', () => {
-    const { last, events } = runSquat([170, ...rep(122), ...rep(122)]);
+    const { last, events } = runSquat([170, ...rep(112), ...rep(112)]);
     expect(last.counts).toEqual({ attempts: 2, recognized: 2, achieved: 0, improve: 2, undetermined: 0 });
     expect(events.filter((e) => e.type === 'violation' && e.check.id === 'depth')).toHaveLength(2);
   });
 
   it('只微微彎膝：不算次數，說沒做完整（待改善、沒有等第），不糾正其他項目', () => {
-    const { last, events } = runSquat([170, ...rep(134, 70)]);
+    const { last, events } = runSquat([170, ...rep(125, 70)]);
     expect(last.counts).toEqual({ attempts: 1, recognized: 0, achieved: 0, improve: 1, undetermined: 0 });
     expect(last.repCount).toBe(0);
     expect(events.find((e) => e.type === 'partial')).toMatchObject({ reason: 'small', verdict: 'improve', grade: null });
@@ -112,7 +112,7 @@ describe('深蹲計數', () => {
   it('只微微彎膝、而且有兩成以上的時間沒拍到全身：不知道是沒做還是沒拍到，仍然是無法判定', () => {
     const eng = new RuleEngine(SQUAT, { tolerance: 'normal' });
     let last;
-    [170, ...rep(134, 70)].forEach((k, i) => { last = eng.update(i * DT, { knee: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1 }, i % 3 === 0 ? ['left_ankle'] : []); });
+    [170, ...rep(125, 70)].forEach((k, i) => { last = eng.update(i * DT, { knee: k, knee_l: k, knee_r: k, knee_diff: 0, trunk: 20, knee_width: 1 }, i % 3 === 0 ? ['left_ankle'] : []); });
     expect(last!.counts).toMatchObject({ attempts: 1, improve: 0, undetermined: 1 });
   });
 
@@ -286,8 +286,8 @@ describe('v2 schema', () => {
     const up = upgradeAction(v1Squat()) as ActionDef;
     expect(validateAction(up)).toEqual([]);
     expect(up.features).toEqual({ knee_min: { fn: 'min', metric: 'knee', window: 'rep' } });
-    const a = runSquat([170, ...rep(85), ...rep(108), ...rep(134, 70)], undefined, new RuleEngine(up, { tolerance: 'normal' }));
-    const b = runSquat([170, ...rep(85), ...rep(108), ...rep(134, 70)]);
+    const a = runSquat([170, ...rep(85), ...rep(108), ...rep(125, 70)], undefined, new RuleEngine(up, { tolerance: 'normal' }));
+    const b = runSquat([170, ...rep(85), ...rep(108), ...rep(125, 70)]);
     const brief = (es: EngineEvent[]) => es.filter((e) => e.type === 'rep' || e.type === 'partial').map((e) => `${e.type}:${'failed' in e ? e.failed.join() : ''}`);
     expect(brief(a.events)).toEqual(brief(b.events));
     expect(brief(b.events)).toEqual(['rep:', 'rep:depth', 'partial:depth']);
@@ -332,8 +332,18 @@ describe('信心度不足時跳過', () => {
     eng.update(0, { knee: 170 });
     const confs = [1, 1, 0.3, 0.3, 0.3, 0.3, 0.3, 1, 1]; // 兩段各 2 幀，中間隔 5 幀看不清楚
     let r: FrameResult | undefined;
-    confs.forEach((c, i) => { r = eng.update((i + 1) * DT, { knee: 130, knee_width: 0.5, trunk: 20 }, [], { knee_width: c }); });
+    eng.update(DT, { knee: 130 });
+    confs.forEach((c, i) => { r = eng.update((i + 2) * DT, { knee: 110, knee_width: 0.5, trunk: 20 }, [], { knee_width: c }); });
     expect(r!.violations).toHaveLength(0);
+  });
+
+  it('每秒只分析 10 張：中間隔兩格看不清楚的兩格做錯，不會被當成一直做錯', () => {
+    const eng = new RuleEngine(SQUAT, { tolerance: 'normal' }), seen: string[] = [];
+    [[170, 1], [130, 1], [110, 1], [105, 0.3], [100, 0.3], [105, 1], [125, 1], [150, 1]].forEach(([knee, conf], i) => {
+      const r = eng.update(i * 100, { knee, knee_h: knee, knee_width: i === 2 || i === 5 ? 0.5 : 1, trunk: 20 }, [], { knee_width: conf });
+      seen.push(...r.violations.map((v) => v.check.id));
+    });
+    expect(seen).toEqual([]);
   });
 
   it('偶爾看不清楚不會打斷連續違規的計數（不當證據也不當反證）', () => {
@@ -341,8 +351,8 @@ describe('信心度不足時跳過', () => {
     eng.update(0, { knee: 170 });
     const confs = [1, 1, 0.3, 1, 0.3, 1]; // 4 幀有把握的違規，中間夾 2 幀看不清楚
     let r: FrameResult | undefined;
-    eng.update(DT, { knee: 135 });
-    confs.forEach((c, i) => { r = eng.update((i + 2) * DT, { knee: 120, knee_width: 0.5, trunk: 20 }, [], { knee_width: c }); });
+    eng.update(DT, { knee: 130 });
+    confs.forEach((c, i) => { r = eng.update((i + 2) * DT, { knee: 110, knee_width: 0.5, trunk: 20 }, [], { knee_width: c }); });
     expect(r!.violations.map((v) => v.check.id)).toEqual(['knee_valgus']);
   });
 
@@ -406,10 +416,10 @@ describe('老師設定', () => {
   it('可信度門檻可由設定頁調整；check 自己寫的 minConfidence 優先', () => {
     const strict = new RuleEngine(SQUAT, { tolerance: 'normal', minConfidence: 0.95 });
     let r: FrameResult | undefined;
-    for (let i = 0; i < 10; i++) r = strict.update(i * DT, { knee: i ? 130 : 170, trunk: 70 }, [], { trunk: 0.9 });
+    for (let i = 0; i < 10; i++) r = strict.update(i * DT, { knee: i === 0 ? 170 : i === 1 ? 130 : 110, trunk: 70 }, [], { trunk: 0.9 });
     expect(r!.violations).toHaveLength(0);             // 軀幹前傾沒寫 minConfidence → 用 0.95，0.9 不夠
     const loose = new RuleEngine(SQUAT, { tolerance: 'normal', minConfidence: 0.5 });
-    for (let i = 0; i < 10; i++) r = loose.update(i * DT, { knee: i === 0 ? 170 : i === 1 ? 135 : 120, trunk: 70 }, [], { trunk: 0.9 });
+    for (let i = 0; i < 10; i++) r = loose.update(i * DT, { knee: i === 0 ? 170 : i === 1 ? 130 : 110, trunk: 70 }, [], { trunk: 0.9 });
     expect(r!.violations.map((v) => v.check.id)).toEqual(['trunk_lean']);
   });
 });

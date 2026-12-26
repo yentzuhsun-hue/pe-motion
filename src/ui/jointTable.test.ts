@@ -17,6 +17,6 @@ describe('全身關節角度的表', () => {
   it('學生看得到的字：不用禁用的詞、不說準確、說明沒有手腕', () => {
     const all = String(jointTable([{ now: {} }], '')) + JOINT_NOTE;
     for (const w of BANNED) expect(all).not.toContain(w);
-    expect(JOINT_NOTE).toContain('10 度以上'); expect(JOINT_NOTE).toContain('手腕');
+    expect(JOINT_NOTE).toContain('10 度以上'); expect(JOINT_NOTE).toContain('少彎 10–20 度'); expect(JOINT_NOTE).toContain('手腕');
   });
 });

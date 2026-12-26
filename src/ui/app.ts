@@ -27,6 +27,7 @@ import { MetricComputer, missingPoints, usesImagePosition, type PoseFrame } from
 import { log } from '../log';
 import { listActions, removeAllCustom } from '../rules/registry';
 import { checkMetric, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
+import { unseenNotes } from './clipFeedback';
 import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
 import { AutoFrame, bodyBox, IDENTITY, type View } from './autoFrame';
@@ -52,7 +53,7 @@ import { openHowTo } from './howTo';
 import { actionName } from './actionName';
 import { stdClip } from './stdClip';
 import { BODY_MAX, BODY_MIN, bodyNote, JUMP_ACTION, JUMP_FEATURE, jumpBarsHtml, jumpSet, jumpText, parseBody, toCm } from './jumpHeight';
-import { about, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
+import { degText, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { renderClip } from './exportClip';
 import { MAX_SET_MS, NO_VIDEO, SetRecorder, videoType } from './setRecorder';
 import { openVideos, videoName, type VideoItem } from './videoDialog';
@@ -164,6 +165,8 @@ export class App {
   } | null = null;
   /** 換人、重設時加一：還在等補畫面的片段就作廢 */
   private clipStamp = 0;
+  /** 剛做完那一下的片段還在等結尾拍完（0.4 秒）；「詳細分析」「存影片」要先等它存好，不然會少最後一下 */
+  private clipSaving: Promise<void> | null = null;
   /** 最近的動作階段變化（片段時間軸的標記） */
   private phaseLog: Mark[] = [];
   /** 最近一幀的數值（畫角度扇形、存進重播） */
@@ -1533,6 +1536,7 @@ export class App {
   private async openVideo(clip?: Clip, mirror?: boolean): Promise<void> {
     if (this.blocked()) return;
     if (this.setRec.pending) await this.setRec.pending;
+    await this.clipSaving;
     const items = this.videoItems(clip, mirror);
     if (!items.length) return;
     this.pauseForDialog();
@@ -1798,13 +1802,15 @@ export class App {
     // 結束後那 0.3 秒還沒拍到：等一下再補（片段自己留著那些幀，之後被緩衝區丟掉也不影響）。
     // 這段時間內換了人或重設，就不存
     const stamp = this.clipStamp;
-    setTimeout(() => {
+    const saving = new Promise<void>((done) => setTimeout(done, 400)).then(() => {
+      if (this.clipSaving === saving) this.clipSaving = null;
       if (stamp !== this.clipStamp) return;
       if (this.lastClip === clip) clip.frames = this.replayBuf.slice(...win);
       // 計秒的動作每秒都有一筆，只留每 5 秒一段
       if (this.action.unit === '秒' && e.count % 5) return;
       this.addClip(e, this.replayBuf.slice(...win));
-    }, 400);
+    });
+    this.clipSaving = saving;
     this.syncReplayButtons();
   }
 
@@ -2303,6 +2309,7 @@ export class App {
     prim.classList.toggle('arm', pb.action === 'arm' || pb.action === 'disarm');
     prim.classList.toggle('armed', pb.action === 'disarm');
     prim.classList.toggle('calm', pb.action === 'pause' || pb.action === 'cancelSignal');
+    prim.classList.toggle('long', pb.action === 'signal'); // 「下一次起跑」五個大字：寬的畫面先收起圖示
     const armed = this.armed.isArmed('reset', performance.now());
     const reset = $<HTMLButtonElement>('btn-reset');
     reset.disabled = this.lock.on || !allowed('reset', c); // 鎖定時不能刪掉做過的次數
@@ -2344,6 +2351,7 @@ export class App {
     // 一個大數字：有效辨識的次數（動作不標準也算一次，做得好不好看旁邊三格）
     const reps = r?.repCount ?? 0;
     $('reps').textContent = String(reps);
+    $('reps').parentElement!.classList.toggle('n3', reps > 99); // 三位數（棒式 120 秒）：字小一點，評等才放得下
     $('reps-target').textContent = `/${this.demo ? CONFIG.demo.attempts : this.settings.reps} ${a.unit}`;
     $('reps-bar').style.width = `${Math.min(100, (reps / Math.max(1, this.settings.reps)) * 100)}%`;
     const counts = r?.counts ?? { attempts: 0, recognized: 0, achieved: 0, improve: 0, undetermined: 0 };
@@ -2432,7 +2440,7 @@ export class App {
     el.classList.toggle('hidden', !last || last.n !== rn?.total);
     if (!rn || !last) return;
     // 分成三段，只在段和段之間換行，不會斷成「…約／45°」。手機直放時「上一下」收起來（rn-head）
-    const parts: [string, string][] = [['rn-head', '上一下'], ['rn-k', rn.spec.short], ['rn-v', `約 ${about(last.deg)}°`]];
+    const parts: [string, string][] = [['rn-head', '上一下'], ['rn-k', rn.spec.short], ['rn-v', degText(last.deg, rn.spec)]];
     if (el.textContent !== parts.map((x) => x[1]).join(' ')) {
       const spans = parts.map(([cls, text]) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; return sp; });
       el.replaceChildren(spans[0], ' ', spans[1], ' ', spans[2]);
@@ -2536,7 +2544,7 @@ export class App {
       : `評得到的只有 ${sg.graded} ${u}，要至少 ${Math.min(CONFIG.grade.minReps, this.settings.reps)} ${u}、而且佔一半以上才評等`;
     // 整組大多沒評到的項目（細節類除外）：寫出來，不能讓人以為也做到了
     const set = this.lastResult?.set, un = this.action.checks.filter((c) => c.severity !== 'polish' && set?.items.some((i) => i.id === c.id && i.evaluated * 2 < set.scored));
-    $('res-unseen').textContent = un.length ? `這個角度沒評到：${un.map((c) => c.label).join('、')}。想看這${un.length > 1 ? '幾' : ''}項：${VIEW_LABEL[this.action.view]}站、全身入鏡。` : '';
+    $('res-unseen').textContent = unseenNotes(this.action, un).map((n) => `${n.title}：${n.text}`).join('');
     $('res-unseen').classList.toggle('hidden', !un.length);
     const wrist = this.wristNote();
     $('res-wrist').textContent = wrist;
@@ -2572,8 +2580,12 @@ export class App {
   }
 
   /** 結果頁的「詳細分析」：切到教師數據；有這位同學的片段就打開最近一次（逐格、曲線），沒有就打開數據面板 */
-  private showDetail(): void {
+  private async showDetail(): Promise<void> {
     if (this.blocked()) return;
+    // 一做完就按：等最後一下存好（不到半秒）再開，不然會開到前一下，或只有數據面板。等的時候換了人、開始下一組就不開
+    const stamp = this.clipStamp, st = this.state;
+    await this.clipSaving;
+    if (stamp !== this.clipStamp || st !== this.state) return;
     if (this.settings.mode === 'student') this.setMode('teacher');
     const mine = this.clips.of('student', this.action.id);
     const last = mine[mine.length - 1];
@@ -2654,7 +2666,7 @@ export class App {
     tap('btn-replay', () => this.playLastClip());
     tap('res-video', () => void this.openVideo());
     tap('res-replay', () => this.playLastClip());
-    tap('res-detail', () => this.showDetail());
+    tap('res-detail', () => void this.showDetail());
     // 首頁三個入口 → 練習設定（預設值都帶好，再按一下就開相機）
     tap('go-live', () => { this.startIntent('live'); this.nav.go('setup'); });
     tap('go-file', () => { this.startIntent('file'); this.nav.go('setup'); });

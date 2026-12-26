@@ -255,7 +255,7 @@ export class Overlay {
     let dx = Math.cos(away), dy = Math.sin(away);
     let vx = a.vx;
     if (mirrorW !== null) { vx = mirrorW - vx; dx = -dx; }
-    const line1 = `${a.label} ${Math.round(a.value)}°`;
+    const line1 = `${a.label} ${a.low ? '≤ ' : ''}${Math.round(a.value)}°`;
     const line2 = a.range ? `目標 ${targetText(a.range)}` : '';
     const f1 = 26 * scale, f2 = 19 * scale, pad = 10 * scale;
     ctx.save();

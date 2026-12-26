@@ -12,6 +12,7 @@ import * as K from '../kinematics';
 import type { Vec3 } from '../kinematics';
 import { LANDMARK_INDEX, type LandmarkName } from '../pose/landmarks';
 import type { ActionDef, MetricDef } from './schema';
+import { StandRef, type Legs } from './standRef';
 
 export interface PoseFrame {
   /** 世界座標（公尺）。偵測不到時為 null */
@@ -136,6 +137,7 @@ function evaluate(
   curPoints: Map<string, Vec3>,
   hist: History = new Map(),
   t = 0,
+  stand: Map<string, StandRef> = new Map(),
 ): MetricSample {
   const values: Record<string, number | undefined> = {};
   const conf: Record<string, number> = {};
@@ -227,6 +229,38 @@ function evaluate(
         if (best) { v = best.v; c = best.c; }
         break;
       }
+      case 'kneeByHeight': {
+        const base = calc(d.of);
+        const leg = (s: Side) => {
+          const h = resolve(frame, `${s}_hip`, minVis, undefined, 'image'), a = resolve(frame, `${s}_ankle`, minVis, undefined, 'image');
+          return h && a ? { h: d.leg ? Math.hypot((a.p.x - h.p.x) * (frame.aspect ?? 16 / 9), a.p.y - h.p.y) : a.p.y - h.p.y, y: a.p.y, vis: Math.min(h.vis, a.vis) } : null;
+        };
+        const legs: Legs = [leg('left'), leg('right')];
+        if (d.leg) {
+          // 有沒有換位置看踩在地上的那隻腳（比較低的腳踝）：後腳的腳跟會抬起來
+          const floor = Math.max(legs[0]?.y ?? -Infinity, legs[1]?.y ?? -Infinity), k = d.leg === 'left' ? 0 : 1;
+          const hl = resolve(frame, 'left_hip', minVis, undefined, 'image'), hr = resolve(frame, 'right_hip', minVis, undefined, 'image'), torso = torsoImg(frame, minVis);
+          const front = !!hl && !!hr && !!torso && Math.abs(hl.p.x - hr.p.x) * (frame.aspect ?? 16 / 9) > CONFIG.standing.sideMax * torso;
+          legs[1 - k] = null;
+          if (front) legs[k] = null; // 不是側面拍：不換算
+          else if (legs[k]) legs[k]!.y = floor;
+        }
+        let ref = stand.get(name);
+        if (!ref) stand.set(name, (ref = new StandRef()));
+        if (frame.cameraMoving) ref.moved(); else v = ref.push(t, legs, base);
+        c = v === undefined ? undefined : Math.max(legs[0]?.vis ?? 0, legs[1]?.vis ?? 0);
+        if (d.fallback && v === undefined) { v = ref.fallback(base, d.fallback === 'count'); c = v === undefined ? undefined : conf[d.of]; }
+        break;
+      }
+      case 'imgSpread': {
+        const [a, b, e, f] = d.points.map((p) => resolve(frame, p, minVis, undefined, 'image')), torso = torsoImg(frame, minVis), asp = frame.aspect ?? 16 / 9;
+        if (!a || !b || !e || !f || !torso) break;
+        const w = (e.p.x - f.p.x) * asp;
+        if (Math.abs(w) < CONFIG.standing.minSpread * torso) break;
+        v = ((a.p.x - b.p.x) * asp) / w;
+        c = Math.min(a.vis, b.vis, e.vis, f.vis);
+        break;
+      }
       case 'imgX': {
         const r = resolve(frame, d.point, minVis, undefined, 'image');
         if (r && !frame.cameraMoving) { v = r.p.x * (frame.aspect ?? 16 / 9); c = r.vis; }
@@ -297,6 +331,7 @@ function evaluate(
         c = v === undefined ? undefined : Math.min(conf[d.of[0]], conf[d.of[1]]);
         break;
       }
+      case 'coalesce': for (const n of d.of) { const x = calc(n); if (x !== undefined) { v = x; c = conf[n]; break; } } break;
       case 'min': agg(d.of, K.minOf, d.all); break;
       case 'max': agg(d.of, K.maxOf, d.all); break;
       case 'avg': agg(d.of, K.avgOf, d.all); break;
@@ -355,7 +390,7 @@ export function computeMetricSample(defs: Record<string, MetricDef>, frame: Pose
 
 
 /** 這個動作有沒有用到「畫面上的位置」：鏡頭一動就會誤把鏡頭的移動當成人的移動，要開鏡頭移動偵測 */
-export const usesImagePosition = (a: Pick<ActionDef, 'metrics' | 'needs'>): boolean => !!a.needs?.calibration || Object.values(a.metrics).some((m) => m.fn === 'elev' || m.fn === 'xpos' || m.fn === 'imgX');
+export const usesImagePosition = (a: Pick<ActionDef, 'metrics' | 'needs'>): boolean => !!a.needs?.calibration || Object.values(a.metrics).some((m) => m.fn === 'elev' || m.fn === 'xpos' || m.fn === 'imgX' || m.fn === 'kneeByHeight');
 export function computeMetrics(defs: Record<string, MetricDef>, frame: PoseFrame, minVis: number): Record<string, number | undefined> {
   return computeMetricSample(defs, frame, minVis).values;
 }
@@ -368,10 +403,11 @@ export class MetricComputer {
   /** 最近 maxRateGapMs 內的每一幀，算變化率時挑約 rateWindowMs 以前的那一幀 */
   private past: { t: number; values: Record<string, number | undefined>; points: Map<string, Vec3> }[] = [];
   private hist: History = new Map();
+  private stand = new Map<string, StandRef>();
 
   constructor(private defs: Record<string, MetricDef>) {}
 
-  reset(): void { this.past = []; this.hist.clear(); }
+  reset(): void { this.past = []; this.hist.clear(); this.stand.clear(); }
 
   compute(frame: PoseFrame, minVis: number, t: number): MetricSample {
     const R = CONFIG.rules;
@@ -383,7 +419,7 @@ export class MetricComputer {
     for (const p of this.past) if (t - p.t >= R.rateWindowMs - 4) ref = p;
     const prev = ref ? { dtMs: t - ref.t, values: ref.values, points: ref.points } : null;
     const cur = new Map<string, Vec3>();
-    const s = evaluate(this.defs, frame, minVis, prev, cur, this.hist, t);
+    const s = evaluate(this.defs, frame, minVis, prev, cur, this.hist, t, this.stand);
     this.past.push({ t, values: s.values, points: cur });
     return s;
   }

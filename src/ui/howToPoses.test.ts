@@ -190,7 +190,7 @@ describe('關鍵姿勢圖', () => {
 
   it('度數：圖上看起來的角度和真的角度差太多時不標（正面看蹲下的膝蓋）；一直線的身體標 180 度', () => {
     expect(degs(svgOf('squat', '最低點（正面）'))).toEqual([]);
-    expect(degs(svgOf('squat', '最低點'))).toEqual(expect.arrayContaining([90, 40]));
+    expect(degs(svgOf('squat', '最低點'))).toEqual(expect.arrayContaining([90, 35]));
     expect(degs(svgOf('pushup', '撐起來'))).toContain(180);
     expect(degs(svgOf('pushup', '不要：屁股翹太高'))[0]).toBeLessThan(150);
     // 站著時膝蓋本來就是直的，不標

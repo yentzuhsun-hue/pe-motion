@@ -38,8 +38,8 @@ export interface ReplayOptions extends Partial<EngineOptions> {
   hide?: { from: number; to: number; points: LandmarkName[] };
   /** 鏡頭平移：畫面座標每秒往右移多少個畫面寬（模擬手持、跟拍） */
   pan?: number;
-  /** 鏡頭移動偵測已經判定在動（正式流程由 capture/cameraMotion.ts 判斷） */
-  guard?: boolean;
+  /** 鏡頭移動偵測已經判定在動（正式流程由 capture/cameraMotion.ts 判斷）；陣列 = 只有這幾段在動（影片上的秒） */
+  guard?: boolean | readonly (readonly [number, number])[];
   /** 鏡頭晃動：每幀隨機移動的幅度（畫面寬） */
   shake?: number;
   /** 需要身高校正的動作：影片裡沒有站直 3 秒時，用這個值（像素／身高）；省略 = 跑真的校正 */
@@ -111,7 +111,7 @@ export function replay(d: PoseDump, action: ActionDef, o: ReplayOptions = {}): R
       if (!scale) continue;
     }
     owner = scale && { x: rawI[0].x, y: rawI[0].y, h: scale.pxPerHeight / d.h, aspect, hands: [rawI[15], rawI[16]] };
-    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null, cameraMoving: !!o.guard, ...(ball ? { ball: ballAt(t) } : {}) };
+    const frame: PoseFrame = { world: trial ? rawW : world, image: trial ? rawI : image, visibility: vis, hand: o.hand ?? 'right', aspect, scale: scale ? { pxPerHeight: scale.pxPerHeight, videoW: d.w, videoH: d.h } : null, cameraMoving: typeof o.guard === 'object' ? o.guard.some(([a, b]) => sec >= a && sec <= b) : !!o.guard, ...(ball ? { ball: ballAt(t) } : {}) };
     const s = mc.compute(frame, CONFIG.pose.minVisibility, t);
     const missing = missingPoints(action.landmarksRequired, frame, CONFIG.pose.minVisibility);
     const r = eng.update(t, s.values, missing, s.conf);

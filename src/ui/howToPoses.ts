@@ -43,6 +43,7 @@ export const GLOVE: Pick<PoseSpec, 'lArm' | 'rArm'> = { lArm: [[22, -38], [118, 
 export const SOFT = legs(145, 8);
 
 export const HOW_TO_POSES: Record<string, KeyPose[]> = {
+  // 最低點的小腿、大腿、上身照真人量的（動作捕捉，膝角 80–105 度的 54 下、8 人，中位數：小腿前傾 33 度、大腿離垂直 57 度、上身 31 度；AUDIT.md 第 58 節）
   squat: [
     {
       name: '站好', pose: { view: 'front' },
@@ -50,19 +51,19 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
       verify: ['depth'],
     },
     {
-      name: '最低點', pose: { view: 'side', trunk: [40, 0], lArm: [[80, 0], [80, 0], null, [0, 0], 0], rArm: [[80, 0], [80, 0], null, [0, 0], 0], lLeg: [[70, 0], [20, 180]], rLeg: [[70, 0], [20, 180]] },
+      name: '最低點', pose: { view: 'side', trunk: [35, 0], lArm: [[80, 0], [80, 0], null, [0, 0], 0], rArm: [[80, 0], [80, 0], null, [0, 0], 0], lLeg: [[58, 0], [32, 180]], rLeg: [[58, 0], [32, 180]] },
       marks: { hi: ['rThigh', 'trunk'], arc: [['right_hip', 'right_knee', 'right_ankle']], lean: true },
       body: [['膝蓋', '彎到約 90 度，朝腳尖方向'], ['上身', '胸口抬起，前傾不超過 50 度'], ['屁股', '往後坐，像要坐椅子'], ['腳跟', '踩穩，不要離地']],
-      verify: ['depth', 'trunk_lean', 'knee_valgus', 'asymmetry'],
+      verify: ['depth', 'trunk_lean', 'asymmetry'], // 膝蓋對齊要從正面或斜前方才量得到（下一張圖）
     },
     {
-      name: '最低點（正面）', pose: { view: 'front', trunk: [40, 0], lArm: [[80, 0], [80, 0], null, [0, 0], 0], rArm: [[80, 0], [80, 0], null, [0, 0], 0], lLeg: [[70, -15], [20, 165]], rLeg: [[70, 15], [20, -165]] },
+      name: '最低點（正面）', pose: { view: 'front', trunk: [35, 0], lArm: [[80, 0], [80, 0], null, [0, 0], 0], rArm: [[80, 0], [80, 0], null, [0, 0], 0], lLeg: [[58, -20], [32, 160]], rLeg: [[58, 20], [32, -160]] },
       marks: { hi: ['lThigh', 'lShank', 'rThigh', 'rShank'] },
       body: [['膝蓋', '往外推，朝腳尖的方向'], ['兩邊', '彎得一樣多，身體不歪一邊']],
       verify: ['knee_valgus', 'asymmetry'],
     },
     {
-      name: '不要：膝蓋往內夾', wrong: true, pose: { view: 'front', trunk: [40, 0], lArm: [[80, 0], [80, 0], null, [0, 0], 0], rArm: [[80, 0], [80, 0], null, [0, 0], 0], lLeg: [[70, 6], [22, 192]], rLeg: [[70, -6], [22, 168]] },
+      name: '不要：膝蓋往內夾', wrong: true, pose: { view: 'front', trunk: [35, 0], lArm: [[80, 0], [80, 0], null, [0, 0], 0], rArm: [[80, 0], [80, 0], null, [0, 0], 0], lLeg: [[58, 8], [32, 188]], rLeg: [[58, -8], [32, 172]] },
       marks: { hi: ['lThigh', 'lShank', 'rThigh', 'rShank'], auto: false },
       body: [['膝蓋', '往外推，和腳尖同一個方向']],
       fails: ['knee_valgus'],
