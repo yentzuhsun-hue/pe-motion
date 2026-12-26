@@ -25,6 +25,7 @@ async function demoThenStudent(page: Page, baseURL: string, between?: () => Prom
   await page.click('#an-play'); // 打開片段會自動播放：先停住
   const demo = await page.locator('#ref-pick optgroup[label=老師示範] option').first().getAttribute('value');
   if ((await page.inputValue('#ref-pick')) !== demo) await page.selectOption('#ref-pick', demo!);
+  await expect(page.locator('#ref-phase')).toBeHidden(); // 只有標準示範才寫姿勢的名稱
 }
 const idx = (page: Page, sel: string) => page.evaluate((s) => Number(/第 (\d+) 格/.exec(document.querySelector(s)!.getAttribute('aria-label')!)![1]), sel);
 /** 畫布內容的簡單雜湊：看畫面有沒有變 */

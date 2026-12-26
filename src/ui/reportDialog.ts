@@ -9,6 +9,7 @@ import { ask } from './ask';
 import { download, isObserved, SET_STATUS_LABEL, type SessionReport } from './report';
 import type { ClassRoster } from './roster';
 import { present } from './nav';
+import { wideTable } from './wideTable';
 
 const pctClass = (p: number) => (p >= 0.8 ? 'hi' : p >= 0.5 ? 'mid' : 'lo');
 
@@ -86,15 +87,15 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
     </section>
 
     <section class="box"><h3>各項檢查達成率（只算看得清楚的次數）</h3>
-      ${stats.length ? html`<div class="table-wrap"><table><thead><tr><th>項目</th><th>看得清楚</th><th>待改善</th><th class="w-bar">達成率</th><th></th></tr></thead><tbody>
+      ${stats.length ? html`<table class="rates"><thead><tr><th>項目</th><th>看得清楚</th><th>待改善</th><th colspan="2">達成率</th></tr></thead><tbody>
       ${stats.map((s) => html`<tr><td>${s.label}</td><td>${s.attempts}</td><td>${s.fails}</td>
-        <td><div class="bar-g"><i class="${pctClass(s.passRate)}" data-css="width:${s.passRate * 100}%"></i></div></td>
+        <td class="w-bar"><div class="bar-g"><i class="${pctClass(s.passRate)}" data-css="width:${s.passRate * 100}%"></i></div></td>
         <td class="pct ${pctClass(s.passRate)}">${Math.round(s.passRate * 100)}%</td></tr>`)}
-      </tbody></table></div>` : html`<p class="note">還沒有資料。開始上課後會自動累積。</p>`}
+      </tbody></table>` : html`<p class="note">還沒有資料。開始上課後會自動累積。</p>`}
     </section>
 
     <section class="box"><h3>每位學生</h3>
-      ${studentRows.length ? html`<div class="table-wrap"><table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>評等</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table></div>
+      ${studentRows.length ? html`${wideTable('每位學生的結果', html`<table class="students"><thead><tr><th>同學</th><th>動作（平均）</th><th>嘗試</th><th>有效</th><th>已達成</th><th>待改善</th><th>無法判定</th><th>評等</th><th>最常見問題</th><th>教師評分</th></tr></thead><tbody>${studentRows}</tbody></table>`)}
       <p class="note">教師評分 = 看得清楚的項目裡，通過的權重比例，下方是平均判定覆蓋率與規則指紋。指紋相同才能比較。</p>` : html`<p class="note">還沒有資料。</p>`}
     </section>
 
@@ -102,15 +103,24 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
       ${notes.length ? html`<ul class="notes">${notes.map((n) => html`<li>${n}</li>`)}</ul>` : html`<p class="note">沒有需要特別說明的地方。</p>`}
     </section>
 
-    <section class="box"><h3>整堂時間軸</h3><p class="note">每個記號是一次動作：● 已達成、▲ 待改善、○ 無法判定。</p><div class="table-wrap"><canvas id="timeline" role="img" aria-label="整堂時間軸"></canvas></div></section>
+    <section class="box"><h3>整堂時間軸</h3><p class="note">每個記號是一次動作：● 已達成、▲ 待改善、○ 無法判定。</p>${wideTable('整堂時間軸', html`<canvas id="timeline" role="img" aria-label="整堂時間軸"></canvas>`, true)}</section>
   </div>`);
 
+  // 時間軸照畫面上的實際大小畫：以前固定畫 1600 寬再縮小，手機上座號只剩 7 點。轉方向、改視窗大小會重畫
   const cv = dlg.querySelector<HTMLCanvasElement>('#timeline')!;
-  const rows = Math.max(1, report.students.length);
-  cv.width = 1600; cv.height = 40 + rows * 40;
-  const g = cv.getContext('2d')!;
-  g.fillStyle = palette()['chart-bg']; g.fillRect(0, 0, cv.width, cv.height);
-  report.drawTimeline(g, 16, 0, cv.width - 32, 40);
+  const k = 0.7, h = 40 + Math.max(1, report.students.length) * 40; // drawTimeline 的字是 20 點，在畫面上 14 點
+  let drawn = 0;
+  new ResizeObserver(() => {
+    const w = cv.clientWidth;
+    if (!w || w === drawn) return;
+    drawn = w;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * k * dpr);
+    const g = cv.getContext('2d')!;
+    g.scale(k * dpr, k * dpr);
+    g.fillStyle = palette()['chart-bg']; g.fillRect(0, 0, w / k, h);
+    report.drawTimeline(g, 16, 0, w / k - 32, 40);
+  }).observe(cv);
 
   const $ = (id: string) => dlg.querySelector<HTMLElement>(`#${id}`)!;
   $('r-close').addEventListener('click', () => dlg.close());

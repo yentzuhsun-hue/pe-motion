@@ -42,7 +42,7 @@ const cutOff = (page: Page, sel: string) => page.locator(sel).evaluate((i) => {
 const cm = (s: string) => Number(/約 (\d+) 公分/.exec(s.replace(/\s+/g, ' '))?.[1] ?? NaN);
 
 test('原地跳高：填身高 → 跳 → 畫面和語音說幾公分 → 結果頁有最高；改身高，公分跟著變', async ({ page, baseURL, browserName }) => {
-  test.skip(!hasVideo(CLIP) || browserName !== 'chrome' && browserName !== 'chromium', '沒有測試影片，或不是 Chrome');
+  test.skip(!hasVideo(CLIP) || browserName !== 'chromium', '沒有測試影片，或不是 Chrome');
   await page.setViewportSize({ width: 390, height: 844 });
   await reversedCamera(page, baseURL!);
   await page.goto(baseURL!);

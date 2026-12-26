@@ -37,7 +37,9 @@ export interface Clip {
   ctx?: ClipCtx;
   /** 標準示範（電腦畫的動畫，不是拍的；stdClip.ts） */
   std?: true;
-  /** 沒有影像、自己畫的片段：把第 i 幀畫在 w × h 的畫布上。shown = 畫布 1 像素在螢幕上是幾個像素（太小就不寫字） */
+  /** 第 i 幀在做哪個姿勢（標準示範才有）。播放器用一般文字寫在畫面下面，不會跟著畫布縮小 */
+  phase?: (i: number) => string;
+  /** 沒有影像、自己畫的片段：把第 i 幀畫在 w × h 的畫布上。shown = 畫布 1 像素在螢幕上是幾個像素；沒給 = 要存成影片，姿勢的名稱也畫進去 */
   paint?: (g: CanvasRenderingContext2D, i: number, w: number, h: number, mirror: boolean, shown?: number) => void;
 }
 

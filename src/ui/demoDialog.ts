@@ -19,7 +19,7 @@ export function openDemoResult(dlg: HTMLDialogElement, action: ActionDef, res: T
       : it.status === 'safety' ? '優先項目不自動放寬。請確認示範動作，或把鏡頭改到建議的角度再示範一次'
       : it.status === 'unseen' ? `${it.seen} / ${it.applicable} 次看得清楚，不動（上課時看不清楚會自動跳過）`
       : '示範通過，不用改';
-    return html`<tr><td><b>${it.label}</b></td><td>${m}</td><td>${rangeText(it.before, u)}</td><td class="tune-${it.status}">${what}</td></tr>`;
+    return html`<tr><td><b>${it.label}</b></td><td data-l="示範量到">${m}</td><td data-l="原本門檻">${rangeText(it.before, u)}</td><td data-l="建議" class="tune-${it.status}">${what}</td></tr>`;
   });
   resetHtml(dlg, html`
   <div class="dlg-head"><h2>拍攝校正：${action.name}</h2><div class="row">
@@ -29,7 +29,7 @@ export function openDemoResult(dlg: HTMLDialogElement, action: ActionDef, res: T
   </div></div>
   <div class="dlg-body">
     <p class="note">共示範 ${res.attempts} 次。${changes ? `有 ${changes} 項需要調整，按「套用」後寫進設定的「動作」分頁，可以隨時還原預設。` : '每一項示範都通過，門檻不用改。'}</p>
-    <section class="box"><div class="table-wrap"><table class="checks-table"><thead><tr><th>項目</th><th>示範量到</th><th>原本門檻</th><th>建議</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+    <section class="box"><table class="stack"><thead><tr><th>項目</th><th>示範量到</th><th>原本門檻</th><th>建議</th></tr></thead><tbody>${rows}</tbody></table></section>
   </div>`);
   const $ = (id: string) => dlg.querySelector<HTMLElement>(`#${id}`)!;
   $('d-cancel').addEventListener('click', () => dlg.close());

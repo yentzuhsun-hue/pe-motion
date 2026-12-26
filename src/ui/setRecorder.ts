@@ -42,6 +42,15 @@ export function videoSize(w: number, h: number, long = LONG_SIDE): { w: number; 
   return { w: even(w), h: even(h) };
 }
 
+/** 有要錄、但沒有留下整組的影片：為什麼 */
+export type NoVideo = 'short' | 'skeleton' | 'failed';
+/** 「存影片」視窗裡的說明。已經打開「錄下整組」的，不能再叫他去打開 */
+export const NO_VIDEO: Record<NoVideo, string> = {
+  short: '這一組錄到的太短，沒有留下整組的影片。',
+  skeleton: '打開「只看骨架」之前錄的影片已經丟掉。',
+  failed: '這一組沒有錄成整組的影片。可以改用手機、電腦的螢幕錄影。',
+};
+
 export interface SetVideo {
   id: number;
   setNo: number;
@@ -82,6 +91,8 @@ interface Session {
 export class SetRecorder {
   videos: SetVideo[] = [];
   onChange: () => void = () => {};
+  /** 最近一組有要錄、卻沒有留下影片的原因；本來就沒有要錄是 null。只在 videos 是空的時候看 */
+  why: NoVideo | null = null;
   private cv: HTMLCanvasElement | null = null;
   private ov: Overlay | null = null;
   private cur: Session | null = null;
@@ -91,6 +102,7 @@ export class SetRecorder {
   /** 這一組要錄（真的有畫面時才開始錄）。long：影片長邊最多幾像素，慢的裝置錄小一點 */
   begin(setNo: number, long = LONG_SIDE): void {
     this.discard();
+    this.why = null;
     if (!videoType()) return;
     this.cur = { setNo, long, push: () => {}, rec: null, parts: [], size: { w: 0, h: 0 }, aspect: 0, ms: 0, lastAt: null, hasImage: false, cut: null, dropped: false, done: Promise.resolve(null) };
   }
@@ -137,13 +149,14 @@ export class SetRecorder {
   finish(): void {
     const s = this.cur;
     this.cur = null;
-    if (!s?.rec) return;
+    if (!s?.rec) { if (s) this.why ??= 'short'; return; }
     if (s.rec.state !== 'inactive') s.rec.stop();
     const token = this.token;
     const p: Promise<void> = s.done.then((v) => {
       if (this.finishing === p) this.finishing = null;
       // 同一組重錄過就換掉；只留最近幾組
       if (v && token === this.token) this.videos = [...this.videos.filter((x) => x.setNo !== v.setNo), v].slice(-MAX_SET_VIDEOS);
+      else if (!v && token === this.token) this.why ??= s.ms < MIN_MS ? 'short' : 'failed';
       this.onChange();
     });
     this.finishing = p;
@@ -161,6 +174,7 @@ export class SetRecorder {
     this.discard();
     this.token++;
     this.finishing = null;
+    this.why = null;
     const had = this.videos.length > 0;
     this.videos = [];
     if (this.cv) { this.cv.width = 0; this.cv.height = 0; }
@@ -169,8 +183,9 @@ export class SetRecorder {
 
   /** 開「只看骨架」：錄到影像的全部丟掉；正在錄的那一組從現在起重新錄（只有骨架） */
   dropImages(): void {
-    const s = this.cur;
+    const s = this.cur, lost = !!s?.hasImage || !!this.finishing || this.videos.some((v) => v.hasImage);
     if (s?.hasImage) this.begin(s.setNo, s.long);
+    if (lost) this.why = 'skeleton';
     this.token++;
     this.videos = this.videos.filter((v) => !v.hasImage);
     this.onChange();
@@ -206,6 +221,7 @@ export class SetRecorder {
       console.warn('[錄影] 開不起來', (e as Error)?.message ?? e);
       s.dropped = true;
       this.cur = null;
+      this.why = 'failed';
     }
   }
 

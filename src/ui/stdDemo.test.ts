@@ -7,7 +7,7 @@ import { compareBlockers, facingSign } from './compareTools';
 import type { Clip } from './clips';
 import { DEMO_MOVES } from './demoMoves';
 import { handFrame, LEN, racketOf, seamPath, turnArrow, type Figure } from './figure';
-import { mix, tagSpot } from './figurePaint';
+import { footTags, mix, tagSizeAt, tagSpot } from './figurePaint';
 import { buildDemo, nameAt, pchip, stageOf, type StdDemo, netOf, sceneOf, type DemoFrame } from './stdDemo';
 import { runDemo } from './stdDemoRun';
 
@@ -242,6 +242,30 @@ describe('手腕和手臂的轉動', () => {
           const p = f.figs[0][n];
           expect(Math.abs(p.x - at.x) < hw && Math.abs(p.y - at.y) < hh, `${id} ${v} ${Math.round(f.t)}：字蓋到 ${n}`).toBe(false);
         }
+      }
+    }
+  });
+
+  it('動作比較的小畫面：姿勢的名稱不蓋到腳；「外旋」「舉球員」「球網」夠大、不擋到人、不互相碰到', { timeout: 20_000 }, () => {
+    // 參考畫面的寬 × 高（手機直放、橫放，看即時、看片段）。和 styles.css 的 .pane-phase 一致：畫布比畫面矮 60 點、離底 12 點，名稱的字在最下面 16 點
+    for (const [W, H] of [[374, 312], [374, 241], [344, 190], [338, 202], [250, 165]]) for (const [id, m] of MOVES) {
+      const d = buildDemo(m, m.cam ?? m.view), s = stageOf(d), k = Math.min(W / s.w, (H - 60) / s.h), who = `${W}×${H} ${id}`;
+      const x = (v: number) => W / 2 + (v - s.x0 - s.w / 2) * k, up = (y: number) => 12 + (H - 60 - s.h * k) / 2 + (s.y0 + s.h - y) * k;
+      for (const f of d.frames) {
+        const half = (nameAt(m, f.t).length * 14) / 2, at = `${who} ${Math.round(f.t)}`, tags = footTags(d, s, sceneOf(d, f).mate, k);
+        for (const g of f.figs) for (const n of LANDMARK_NAMES) if (Math.abs(x(g[n].x) - W / 2) < half) expect(up(g[n].y + 0.045), `${at}：名稱蓋到 ${n}`).toBeGreaterThan(15);
+        for (const q of tags) {
+          const hw = (q.word.length * q.size * k) / 2;
+          expect(q.size * k, `${at}：${q.word}太小`).toBeGreaterThanOrEqual(9);
+          expect(x(q.x) - hw >= 0 && x(q.x) + hw <= W, `${at}：${q.word}跑出畫面`).toBe(true);
+          if (Math.abs(x(q.x) - W / 2) < half + hw) expect(up(q.y + q.size / 2), `${at}：${q.word}碰到名稱`).toBeGreaterThan(15);
+          for (const r of tags) if (r !== q) expect(Math.abs(q.x - r.x) >= (q.word.length * q.size + r.word.length * r.size) / 2 || Math.abs(q.y - r.y) >= (q.size + r.size) / 2, `${at}：${q.word}碰到${r.word}`).toBe(true);
+        }
+      }
+      const fs = tagSizeAt(s, k);
+      for (const q of m.turns ?? []) {
+        const at = tagSpot(d, s, q, fs), hw = fs * 1.45, hh = fs * 0.775;
+        for (const f of d.frames.filter((v) => v.t >= q.from && v.t <= q.to)) for (const n of LANDMARK_NAMES) expect(Math.abs(f.figs[0][n].x - at.x) < hw && Math.abs(f.figs[0][n].y - at.y) < hh, `${who} ${Math.round(f.t)}：「${q.turn[1]}」蓋到 ${n}`).toBe(false);
       }
     }
   });

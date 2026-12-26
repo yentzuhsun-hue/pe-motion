@@ -54,7 +54,7 @@ import { stdClip } from './stdClip';
 import { BODY_MAX, BODY_MIN, bodyNote, JUMP_ACTION, JUMP_FEATURE, jumpBarsHtml, jumpSet, jumpText, parseBody, toCm } from './jumpHeight';
 import { about, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { renderClip } from './exportClip';
-import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
+import { MAX_SET_MS, NO_VIDEO, SetRecorder, videoType } from './setRecorder';
 import { openVideos, videoName, type VideoItem } from './videoDialog';
 import { TeacherPanel } from './teacherPanel';
 import { jointAngles } from '../kinematics/joints';
@@ -94,6 +94,8 @@ const CAM_MUTED_TEXT = '鏡頭暫停中：來電或別的 App 正在用鏡頭，
 export class App {
   /** 老師示範校正進行中：收集到的示範結果（null = 不在示範） */
   private demo: RepOutcome[] | null = null;
+  /** 按了「開始拍攝校正」但相機還沒開：開好就接著校正 */
+  private demoNext = false;
   private settings: Settings = loadSettings();
   private actions: ActionDef[] = listActions();
   private action!: ActionDef;
@@ -345,8 +347,12 @@ export class App {
     // 用瀏覽器的「下一頁」回到即時分析，但相機已經關了：改到練習設定
     if (sc === 'live' && this.state === 'off') { this.nav.go('setup', true); return; }
     if (this.lock.on && (sc === 'records' || sc === 'settings' || sc === 'pick')) { this.nav.home(); return; }
+    if (this.demoNext && sc !== 'setup' && sc !== 'live') { this.demoNext = false; this.setNotice(null); } // 去了別的地方：不校正了
     if (sc === 'home') this.renderHomePage();
-    if (sc === 'setup') { this.renderSetup(); this.warmUp(); }
+    if (sc === 'setup') {
+      this.renderSetup(); this.warmUp();
+      if (this.demoNext) this.setNotice(`拍攝校正：手機放好，按「開啟相機」。老師在鏡頭前做 ${CONFIG.demo.attempts} 次標準動作。`);
+    }
     // 用上一頁／下一頁回到整頁的畫面：內容重新畫（關掉時已經清掉）
     const page: Partial<Record<Screen, [string, () => void]>> = {
       records: ['report-dialog', () => this.openReport()], settings: ['settings-dialog', () => void this.openSettings()],
@@ -698,6 +704,7 @@ export class App {
       this.resetPipeline();
       this.state = 'align';
       this.camera.restartFile(true);
+      if (this.demoNext) void this.startDemo();
     } catch (e) {
       if (!stale()) this.fail(e);
     } finally {
@@ -1493,7 +1500,7 @@ export class App {
   /** 要不要錄：練習設定打開了、瀏覽器能錄。輕量模式錄小一點（處理器同時要分析和壓影片）。鎖定時不錄（學生不能存，錄了也只是清掉）；老師示範有自己的片段 */
   private beginRecording(no: number): void {
     if (this.settings.recordSet && !this.lock.on && !this.demo && !this.recordingDemo && videoType()) this.setRec.begin(no, this.tracker.maxFps ? 960 : 1280);
-    else this.setRec.discard();
+    else { this.setRec.discard(); this.setRec.why = null; }
   }
 
   private recordFrame(video: HTMLVideoElement, frameT: number, now: number): void {
@@ -1531,7 +1538,7 @@ export class App {
     this.pauseForDialog();
     await openVideos($<HTMLDialogElement>('video-dialog'), {
       items, ...(clip ? { first: `c${clip.id}` } : {}),
-      ...(this.setRec.videos.length || !videoType() ? {} : { hint: '想存整組：到練習設定打開「錄下整組」，下一次就會從頭錄到尾。' }),
+      ...(this.setRec.videos.length || !videoType() ? {} : { hint: this.setRec.why ? NO_VIDEO[this.setRec.why] : '想存整組：到練習設定打開「錄下整組」，下一次就會從頭錄到尾。' }),
     });
     this.updatePanel();
   }
@@ -2229,7 +2236,7 @@ export class App {
   }
 
   /** 對位時的一句指示：現在要做什麼是主角（大字），怎麼站是小字 */
-  private guide(status: string, cls = '', progress = 0, hint = this.action.viewHint): void {
+  private guide(status: string, cls = '', progress = 0, hint = this.demo ? `拍攝校正：老師做 ${CONFIG.demo.attempts} 次標準動作` : this.action.viewHint): void {
     this.setAlign(`${VIEW_LABEL[this.action.view]}站，全身入鏡`, hint, status, cls, progress);
     $('align').classList.add('guiding');
   }
@@ -2337,7 +2344,7 @@ export class App {
     // 一個大數字：有效辨識的次數（動作不標準也算一次，做得好不好看旁邊三格）
     const reps = r?.repCount ?? 0;
     $('reps').textContent = String(reps);
-    $('reps-target').textContent = `/${this.settings.reps} ${a.unit}`;
+    $('reps-target').textContent = `/${this.demo ? CONFIG.demo.attempts : this.settings.reps} ${a.unit}`;
     $('reps-bar').style.width = `${Math.min(100, (reps / Math.max(1, this.settings.reps)) * 100)}%`;
     const counts = r?.counts ?? { attempts: 0, recognized: 0, achieved: 0, improve: 0, undetermined: 0 };
     setHtml($('count-chips'), this.countChips(counts));
@@ -2867,6 +2874,10 @@ export class App {
 
   private async startDemo(): Promise<void> {
     if (this.blocked()) return;
+    // 從下方的「設定」進來時相機沒有開：先到練習設定放好手機，按了「開啟相機」再開始
+    this.demoNext = ['off', 'loading', 'error'].includes(this.state);
+    if (this.state === 'off') { this.startIntent('live'); this.nav.go('setup', this.nav.screen === 'settings'); }
+    if (this.demoNext) return;
     if (!(await this.settleSet('老師示範校正', true))) return;
     this.record = null;
     this.setNo = 1;
@@ -2904,7 +2915,10 @@ export class App {
     if (this.blocked()) return;
     this.pauseForDialog();
     this.cameras = await this.camera.list().catch(() => this.cameras);
-    openSettings($<HTMLDialogElement>('settings-dialog'), this.settings, this.actions, this.cameras, (s, actionsChanged) => void this.applySettings(s, actionsChanged), () => void this.startDemo(), focus);
+    // 拍攝校正要等設定套用完才開始：套用時會把畫面重設，同時進行的話校正會被取消
+    let applied: Promise<boolean> = Promise.resolve(true);
+    openSettings($<HTMLDialogElement>('settings-dialog'), this.settings, this.actions, this.cameras, (s, actionsChanged) => { applied = this.applySettings(s, actionsChanged); },
+      () => void applied.then((ok) => { if (ok) void this.startDemo(); }), focus);
   }
 
 
@@ -2930,12 +2944,13 @@ export class App {
     });
   }
 
-  private async applySettings(s: Settings, actionsChanged: boolean): Promise<void> {
+  /** 回傳 false = 做到一半，使用者選擇回去繼續，設定沒有套用 */
+  private async applySettings(s: Settings, actionsChanged: boolean): Promise<boolean> {
     const prev = this.settings;
     // 會改變「誰」「做什麼」「怎麼判斷」的設定，做到一半時先處理這一組；同一份紀錄不混用兩種規則
     const keyOf = (x: Settings) => JSON.stringify([x.actionId, x.currentClass, x.tolerance, x.overrides[x.actionId], x.disabledChecks[x.actionId], x.minConfidence, x.minVisibility, x.hand]);
     const changed = actionsChanged || keyOf(prev) !== keyOf(s);
-    if (changed && !(await this.settleSet('套用新設定'))) return;
+    if (changed && !(await this.settleSet('套用新設定'))) return false;
     // 第一次建好班級名單（從上方列「新增班級…」來）：直接選第一班的 1 號
     if (!prev.classes.length && s.classes.length && !s.currentClass) { s.currentClass = s.classes[0].name; this.seat = 1; }
     this.settings = s;
@@ -2984,5 +2999,6 @@ export class App {
     this.syncHand();
     this.renderSetup();
     this.updatePanel();
+    return true;
   }
 }

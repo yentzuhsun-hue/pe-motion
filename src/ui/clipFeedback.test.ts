@@ -1,7 +1,7 @@
 // 重看時的建議：用動作定義裡的提示與稱讚，說出哪一項沒做到、差多少；做到的也說；拍攝位置有問題時說手機怎麼放。
 // 這裡測的是文字怎麼組（合成的判定結果），不是動作判定準不準。
 import { describe, expect, it } from 'vitest';
-import { clipFeedback } from './clipFeedback';
+import { clipFeedback, fitLines } from './clipFeedback';
 import type { Clip, ClipCheck } from './clips';
 import { normalizeAction, type ActionDef } from '../rules/schema';
 import type { PosePoint } from '../pose/landmarker';
@@ -78,6 +78,32 @@ describe('攻擊步伐（正面）重看一次', () => {
     expect(lines.map((l) => l.kind)).toEqual(['pass', 'pass', 'pass']);
     expect(lines[0].text).toBe(sq.checks.find((c) => c.severity === 'safety')!.praise ?? `沒有「${sq.checks.find((c) => c.severity === 'safety')!.label}」的問題`);
     expect(lines[2].text).toBe(`另外 ${sq.checks.length - 2} 項也做到了`);
+  });
+});
+
+describe('清單放不下的時候停在哪', () => {
+  // 一項接一項往下排，中間空 4 點
+  const stack = (...h: number[]) => { let y = 0; return h.map((x) => { const l = { top: y, bottom: y + x }; y += x + 4; return l; }); };
+  it('全部放得下：不用改', () => {
+    expect(fitLines(stack(22, 22, 22), 80)).toBeNull();
+    expect(fitLines(stack(22, 22, 22), 74)).toBeNull();
+    expect(fitLines([], 50)).toBeNull();
+  });
+  it('放不下：停在完整的一項下面，不露出下一項的邊（手機上 54 點高、每項 22 點）', () => {
+    expect(fitLines(stack(22, 22, 22), 54)).toEqual({ height: 48, hidden: 1 });
+    expect(fitLines(stack(22, 22, 22), 47)).toEqual({ height: 22, hidden: 2 });
+  });
+  it('最上面那一項比給的高度高：加高到看得完整', () => {
+    expect(fitLines(stack(66, 22, 40), 54)).toEqual({ height: 66, hidden: 2 });
+    expect(fitLines(stack(66), 54)).toEqual({ height: 66, hidden: 0 });
+  });
+  it('一排有好幾項：同一排的都看得完整，下一排算沒露出來', () => {
+    const rows = [{ top: 0, bottom: 40 }, { top: 0, bottom: 97 }, { top: 0, bottom: 40 }, { top: 101, bottom: 123 }];
+    expect(fitLines(rows, 95)).toEqual({ height: 97, hidden: 1 });
+  });
+  it('畫面上的順序和清單的順序不同（手機上「最需要改善」排最前面）也一樣', () => {
+    const [focus, praise] = stack(66, 22);
+    expect(fitLines([praise, focus], 74)).toEqual({ height: 66, hidden: 1 });
   });
 });
 

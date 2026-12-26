@@ -92,6 +92,12 @@ test('動作比較：沒有老師示範也有參考，自己重複播、不擠�
   await openFile(page, SQUAT);
   await expect(page.locator('#ref-pick')).toHaveValue('-1');
   await expect(page.locator('#transport')).toBeHidden(); // 不佔影像的位置
+  // 現在做到哪個姿勢：用一般文字寫在示範下面（畫在畫布上，手機會縮到讀不到），畫布有留位置給它
+  await expect(page.locator('#ref-phase')).toHaveText(/./);
+  const cap = await page.evaluate(() => { const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(), p = document.querySelector('#ref-phase')!; return { px: parseFloat(getComputedStyle(p).fontSize), room: r('#ref').bottom - r('#ref-canvas').bottom, over: r('#ref-canvas').bottom - r('#ref-phase').top }; });
+  expect(cap.px).toBeGreaterThanOrEqual(14);
+  expect(cap.room).toBeGreaterThanOrEqual(12);
+  expect(cap.over).toBeLessThanOrEqual(6); // 只疊到畫布最下面的留白
   const a = await look(page, '#ref-canvas');
   await expect.poll(() => look(page, '#ref-canvas'), { timeout: 10_000 }).not.toBe(a);
   await page.click('#ref-loop');

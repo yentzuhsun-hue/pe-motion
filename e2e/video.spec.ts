@@ -164,10 +164,12 @@ test('預設不錄；開「只看骨架」時有影像的丟掉、只錄骨架',
   await expect(page.locator('#live-status')).toHaveText('錄影中');
   await page.waitForTimeout(1500);
   await page.tap('#btn-skeleton'); // 前面有影像的丟掉，從現在起只錄骨架
-  await reps(page, 1);
+  // 影片裡第一次深蹲 2.5 秒就做完：電腦慢的時候，可能在按下去之前就數到了。要等「之後」再做一次，錄到的才夠長（不到 0.5 秒的不留）
+  await reps(page, Number(await text(page, 'reps')) + 1);
   expect(await recs()).toBe(2);
   await endSet(page);
   await page.tap('#res-video');
+  await expect(page.locator('#vd-pick')).toContainText('第 1 組整組');
   await expect(page.locator('#vd-who')).toContainText('只有「1號」的骨架，沒有影像');
   await page.tap('#vd-close');
   await page.tap('#btn-camera');

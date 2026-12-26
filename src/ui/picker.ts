@@ -70,6 +70,8 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
   if (lastTab === null || (lastTab === '常用' && !common().length)) lastTab = st.favorites.some((id) => known.has(id)) ? '常用' : '全部';
 
   let query = '';
+  /** 換了分類或搜尋：從第一個看起（一整頁時捲的是頁面，蓋在即時分析上面時捲的是對話框） */
+  const toTop = () => { dlg.scrollTop = 0; if (dlg.classList.contains('page') && !dlg.classList.contains('over-live')) window.scrollTo(0, 0); };
   const renderBody = () => {
     const tab = lastTab!;
     const fav = new Set(st.favorites);
@@ -118,14 +120,16 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
     <div class="dlg-body"></div>`);
     dlg.querySelector('#pk-close')!.addEventListener('click', () => dlg.close());
     const search = dlg.querySelector<HTMLInputElement>('#pk-search')!;
-    search.addEventListener('input', () => { query = search.value.slice(0, 40); renderBody(); });
-    dlg.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => { lastTab = b.dataset.tab as Tab; query = ''; search.value = ''; renderBody(); b.focus(); }));
+    search.addEventListener('input', () => { query = search.value.slice(0, 40); renderBody(); toTop(); });
+    dlg.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => { lastTab = b.dataset.tab as Tab; query = ''; search.value = ''; renderBody(); toTop(); b.focus(); }));
     renderBody();
   };
 
   render();
   present(dlg);
-  // 分頁列固定在上方：捲動到聚焦的卡片時要留出它的高度，收藏鈕才不會被蓋住（分頁列換行時高度會變）
-  dlg.style.scrollPaddingTop = `${dlg.querySelector<HTMLElement>('.dlg-head')?.offsetHeight ?? 0}px`;
+  // 標題和分頁列固定在上方：捲到聚焦的卡片時要留出它的高度，卡片和收藏鈕才不會躲在後面（styles.css 的 scroll-margin 用這個數字）。
+  // 不能設在對話框的 scroll-padding：平常這是一整頁，捲的是整個頁面，不是對話框。轉方向時標題列會變成一行或兩行，高度跟著改。
+  const head = dlg.querySelector<HTMLElement>('.dlg-head')!, room = () => { if (head.isConnected) dlg.style.setProperty('--pk-head', `${head.offsetHeight}px`); };
+  room(); new ResizeObserver(room).observe(head);
   (dlg.querySelector<HTMLElement>('.a-card.current') ?? dlg.querySelector<HTMLElement>('.a-card'))?.focus();
 }

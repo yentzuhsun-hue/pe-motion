@@ -32,6 +32,7 @@ let lastTab: Tab = 'class';
 
 export { rangeText, unitOf } from './units';
 import { rangeText, unitOf } from './units';
+import { wideTable } from './wideTable';
 
 /** 比預設寬鬆、或被關掉的優先（safety）項目 */
 export function loosenedSafety(a: ActionDef, s: Pick<Settings, 'overrides' | 'disabledChecks'>): string[] {
@@ -139,7 +140,7 @@ export function openSettings(
         <h3>2. 個人差異（這一輪學生的程度）</h3>
         <div class="row">${seg('s-tol', s.tolerance, [['beginner', '初學'], ['normal', '一般'], ['advanced', '進階']])}<span class="note">初學放寬動作與細節項目，優先項目不放寬</span></div>
         <h3>3. 教學目標（${a.name}這堂課要看什麼）</h3>
-        <div class="table-wrap"><table class="checks-table"><thead><tr><th>啟用</th><th>項目</th><th>下限</th><th>上限</th><th>實際門檻</th><th>預設</th></tr></thead><tbody id="s-th">${checkRows()}</tbody></table></div>
+        ${wideTable('每個項目的門檻', html`<table class="checks-table"><thead><tr><th>啟用</th><th>項目</th><th>下限</th><th>上限</th><th>實際門檻</th><th>預設</th></tr></thead><tbody id="s-th">${checkRows()}</tbody></table>`)}
         <p class="note">「實際門檻」= 你填的門檻再套用寬鬆度。關掉的項目不提示、不計分。</p>
         <p id="s-safety-warn" class="warn-box hidden"></p>
         <div class="row"><button id="s-th-reset" class="btn">還原這個動作的預設</button></div>

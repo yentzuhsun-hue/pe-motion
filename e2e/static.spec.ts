@@ -50,6 +50,63 @@ for (const [kind, w, h] of VIEWPORTS) {
   });
 }
 
+// 選動作：清單有 28 個，打開時會捲到目前的動作。以前捲到標題列後面，卡片上緣被蓋住（橫放的手機最明顯）
+test('選動作：打開時目前的動作整張看得到，換分類從第一個看起，標題在返回鍵旁邊', async ({ page }) => {
+  await page.goto('./');
+  await toSetup(page); await page.click('#btn-action');
+  const all = await page.locator('#picker-dialog .a-card').evaluateAll((xs) => xs.map((x) => (x as HTMLElement).dataset.id!));
+  expect(all.length).toBeGreaterThan(20);
+  const bad: string[] = [];
+  await page.keyboard.press('Escape');
+  for (const id of [all[0], all[1], all[Math.floor(all.length / 2)], all[all.length - 1]]) {
+    await page.click('#btn-action'); await page.locator(`#picker-dialog .a-card[data-id=${id}]`).click(); await expect(page.locator('#picker-dialog')).toBeHidden();
+    for (const [width, height] of [[320, 568], [390, 844], [667, 375], [740, 360], [844, 390], [820, 1180], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.click('#btn-action'); await expect(page.locator('#picker-dialog .a-card.current')).toHaveAttribute('data-id', id);
+      const o = await page.evaluate(() => {
+        const q = (s: string) => document.querySelector(`#picker-dialog ${s}`)!.getBoundingClientRect(), c = q('.a-card.current'), h = q('.dlg-head');
+        return { top: c.top - h.bottom, bottom: innerHeight - c.bottom, title: q('h2').left - q('#pk-close').right };
+      });
+      if (o.top < 0) bad.push(`${id} ${width}×${height}：上緣在標題列後面 ${(-o.top).toFixed(0)} 點`);
+      if (o.bottom < 0) bad.push(`${id} ${width}×${height}：下緣在畫面外 ${(-o.bottom).toFixed(0)} 點`);
+      if (o.title > 40) bad.push(`${width}×${height}：標題離返回鍵 ${o.title.toFixed(0)} 點`);
+      await page.keyboard.press('Escape'); await expect(page.locator('#picker-dialog')).toBeHidden();
+    }
+  }
+  expect(bad).toEqual([]);
+  // 捲到很下面再換分類、搜尋：都從第一個看起
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#btn-action');
+  const first = () => page.evaluate(() => { const q = (s: string) => document.querySelector(`#picker-dialog ${s}`)!.getBoundingClientRect(); return q('.pk-sec').top - q('.dlg-head').bottom; });
+  await page.evaluate(() => window.scrollTo(0, 99999)); expect(await first()).toBeLessThan(-300);
+  await page.click('#picker-dialog .tab[data-tab="體能"]'); expect(await first(), '換分類').toBeGreaterThanOrEqual(0);
+  await page.click('#picker-dialog .tab[data-tab="全部"]'); await page.evaluate(() => window.scrollTo(0, 99999));
+  await page.fill('#pk-search', '側面'); expect(await first(), '搜尋').toBeGreaterThanOrEqual(0);
+});
+
+// 按鈕檢查（helpers.ts 的 tapProblems）自己也要測：抓得到太小、被蓋住、跑出畫面；比畫面高的卡片沒有被蓋住，不能誤報
+test('按鈕檢查本身抓得到：太小、被蓋住（連上緣、下緣）、跑出畫面；比畫面高的卡片不誤報', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./');
+  await page.evaluate(() => {
+    const box = document.createElement('div'); box.id = 'tap-self'; Object.assign(box.style, { position: 'relative', zIndex: '99', background: 'white' });
+    const add = (tag: string, text: string, css: Partial<CSSStyleDeclaration>, to: HTMLElement = box) => { const e = document.createElement(tag); e.textContent = text; Object.assign(e.style, { boxSizing: 'border-box', margin: '0' }, css); to.append(e); return e; };
+    // 黏在上面的標題列，和「選動作」一樣高
+    add('div', '', { position: 'sticky', top: '0', height: '130px', background: 'gray', zIndex: '3' });
+    const row = (text: string, css: Partial<CSSStyleDeclaration>) => { const r = add('div', '', { position: 'relative', margin: '20px 0' }); add('button', text, { display: 'block', width: '300px', ...css }, r); return r; };
+    row('好的高卡片', { height: '300px' });
+    row('太小的', { width: '60px', height: '30px' });
+    add('div', '', { position: 'absolute', left: '0', top: '-4px', width: '300px', height: '14px', background: 'black' }, row('上緣被壓到', { height: '60px' }));
+    add('div', '', { position: 'absolute', left: '0', bottom: '-4px', width: '300px', height: '14px', background: 'black' }, row('高卡片下緣被壓到', { height: '300px' }));
+    add('div', '', { height: '600px' });
+    add('button', '一半在畫面外', { position: 'fixed', right: '0', bottom: '-30px', width: '120px', height: '60px' });
+    document.body.append(box); box.scrollIntoView();
+  });
+  const r = await tapProblems(page, '#tap-self');
+  for (const w of ['太小 太小的', '被蓋住 上緣被壓到', '被蓋住 高卡片下緣被壓到', '超出畫面 一半在畫面外']) expect(r.some((x) => x.includes(w)), `沒抓到「${w}」：${r.join('、')}`).toBe(true);
+  expect(r.filter((x) => x.includes('好的高卡片')), '誤報').toEqual([]);
+});
+
 // 即時分析最上面那一排：每種狀態 × 動作名稱 × 座號，任何一種都不能疊在一起（使用者回報：手機上「等待相機授權」蓋到「1號」）
 test('即時分析上方：每種狀態、長的座號和動作名稱，手機到電腦都不重疊、座號看得完整', async ({ page }) => {
   await page.goto('./');

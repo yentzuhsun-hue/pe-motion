@@ -120,13 +120,25 @@ export async function tapProblems(page: Page, root = 'body'): Promise<string[]> 
       while (p && p !== document.body) { const o = getComputedStyle(p); if (/(auto|scroll)/.test(o.overflowY + o.overflowX)) { const q = p.getBoundingClientRect(); if (r.bottom > q.bottom + 1 || r.top < q.top - 1 || r.right > q.right + 1 || r.left < q.left - 1) scrolled = true; } p = p.parentElement; }
       if (scrolled) continue;
       const outside = (q: DOMRect) => q.left < -0.5 || q.top < -0.5 || q.right > vw + 0.5 || q.bottom > vh + 0.5;
-      const coveredBy = (q: DOMRect) => { const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return top && !el.contains(top) && !top.contains(el) ? top : null; };
+      // 中間、上緣、下緣都要看：卡片壓到按鈕上面 10 點時，中間還是點得到
+      const coveredBy = (q: DOMRect) => [q.height / 2, 3, q.height - 3].map((dy) => document.elementFromPoint(q.left + q.width / 2, q.top + dy)).find((top) => top && !el.contains(top) && !top.contains(el)) ?? null;
       let q = r;
       // 整頁可以上下捲（手機直向還沒開相機時）：在畫面外、或被黏在下面的操作區蓋住的，捲到畫面中間再看一次；捲過去還是看不到或被蓋住才算問題。
       // 左右超出不在這裡放過（整頁不該左右捲，noOverflow 另外檢查）。
       // body 的 overflow 會轉給整個視窗，所以捲的是 document.scrollingElement，不是 body（body.scrollTop 一直是 0）
       const se = document.scrollingElement!, pageScrolls = se.scrollHeight > innerHeight + 1;
-      if (pageScrolls && q.left >= -0.5 && q.right <= vw + 0.5 && (outside(q) || coveredBy(q))) { const y = se.scrollTop; el.scrollIntoView({ block: 'center' }); q = el.getBoundingClientRect(); const c = coveredBy(q), o = outside(q); se.scrollTop = y; if (o) { out.push(`捲動後仍超出畫面 ${name}`); continue; } if (c) out.push(`捲動後仍被蓋住 ${name}（上面是 ${c.id || c.className}）`); continue; }
+      if (pageScrolls && q.left >= -0.5 && q.right <= vw + 0.5 && (outside(q) || coveredBy(q))) {
+        // 把要看的那一點捲到畫面中間再看：橫放的手機，選動作的一張卡片比看得到的範圍還高，不可能一次看到整張
+        const y = se.scrollTop;
+        for (const dy of [q.height / 2, 3, q.height - 3]) {
+          se.scrollTop += el.getBoundingClientRect().top + dy - vh / 2;
+          const now = el.getBoundingClientRect(), at = now.top + dy, top = document.elementFromPoint(now.left + now.width / 2, at);
+          if (at < 0 || at > vh) { out.push(`捲動後仍超出畫面 ${name}`); break; }
+          if (top && !el.contains(top) && !top.contains(el)) { out.push(`捲動後仍被蓋住 ${name}（上面是 ${top.id || top.className}）`); break; }
+        }
+        se.scrollTop = y;
+        continue;
+      }
       if (outside(q)) { out.push(`超出畫面 ${name}`); continue; }
       const top = coveredBy(q);
       if (top) out.push(`被蓋住 ${name}（上面是 ${top.id || top.className}）`);

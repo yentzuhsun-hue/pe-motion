@@ -26,16 +26,34 @@ const radiusOf = (d: StdDemo) => d.move.ballR ?? BALL_R[d.move.ballKind ?? 'bb']
 /** 「內旋」「外旋」標籤：字多大（公尺；畫面拍得寬時跟著放大）、框是字的幾倍寬、幾倍高 */
 const TAG_W = 2.9, TAG_H = 1.55, /** 離身體至少留這麼多（公尺） */ ROOM = 0.03;
 const tagSize = (s: Stage) => Math.max(0.125, s.w * 0.042);
+/** 畫在小畫面上（手機的動作比較）：標籤反過來放大，在螢幕上至少 11 點；最大 0.26 公尺，再大會擋到人。perM = 1 公尺在螢幕上是幾點 */
+export const tagSizeAt = (s: Stage, perM: number) => Math.max(tagSize(s), Math.min(0.26, Math.ceil(550 / perM) / 50));
+/**
+ * 寫在腳邊的字：隊友的稱呼、球網（從側面看才知道在哪裡）。只用腳下剩的空間，最下面 5 點留給姿勢的名稱；在螢幕上不到 9 點就不寫。
+ * x、y = 字的中心（公尺）
+ */
+export function footTags(d: StdDemo, s: Stage, mate: ReturnType<typeof sceneOf>['mate'], perM: number): { word: string; x: number; y: number; size: number }[] {
+  const fs = tagSizeAt(s, perM), net = netOf(d), out: { word: string; x: number; y: number; size: number }[] = [];
+  const add = (word: string, x: number, foot: number) => {
+    const size = Math.min(fs, s.y0 + s.h - foot - 0.07 - 5 / perM), half = (word.length * size) / 2 + 0.02;
+    if (size * perM >= 9) out.push({ word, size, x: Math.max(s.x0 + half, Math.min(s.x0 + s.w - half, x)), y: foot + 0.06 + size * 0.55 });
+  };
+  const mx = mate ? (mate.left_hip.x + mate.right_hip.x) / 2 : null;
+  if (mate) add(d.move.mate!.name, mx!, Math.max(mate.left_heel.y, mate.right_heel.y));
+  // 球網寫在離隊友遠的那一邊，兩個字才不會碰在一起
+  if (net && Math.abs(net.top[0].x - net.top[1].x) < 0.5) add('球網', net.foot.x + (mx === null ? 0 : Math.sign(net.foot.x - mx) * fs), 0.02);
+  return out;
+}
 type TurnSpan = NonNullable<StdDemo['move']['turns']>[number];
-const spots = new WeakMap<StdDemo, Map<TurnSpan, { x: number; y: number }>>();
+const spots = new WeakMap<StdDemo, Map<string, { x: number; y: number }>>();
 /**
  * 標籤放哪裡：整段轉動的過程都不擋到人、球拍，又離箭頭近的地方。算一次就固定住，不跟著手晃（字會動就讀不到）
  */
-export function tagSpot(d: StdDemo, s: Stage, q: TurnSpan): { x: number; y: number } {
-  const known = spots.get(d) ?? new Map<TurnSpan, { x: number; y: number }>();
+export function tagSpot(d: StdDemo, s: Stage, q: TurnSpan, fs = tagSize(s)): { x: number; y: number } {
+  const known = spots.get(d) ?? new Map<string, { x: number; y: number }>(), key = `${q.from}|${q.turn}|${fs}`;
   spots.set(d, known);
-  if (known.has(q)) return known.get(q)!;
-  const fs = tagSize(s), hw = (fs * TAG_W) / 2, hh = (fs * TAG_H) / 2, on = d.frames.filter((f) => f.t >= q.from && f.t <= q.to), every = Math.max(1, Math.round(on.length / Math.max(8, Math.min(24, (q.to - q.from) / 16)))), some = on.filter((_, i) => i % every === 0 || i === on.length - 1);
+  if (known.has(key)) return known.get(key)!;
+  const hw = (fs * TAG_W) / 2, hh = (fs * TAG_H) / 2, on = d.frames.filter((f) => f.t >= q.from && f.t <= q.to), every = Math.max(1, Math.round(on.length / Math.max(8, Math.min(24, (q.to - q.from) / 16)))), some = on.filter((_, i) => i % every === 0 || i === on.length - 1);
   const rings = some.map((f) => turnArrow(f.figs[0], q.turn).c), bones = some.flatMap((f) => bodyShapes(f.figs, undefined, { racket: d.move.marks?.racket, bat: d.move.marks?.bat, glove: d.move.marks?.glove }).bones);
   for (const f of some) if (f.ball) bones.push({ a: f.ball, b: f.ball, w: radiusOf(d) * 2 });
   for (const c of rings) bones.push({ a: c, b: c, w: 0.22 });
@@ -52,7 +70,7 @@ export function tagSpot(d: StdDemo, s: Stage, q: TurnSpan): { x: number; y: numb
     const score = clear * 60 - near;
     if (score > top) { top = score; best = { x, y }; }
   }
-  known.set(q, best);
+  known.set(key, best);
   return best;
 }
 
@@ -137,20 +155,16 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
   }
   g.restore();
   // 字不能跟著左右翻轉，所以放回原來的座標再寫
-  const fs = tagSize(s), px = k * fs;
-  const say = (word: string, x: number, y: number) => {
-    const x0 = (w - s.w * k) / 2 + (x - s.x0) * k, half = (word.length * px) / 2 + 4;
-    g.save(); g.font = `700 ${px}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = p.muted;
-    g.fillText(word, Math.max(half, Math.min(w - half, mirror ? w - x0 : x0)), (h - s.h * k) / 2 + (y - s.y0) * k); g.restore();
-  };
-  if (px * shown >= 9) {
-    if (scene.mate) say(d.move.mate!.name, (scene.mate.left_hip.x + scene.mate.right_hip.x) / 2, footY + fs);
-    if (net && Math.abs(net.top[0].x - net.top[1].x) < 0.5) say('球網', net.foot.x, 0.02 + fs);
+  const fs = tagSizeAt(s, k * shown), px = k * fs;
+  for (const q of footTags(d, s, scene.mate, k * shown)) {
+    const x0 = (w - s.w * k) / 2 + (q.x - s.x0) * k;
+    g.save(); g.font = `700 ${q.size * k}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = p.muted;
+    g.fillText(q.word, mirror ? w - x0 : x0, (h - s.h * k) / 2 + (q.y - s.y0) * k); g.restore();
   }
   if (turns.length && px * shown >= 9) {
     g.save(); g.font = `800 ${px}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const { q } of turns) {
-      const at = tagSpot(d, s, q), x0 = (w - s.w * k) / 2 + (at.x - s.x0) * k, cx = mirror ? w - x0 : x0, cy = (h - s.h * k) / 2 + (at.y - s.y0) * k, tw = px * TAG_W, th = px * TAG_H;
+      const at = tagSpot(d, s, q, fs), x0 = (w - s.w * k) / 2 + (at.x - s.x0) * k, cx = mirror ? w - x0 : x0, cy = (h - s.h * k) / 2 + (at.y - s.y0) * k, tw = px * TAG_W, th = px * TAG_H;
       g.fillStyle = p.pass; g.beginPath(); g.roundRect(cx - tw / 2, cy - th / 2, tw, th, th / 2); g.fill();
       g.fillStyle = p.surface; g.fillText(TURN_NAME[q.turn[1]], cx, cy + px * 0.06);
     }

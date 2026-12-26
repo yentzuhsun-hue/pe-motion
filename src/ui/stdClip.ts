@@ -31,12 +31,13 @@ function make(a: ActionDef): Clip | null {
   return {
     id: STD_ID, owner: 'demo', std: true, actionId: a.id, label: STD_LABEL, n: 1, frames, ...demoSize(run.stage), hand: 'right',
     verdict: rep.e.verdict, failed: [], marks, keyT, ruleKey: '',
-    paint(g, i, w, h, mirror, shown = 1) {
+    phase: (i) => nameAt(m, d.frames[i].t),
+    paint(g, i, w, h, mirror, shown) {
       const f = d.frames[i];
       paintDemo(g, f, d, run.stage, w, h, mirror, shown);
-      // 現在做到哪個姿勢：寫在地面下面，不翻轉
+      if (shown) return; // 在畫面上看：名稱由播放器寫（畫在畫布上，手機會縮成 6–10 點，讀不到）
+      // 存成影片：現在做到哪個姿勢，寫在地面下面，不翻轉
       const p = palette(), px = Math.min(h * 0.045, w * 0.06);
-      if (px * shown < 9) return; // 畫面太小，字會看不清楚
       g.save(); g.fillStyle = p.text; g.textAlign = 'center'; g.textBaseline = 'bottom';
       g.font = `800 ${Math.round(px)}px system-ui, sans-serif`;
       g.fillText(nameAt(m, f.t), w / 2, h - h * 0.008, w * 0.96); g.restore();

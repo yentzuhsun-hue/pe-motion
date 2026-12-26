@@ -8,7 +8,7 @@ import { JOINT_CURVES } from '../kinematics/joints';
 import type { ActionDef, DisplayDef } from '../rules/schema';
 import { VERDICT_LABEL } from '../rules/verdict';
 import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip } from './clips';
-import { clipFeedback, type FeedbackLine } from './clipFeedback';
+import { clipFeedback, fitLines, type FeedbackLine } from './clipFeedback';
 import { angle3, compareBlockers, facingSign, fmt, ghostPose, lineAngle, phaseRows, snap, toCanvas, trackPoints, type Pt, type TrackJoint } from './compareTools';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_INDEX, SKELETON } from '../pose/landmarks';
@@ -39,12 +39,18 @@ class ClipPane {
   track: TrackJoint | '' = '';
   ghost: PosePoint[] | null = null;
   private trackCache: { clip: Clip; joint: TrackJoint; pts: (Pt | null)[] } | null = null;
-  constructor(readonly canvas: HTMLCanvasElement) { this.overlay = new Overlay(canvas); }
+  /** cap = 寫「現在做到哪個姿勢」的地方（標準示範才有） */
+  constructor(readonly canvas: HTMLCanvasElement, private cap: HTMLElement | null = null) {
+    this.overlay = new Overlay(canvas);
+    // 有字畫在畫布上時（自己畫的片段、量到的度數）：畫面大小變了就重畫，字才會照新的大小寫
+    new ResizeObserver(() => { if (this.clip?.paint || this.notes.length || this.track) this.draw(); }).observe(canvas);
+  }
 
   set(clip: Clip | null): void {
     this.clip = clip; this.idx = -1; this.token++;
     this.bm?.close(); this.bm = null;
     this.notes = []; this.pending = []; this.trackCache = null;
+    this.cap?.classList.toggle('hidden', !clip?.phase);
     if (!clip) this.overlay.clear();
   }
   get frame() { return this.clip?.frames[this.idx] ?? null; }
@@ -72,6 +78,8 @@ class ClipPane {
     if (c.paint) {
       if (this.canvas.width !== c.w || this.canvas.height !== c.h) { this.canvas.width = c.w; this.canvas.height = c.h; }
       c.paint(this.canvas.getContext('2d')!, this.idx, c.w, c.h, this.mirror, Math.min(this.canvas.clientWidth / c.w, this.canvas.clientHeight / c.h) || 1);
+      const n = c.phase?.(this.idx) ?? '';
+      if (this.cap && this.cap.textContent !== n) this.cap.textContent = n;
     } else this.overlay.draw(f.pose, {
       mirror: this.mirror, skeletonOnly: !f.img, minVisibility: 0.5, highlight: f.highlight, highlightTone: f.tone, hand: c.hand,
       showGuide: false, guide: 'tall', guideReady: false, source: this.bm, size: { w: c.w, h: c.h },
@@ -82,7 +90,9 @@ class ClipPane {
 
   /** 軌跡、參考骨架（跟著影像鏡像）與標註（畫在鏡像後的畫面上，文字不翻轉） */
   private drawExtras(c: Clip): void {
-    const g = this.canvas.getContext('2d')!, p = palette(), w = c.w, h = c.h, k = h / 720;
+    // 線、點、字跟著影像縮放，但在螢幕上至少有一半大：手機上兩格並排時影像只有 109–190 高，照比例縮，量到的度數會只剩 4–6 點
+    const shown = Math.min(this.canvas.clientWidth / c.w, this.canvas.clientHeight / c.h) || 1;
+    const g = this.canvas.getContext('2d')!, p = palette(), w = c.w, h = c.h, k = Math.max(h / 720, 0.5 / shown);
     g.save();
     if (this.mirror) { g.translate(w, 0); g.scale(-1, 1); }
     if (this.track) {
@@ -164,7 +174,7 @@ export interface AnalysisHost {
 }
 
 export class Analysis {
-  private a = new ClipPane($<HTMLCanvasElement>('ref-canvas'));
+  private a = new ClipPane($<HTMLCanvasElement>('ref-canvas'), $('ref-phase'));
   private b = new ClipPane($<HTMLCanvasElement>('clip-canvas'));
   private playing = false;
   private speed = 0.5;
@@ -348,30 +358,68 @@ export class Analysis {
       ? html`<span class="fb-step">最需要改善</span><b>${l.title}</b><span class="fb-next">下一次：${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}`
       : html`${l.title ? html`<b>${l.title}</b>` : ''}<span>${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}`;
     setHtml(el, html`${lines.map((l) => html`<li class="fb-line ${l.kind} ${l.tone}"><span class="fb-mk" aria-hidden="true">${mark(l)}</span><span class="fb-body">${body(l)}</span></li>`)}`);
+    el.scrollTop = 0; // 換了一次：從最上面看起
     this.placeFeedback();
   }
 
   /**
    * 影像框比片段寬（例：手機直著拍的片段、橫放的手機）時左右會空出一大塊：建議放到影像旁邊那塊空白，下面的播放區變矮、影像就變大。
-   * 旁邊放不下（寬度不到 150）就放回播放區上面。先預估搬過去之後的寬度再搬，避免來回跳。
+   * 旁邊放不下（寬度不到 160）就放回播放區上面。每次都用「建議不在上面」的高度來決定，和現在放在哪裡無關，所以不會來回跳。
    */
   private placeFeedback(): void {
     cancelAnimationFrame(this.placeRaf);
     this.placeRaf = requestAnimationFrame(() => {
       const c = this.b.clip, fb = $('an-feedback'), tr = $('transport'), stage = $('clip-tools').parentElement!;
-      const inSide = fb.parentElement === stage, r = stage.getBoundingClientRect();
+      const inSide = fb.parentElement === stage, scrolled = fb.scrollTop;
       let fbw = 0;
-      if (c && !fb.classList.contains('hidden') && getComputedStyle(fb).display !== 'none' && r.width > 0) {
-        const strip = $('clip-tools').offsetHeight + 12;
-        const h = r.height - strip + (inSide ? 0 : fb.offsetHeight + 4);
-        fbw = Math.floor(r.width - (h * c.w) / c.h - 8);
+      if (c && !fb.classList.contains('hidden') && getComputedStyle(fb).display !== 'none') {
+        // 放在旁邊時影像會多高：先收起來直接量。用估的不準（上下兩格時，讓出來的高度兩格各分一半）
+        fb.style.display = 'none';
+        const r = stage.getBoundingClientRect(), h = r.height - $('clip-tools').offsetHeight - 12;
+        fb.style.display = '';
+        if (r.width > 0) fbw = Math.floor(r.width - (h * c.w) / c.h - 8);
       }
-      const side = fbw >= (inSide ? 150 : 160);
+      const side = fbw >= 160;
       if (side && !inSide) stage.append(fb);
       if (!side && inSide) tr.prepend(fb);
       stage.classList.toggle('fb-side', side);
       if (side) stage.style.setProperty('--fbw', `${fbw}px`);
+      this.fitFeedback(fb, side);
+      fb.scrollTop = scrolled; // 量的時候收起來過，捲到哪裡會歸零
     });
+  }
+
+  /** 建議放不下要捲的時候：高度停在完整的一項下面，最上面那一項的右上角寫還有幾項 */
+  private fitFeedback(fb: HTMLElement, side: boolean): void {
+    fb.querySelector('.fb-more')?.remove();
+    fb.style.maxHeight = '';
+    fb.style.removeProperty('--fill');
+    fb.removeAttribute('tabindex');
+    fb.classList.toggle('tight', !side); // 在播放列上面：排緊一點，影像才不會變小
+    const items = Array.from(fb.children) as HTMLElement[];
+    const boxes = () => {
+      const y = fb.getBoundingClientRect().top + fb.clientTop - fb.scrollTop;
+      return items.map((li) => { const r = li.getBoundingClientRect(); return { top: r.top - y, bottom: r.bottom - y }; });
+    };
+    if (!fb.clientHeight || !items.length) return; // 沒有顯示
+    if (side && fitLines(boxes(), fb.clientHeight)) fb.classList.add('tight'); // 在旁邊：放不下才排緊
+    const now = boxes(), room = fb.clientHeight;
+    if (!fitLines(now, room)) return;
+    // 放了「還有幾項」可能會多換一行：先放再量
+    const more = document.createElement('span');
+    more.className = 'fb-more';
+    more.setAttribute('aria-hidden', 'true');
+    const top = Math.min(...now.map((b) => b.top));
+    items[now.findIndex((b) => b.top === top)].querySelector('.fb-body')?.prepend(more);
+    const say = (n: number) => { more.textContent = `還有 ${n} 項${side ? '' : ' ↓'}`; }; // 旁邊比較窄，省下箭頭才不會多一行
+    say(9);
+    const fit = fitLines(boxes(), room);
+    if (!fit) { more.remove(); return; }
+    if (fit.hidden) { say(fit.hidden); fb.tabIndex = 0; } else more.remove();
+    const h = Math.ceil(fit.height);
+    // 在旁邊時整塊要蓋住後面的影像：外框不變矮，多的用下框線填滿
+    if (side) fb.style.setProperty('--fill', `${Math.max(0, room - h)}px`);
+    else fb.style.maxHeight = `${h + fb.offsetHeight - fb.clientHeight}px`;
   }
 
   private clipsNow(): Clip[] { return [this.a.clip, this.b.clip].filter((c): c is Clip => !!c && c.frames.length > 0); }

@@ -17,6 +17,7 @@ const two = process.env.PEOPLE === '2', from = Number(process.env.FROM ?? 0), se
 const crop = process.env.CROP ? process.env.CROP.split(',').map(Number) : null, tag = process.env.TAG ? '@' + process.env.TAG : '';
 // BALL=1：同時存球的位置（舉球高度、運球要用），只在 CPU=1 一格一格算時能用；BODY=身高佔畫面高的比例（舉球高度要給，才會另外看「哪裡在動」）
 // CPU=1：不用顯示卡（有些 Mac 跑久了顯示卡會重設），改成一格一格停住再算；FPS=每秒算幾格，預設 15
+// SEQ=1：（和 CPU=1 一起用，只限 mp4）從頭依序解碼，關鍵格隔很遠的影片快很多；LIMIT=一支最多算幾秒，預設 240
 const cpu = process.env.CPU === '1', gpuArgs = cpu ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', ...gpuArgs] });
 for (const f of files) {
@@ -29,8 +30,8 @@ for (const f of files) {
     await page.goto((process.env.DUMP_URL ?? 'http://localhost:5174') + '/package.json');
     const t0 = Date.now();
     const r = await Promise.race([
-      page.evaluate(async ([src, model, stepFps, two, from, sec, crop, ball, bodyH]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model, ...(stepFps ? { delegate: 'CPU', stepFps } : {}), ...(two ? { numPoses: 2 } : {}), ...(from ? { startSec: from } : {}), ...(sec ? { maxSec: sec } : {}), ...(crop ? { crop } : {}), ...(ball ? { ball, bodyH } : {}) }), [`/dev/videos/${f}`, model, cpu ? +(process.env.FPS ?? 15) : 0, two, from, sec, crop, cpu && process.env.BALL === '1', Number(process.env.BODY ?? 0)]),
-      new Promise((_, j) => setTimeout(() => j(new Error('逾時，停在 ' + last)), 240000)),
+      page.evaluate(async ([src, model, stepFps, two, from, sec, crop, ball, bodyH, seq]) => (await import('/dev/poseDump.js')).dump(src, { rate: model === 'lite' ? 0.5 : 0.35, model, ...(stepFps ? { delegate: 'CPU', stepFps } : {}), ...(two ? { numPoses: 2 } : {}), ...(from ? { startSec: from } : {}), ...(sec ? { maxSec: sec } : {}), ...(crop ? { crop } : {}), ...(ball ? { ball, bodyH } : {}), ...(seq ? { seq } : {}) }), [`/dev/videos/${f}`, model, cpu ? +(process.env.FPS ?? 15) : 0, two, from, sec, crop, cpu && process.env.BALL === '1', Number(process.env.BODY ?? 0), cpu && process.env.SEQ === '1']),
+      new Promise((_, j) => setTimeout(() => j(new Error('逾時，停在 ' + last)), Number(process.env.LIMIT ?? 240) * 1000)),
     ]);
     const buf = zlib.gzipSync(JSON.stringify(r), { level: 9 });
     fs.writeFileSync(path.join(outDir, two ? 'pairs' : '', f + tag + '.json.gz'), buf);

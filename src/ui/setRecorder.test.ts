@@ -1,7 +1,7 @@
 // 驗證：整組錄影的規則——暫停不錄、錄滿就停、轉向就停、重來和換人全部丟掉、開「只看骨架」丟掉有影像的、只留最近幾組。
 // 這裡用假的錄影機，只測規則。真的錄得出檔案、播得出來要在瀏覽器裡才看得到：e2e/video.spec.ts。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canvasStream, MAX_SET_MS, MAX_SET_VIDEOS, SetRecorder, videoSize, videoType } from './setRecorder';
+import { canvasStream, MAX_SET_MS, MAX_SET_VIDEOS, NO_VIDEO, SetRecorder, videoSize, videoType } from './setRecorder';
 import { extOf, videoName } from './videoDialog';
 
 const recs: FakeRec[] = [];
@@ -42,15 +42,18 @@ describe('整組錄影', () => {
     const r = new SetRecorder();
     r.begin(1); r.finish(); await settle(r);
     expect(r.videos).toHaveLength(0);
-    r.begin(1); feed(r, 0, 200); r.finish(); await settle(r);
+    expect(r.why).toBe('short');
+    r.begin(1); expect(r.why).toBeNull();
+    feed(r, 0, 200); r.finish(); await settle(r);
     expect(r.videos).toHaveLength(0);
+    expect(r.why).toBe('short'); // 視窗要說「錄到的太短」，不能叫他去打開已經打開的「錄下整組」
     pushed = 0;
     r.begin(1); feed(r, 0, 5000); expect(r.recording).toBe(true);
     expect(pushed).toBe(51); // 畫幾張就交幾張，一張都不漏
     r.finish(); await settle(r);
     expect(r.videos[0]).toMatchObject({ setNo: 1, label: '第 1 組整組', ms: 5000, hasImage: true, cut: null, saved: false });
     expect(r.videos[0].blob.type).toBe('video/mp4');
-    expect(r.unsaved).toBe(1);
+    expect([r.unsaved, r.why]).toEqual([1, null]);
   });
 
   it('暫停的時間不算、不錄；繼續後接著錄同一支', async () => {
@@ -86,7 +89,7 @@ describe('整組錄影', () => {
     expect(r.videos.map((v) => v.ms)).toEqual([1000]);
     r.begin(2); feed(r, 9000, 3000); r.finish(); r.clear(); // 還在收尾就換人
     await new Promise((f) => setTimeout(f, 5));
-    expect(r.videos).toEqual([]);
+    expect([r.videos, r.why]).toEqual([[], null]);
     expect([canvas.width, canvas.height]).toEqual([0, 0]); // 錄影畫布上的最後一張也塗掉
   });
 
@@ -102,6 +105,7 @@ describe('整組錄影', () => {
     r.begin(1); feed(r, 0, 2000); r.finish(); await settle(r);
     r.begin(2); feed(r, 3000, 2000); r.dropImages();
     expect(r.videos).toEqual([]);
+    expect(r.why).toBe('skeleton');
     feed(r, 6000, 1000, { skeleton: true }); r.finish(); await settle(r);
     expect(r.videos).toHaveLength(1);
     expect(r.videos[0]).toMatchObject({ setNo: 2, ms: 1000, hasImage: false });
@@ -130,6 +134,18 @@ describe('整組錄影', () => {
     expect(videoType()).toBeNull();
     r.begin(1); feed(r, 0, 1000);
     expect([r.active, r.videos.length]).toEqual([false, 0]);
+  });
+
+  it('錄影機開不起來：練習照常，之後說「沒有錄成」', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('MediaRecorder', class { static isTypeSupported = () => true; constructor() { throw new Error('busy'); } });
+    const r = new SetRecorder();
+    r.begin(1); feed(r, 0, 1000); r.finish();
+    expect([r.active, r.videos.length, r.why]).toEqual([false, 0, 'failed']);
+  });
+
+  it('沒有留下影片的說明：不會叫人去打開已經打開的「錄下整組」', () => {
+    for (const t of Object.values(NO_VIDEO)) expect(t).not.toMatch(/打開「錄下整組」/);
   });
 });
 

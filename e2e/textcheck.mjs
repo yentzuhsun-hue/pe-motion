@@ -1,4 +1,4 @@
-// 負責：找出畫面上被擋到、被切到的字（在瀏覽器裡跑；測試和一次性的檢查腳本共用）。
+// 負責：找出畫面上被擋到、被切到的字，和大得不像話的圖示（在瀏覽器裡跑；測試和一次性的檢查腳本共用）。
 // 不負責：按鈕按不按得到（helpers.ts 的 tapProblems）、整頁左右捲（noOverflow）。
 /** 回傳 ['跑出框外 「回即時」 #an-close', …]；空陣列 = 沒有。root = 只看這裡面（開著視窗時給視窗） */
 export function findTextProblems(root = 'body') {
@@ -11,6 +11,7 @@ export function findTextProblems(root = 'body') {
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? parseFloat(p[3]) : 1; };
   const paints = (e) => { const c = st(e); return Number(c.opacity) > 0.1 && (alpha(c.backgroundColor) > 0.15 || c.backgroundImage !== 'none' || /^(IMG|VIDEO|CANVAS)$/.test(e.tagName) || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())); };
   const lines = [];
+  const stuck = (e, to) => { for (let x = e; x && x !== to; x = x.parentElement) if (/sticky|fixed/.test(st(x).position)) return true; return false; };
   // 網站的 CSP 擋掉 <style>，用 adoptedStyleSheets 才有效；沒有的話，點不到的浮層會被當成不存在
   const free = new CSSStyleSheet(); free.replaceSync('*{pointer-events:auto!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, free]; css.clear();
   try {
@@ -51,7 +52,9 @@ export function findTextProblems(root = 'body') {
           if (stack[0].closest('.result') && !el.closest('.result')) continue; // 結果頁本來就蓋住整個影像區
           for (const top of stack) { if (top === el || top.contains(el) || el.contains(top)) break; if (paints(top)) { say(`被蓋住（上面是 ${top.id || top.className || top.tagName}）`, el, s); break; } }
         }
-        if (!scroller) lines.push([el, s, r]);
+        // 可以捲的地方：換成「在內容裡的位置」再比；黏在邊上不跟著捲的（標題列）不算
+        if (!scroller) lines.push([el, s, r, null]);
+        else if (!stuck(el, scroller)) { const b = scroller.getBoundingClientRect(), page = scroller === document.scrollingElement; lines.push([el, s, new DOMRect(r.left - b.left + (page ? 0 : scroller.scrollLeft), r.top - b.top + (page ? 0 : scroller.scrollTop), r.width, r.height), scroller]); }
       }
       for (const [x, t, l] of keep) { if (x.scrollTop !== t) x.scrollTop = t; if (x.scrollLeft !== l) x.scrollLeft = l; }
     }
@@ -67,9 +70,23 @@ export function findTextProblems(root = 'body') {
     for (const e of R.querySelectorAll('*')) if (st(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && shown(e) && e.textContent.trim() && !e.matches('select')) say('被縮成…', e, e.textContent);
     // 6 字疊在字上
     for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
-      const [a, sa, p] = lines[i], [b, sb, q] = lines[j];
-      if (a === b || a.contains(b) || b.contains(a)) continue;
+      const [a, sa, p, wa] = lines[i], [b, sb, q, wb] = lines[j];
+      if (wa !== wb || a === b || a.contains(b) || b.contains(a)) continue;
       if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 3 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 5) say(`疊到「${sb.trim().slice(0, 12)}」`, a, sa);
+    }
+    // 7 圖示忘了指定大小：會變成 300 點寬，把旁邊的字擠開
+    for (const e of R.querySelectorAll('[data-icon]')) { const b = e.getBoundingClientRect(); if ((b.width > 96 || b.height > 96) && shown(e)) say(`圖示太大（${Math.round(b.width)}×${Math.round(b.height)}）`, e, e.parentElement.textContent); }
+    // 8 要左右捲才看得到的字：旁邊沒寫「左右滑」就等於被切掉（分類標籤那一排例外：右邊露出半個，看得出來還有）
+    for (const e of R.querySelectorAll('*')) {
+      if (e.scrollWidth <= e.clientWidth + 2 || !/(auto|scroll)/.test(st(e).overflowX) || e.matches('.tabs, textarea, input') || !shown(e)) continue;
+      const tip = e.closest('.wide-table')?.querySelector('.swipe');
+      if (!tip || !shown(tip)) say(`要左右捲才看得到（${e.clientWidth}／${e.scrollWidth}）`, e, e.textContent);
+    }
+    // 9 字太小：圖裡的字（SVG）跟著圖縮小，換算成在螢幕上是幾點。畫在畫布上的字這裡看不到（text.spec.ts 另外查）
+    for (const e of R.querySelectorAll('*')) {
+      if (/^(script|style|option|optgroup|title|desc)$/i.test(e.tagName) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || !shown(e)) continue;
+      const px = parseFloat(st(e).fontSize) * (e.ownerSVGElement ? Math.abs(e.getScreenCTM().d) : 1);
+      if (px > 0 && px < 10) say(`字太小（${px.toFixed(1)} 點）`, e, e.textContent); // 0 是故意收起來、只給螢幕報讀的（計數旁邊的「已達成」，畫面上用圖示）
     }
   } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== free); }
   return [...out.keys()];

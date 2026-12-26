@@ -26,8 +26,8 @@ export function openHelp(dlg: HTMLDialogElement, o: HelpOptions): void {
   resetHtml(dlg, html`
   <div class="dlg-head"><h2>說明</h2><button class="btn ghost icon-only" id="h-close" aria-label="關閉"><span data-icon>${ICON.close}</span></button></div>
   <div class="dlg-body">
-    <section class="box"><h3>操作</h3><div class="table-wrap"><table><thead><tr><th>按鈕</th><th>做什麼</th><th>鍵盤（可不用）</th></tr></thead><tbody>
-      ${rows.map(([b, d, k]) => html`<tr><td><b>${b}</b></td><td>${d}</td><td>${k ? k.split('、').map((x) => html`<kbd>${x}</kbd> `) : ''}</td></tr>`)}</tbody></table></div></section>
+    <section class="box"><h3>操作</h3><table class="keys"><thead><tr><th>按鈕</th><th>做什麼</th><th>鍵盤（可不用）</th></tr></thead><tbody>
+      ${rows.map(([b, d, k]) => html`<tr><td><b>${b}</b></td><td>${d}</td><td>${k ? k.split('、').map((x) => html`<kbd>${x}</kbd> `) : ''}</td></tr>`)}</tbody></table></section>
     <section class="box"><h3>結果怎麼看</h3>
       <p><b>已達成</b>：看得到的要求都做到了。<b>待改善</b>：看得到的要求有一項以上沒做到，或動作沒做完整（不算次數）。<b>無法判定</b>：沒有拍到全身，或不能確定是不是這個動作，不代表做錯。拍攝角度看不到的項目會另外寫「這個角度沒評到」。</p>
       <p class="note">系統只看身體動作，大部分項目沒有看球，不會確認有沒有擊到球或投進。結果是學習參考，不是評分依據。</p></section>

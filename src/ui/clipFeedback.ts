@@ -69,3 +69,19 @@ export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks'
   for (const { x, c } of rest) lines.push({ kind: 'fail', tone: c.severity, title: c.label, text: c.cue, detail: detail(c, x.value, x.range, true) });
   return lines;
 }
+
+/** 清單裡一項的上緣、下緣：畫面上的位置，從清單最上面算起（像素） */
+export interface LineBox { top: number; bottom: number }
+
+/**
+ * 建議放不下要捲的時候，清單停在哪個高度、還有幾項沒露出來；全部放得下是 null。
+ * 停在完整的一項下面，不會露出半行字或半個圖示；最上面那一項（手機上是「最需要改善」）一定看得完整，給的高度不夠就加高。
+ */
+export function fitLines(lines: LineBox[], room: number): { height: number; hidden: number } | null {
+  if (lines.every((l) => l.bottom <= room + 0.5)) return null;
+  const first = Math.min(...lines.map((l) => l.top));
+  // 寬的畫面一排有好幾項：最上面那一排一起算
+  const must = Math.max(...lines.filter((l) => l.top < first + 1).map((l) => l.bottom));
+  const height = Math.max(must, ...lines.map((l) => l.bottom).filter((b) => b <= room + 0.5));
+  return { height, hidden: lines.filter((l) => l.bottom > height + 0.5).length };
+}
