@@ -6,6 +6,20 @@ export const VIEWPORTS = [
   ['tablet', 768, 1024], ['tablet', 820, 1180], ['tablet', 834, 1194], ['tablet', 1024, 768], ['tablet', 1180, 820], ['tablet', 1366, 1024],
   ['desktop', 1366, 768], ['desktop', 1440, 900], ['desktop', 1920, 1080],
 ];
+/** Linux 版 WebKit（GitHub 的檢查）：畫面上看不到的 <video>（App 的影片是 display: none，另外畫到畫布）play() 會成功，時間卻停在 0。
+ *  2026-12-28 同一支影片一次只換一個條件試出來的；和 App 的程式無關，macOS 的 WebKit 與 Chrome 不會。測試時把每個影片放到左上角 2×2 點、幾乎透明，一直算「看得到」。 */
+export async function pinVideos(target) {
+  await target.addInitScript(() => {
+    const pin = () => {
+      for (const v of document.querySelectorAll('video:not([data-pin])')) {
+        if (v.closest('.vd-box')) continue; // 影片預覽本來就看得到
+        v.dataset.pin = '';
+        for (const [k, x] of Object.entries({ display: 'block', visibility: 'visible', position: 'fixed', left: '0', top: '0', width: '2px', height: '2px', opacity: '0.01', 'z-index': '2147483647', 'pointer-events': 'none' })) v.style.setProperty(k, x, 'important');
+      }
+    };
+    new MutationObserver(pin).observe(document, { childList: true, subtree: true });
+  });
+}
 /** 在 App 載入前把鏡頭換成測試影片；影片由 page.route 從本機檔案提供。這不是真的鏡頭。
  *  E2E_DIRECT_CAM=1（direct）：給放不出畫布串流的瀏覽器。串流照樣交給 App，要求、允許、停止、被拿走都走原本的流程，只有 <video> 改成直接播同一支影片。 */
 export async function fakeCamera(page, file, baseURL, { deny = 0, canvas = false } = {}) {
