@@ -141,7 +141,7 @@ node e2e/perf.mjs run http://localhost:4173/ squat 30       # 連續用 30 分�
 node scripts/rules-doc.mjs                      # 改過動作 JSON 後重新產生 docs/RULES.md
 ```
 
-需要真人影片的瀏覽器測試會用 `dev/videos/` 的公開影片（不進版本庫，來源見 `dev/videos/SOURCES.md`）；沒有影片時自動略過。GitHub 檢查時會用 `npm run setup:videos` 下載其中 4 支深蹲，在 macOS 上跑 Safari 的核心（WebKit）。
+需要真人影片的瀏覽器測試會用 `dev/videos/` 的公開影片（不進版本庫，來源見 `dev/videos/SOURCES.md`）；沒有影片時自動略過。GitHub 檢查時會用 `npm run setup:videos` 下載其中 4 支深蹲，給 Safari 的核心（WebKit，Linux 版）用。
 
 ## 架構
 

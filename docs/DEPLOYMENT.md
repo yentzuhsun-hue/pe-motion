@@ -294,7 +294,7 @@ npm run test:e2e
 E2E_SOFT=1 E2E_NO_VIDEOS=1 npx playwright test --project=chrome
 ```
 
-**先推 `main`（測試網站），等 GitHub 的 `security` 檢查全過，再放 `gh-pages`。** 它用 Chrome 和 WebKit（Safari 的核心）跑不需要影片的測試，約 10 分鐘（有沒過的會重試，要 20 分鐘）；這台電腦不跑 WebKit。2026-12-27 就是它抓到一個只有 WebKit 會報的錯誤（[AUDIT.md](../AUDIT.md) 第 59 節）。
+**先推 `main`（測試網站），等 GitHub 的 `security` 檢查全過，再放 `gh-pages`。** 它用 Chrome 和 WebKit（Safari 的核心）跑不需要影片的測試，約 10 分鐘（有沒過的會重試，要 20 分鐘）；WebKit 另外用 4 支公開影片跑開相機、看影片的測試（AUDIT.md 第 60 節）。這台電腦不跑 WebKit。2026-12-27 就是它抓到一個只有 WebKit 會報的錯誤（[AUDIT.md](../AUDIT.md) 第 59 節）。
 
 把 `dist/` 的內容放到 `gh-pages` 分支。部署後跑：
 
