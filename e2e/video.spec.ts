@@ -9,6 +9,7 @@ import { expect, fakeCamera, hasVideo, openCamera, openFile, test, text, toSetup
 
 const CLIP = 'ho_wm_back_squat.webm';
 test.skip(() => !hasVideo(CLIP), '沒有測試影片');
+test.skip(({ browserName }) => browserName === 'webkit' && process.platform === 'linux', 'Linux 版 WebKit 沒有錄影功能（MediaRecorder）；App 在這種瀏覽器會把錄影的開關藏起來');
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const reps = (page: Page, n: number) => page.waitForFunction((k) => Number(document.getElementById('reps')!.textContent) >= k, n, { timeout: 90_000 });

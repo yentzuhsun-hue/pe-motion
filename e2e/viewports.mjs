@@ -7,10 +7,9 @@ export const VIEWPORTS = [
   ['desktop', 1366, 768], ['desktop', 1440, 900], ['desktop', 1920, 1080],
 ];
 /** 在 App 載入前把鏡頭換成測試影片；影片由 page.route 從本機檔案提供。這不是真的鏡頭。
- *  Linux 版 WebKit（GitHub 的檢查）放不出畫布串流：串流照樣交給 App，要求、允許、停止、被拿走都走原本的流程，只有 <video> 改成直接播同一支影片（direct）。
- *  E2E_DIRECT_CAM=1：別的瀏覽器也用這種做法，在本機驗證它。 */
+ *  E2E_DIRECT_CAM=1（direct）：給放不出畫布串流的瀏覽器。串流照樣交給 App，要求、允許、停止、被拿走都走原本的流程，只有 <video> 改成直接播同一支影片。 */
 export async function fakeCamera(page, file, baseURL, { deny = 0, canvas = false } = {}) {
-  const direct = !!process.env.E2E_DIRECT_CAM || (process.platform === 'linux' && page.context().browser()?.browserType().name() === 'webkit');
+  const direct = !!process.env.E2E_DIRECT_CAM;
   const url = new URL('__cam__.webm', baseURL).href;
   await page.route('**/__cam__.webm', (r) => r.fulfill({ path: file, contentType: 'video/webm', headers: { 'accept-ranges': 'none' } }));
   await page.addInitScript(([src, n, viaCanvas, direct]) => {

@@ -6,7 +6,8 @@ import { webkit } from '@playwright/test';
 
 const films = JSON.parse(readFileSync('e2e/videos.lock.json', 'utf8')).files.map((f) => f.path).filter((n) => existsSync(`dev/videos/${n}`));
 const headed = process.argv.includes('headed'), extra = process.argv.slice(2).filter((a) => /\.(webm|mp4|ogv|mkv)$/.test(a)), b = await webkit.launch({ headless: !headed }), page = await b.newPage();
-await page.route('**/*', (r) => {
+// 只攔這個假網站的要求：Linux 版 WebKit 播 blob: 影片時也會經過攔截，被回一個網頁就播不了
+await page.route((u) => u.protocol === 'http:', (r) => {
   const n = new URL(r.request().url()).pathname.slice(1);
   if (extra.includes(n)) return r.fulfill({ path: n, contentType: n.endsWith('mp4') ? 'video/mp4' : 'video/webm' });
   return films.includes(n) ? r.fulfill({ path: `dev/videos/${n}`, contentType: 'video/webm' }) : r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>probe</title><body>' });

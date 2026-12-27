@@ -71,7 +71,7 @@ const gated = (page: Page) => page.addInitScript(() => {
 /** Playwright 的 Linux 版 WebKit（CI）：畫布串流接到 <video> 一直播不起來，app 報「鏡頭沒有畫面」。
  *  試過：原本的畫布、放進網頁＋每畫一次要一格，CI 上都一樣（2026-12-09 兩次）。要真的有畫面的兩項只在這個組合略過；
  *  CI 的 Chrome 和本機 macOS 的 WebKit 照跑。 */
-const noCanvasStream = (b: string) => b === 'webkit' && process.platform === 'linux';
+const noCanvasStream = (b: string) => b === 'webkit' && process.platform === 'linux' && !process.env.E2E_TRY_STREAM;
 const tracks = (page: Page) => page.evaluate(() => (window as any).__tracks.map((t: MediaStreamTrack) => t.readyState));
 const asks = (page: Page) => page.evaluate(() => (window as any).__asks.map((a: any) => a.c));
 

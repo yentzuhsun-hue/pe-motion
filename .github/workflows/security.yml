@@ -58,12 +58,13 @@ jobs:
         with: { path: dev/videos/*.webm, key: "videos-${{ hashFiles('e2e/videos.lock.json') }}" }
       - run: npm run setup:videos # 沒有才下載；核對 SHA-256
   camera:
-    # 試跑：先弄清楚 Linux 版 WebKit 為什麼播不了 WebM
-    name: "camera ${{ matrix.os }}"
+    # 試跑：畫布串流（和本機一樣）、直接播影片（direct）兩種假鏡頭都跑，比較哪一種在 Linux 上可靠
+    name: "camera ${{ matrix.part }}/3 ${{ matrix.cam }}"
     needs: films
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-26.04] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3], cam: [stream, direct] } }
+    env: { E2E_SOFT: 1, E2E_TRY_STREAM: 1, E2E_DIRECT_CAM: "${{ matrix.cam == 'direct' && '1' || '' }}" } # E2E_SOFT：這些電腦沒有顯示卡，App 用輕量模式
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -73,12 +74,12 @@ jobs:
         with: { path: dev/videos/*.webm, key: "videos-${{ hashFiles('e2e/videos.lock.json') }}", fail-on-cache-miss: true }
       - run: npm run setup:videos # 核對 SHA-256
       - run: npm ci
+      - run: npm run setup:models # 核對 SHA-256
+      - run: npm run build
       - run: npx playwright install --with-deps webkit
-      - run: |
-          W=$(ls -d ~/.cache/ms-playwright/webkit-*); ls "$W" "$W"/minibrowser-wpe | head -40; for f in "$W"/pw_run.sh "$W"/minibrowser-wpe/MiniBrowser; do echo "== $f"; head -c 1500 "$f" | strings | head -40; done
-          find "$W" -name "libgst*" | head -20; ls /usr/lib/x86_64-linux-gnu/gstreamer-1.0 | grep -E "vpx|matroska|libav|isomp4|openh264|x264|dav1d|theora|playback" | tr '\n' ' '
-          sudo apt-get install -y -q ffmpeg gstreamer1.0-tools > /dev/null; gst-inspect-1.0 --version | head -2
-          for e in vp8dec vp9dec avdec_vp8 avdec_vp9 avdec_h264 openh264dec matroskademux qtdemux decodebin3; do gst-inspect-1.0 $e > /dev/null 2>&1 && echo "有 $e" || echo "沒有 $e"; done
-          mkdir -p out; for a in "libx264 h264.mp4" "libvpx vp8.webm" "libvpx-vp9 vp9.webm"; do set -- $a; ffmpeg -v error -y -i dev/videos/ho_wm_back_squat.webm -t 5 -an -c:v $1 -pix_fmt yuv420p out/$2 && ls -l out/$2; done
-      - run: xvfb-run -a node e2e/probe.mjs headless out/h264.mp4 out/vp8.webm out/vp9.webm || true
-      - run: GST_DEBUG=2,webkit*:4 DEBUG=pw:browser xvfb-run -a node e2e/probe.mjs headless out/h264.mp4 2>&1 | grep -aiE "gst|media|warn|error|missing" | cut -c1-260 | awk '!s[substr($0,60)]++' | head -120 || true
+      - run: node e2e/probe.mjs # 做不到就在這裡停
+      - run: npx playwright test --project=webkit --shard=${{ matrix.part }}/3 --output=e2e-out
+        timeout-minutes: 40 # 步驟超時算沒過，下面才會留畫面；整個工作超時會直接被取消
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() # 沒過的那幾項的畫面
+        with: { name: "camera-failures-${{ matrix.part }}-${{ matrix.cam }}", path: e2e-out, retention-days: 7, if-no-files-found: ignore }
