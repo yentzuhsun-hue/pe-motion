@@ -24,7 +24,7 @@ async function check(page: Page, tag: string, root = 'body', sizes = SIZES): Pro
   return bad;
 }
 
-test('檢查方法本身抓得到：切掉、跑出框外、被蓋住、選單放不下、圖示太大、疊在一起、要左右捲才看得到、字太小；只是框疊到、字沒碰到的不報', async ({ page, baseURL }) => {
+test('檢查方法本身抓得到：切掉、跑出框外、被蓋住、選單放不下、圖示太大、疊在一起、要左右捲才看得到、字太小、黏住的欄位旁邊放不下；只是框疊到、字沒碰到的不報', async ({ page, baseURL }) => {
   await page.goto(baseURL!);
   const r = await page.evaluate(`(() => {
     // 網站開著 Trusted Types，不能用 innerHTML
@@ -55,9 +55,18 @@ test('檢查方法本身抓得到：切掉、跑出框外、被蓋住、選單�
     const row = document.createElement('div'), clip = document.createElement('div'); Object.assign(clip.style, { width: '300px', height: '120px', overflow: 'hidden' }); Object.assign(row.style, { width: '600px', display: 'flex' }); clip.append(row);
     for (const t of ['並排的甲', '並排的乙', '並排的丙']) { const p = document.createElement('span'); p.textContent = t; p.style.width = '90px'; row.append(p); }
     add('div', '', { top: '620px', width: '300px', height: '40px', overflowY: 'auto' }).firstChild.append(clip);
+    // 左邊一欄黏住不動的表：捲到中間時字會躲到它後面。往回捲就看得到的不報；旁邊真的放不下的要報
+    const tb = document.createElement('table'); Object.assign(tb.style, { width: '600px', tableLayout: 'fixed' });
+    for (const t of ['旁邊看得到', '這格的字太長怎麼捲都看不到全部']) {
+      const tr = tb.insertRow();
+      for (const [x, width] of [['座號', '100px'], [t, '260px'], ['後面的欄位', '240px']]) { const td = tr.insertCell(); td.textContent = x; Object.assign(td.style, { width, padding: 0, whiteSpace: 'nowrap' }); }
+      Object.assign(tr.cells[0].style, { position: 'sticky', left: 0, background: 'white', zIndex: 1 });
+    }
+    add('div', '', { top: '300px', left: '600px', width: '240px', overflowX: 'auto' }).firstChild.append(tb);
     return (${findTextProblems})('body');
   })()`) as string[];
-  for (const k of ['左右被切掉 「這行字會被切掉一半」', '跑出框外 「回即時」', '被蓋住', '選單放不下', '圖示太大（300×150）', '疊到「下面那張表的標題」', '要左右捲才看得到（120／400） 「這一欄要往右滑才看得到」', '字太小（5.0 點） 「圖裡的小字」', '疊到「大字下面真的疊到」']) expect(r.join('\n')).toContain(k);
+  for (const k of ['左右被切掉 「這行字會被切掉一半」', '跑出框外 「回即時」', '被蓋住', '選單放不下', '圖示太大（300×150）', '疊到「下面那張表的標題」', '要左右捲才看得到（120／400） 「這一欄要往右滑才看得到」', '字太小（5.0 點） 「圖裡的小字」', '疊到「大字下面真的疊到」', '黏住的那一欄旁邊放不下 「這格的字太長怎麼捲都看不到全部」']) expect(r.join('\n')).toContain(k);
+  expect(r.filter((x) => /(被蓋住.*|放不下) 「旁邊看得到/.test(x))).toEqual([]);
   expect(r.filter((x) => /疊到「(大字下面沒碰到」 「10|並排的)/.test(x))).toEqual([]);
 });
 

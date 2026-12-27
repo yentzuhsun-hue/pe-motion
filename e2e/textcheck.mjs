@@ -27,6 +27,13 @@ export function findTextProblems(root = 'body') {
       // scrollIntoView 連 overflow: hidden 的外框也會捲：每一層都記下來，看完全部捲回去
       const keep = []; if (scroller) { for (let x = el; x; x = x.parentElement) keep.push([x, x.scrollTop, x.scrollLeft]); keep.push([document.scrollingElement, document.scrollingElement.scrollTop, 0]); }
       if (scroller) { el.scrollIntoView({ block: 'center', inline: 'center' }); rs = rects(); }
+      // 左邊有一欄黏住不動的表（每位學生的座號）：捲到中間時，旁邊那一欄的字會剛好躲到它後面。跟人用手指一樣，往回捲到它旁邊再看；還是放不下才算有問題
+      const side = scroller && scroller.scrollLeft > 0 && [...(el.closest('tr')?.children ?? [])].find((c) => !c.contains(el) && st(c).position === 'sticky');
+      const over = side ? side.getBoundingClientRect().right - Math.min(...rs.map((r) => r.left)) : 0;
+      if (over > 0) {
+        scroller.scrollLeft -= over + 2; rs = rects();
+        if (Math.max(...rs.map((r) => r.right)) > scroller.getBoundingClientRect().right + 1.5) say('黏住的那一欄旁邊放不下', el, n.data);
+      }
       for (const r of rs) {
         const s = n.data;
         // 1 跑出自己的框（按鈕、標籤、有底色或框線的小塊）

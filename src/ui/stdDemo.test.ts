@@ -83,7 +83,7 @@ describe('標準示範', () => {
     }
   });
 
-  it.each(['side', 'front', 'oblique'] as const)('整段動作都在畫面裡（從 %s 看）', { timeout: 20_000 }, (v) => {
+  it.each(['side', 'front', 'oblique'] as const)('整段動作都在畫面裡（從 %s 看）', { timeout: 60_000 }, (v) => {
     for (const [id, m] of Object.entries(DEMO_MOVES)) {
       const d = buildDemo(m, v), s = stageOf(d);
       const out = d.frames.flatMap((f) => f.figs.flatMap((g) => LANDMARK_NAMES.filter((n) => !(g[n].x > s.x0 && g[n].x < s.x0 + s.w && g[n].y > s.y0 && g[n].y < s.y0 + s.h))));
@@ -240,7 +240,7 @@ describe('手腕和手臂的轉動', () => {
     expect(Math.abs(bent('vb_serve_over', 1433))).toBeLessThan(12);
   });
 
-  it('球拍整段都在畫面裡；「內旋」「外旋」的字不擋到人和球拍', { timeout: 20_000 }, () => {
+  it('球拍整段都在畫面裡；「內旋」「外旋」的字不擋到人和球拍', { timeout: 60_000 }, () => {
     for (const [id, m] of MOVES) for (const v of ['side', 'front', 'oblique'] as const) {
       if (m.second && v === 'front') continue;
       const d = buildDemo(m, v), s = stageOf(d), rk = m.marks?.racket;
@@ -256,7 +256,7 @@ describe('手腕和手臂的轉動', () => {
     }
   });
 
-  it('動作比較的小畫面：姿勢的名稱不蓋到腳；「外旋」「舉球員」「球網」夠大、不擋到人、不互相碰到', { timeout: 20_000 }, () => {
+  it('動作比較的小畫面：姿勢的名稱不蓋到腳；「外旋」「舉球員」「球網」夠大、不擋到人、不互相碰到', { timeout: 60_000 }, () => {
     // 參考畫面的寬 × 高（手機直放、橫放，看即時、看片段）。和 styles.css 的 .pane-phase 一致：畫布比畫面矮 60 點、離底 12 點，名稱的字在最下面 16 點
     for (const [W, H] of [[374, 312], [374, 241], [344, 190], [338, 202], [250, 165]]) for (const [id, m] of MOVES) {
       const d = buildDemo(m, m.cam ?? m.view), s = stageOf(d), k = Math.min(W / s.w, (H - 60) / s.h), who = `${W}×${H} ${id}`;

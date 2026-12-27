@@ -5,12 +5,16 @@ import { expect, test as base, type Page } from '@playwright/test';
 // @ts-expect-error 純 JS 模組，給一次性的截圖腳本共用
 import { fakeCamera as fake, VIEWPORTS as VP } from './viewports.mjs';
 
+const LOOP = '[大小通知繞回自己]';
 /** 每個測試都收集頁面錯誤：有未處理的例外就算失敗；測試失敗時印出 console 方便查 */
 export const test = base.extend<{ logs: string[] }>({
   logs: [async ({ page }, use, info) => {
     const logs: string[] = [], errors: string[] = [];
     page.on('console', (m) => { const t = m.text(); if (!/gl_context|landmark_projection|Graph successfully|OpenGL|XNNPACK/.test(t)) logs.push(`${m.type()} ${t.slice(0, 300)}`); });
-    page.on('pageerror', (e) => errors.push(String(e.stack).slice(0, 600)));
+    page.on('pageerror', (e) => errors.push((e.stack || e.message || String(e)).slice(0, 600))); // Safari 有的錯誤沒有 stack，只有說明
+    // 「大小改變」的通知又改到自己的大小（ResizeObserver loop）：Safari 會報成頁面錯誤，Chrome 只送給 window、測試工具收不到。自己收，本機只跑 Chrome 也抓得到
+    page.on('console', (m) => { if (m.text().startsWith(LOOP)) errors.push(m.text().slice(0, 600)); });
+    await page.addInitScript((tag) => window.addEventListener('error', (e) => { if (/^ResizeObserver loop/.test(e.message)) console.error(`${tag} ${e.message}`); }), LOOP);
     await use(logs);
     if (info.status !== info.expectedStatus || errors.length) console.log([...new Set([...errors, ...logs])].slice(0, 20).join('\n'));
     expect(errors, '頁面有未處理的錯誤').toEqual([]);

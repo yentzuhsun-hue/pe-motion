@@ -109,6 +109,8 @@ export function openReport(dlg: HTMLDialogElement, report: SessionReport, roster
   // 時間軸照畫面上的實際大小畫：以前固定畫 1600 寬再縮小，手機上座號只剩 7 點。轉方向、改視窗大小會重畫
   const cv = dlg.querySelector<HTMLCanvasElement>('#timeline')!;
   const k = 0.7, h = 40 + Math.max(1, report.students.length) * 40; // drawTimeline 的字是 20 點，在畫面上 14 點
+  // 高度先訂好。等「大小改變」的通知來了才改，瀏覽器會說通知繞回自己（ResizeObserver loop），Safari 會記成網頁錯誤
+  cv.style.height = `${Math.round(h * k)}px`;
   let drawn = 0;
   new ResizeObserver(() => {
     const w = cv.clientWidth;
