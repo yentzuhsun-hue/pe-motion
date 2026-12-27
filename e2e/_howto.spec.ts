@@ -16,7 +16,11 @@ test('怎麼做視窗', async ({ page, baseURL }) => {
   await page.locator('#howto-record').tap(); await page.waitForFunction(() => /開始示範/.test(document.getElementById('btn-primary')?.textContent ?? ''), null, { timeout: 30_000 }); await page.tap('#btn-primary');
   await page.locator('#clip-layer').waitFor({ state: 'visible', timeout: 90_000 }); await page.tap('#an-close'); await waitState(page, 'align'); await page.tap('#align-howto');
   await watch(page, '有示範，剛打開'); await watch(page, '有示範，再看一次');
-  await page.locator('#std-play').click({ force: true }); await watch(page, '有示範，動畫暫停');
-  await page.evaluate(() => { document.querySelector<HTMLElement>('.howto-std')!.style.display = 'none'; }); await watch(page, '有示範，動畫拿掉');
-  await page.evaluate(() => { document.querySelector<HTMLElement>('.howto-std')!.style.display = ''; document.querySelectorAll<HTMLElement>('video[data-pin]').forEach((v) => v.removeAttribute('style')); }); await watch(page, '有示範，影片不釘');
+  console.log('結果 支援 overflow-anchor：' + await page.evaluate(() => CSS.supports('overflow-anchor', 'none') + ' ' + getComputedStyle(document.querySelector('#howto-dialog')!).getPropertyValue('overflow-anchor') + ' ' + navigator.userAgent));
+  const css = (sel: string, k: string, v: string) => page.evaluate(([a, b, c]) => { document.querySelectorAll<HTMLElement>(a).forEach((e) => e.style.setProperty(b, c)); }, [sel, k, v]);
+  const at = (y: number) => page.evaluate((v) => { document.querySelector('#howto-dialog')!.scrollTop = v; }, y);
+  await css('.std-stage', 'overflow-anchor', 'none'); await watch(page, '只有動畫那塊不修正'); await css('.std-stage', 'overflow-anchor', '');
+  await watch(page, '改回來'); await css('#howto-dialog', 'overflow-anchor', 'none'); await watch(page, '整個視窗不修正'); await css('#howto-dialog', 'overflow-anchor', '');
+  for (const y of [0, 100, 300, 466, 467, 900, 1500]) { await at(y); await watch(page, `捲到 ${y}`, 1200); }
+  await css('#howto-dialog', 'overflow-anchor', 'none'); for (const y of [100, 300, 467, 900]) { await at(y); await watch(page, `不修正，捲到 ${y}`, 1200); }
 });
