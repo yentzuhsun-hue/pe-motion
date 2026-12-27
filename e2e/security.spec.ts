@@ -68,10 +68,6 @@ const gated = (page: Page) => page.addInitScript(() => {
   const w = window as any; w.__asks = []; w.__tracks = [];
   MediaDevices.prototype.getUserMedia = (c) => new Promise((ok, no) => w.__asks.push({ c: JSON.parse(JSON.stringify(c ?? {})), allow: () => { const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; const g = cv.getContext('2d')!; setInterval(() => { g.fillStyle = `hsl(${Date.now() % 360} 50% 50%)`; g.fillRect(0, 0, 320, 240); }, 40); const s = cv.captureStream(25); w.__tracks.push(s.getVideoTracks()[0]); ok(s); }, deny: () => no(new DOMException('x', 'NotAllowedError')) }));
 });
-/** Playwright 的 Linux 版 WebKit（CI）：畫布串流接到 <video> 一直播不起來，app 報「鏡頭沒有畫面」。
- *  試過：原本的畫布、放進網頁＋每畫一次要一格，CI 上都一樣（2026-12-09 兩次）。要真的有畫面的兩項只在這個組合略過；
- *  CI 的 Chrome 和本機 macOS 的 WebKit 照跑。 */
-const noCanvasStream = (b: string) => b === 'webkit' && process.platform === 'linux' && !process.env.E2E_TRY_STREAM;
 const tracks = (page: Page) => page.evaluate(() => (window as any).__tracks.map((t: MediaStreamTrack) => t.readyState));
 const asks = (page: Page) => page.evaluate(() => (window as any).__asks.map((a: any) => a.c));
 
@@ -90,8 +86,7 @@ test.describe('相機生命週期', () => {
     await page.evaluate(() => (window as any).__asks[0].allow()); await page.waitForTimeout(1500);
     expect(await tracks(page)).toEqual(['ended']); expect(await state(page)).toBe('off'); expect(await page.evaluate(() => document.querySelector('video')!.srcObject)).toBeNull();
   });
-  test('取消後重開、兩個授權倒過來回來：只留後面那個，停止後全部關掉', async ({ page, baseURL, browserName }) => {
-    test.skip(noCanvasStream(browserName), 'Linux 版 WebKit 放不出畫布串流（見 noCanvasStream）');
+  test('取消後重開、兩個授權倒過來回來：只留後面那個，停止後全部關掉', async ({ page, baseURL }) => {
     await gated(page); await page.goto(baseURL!);
     await openCamera(page); await page.tap('#btn-primary'); await page.tap('#btn-open'); await expect.poll(() => asks(page)).toHaveLength(2);
     await page.evaluate(() => (window as any).__asks[1].allow()); await waitState(page, 'align'); await page.evaluate(() => (window as any).__asks[0].allow()); await page.waitForTimeout(500);
@@ -146,8 +141,7 @@ test.describe('學生資料', () => {
     for (const p of [page, other]) { await expect.poll(() => saved(p)).not.toMatch(K701); expect(await p.locator('#klass option').allTextContents()).toEqual(['匿名', '＋ 新增班級…']); }
     await other.evaluate((x) => sessionStorage.setItem(x[0], x[1]), s); await other.reload(); expect(await saved(other)).not.toMatch(K701); // 瀏覽器把舊的 sessionStorage 還原回來的情況
   });
-  test('結束課堂：先提醒匯出；結束後鏡頭、紀錄都沒了', async ({ page, baseURL, browserName }) => {
-    test.skip(noCanvasStream(browserName), 'Linux 版 WebKit 放不出畫布串流（見 noCanvasStream）');
+  test('結束課堂：先提醒匯出；結束後鏡頭、紀錄都沒了', async ({ page, baseURL }) => {
     await gated(page); await seed(page, { session: session() }); await page.goto(baseURL!); await openCamera(page); await expect.poll(() => asks(page)).toHaveLength(1); await page.evaluate(() => (window as any).__asks[0].allow()); await waitState(page, 'align');
     await openPage(page, '#btn-class'); await page.tap('#c-end'); await expect(page.locator('#ask-dialog')).toContainText('1 位、2 次'); await page.getByRole('button', { name: '結束並清除' }).tap();
     expect(await state(page)).toBe('off'); expect(await tracks(page)).toEqual(['ended']); expect(await saved(page)).not.toContain('701 5號');

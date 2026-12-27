@@ -5,15 +5,15 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 // @ts-expect-error 純 JS 模組，給一次性的截圖腳本共用
 import { fakeCamera as fake, pinVideos as pinV, VIEWPORTS as VP } from './viewports.mjs';
 
-/** 影片在看不到的地方不會往前走的瀏覽器（viewports.mjs 的 pinVideos）：只有 Linux 版 WebKit */
-export const stuckHidden = (browser: string) => browser === 'webkit' && process.platform === 'linux';
+/** GitHub 檢查用的 Linux 版 WebKit：看不到的影片會停住（用 pinVideos 避開），也沒有錄影功能（MediaRecorder，存影片的測試要略過） */
+export const linuxWebkit = (browser: string) => browser === 'webkit' && process.platform === 'linux';
 export const pinVideos = pinV as (target: Page | BrowserContext) => Promise<void>;
 
 const LOOP = '[大小通知繞回自己]';
 /** 每個測試都收集頁面錯誤：有未處理的例外就算失敗；測試失敗時印出 console 方便查 */
 export const test = base.extend<{ logs: string[] }>({
   logs: [async ({ page, browserName }, use, info) => {
-    if (stuckHidden(browserName)) await pinVideos(page.context());
+    if (linuxWebkit(browserName)) await pinVideos(page.context());
     const logs: string[] = [], errors: string[] = [];
     page.on('console', (m) => { const t = m.text(); if (!/gl_context|landmark_projection|Graph successfully|OpenGL|XNNPACK/.test(t)) logs.push(`${m.type()} ${t.slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push((e.stack || e.message || String(e)).slice(0, 600))); // Safari 有的錯誤沒有 stack，只有說明

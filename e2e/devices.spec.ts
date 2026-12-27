@@ -1,14 +1,14 @@
 // 驗收：用 Playwright 的裝置設定（螢幕大小、像素密度、觸控、使用者代理字串）走主要流程。
 // 重要：這是「模擬」，不是實機。真的 iPhone、iPad、Android 還沒有測過（docs/FIELD-TEST.md）。
 import { devices } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, noOverflow, openCamera, openPage, pinVideos, stuckHidden, test, text, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, noOverflow, openCamera, openPage, linuxWebkit, pinVideos, test, text, V, waitState } from './helpers';
 
 const CAM = 'cdc_half_squat.webm';
 const LIST: [string, 'webkit' | 'chromium'][] = [['iPhone 15', 'webkit'], ['iPhone 15 landscape', 'webkit'], ['iPad Pro 11', 'webkit'], ['iPad Pro 11 landscape', 'webkit'], ['Pixel 7', 'chromium'], ['Pixel 7 landscape', 'chromium'], ['Galaxy Tab S9', 'chromium']];
 for (const [name, engine] of LIST) test(`模擬 ${name}`, async ({ browser, baseURL }) => {
   test.skip(browser.browserType().name() !== engine || !devices[name] || !hasVideo(CAM), '不是這個瀏覽器引擎');
   const { defaultBrowserType: _d, ...dev } = devices[name], ctx = await browser.newContext({ ...dev, serviceWorkers: 'block' }), page = await ctx.newPage(), errs: string[] = []; page.on('pageerror', (e) => errs.push(String(e)));
-  if (stuckHidden(engine)) await pinVideos(ctx);
+  if (linuxWebkit(engine)) await pinVideos(ctx);
   await fakeCamera(page, V(CAM), baseURL!, { deny: 1 }); await page.goto(baseURL!);
   await noOverflow(page); // 首頁可以上下捲、不能左右捲；即時分析整個畫面固定（helpers.ts）
   for (const b of ['#btn-settings', '#btn-class', '#btn-report', '#btn-help'] as const) { await openPage(page, b); const d = page.locator('dialog[open]'); await d.waitFor({ timeout: 15_000 }); expect(await d.evaluate((e) => e.scrollWidth - e.clientWidth), b).toBeLessThanOrEqual(1); await page.keyboard.press('Escape'); }

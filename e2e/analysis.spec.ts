@@ -1,6 +1,6 @@
 // 驗收：老師示範、逐格、時間軸、曲線、兩段對齊比較、鏡像、只看骨架；手機轉向；隱私（沒有任何請求離開自己的網站）。
 import type { Page } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, leaveLive, openCamera, openFile, pickAction, shotDir, test, text, toSetup, V, waitState } from './helpers';
+import { expect, fakeCamera, hasVideo, leaveLive, linuxWebkit, openCamera, openFile, pickAction, shotDir, test, text, toSetup, V, waitState } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
 test.skip(() => !hasVideo(SQUAT), '沒有測試影片');
@@ -161,7 +161,8 @@ test('手機轉向：鏡頭畫面的寬高對調後，畫布跟著變、不變�
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#canvas')!).objectFit)).toBe('contain');
 });
 
-test('看片段時存影片：先看得到說明和預覽；關掉就不存', async ({ page, baseURL }) => {
+test('看片段時存影片：先看得到說明和預覽；關掉就不存', async ({ page, baseURL, browserName }) => {
+  test.skip(linuxWebkit(browserName), '沒有錄影功能');
   await fakeCamera(page, V(SQUAT), baseURL!);
   await page.goto(baseURL!);
   await openFile(page, SQUAT);

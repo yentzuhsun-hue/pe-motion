@@ -21,7 +21,8 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: 'node_modules/.e2e-results',
   // 離線快取會搶在 page.route 前面處理請求，假鏡頭的影片就送不進來；離線測試自己打開
-  use: { baseURL: BASE, storageState: LIGHT, trace: 'off', serviceWorkers: 'block', screenshot: process.env.CI ? 'only-on-failure' : 'off' }, // 沒過時的畫面：GitHub 上看不到螢幕，要留一張
+  // 點不到的按鈕 60 秒就停，錯誤訊息會寫是哪一顆；不設的話會等到整項測試逾時（4 分鐘），什麼都看不出來
+  use: { actionTimeout: 60_000, baseURL: BASE, storageState: LIGHT, trace: 'off', serviceWorkers: 'block', screenshot: process.env.CI ? 'only-on-failure' : 'off' }, // 沒過時的畫面：GitHub 上看不到螢幕，要留一張
   webServer: process.env.E2E_URL ? undefined : { command: `python3 -m http.server ${PORT} --bind 127.0.0.1 --directory dist`, port: PORT, reuseExistingServer: true },
   projects: [
     { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', ...SOFT] } } },
