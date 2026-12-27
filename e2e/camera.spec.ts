@@ -240,6 +240,7 @@ test('怎麼做：設定頁、對位卡片都打得開；學生練習也能錄�
   await page.tap('#align-howto');
   const watch = dlg.locator('[data-watch]');
   await expect(watch).toHaveText('看老師示範 1');
+  await dlg.evaluate((d) => { d.scrollTop = 0; }); // Safari 的核心：視窗停在上次捲到的地方時會一直抖 1 點，點不到（下一版會修，AUDIT.md 第 60 節）
   await watch.tap();
   await expect(dlg).toBeHidden();
   await expect(page.locator('#clip-layer')).toBeVisible();
