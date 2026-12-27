@@ -6,13 +6,28 @@ export const VIEWPORTS = [
   ['tablet', 768, 1024], ['tablet', 820, 1180], ['tablet', 834, 1194], ['tablet', 1024, 768], ['tablet', 1180, 820], ['tablet', 1366, 1024],
   ['desktop', 1366, 768], ['desktop', 1440, 900], ['desktop', 1920, 1080],
 ];
-/** 在 App 載入前把鏡頭換成測試影片；影片由 page.route 從本機檔案提供。這不是真的鏡頭。 */
+/** 在 App 載入前把鏡頭換成測試影片；影片由 page.route 從本機檔案提供。這不是真的鏡頭。
+ *  Linux 版 WebKit（GitHub 的檢查）放不出畫布串流：串流照樣交給 App，要求、允許、停止、被拿走都走原本的流程，只有 <video> 改成直接播同一支影片（direct）。
+ *  E2E_DIRECT_CAM=1：別的瀏覽器也用這種做法，在本機驗證它。 */
 export async function fakeCamera(page, file, baseURL, { deny = 0, canvas = false } = {}) {
+  const direct = !!process.env.E2E_DIRECT_CAM || (process.platform === 'linux' && page.context().browser()?.browserType().name() === 'webkit');
   const url = new URL('__cam__.webm', baseURL).href;
   await page.route('**/__cam__.webm', (r) => r.fulfill({ path: file, contentType: 'video/webm', headers: { 'accept-ranges': 'none' } }));
-  await page.addInitScript(([src, n, viaCanvas]) => {
+  await page.addInitScript(([src, n, viaCanvas, direct]) => {
     let left = n;
     if (!navigator.mediaDevices) return;
+    if (direct) {
+      const P = HTMLMediaElement.prototype, own = Object.getOwnPropertyDescriptor(P, 'srcObject'), given = new WeakMap();
+      Object.defineProperty(P, 'srcObject', {
+        configurable: true, enumerable: own.enumerable,
+        get() { return given.get(this) ?? own.get.call(this); },
+        set(s) {
+          if (s?.__film) { given.set(this, s); this.loop = true; this.src = s.__film; return; }
+          if (given.delete(this)) { this.loop = false; this.removeAttribute('src'); this.load(); }
+          own.set.call(this, s);
+        },
+      });
+    }
     const md = MediaDevices.prototype; // 改在 prototype：WebKit 會回收 navigator.mediaDevices 的包裝物件，直接掛在上面的會不見
     md.getUserMedia = async (c) => {
       window.__gum = (window.__gum ?? 0) + 1;
@@ -24,12 +39,12 @@ export async function fakeCamera(page, file, baseURL, { deny = 0, canvas = false
       v.src = URL.createObjectURL(await (await fetch(src)).blob()); v.muted = true; v.loop = true; v.playsInline = true;
       v.style.cssText = 'position:fixed;left:0;top:0;width:64px;height:36px;opacity:0.01;pointer-events:none';
       document.body.appendChild(v); await v.play(); window.__cam = v;
-      if (v.captureStream && !viaCanvas) { const s = v.captureStream(); window.__stream = s; return s; }
+      if (v.captureStream && !viaCanvas && !direct) { const s = v.captureStream(); window.__stream = s; return s; }
       // WebKit 沒有 video.captureStream：畫到 canvas 再轉。__freeze = true 時停止更新，模擬鏡頭凍住（串流還是 live）
       const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
-      const g = cv.getContext('2d'); const tick = () => { if (!window.__freeze) g.drawImage(v, 0, 0); requestAnimationFrame(tick); }; tick();
-      const s = cv.captureStream(30); window.__stream = s; return s;
+      const g = cv.getContext('2d'); const tick = () => { if (!window.__freeze) g.drawImage(v, 0, 0); if (!direct) requestAnimationFrame(tick); }; tick(); if (direct) v.pause();
+      const s = cv.captureStream(30); window.__stream = s; if (direct) s.__film = v.src; return s;
     };
     md.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'fake', label: '測試影片', groupId: '' }];
-  }, [url, deny, canvas]);
+  }, [url, deny, canvas, direct]);
 }
