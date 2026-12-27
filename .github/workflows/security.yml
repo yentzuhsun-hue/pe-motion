@@ -49,8 +49,16 @@ jobs:
         if: always()
         with: { name: screenshots, path: e2e-shots, retention-days: 14, if-no-files-found: warn }
   camera:
-    runs-on: macos-15
+    # 試跑：Apple 晶片的電腦（macos-15）常常排不到，比較 Intel 的能不能用。分三台同時跑，縮短等待
+    name: "camera ${{ matrix.os }} ${{ matrix.part }}/3"
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel]
+        part: [1, 2, 3]
+        include: [{ os: macos-15, part: 1 }]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -61,8 +69,8 @@ jobs:
       - run: npm run setup:videos # 核對 SHA-256
       - run: npm run build
       - run: npx playwright install webkit
-      - run: npx playwright test --project=webkit --output=e2e-out
+      - run: npx playwright test --project=webkit --shard=${{ matrix.part }}/3 --output=e2e-out
         timeout-minutes: 50 # 步驟超時算沒過，下面才會留畫面；整個工作超時會直接被取消
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure() # 沒過的那幾項的畫面
-        with: { name: camera-failures, path: e2e-out, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "camera-failures-${{ matrix.os }}-${{ matrix.part }}", path: e2e-out, retention-days: 7, if-no-files-found: ignore }
