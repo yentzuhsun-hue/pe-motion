@@ -50,7 +50,7 @@ jobs:
         with: { name: screenshots, path: e2e-shots, retention-days: 14, if-no-files-found: warn }
   films: # 測試影片只有這一台去下載，其他的共用（4 台同時抓，Wikimedia 會說太頻繁）
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15 # 對方說太頻繁時會照它說的時間等
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

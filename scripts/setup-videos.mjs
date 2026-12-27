@@ -9,16 +9,17 @@ const dir = join(root, 'dev', 'videos'), wait = (ms) => new Promise((k) => setTi
 
 async function get(url) {
   for (let left = 2; ; left--) {
-    let why;
+    let why, sec = 10;
     try {
       const res = await fetch(url, { redirect: 'error', headers: { 'user-agent': 'video-fetch/1.0' }, signal: AbortSignal.timeout(120_000) });
       if (res.ok) return Buffer.from(await res.arrayBuffer());
       why = `HTTP ${res.status}`;
-      // 對方說太頻繁或不給就停，不硬抓
-      if (res.status < 500) left = 0;
+      // 太頻繁：照對方說的時間等（沒說就 60 秒），要等超過 3 分鐘就不等了；其他是不給或沒有這個檔案，不硬抓
+      if (res.status === 429) { sec = Number(res.headers.get('retry-after')) || 60; why += `（太頻繁，要等 ${sec} 秒）`; if (sec > 180) left = 0; }
+      else if (res.status < 500) left = 0;
     } catch (e) { why = String(e.cause ?? e); }
     if (left <= 0) throw new Error(`下載失敗 ${url}：${why}。這不是網站的問題，晚一點在 GitHub 重新執行這個檢查`);
-    console.warn(`${why}，10 秒後再試一次`); await wait(10_000);
+    console.warn(`${why}，${sec} 秒後再試一次`); await wait(sec * 1000);
   }
 }
 
@@ -32,5 +33,5 @@ for (const f of JSON.parse(readFileSync(join(root, 'e2e', 'videos.lock.json'), '
   assertAsset(f, buf); // 先核對，對了才寫到硬碟
   writeFileSync(`${out}.part`, buf); renameSync(`${out}.part`, out);
   console.log(`完成 ${f.path}（${(f.bytes / 1048576).toFixed(1)} MB，SHA-256 相符；${f.author}，${f.license}）`);
-  await wait(1000); // 一支一支慢慢抓
+  await wait(20_000); // 一支一支慢慢抓：連續抓到第三支，Wikimedia 就會說太頻繁
 }
