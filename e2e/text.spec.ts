@@ -3,7 +3,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, openFile, pickAction, test, toSetup, V } from './helpers';
+import { expect, fakeCamera, hasVideo, linuxWebkit, openFile, pickAction, test, toSetup, V } from './helpers';
 // @ts-expect-error 純 JS 模組，一次性的檢查腳本共用
 import { findTextProblems } from './textcheck.mjs';
 
@@ -178,7 +178,7 @@ test('拍攝校正：從設定開始，帶到練習設定，開相機做完 3 �
   expect(bad).toEqual([]);
 });
 
-for (const [mode, name] of [['student', '學生練習'], ['compare', '動作比較'], ['teacher', '教師數據']]) test(`${name}：分析中、暫停、看片段、工具、結果`, async ({ page, baseURL }) => {
+for (const [mode, name] of [['student', '學生練習'], ['compare', '動作比較'], ['teacher', '教師數據']]) test(`${name}：分析中、暫停、看片段、工具、結果`, async ({ page, baseURL, browserName }) => {
   test.skip(!hasVideo(FILE), '沒有測試影片');
   test.setTimeout(240_000);
   await setup(page, mode);
@@ -213,10 +213,12 @@ for (const [mode, name] of [['student', '學生練習'], ['compare', '動作比�
   await expect(page.locator('#result')).toBeVisible();
   bad.push(...await check(page, '結果'));
   if (mode === 'student') {
-    await page.click('#res-video');
-    await expect(page.locator('#vd-save')).toBeEnabled({ timeout: 60_000 });
-    bad.push(...await check(page, '存影片', '#video-dialog'));
-    await page.click('#vd-close');
+    if (!linuxWebkit(browserName)) { // 沒有錄影功能，結果頁不會有「存影片」
+      await page.click('#res-video');
+      await expect(page.locator('#vd-save')).toBeEnabled({ timeout: 60_000 });
+      bad.push(...await check(page, '存影片', '#video-dialog'));
+      await page.click('#vd-close');
+    }
     await page.click('#btn-who');
     await expect(page.locator('#who-sheet')).toBeVisible();
     bad.push(...await check(page, '換人', '#who-sheet'));

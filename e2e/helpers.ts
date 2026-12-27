@@ -9,7 +9,7 @@ import { fakeCamera as fake, pinVideos as pinV, VIEWPORTS as VP } from './viewpo
 export const linuxWebkit = (browser: string) => browser === 'webkit' && process.platform === 'linux';
 export const pinVideos = pinV as (target: Page | BrowserContext) => Promise<void>;
 
-const LOOP = '[大小通知繞回自己]';
+const LOOP = '[大小通知繞回自己]', CUT = /^Fetch API cannot load blob:\S+ due to access control checks/;
 /** 每個測試都收集頁面錯誤：有未處理的例外就算失敗；測試失敗時印出 console 方便查 */
 export const test = base.extend<{ logs: string[] }>({
   logs: [async ({ page, browserName }, use, info) => {
@@ -17,6 +17,8 @@ export const test = base.extend<{ logs: string[] }>({
     const logs: string[] = [], errors: string[] = [];
     page.on('console', (m) => { const t = m.text(); if (!/gl_context|landmark_projection|Graph successfully|OpenGL|XNNPACK/.test(t)) logs.push(`${m.type()} ${t.slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push((e.stack || e.message || String(e)).slice(0, 600))); // Safari 有的錯誤沒有 stack，只有說明
+    // 模型還在載入就重新整理：WebKit 把中斷的那筆下載報成頁面錯誤。只有「接著就離開那一頁」的不算；留在同一頁的照樣算錯
+    page.on('domcontentloaded', () => { for (let i = errors.length - 1; i >= 0; i--) if (CUT.test(errors[i])) errors.splice(i, 1); });
     // 「大小改變」的通知又改到自己的大小（ResizeObserver loop）：Safari 會報成頁面錯誤，Chrome 只送給 window、測試工具收不到。自己收，本機只跑 Chrome 也抓得到
     page.on('console', (m) => { if (m.text().startsWith(LOOP)) errors.push(m.text().slice(0, 600)); });
     await page.addInitScript((tag) => window.addEventListener('error', (e) => { if (/^ResizeObserver loop/.test(e.message)) console.error(`${tag} ${e.message}`); }), LOOP);
