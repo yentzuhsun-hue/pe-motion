@@ -1,7 +1,9 @@
 # 持續整合：每次推送、每個合併請求、每週一各跑一次。只有讀取權限，不使用任何秘密。
 # check：套件、簽章、模型雜湊、型別、單元測試、建置、秘密掃描。
-# browser：不需要真人影片與顯示卡的瀏覽器測試（Chrome、WebKit）。需要影片的會自動略過（影片不進版本庫），只在本機跑（見 docs/DEPLOYMENT.md）。
-#          這是模擬瀏覽器與假鏡頭，不等於實機驗證。
+# browser：不需要真人影片與顯示卡的瀏覽器測試（Chrome、WebKit）。需要影片的會自動略過（影片不進版本庫）。
+# camera：Safari 的核心（WebKit）開假鏡頭、看影片、分析、錄影。影片是 4 支可自由使用的成人深蹲示範（e2e/videos.lock.json），
+#          檢查時才下載，不進版本庫、不部署。用 macOS，因為 Linux 版 WebKit 放不出畫布做的假鏡頭。Chrome 的影片測試仍只在本機跑（見 docs/DEPLOYMENT.md）。
+#          這些都是模擬瀏覽器與假鏡頭，不等於實機驗證。
 # 動作都用完整 SHA 固定版本，Dependabot 會開合併請求來更新。
 name: security
 on:
@@ -46,3 +48,21 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: screenshots, path: e2e-shots, retention-days: 14, if-no-files-found: warn }
+  camera:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run setup:models # 核對 SHA-256
+      - run: npm run setup:videos # 核對 SHA-256
+      - run: npm run build
+      - run: npx playwright install webkit
+      - run: npx playwright test --project=webkit --output=e2e-out
+        timeout-minutes: 50 # 步驟超時算沒過，下面才會留畫面；整個工作超時會直接被取消
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() # 沒過的那幾項的畫面
+        with: { name: camera-failures, path: e2e-out, retention-days: 7, if-no-files-found: ignore }

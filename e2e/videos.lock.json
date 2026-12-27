@@ -1,0 +1,37 @@
+{
+  "//": "GitHub 檢查時才下載的測試影片（npm run setup:videos）：成人示範深蹲，Wikimedia Commons 上可自由使用。大小與完整 SHA-256 不符就不用。影片本身不進版本庫，也不會部署出去。",
+  "files": [
+    {
+      "path": "kb_goblet_squat.webm",
+      "sha256": "6243dac8a45745f8c4b23c1c5b31f91f51b86cd7438fa1399caa0da930ada2bd",
+      "bytes": 3197075,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Kettlebell_Goblet_Squat.webm",
+      "page": "https://commons.wikimedia.org/wiki/File:Kettlebell_Goblet_Squat.webm",
+      "author": "Taco fleur", "license": "CC BY-SA 4.0"
+    },
+    {
+      "path": "cdc_half_squat.webm",
+      "sha256": "d067de9dd6097f08403deac771f2dd5fe579e33e9b6937003bfa73ba2944a338",
+      "bytes": 6432925,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Muscle_Strengthening_at_Home_-_Half_squat.webm",
+      "page": "https://commons.wikimedia.org/wiki/File:Muscle_Strengthening_at_Home_-_Half_squat.webm",
+      "author": "Centers for Disease Control and Prevention", "license": "Public domain"
+    },
+    {
+      "path": "ho_wm_back_squat.webm",
+      "sha256": "8e905e49e1c0ce49dbf6eeabc6ad8e739897c16ac75e84b4eca818311fc9a643",
+      "bytes": 1107327,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Barbell_back_squat_exercise_demonstration.webm",
+      "page": "https://commons.wikimedia.org/wiki/File:Barbell_back_squat_exercise_demonstration.webm",
+      "author": "Your Move", "license": "CC BY-SA 4.0"
+    },
+    {
+      "path": "squat_demo_side.webm",
+      "sha256": "2440985661c3533a4ce78472b0f4577dbdf023aff3f8f9a225bbb5ff8071b1e9",
+      "bytes": 564942,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Squat_-_exercise_demonstration_video.webm",
+      "page": "https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm",
+      "author": "FitnessScape", "license": "CC BY 3.0"
+    }
+  ]
+}

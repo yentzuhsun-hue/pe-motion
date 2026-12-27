@@ -2,6 +2,8 @@
 
 只供開發時在本機做可行性驗證，不進 dist/、不散布、不上傳。來自 Wikimedia Commons 與 Pexels，授權如下。
 
+例外：4 支成人深蹲示範（[e2e/videos.lock.json](../../e2e/videos.lock.json)）在 GitHub 檢查時會直接從 Wikimedia Commons 下載，當 Safari 核心測試的假鏡頭；檢查完那台電腦就清掉。測試沒過時，畫面會留在 GitHub 上 7 天方便查。
+
 ## 已下載
 
 | 檔名 | 原始檔 | 授權 | 作者 | 用途 |

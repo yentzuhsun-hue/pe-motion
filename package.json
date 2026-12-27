@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "setup:models": "node scripts/setup-models.mjs",
+    "setup:videos": "node scripts/setup-videos.mjs",
     "security": "node scripts/scan-secrets.mjs && npm audit --audit-level=low",
     "sbom": "node scripts/sbom.mjs",
     "docs:rules": "node scripts/rules-doc.mjs",
