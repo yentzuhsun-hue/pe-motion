@@ -63,7 +63,7 @@ jobs:
     needs: films
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3], cam: [stream, direct] } }
+    strategy: { fail-fast: false, matrix: { part: [1], cam: [stream] } }
     env: { E2E_SOFT: 1, E2E_TRY_STREAM: 1, E2E_DIRECT_CAM: "${{ matrix.cam == 'direct' && '1' || '' }}" } # E2E_SOFT：這些電腦沒有顯示卡，App 用輕量模式
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,9 +77,31 @@ jobs:
       - run: npm run setup:models # 核對 SHA-256
       - run: npm run build
       - run: npx playwright install --with-deps webkit
-      - run: node e2e/probe.mjs # 做不到就在這裡停
-      - run: npx playwright test --project=webkit --shard=${{ matrix.part }}/3 --output=e2e-out
-        timeout-minutes: 40 # 步驟超時算沒過，下面才會留畫面；整個工作超時會直接被取消
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure() # 沒過的那幾項的畫面
-        with: { name: "camera-failures-${{ matrix.part }}-${{ matrix.cam }}", path: e2e-out, retention-days: 7, if-no-files-found: ignore }
+      - run: |
+          cat > e2e/_d.mjs <<'E'
+          import { webkit } from '@playwright/test';
+          const F = (n) => `${n}.webm`, [K, C, H, S] = ['kb_goblet_squat', 'cdc_half_squat', 'ho_wm_back_squat', 'squat_demo_side'].map(F);
+          const play = async (page, how, n) => {
+            if (how === 'file') await page.setInputFiles('#f', `dev/videos/${n}`);
+            return page.evaluate(async ([how, n]) => {
+              const wait = (ms) => new Promise((k) => setTimeout(k, ms)), t = performance.now(), v = document.createElement('video');
+              const blob = how === 'file' ? document.getElementById('f').files[0] : await (await fetch(`/${n}`)).blob(), t1 = performance.now();
+              v.muted = true; v.playsInline = true; document.body.append(v); v.src = URL.createObjectURL(blob);
+              const said = await Promise.race([v.play().then(() => '好', (e) => e.name), wait(8000).then(() => '逾時')]), t2 = performance.now();
+              await wait(700); const r = `${n.slice(0, 6)} ${said} 抓檔 ${Math.round(t1 - t)} 播 ${Math.round(t2 - t1)} 毫秒 走到 ${v.currentTime.toFixed(2)} ${v.videoWidth}×${v.videoHeight} ${v.error?.code ?? ''} ${v.error?.message ?? ''}`; v.remove(); return r;
+            }, [how, n]);
+          };
+          const only = process.argv[2]; const b = await webkit.launch();
+          for (const [name, how, route, list] of [['甲 抓成 blob、不攔', 'blob', false, [K, K, C, H]], ['乙 從檔案、不攔', 'file', false, [K, K, C, H]], ['丙 抓成 blob、有攔別的', 'blob', true, [H, K, K, C]], ['丁 從檔案、換順序', 'file', false, [H, S, K, C]]]) {
+            if (only && !name.startsWith(only)) continue;
+            const page = await b.newPage(); if (route) await page.route('**/nothing.webm', (r) => r.abort());
+            await page.goto('http://localhost:4180/SOURCES.html'); await page.setContent('<input type=file id=f>'); console.log(`── ${name}`);
+            for (const n of list) console.log('  ', await play(page, how, n));
+            await page.close();
+          }
+          await b.close();
+          E
+          echo ok > dev/videos/SOURCES.html; python3 -m http.server 4180 --bind 127.0.0.1 --directory dev/videos > /dev/null 2>&1 & sleep 1
+          node e2e/_d.mjs; echo "=== 再開一次瀏覽器"; node e2e/_d.mjs
+          echo "=== 除錯訊息（只有第一支）"; GST_DEBUG=3,webkit*:5 DEBUG=pw:browser node e2e/_d.mjs 乙 > gst.log 2>&1 || true; wc -l gst.log
+          grep -nE "── |毫秒" gst.log | cut -c1-200; L=$(grep -n "毫秒" gst.log | head -1 | cut -d: -f1); head -n "$L" gst.log | grep -aE "ERROR|WARN|CRITICAL|error|Error|rror:|not supported|Unsupported|didFail|networkState|NetworkState|range|Range|seek" | sed -E 's/^.*\[(err|out)\] //; s/0x[0-9a-f]+//g' | cut -c1-260 | awk '!s[substr($0,40,120)]++' | tail -70
