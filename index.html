@@ -17,9 +17,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>PE MOTION</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <script type="module" crossorigin src="./assets/main-AItEOpwU.js" integrity="sha384-kHV9zHt6EvOzdP1wrP/r85s0ENN7C5doVokBout5f57ICCnN25WD5oSqLJd0d+uh"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-Cybh_Cwn.js" integrity="sha384-267DIFWFfhIw1zb0/WvHAkZscA/671wEWj7EF6UV9pZBByYnMPhqUuIbzoEMQ5Q4">
-  <link rel="stylesheet" crossorigin href="./assets/settings-BFOG7Wis.css" integrity="sha384-lvdM8ljSWlpEGK7W31V4ZbCQjlZ3mBTG9oJqKd0RYVWAQnO0HFV9i2WjLDWhuC59">
+  <script type="module" crossorigin src="./assets/main-tE090inc.js" integrity="sha384-pY+lKJ28n9Q4NJ4cslbWVzZ/6jyyWwSP7IFY19gRy5Y9RObPplEd9pHy1/fjNIEi"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-DfcXxdF6.js" integrity="sha384-Qj1Z1zh2BWDBH9ZGy6RAALuijVZvHA/goljDNOPa691XD7UiunyTlbs4v94TU/HS">
+  <link rel="stylesheet" crossorigin href="./assets/settings-DBtac-9T.css" integrity="sha384-AKY+iHxfGVOEu4d9HPrfbPmK+5uzjznMCBeBylrJUng+WNsWtINlGTuTOdd9EKdB">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -174,6 +174,7 @@
           <button class="pbtn pane-solo" data-solo="ref" aria-label="只看參考畫面" title="只看這一邊" aria-pressed="false"><span data-icon="expand"></span></button>
         </div>
         <canvas id="ref-canvas" role="img" aria-label="參考畫面"></canvas>
+        <p id="ref-phase" class="pane-phase hidden"></p>
         <div class="pane-empty">
           <p>選一段當參考，或按「錄示範」錄一次老師示範。</p>
         </div>
@@ -308,6 +309,7 @@
           <p class="an-note">量線、量角量的是<b>畫面上的 2D 角度</b>：會受拍攝方向影響，不等於關節真實角度。點在關節附近會自動吸附。疊上的參考骨架以髖部對齊、依軀幹長度縮放，只用來看姿勢差異。</p>
           <p id="an-notes" class="an-notes" aria-live="polite"></p>
           <div id="an-phase" class="an-phase"></div>
+          <details class="an-joints"><summary>全身關節角度</summary><div id="an-joints"></div></details>
           <canvas id="an-chart" class="an-chart" role="img" aria-label="變化曲線"></canvas>
         </div>
       </section>
@@ -323,6 +325,7 @@
         <section><h4>動作階段與數值</h4><div id="phases" class="stepper"></div><canvas id="t-live" class="t-live" role="img" aria-label="最近 8 秒的變化"></canvas><div id="gauges" class="gauges"></div></section>
         <section><h4>最近一次</h4><div id="t-last"></div><ul id="checks" class="checks"></ul></section>
         <section><h4>教師評分</h4><div id="t-score" class="score"></div></section>
+        <details><summary>全身關節角度</summary><div id="t-joints"></div></details>
         <details open><summary>追蹤品質</summary><div id="t-quality"></div></details>
         <details><summary>效能</summary><div id="t-perf" class="t-perf"></div></details>
         <details><summary>規則依據與限制</summary><div id="t-rules" class="t-rules"></div></details>
