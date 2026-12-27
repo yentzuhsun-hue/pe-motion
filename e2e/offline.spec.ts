@@ -29,7 +29,9 @@ test('離線：下載前說還不能離線；下載並核對後，沒有伺服�
   if (site) { const u = site.url.replace('pe.localhost', '127.0.0.1'); await site.close(); await expect(fetch(u)).rejects.toThrow(); }
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('#go-live')).toBeVisible();
+  await expect(page.locator('#home-actions [data-quick]').first()).toBeVisible();
+  // 標誌、有圖的卡片也在離線清單裡：沒有網路照樣看得到
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.topbar .logo, #home-actions img')].slice(0, 5).map((i) => i.complete && i.naturalWidth > 0))).toEqual([true, true, true, true, true]);
   expect(await text(page, 'btn-primary')).toBe('開啟相機');
   await page.click('#btn-help');
   await expect(panel).toContainText('這台裝置可以離線使用', { timeout: 30_000 });

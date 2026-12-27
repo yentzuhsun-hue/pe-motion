@@ -43,6 +43,8 @@ export interface UpdateHooks {
   blocked: () => void;
   /** 別的分頁已經換成新版，這個分頁正在上課：繼續用，提示下課後重新整理 */
   stale: () => void;
+  /** 網頁馬上要自己重新整理了 */
+  reloading: () => void;
 }
 
 /**
@@ -57,7 +59,7 @@ export async function registerOffline(h: UpdateHooks): Promise<void> {
     if (d && d.t === 'ask' && typeof d.id === 'string' && d.id.length <= 64) tabs.postMessage({ t: 'busy', id: d.id, busy: !h.idle() });
   });
   let reloading = false;
-  const reload = () => { if (!reloading) { reloading = true; location.reload(); } };
+  const reload = () => { if (!reloading) { reloading = true; h.reloading(); location.reload(); } };
   // 舊網頁要載入的程式片段在主機上已經換掉（Vite 的動態載入失敗）：沒在上課就重新整理一次，在上課就提示
   window.addEventListener('vite:preloadError', (e) => {
     e.preventDefault();

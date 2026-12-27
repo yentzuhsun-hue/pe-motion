@@ -1,5 +1,5 @@
 // 驗收（第四階段 P1-6、P1-7）：動作選單依驗證程度分區、實驗中清楚標示、卡片列出拍攝角度／看不看球／每秒張數／回饋／不判定的事；
-// 收藏與最近用過（首頁的常用動作）；練習設定的站位圖；首頁到相機授權的點按次數；遠距大字；不開相機的老師觀察記錄（P1-10）。都不用真的鏡頭。
+// 收藏與最近用過（首頁的卡片順序）；練習設定的站位圖；首頁到相機授權的點按次數；遠距大字；不開相機的老師觀察記錄（P1-10）。都不用真的鏡頭。
 import AxeBuilder from '@axe-core/playwright';
 import { expect, hasVideo, openFile, openPage, setMode, test, toSetup, waitState } from './helpers';
 
@@ -29,7 +29,7 @@ test('教師模式：卡片列出每一種資訊類型的項數', async ({ page 
   await expect(page.locator('#picker-dialog .a-card[data-id=squat] .fb')).toHaveText('回饋 4 項：模型推估 2、觀察提示 2');
 });
 
-test('收藏與最近用過：收藏後下次先開「常用」；最近用過的動作在裡面；重新整理還在；首頁的常用動作先列收藏', async ({ page }) => {
+test('收藏與最近用過：收藏後下次先開「常用」；最近用過的動作在裡面；重新整理還在；首頁的卡片先列收藏', async ({ page }) => {
   await page.goto('./');
   await toSetup(page);
   await page.click('#btn-action');
@@ -40,9 +40,9 @@ test('收藏與最近用過：收藏後下次先開「常用」；最近用過�
   await expect(page.locator('#picker-dialog .a-fav[data-fav=plank]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await page.reload();
-  // 重新整理一律回首頁；常用動作：收藏在前、最近用過在後
+  // 重新整理一律回首頁；卡片順序：收藏在前、最近用過在後
   await expect(page.locator('#home-actions [data-quick]').first()).toHaveAttribute('data-quick', 'plank');
-  await expect(page.locator('#home-actions [data-quick=pushup]')).toBeVisible();
+  await expect(page.locator('#home-actions [data-quick]').nth(1)).toHaveAttribute('data-quick', 'pushup');
   await page.locator('#home-actions [data-quick=pushup]').click();
   await expect(page.locator('#action-name')).toHaveText('伏地挺身');
   await page.click('#btn-action');
@@ -69,13 +69,13 @@ test('練習設定：站位圖跟著動作換；換動作、用影片', async ({
   await chooser;
 });
 
-test('首頁到相機授權：用預設值兩下（即時分析 → 開啟相機）；常用動作也是兩下', async ({ page }) => {
+test('首頁到相機授權：任何一張卡片都是兩下（卡片 → 開啟相機）', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __gum: number }; w.__gum = 0;
     if (window.MediaDevices) MediaDevices.prototype.getUserMedia = async () => { w.__gum++; throw new DOMException('測試：拒絕', 'NotAllowedError'); };
   });
   await page.goto('./');
-  await page.click('#go-live');
+  await page.locator('#home-actions [data-quick]').first().click();
   await page.click('#btn-open');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(1);
   await expect(page.locator('#align-title')).toHaveText('請允許使用鏡頭');
@@ -84,7 +84,7 @@ test('首頁到相機授權：用預設值兩下（即時分析 → 開啟相機
   await page.click('#btn-live-back');
   await expect.poll(() => page.evaluate(() => document.body.dataset.screen)).toBe('setup');
   await page.reload();
-  await page.locator('#home-actions [data-quick]').first().click();
+  await page.locator('#home-actions [data-quick=squat]').click();
   await page.click('#btn-open');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(1); // 重新整理後重新計
 });

@@ -123,8 +123,9 @@ export function repBarsHtml(nums: readonly RepNumber[], spec: RepNumberSpec, tar
   const lo = Math.min(...nums.map((x) => x.deg)), hi = Math.max(...nums.map((x) => x.deg));
   const show = (x: RepNumber) => all || x.deg === lo || x.deg === hi;
   const bars = nums.map((x) => html`<li class="${x.ok === null ? 'na' : x.ok ? 'ok' : 'no'}" data-css="--h:${h(x.deg).toFixed(1)}%"><b>${!show(x) ? '' : atFloor(x.deg, spec) ? `≤${spec.floor}°` : `${about(x.deg)}°`}</b><i></i><span>${x.n}</span></li>`);
-  // 目標線放在 ol 裡（絕對定位），高度和長條用同一個基準
-  const line = limit === null ? html`` : html`<li class="rn-target" data-css="--h:${h(limit).toFixed(1)}%"><span>目標 ${about(limit)}°</span></li>`;
+  // 目標線放在 ol 裡（絕對定位），高度和長條用同一個基準；「目標幾度」寫在圖的上面，放在線上會蓋到最後一條和它的數字
+  const line = limit === null ? html`` : html`<li class="rn-target" data-css="--h:${h(limit).toFixed(1)}%"></li>`;
+  const key = limit === null ? html`` : html`<p class="rn-key"><i></i>目標 ${about(limit)}°</p>`;
   const desc = `${spec.label}：${nums.map((x) => (atFloor(x.deg, spec) ? `第 ${x.n} 下 ${spec.floor} 度以下` : `第 ${x.n} 下約 ${about(x.deg)} 度`)).join('、')}${limit === null ? '' : `。目標 ${about(limit)} 度`}`;
-  return html`<div class="rn-chart" role="img" aria-label="${desc}"><ol class="rn-bars">${line}${bars}</ol></div>`;
+  return html`<div class="rn-chart" role="img" aria-label="${desc}">${key}<ol class="rn-bars">${line}${bars}</ol></div>`;
 }

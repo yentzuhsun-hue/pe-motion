@@ -4,6 +4,7 @@
 import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { countsText } from '../rules/grade';
 import { ICON } from './icons';
+import { loadBrand } from './brand';
 import { palette } from './theme/theme';
 import { ask } from './ask';
 import { download, isObserved, SET_STATUS_LABEL, type SessionReport } from './report';
@@ -30,7 +31,7 @@ async function exportFlow(report: SessionReport, rosters: ClassRoster[]): Promis
   if (!fmt) return;
   const r = kind === 'anon' ? report.anonymized() : report, name = `pe-motion-${{ anon: '匿名', sum: '摘要', full: '完整' }[kind]}-${new Date().toISOString().slice(0, 10)}`;
   if (fmt === 'csv') download(`${name}.csv`, new Blob([kind === 'sum' ? report.toSummaryCSV() : r.toCSV()], { type: 'text/csv;charset=utf-8' }));
-  else r.toPNG(rosters, { perStudent: kind !== 'sum' }).toBlob((b) => b && download(`${name}.png`, b));
+  else r.toPNG(rosters, { perStudent: kind !== 'sum', logo: await loadBrand('logo-light.png') }).toBlob((b) => b && download(`${name}.png`, b));
 }
 
 export function openReport(dlg: HTMLDialogElement, report: SessionReport, rosters: ClassRoster[], onClear: () => void): void {

@@ -6,6 +6,8 @@
 // 歷史紀錄：每一筆 state = { screen, depth }，depth 0 是首頁。自己記一份 stack，程式要回上一頁時立刻換畫面，
 // 再用 history.back() 讓瀏覽器的紀錄跟上（那次 popstate 忽略）。重新整理一律回首頁：不會停在即時分析、不會自動開相機。
 
+import { syncLogos } from './brand';
+
 export type Screen = 'home' | 'setup' | 'pick' | 'live' | 'records' | 'class' | 'settings';
 
 interface Entry { screen: Screen; depth: number }
@@ -59,13 +61,13 @@ export class Nav {
 
   get screen(): Screen { return this.cur.screen; }
 
-  /** 往前到一個畫面；replace = 取代目前這一筆（導覽列切換） */
-  go(screen: Screen, replace = false): void {
+  /** 往前到一個畫面；replace = 取代目前這一筆（導覽列切換）；from = 剛剛按的那顆（整頁對話框一打開焦點就移進去了，要先記） */
+  go(screen: Screen, replace = false, from: Element | null = document.activeElement): void {
     if (screen === this.cur.screen) return;
     if (screen === 'home') { this.home(); return; }
     const depth = replace ? this.cur.depth : this.cur.depth + 1;
     // 用滑鼠或手指按的按鈕會先 blur（不留焦點框），這時焦點在 body：不記，回來時改落在第一個按鈕
-    if (!replace) this.focusBack[this.cur.depth] = document.activeElement === document.body ? null : document.activeElement;
+    if (!replace) this.focusBack[this.cur.depth] = from === document.body ? null : from;
     const e = { screen, depth };
     if (replace) history.replaceState(e, '', url(screen)); else history.pushState(e, '', url(screen));
     this.stack.length = depth; this.stack[depth] = screen;
@@ -73,9 +75,9 @@ export class Nav {
   }
 
   /** 導覽列：在首頁、課堂紀錄、設定之間切換 */
-  tab(screen: Screen): void {
+  tab(screen: Screen, from?: Element | null): void {
     if (screen === 'home') { this.home(); return; }
-    this.go(screen, this.cur.depth > 0 && TABS.has(this.cur.screen));
+    this.go(screen, this.cur.depth > 0 && TABS.has(this.cur.screen), from);
   }
 
   /** 回上一頁（和瀏覽器的上一頁一樣，但不經過 host.leave：呼叫的人自己先處理好） */
@@ -132,7 +134,10 @@ export class Nav {
   /** 回上一頁：焦點回到當初按的那顆；往前或找不到：落在新畫面的第一個可以按的東西 */
   private placeFocus(prev: Element | null, screen: Screen): void {
     const seen = (x: Element | null): x is HTMLElement => x instanceof HTMLElement && x.isConnected && x.checkVisibility?.() !== false && x.getClientRects().length > 0;
-    if (seen(prev)) { prev.focus({ preventScroll: true }); return; }
+    // 首頁的卡片會照「最近用過」重排、重畫：原來那顆不在了，找同一個動作的
+    const card = prev instanceof HTMLElement && !prev.isConnected ? prev.dataset.quick : undefined;
+    const back = card ? document.querySelector(`#home-actions [data-quick="${CSS.escape(card)}"]`) : prev;
+    if (seen(back)) { back.focus({ preventScroll: true }); return; }
     const root = document.getElementById(ROOT[screen]);
     if (!root || (seen(document.activeElement) && root.contains(document.activeElement))) return;
     const want = FIRST[screen] ? document.getElementById(FIRST[screen]!) : null;
@@ -144,12 +149,21 @@ export class Nav {
 let nav: Nav | null = null;
 export function setNav(n: Nav): void { nav = n; }
 
+/** 蓋在即時分析上面的整頁：頁首被蓋住了，在它自己的最上面放標誌（這裡不能按：回首頁會關掉相機） */
+function overBrand(): HTMLElement {
+  const bar = document.createElement('div'), img = document.createElement('img');
+  bar.className = 'over-brand'; img.className = 'logo'; img.dataset.logo = 'live'; img.alt = 'PE MOTION'; img.width = 234; img.height = 44;
+  bar.append(img);
+  return bar;
+}
+
 /** 開對話框：整頁的（運動選擇、課堂紀錄、設定…）換成那一頁；其他照舊用強制回應 */
 export function present(dlg: HTMLDialogElement): void {
   const screen = PAGE_OF[dlg.id];
   if (!screen || !nav) { if (!dlg.open) dlg.showModal(); return; }
   // 即時分析中（老師調規則與門檻）：蓋在上面的全螢幕視窗，不換畫面——離開即時分析會關相機、丟掉片段
   if (nav.screen === 'live' || dlg.classList.contains('over-live')) {
+    if (!dlg.querySelector('.over-brand')) { dlg.prepend(overBrand()); syncLogos(); }
     if (!dlg.open) {
       dlg.classList.add('over-live');
       dlg.addEventListener('close', () => dlg.classList.remove('over-live'), { once: true });
@@ -157,10 +171,11 @@ export function present(dlg: HTMLDialogElement): void {
     }
     return;
   }
+  const from = document.activeElement;
   if (!dlg.open) dlg.show();
   if (nav.screen !== screen) {
     // 課堂紀錄 ↔ 設定 ↔ 課堂與資料之間：取代；從其他畫面來：往前一層
-    if (TABS.has(screen) && screen !== 'class') nav.tab(screen); else nav.go(screen);
+    if (TABS.has(screen) && screen !== 'class') nav.tab(screen, from); else nav.go(screen, false, from);
   }
   dlg.scrollTop = 0;
 }

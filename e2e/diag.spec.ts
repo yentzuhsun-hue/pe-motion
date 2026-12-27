@@ -9,7 +9,7 @@ test('診斷頁：裝置、版本、提醒都在，不用載入模型', async ({
   const origin = new URL(test.info().project.use.baseURL ?? 'http://localhost:4173/').origin;
   const out: string[] = []; page.on('request', (r) => { if (!r.url().startsWith(origin) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) out.push(r.url()); });
   await page.goto('diag.html');
-  await expect(page.locator('h1')).toHaveText('PE MOTION 裝置診斷');
+  await expect(page.locator('h1')).toHaveText('裝置診斷');
   for (const t of ['相容性提醒', '這台裝置', '版本', '短測試（10 秒）', '這台裝置的紀錄']) await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible();
   await expect(page.locator('#h-ver').locator('..')).toContainText('tasks-vision 1.2.3');
   expect(out).toEqual([]);

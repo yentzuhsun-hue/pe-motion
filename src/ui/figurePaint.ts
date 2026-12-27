@@ -124,11 +124,11 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
   // 關節點：遠的那一側小一點、淡一點
   if (joints) for (const q of f.figs.slice(0, 1)) {
     const zm = (q.left_hip.z + q.right_hip.z) / 2, pts = [...(['left', 'right'] as const).flatMap((sd) => (['shoulder', 'elbow', 'hip', 'knee', 'ankle'] as const).map((n) => q[`${sd}_${n}`])), { x: (q.left_shoulder.x + q.right_shoulder.x) / 2, y: (q.left_shoulder.y + q.right_shoulder.y) / 2, z: zm }].sort((u, v) => v.z - u.z);
-    for (const c of pts) { const away = c.z > zm + 0.06; g.globalAlpha = away ? 0.55 : 1; dot(c.x, c.y, away ? 0.017 : 0.023); g.fillStyle = p.surface; g.fill(); g.strokeStyle = p.pass; g.lineWidth = 0.013; g.stroke(); }
+    for (const c of pts) { const away = c.z > zm + 0.06; g.globalAlpha = away ? 0.55 : 1; dot(c.x, c.y, away ? 0.017 : 0.023); g.fillStyle = p.surface; g.fill(); g.strokeStyle = p.primary; g.lineWidth = 0.013; g.stroke(); }
     g.globalAlpha = 1;
   }
   if (tb?.front) table();
-  if (f.baton) line(f.baton[0], f.baton[1], p['c-vb'], 0.05);
+  if (f.baton) line(f.baton[0], f.baton[1], p.baton, 0.05);
   if (ball) {
     const { x, y } = ball, r = radiusOf(d), kind = d.move.ballKind ?? 'bb';
     if (kind === 'sc') {
@@ -151,7 +151,7 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
   for (const { a } of turns) {
     const arc = new Path2D(a.line), tip = new Path2D(a.tip);
     g.strokeStyle = g.fillStyle = p['surface-2']; g.lineWidth = 0.075; g.stroke(arc); g.lineWidth = 0.045; g.stroke(tip);
-    g.strokeStyle = g.fillStyle = p.pass; g.lineWidth = 0.034; g.stroke(arc); g.fill(tip);
+    g.strokeStyle = g.fillStyle = p.primary; g.lineWidth = 0.034; g.stroke(arc); g.fill(tip);
   }
   g.restore();
   // 字不能跟著左右翻轉，所以放回原來的座標再寫
@@ -165,8 +165,8 @@ export function paintDemo(g: CanvasRenderingContext2D, f: DemoFrame, d: StdDemo,
     g.save(); g.font = `800 ${px}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const { q } of turns) {
       const at = tagSpot(d, s, q, fs), x0 = (w - s.w * k) / 2 + (at.x - s.x0) * k, cx = mirror ? w - x0 : x0, cy = (h - s.h * k) / 2 + (at.y - s.y0) * k, tw = px * TAG_W, th = px * TAG_H;
-      g.fillStyle = p.pass; g.beginPath(); g.roundRect(cx - tw / 2, cy - th / 2, tw, th, th / 2); g.fill();
-      g.fillStyle = p.surface; g.fillText(TURN_NAME[q.turn[1]], cx, cy + px * 0.06);
+      g.fillStyle = p.primary; g.beginPath(); g.roundRect(cx - tw / 2, cy - th / 2, tw, th, th / 2); g.fill();
+      g.fillStyle = p['primary-ink']; g.fillText(TURN_NAME[q.turn[1]], cx, cy + px * 0.06);
     }
     g.restore();
   }

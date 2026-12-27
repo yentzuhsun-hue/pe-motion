@@ -11,7 +11,7 @@ import { VERSION } from '../version';
 import { numCell, pctCell, toCsv, type Cell } from './csv';
 import { atFloor, REP_NUMBER } from './repNumbers';
 import { missingSeats, seatRanges, type ClassRoster } from './roster';
-import { palette, type Palette } from './theme/theme';
+import { palette, paletteOf, type Palette } from './theme/theme';
 
 export interface RepRecord {
   t: number; set: number; n: number;
@@ -476,35 +476,37 @@ export class SessionReport {
       ...this.observedStats().map((s): Cell[] => [`待改善：${s.label}`, numCell(s.fails)])];
   }
 
-  /** 把報告畫成一張 PNG（不含任何影像）。顏色取自目前主題。 */
-  toPNG(rosters: ClassRoster[] = [], o: { perStudent?: boolean } = {}): HTMLCanvasElement {
+  /** 把報告畫成一張 PNG（不含任何影像）。一律用淺色配色：列印省墨，也配淺色底的標誌。logo = logo-light.png；沒載到就寫字 */
+  toPNG(rosters: ClassRoster[] = [], o: { perStudent?: boolean; logo?: HTMLImageElement | null } = {}): HTMLCanvasElement {
     const per = o.perStudent ?? true;
-    const p = palette();
+    const p = paletteOf('light');
     const stats = this.checkStats();
     const top = this.topProblems();
     const tot = this.totals();
     const miss = per && !this.anon ? this.missing(rosters) : [];
     const W = 1200, rowH = 44;
-    const H = 260 + stats.length * rowH + 80 + Math.max(1, top.length) * 40 + (miss.length ? 70 + miss.length * 36 : 0) + (per ? 120 + this.students.length * 36 : 0) + 80;
+    const H = 350 + stats.length * rowH + 80 + Math.max(1, top.length) * 40 + (miss.length ? 70 + miss.length * 36 : 0) + (per ? 120 + this.students.length * 36 : 0) + 80;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d')!;
     g.fillStyle = p['chart-bg']; g.fillRect(0, 0, W, H);
-    g.fillStyle = p.pass; g.fillRect(48, 44, 10, 44);
-    g.fillStyle = p['chart-text']; g.font = 'bold 44px system-ui, sans-serif';
-    g.fillText(`PE MOTION ${!per ? '全班摘要' : this.anon ? '課後報告（匿名）' : '課後報告'}`, 74, 80);
+    // 標誌：高 68，維持原比例，四周留白超過圖示高度的四分之一
+    if (o.logo?.naturalWidth) { g.imageSmoothingQuality = 'high'; g.drawImage(o.logo, 48, 36, 68 * (o.logo.naturalWidth / o.logo.naturalHeight), 68); }
+    else { g.fillStyle = p.primary; g.font = 'bold 48px system-ui, sans-serif'; g.fillText('PE MOTION', 48, 88); }
+    g.fillStyle = p['chart-text']; g.font = 'bold 40px system-ui, sans-serif';
+    g.fillText(!per ? '全班摘要' : this.anon ? '課後報告（匿名）' : '課後報告', 48, 168);
     g.font = '24px system-ui, sans-serif'; g.fillStyle = p['chart-muted'];
-    g.fillText(`${this.anon || !per ? new Date(this.startedAt).toLocaleDateString('zh-TW') : new Date(this.startedAt).toLocaleString('zh-TW')}　${tot.students} 人・嘗試 ${tot.attempts} 次（有效 ${tot.recognized}）・已達成 ${tot.achieved}・待改善 ${tot.improve}・無法判定 ${tot.undetermined}`, 48, 124);
-    g.fillText(`僅供學習參考，不是評分依據　${VERSION.text}`, 48, 160);
+    g.fillText(`${this.anon || !per ? new Date(this.startedAt).toLocaleDateString('zh-TW') : new Date(this.startedAt).toLocaleString('zh-TW')}　${tot.students} 人・嘗試 ${tot.attempts} 次（有效 ${tot.recognized}）・已達成 ${tot.achieved}・待改善 ${tot.improve}・無法判定 ${tot.undetermined}`, 48, 212);
+    g.fillText(`僅供學習參考，不是評分依據　${VERSION.text}`, 48, 248);
 
-    let y = 220;
+    let y = 310;
     g.fillStyle = p['chart-text']; g.font = 'bold 28px system-ui, sans-serif'; g.fillText('各項檢查達成率（只算看得清楚的次數）', 48, y); y += 20;
     g.font = '22px system-ui, sans-serif';
     for (const s of stats) {
       y += rowH;
       g.fillStyle = p['chart-text']; g.fillText(s.label, 48, y);
       g.fillStyle = p['chart-track']; g.fillRect(480, y - 24, 560, 28);
-      g.fillStyle = s.passRate >= 0.8 ? p.pass : s.passRate >= 0.5 ? p.form : p.safety;
+      g.fillStyle = s.passRate >= 0.8 ? p.good : s.passRate >= 0.5 ? p.form : p.safety;
       g.fillRect(480, y - 24, 560 * s.passRate, 28);
       g.fillStyle = p['chart-text']; g.fillText(`${Math.round(s.passRate * 100)}%`, 1060, y);
     }
@@ -559,7 +561,7 @@ export class SessionReport {
         } else if (v === 'improve') {
           g.moveTo(px, cy - 8); g.lineTo(px + 8, cy + 6); g.lineTo(px - 8, cy + 6); g.closePath(); g.fillStyle = p.form; g.fill();
         } else {
-          g.arc(px, cy, 7, 0, Math.PI * 2); g.fillStyle = p.pass; g.fill();
+          g.arc(px, cy, 7, 0, Math.PI * 2); g.fillStyle = p.good; g.fill();
         }
       }
     });

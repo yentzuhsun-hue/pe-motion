@@ -11,6 +11,8 @@ export function findTextProblems(root = 'body') {
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? parseFloat(p[3]) : 1; };
   const paints = (e) => { const c = st(e); return Number(c.opacity) > 0.1 && (alpha(c.backgroundColor) > 0.15 || c.backgroundImage !== 'none' || /^(IMG|VIDEO|CANVAS)$/.test(e.tagName) || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())); };
   const lines = [];
+  // 固定在畫面上的（下方導覽列、浮在上面的卡片）：頁面怎麼捲都在同一個位置，彼此還是要比有沒有疊到
+  const HELD = {}, held = (e, to) => { for (let x = e; x && x !== to; x = x.parentElement) if (st(x).position === 'fixed') return true; return false; };
   const stuck = (e, to) => { for (let x = e; x && x !== to; x = x.parentElement) if (/sticky|fixed/.test(st(x).position)) return true; return false; };
   // 網站的 CSP 擋掉 <style>，用 adoptedStyleSheets 才有效；沒有的話，點不到的浮層會被當成不存在
   const free = new CSSStyleSheet(); free.replaceSync('*{pointer-events:auto!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, free]; css.clear();
@@ -64,7 +66,8 @@ export function findTextProblems(root = 'body') {
       for (const [x, t, l] of keep) { if (x.scrollTop !== t) x.scrollTop = t; if (x.scrollLeft !== l) x.scrollLeft = l; }
       // 可以捲的地方：全部捲回原位再量，大家的位置才是同一個基準；黏在邊上不跟著捲的（標題列）不算。
       // 上面「捲到中間」會連藏起來的外框一起左右捲：用那時候的位置，並排的三個字會量到同一個地方
-      if (scroller && !stuck(el, scroller)) for (const r of rects()) lines.push([el, n.data, r, scroller]);
+      const at = !scroller ? null : !stuck(el, scroller) ? scroller : held(el, scroller) ? HELD : null;
+      if (at) for (const r of rects()) lines.push([el, n.data, r, at]);
     }
     // 4 選單：放不下的選項（每一個都可能被選到，不只看現在選的）
     const g = document.createElement('canvas').getContext('2d');

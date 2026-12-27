@@ -52,8 +52,9 @@ for (let tries = 1; ; tries++) {
   page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   page.on('console', (m) => { if (/CONTEXT_LOST/.test(m.text())) lost = true; if (/降級|恢復|重新載入模型|顯示卡|鏡頭/.test(m.text())) console.log('  [console]', m.text().slice(0, 160)); });
   cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
+  await page.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank */ } });
   await page.goto(base);
-  if (await page.locator('#go-live').isVisible()) await page.click('#go-live'); // v0.5 起：首頁三個入口，先進「即時分析」的練習設定頁
+  const card = page.locator('#home-actions [data-quick=squat]'); await card.waitFor(); await card.click(); // 首頁的動作卡片 → 練習設定
   await page.click('#btn-action'); await page.locator(`.a-card[data-id=${action}]`).click();
   // 效能表在教師數據裡：v0.5 起「畫面」在練習設定頁的「其他選項」，開相機前先選
   if (mode === 'run' && await page.locator('details.more-settings').count()) { await page.locator('details.more-settings summary').click(); await page.click('#mode [data-mode=teacher]'); }

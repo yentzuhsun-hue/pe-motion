@@ -66,6 +66,9 @@ test('整堂課只用觸控：開影片 → 開始 → 暫停 → 繼續 → 重
     expect(m, t).not.toBeNull();
     if (m![1]) expect(m![2]).toBe('45'); // 量到底：最低只給到 45 度
     expect(Number(m![2]) % 5).toBe(0);
+    // 「目標幾度」寫在長條和數字的上面，不會蓋到它們
+    const y = await page.evaluate(() => ({ key: document.querySelector('#res-reps .rn-key')!.getBoundingClientRect().bottom, top: Math.min(...[...document.querySelectorAll('#res-reps .rn-bars li:not(.rn-target) :is(b, i)')].map((e) => e.getBoundingClientRect().top)) }));
+    expect(y.key).toBeLessThanOrEqual(y.top);
   }
   else expect(await text(page, 'res-reps-trend')).toContain('分析得太慢');
   expect(await label(page)).toBe('開始第 2 組');
@@ -346,7 +349,7 @@ test('樣式檔第一次沒載到：自動再要一次，畫面和骨架照常�
   let n = 0;
   await page.route(/\.css(\?|$)/, (r) => (n++ === 0 ? r.abort() : r.continue()));
   await page.goto(baseURL!);
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bone-a').trim())).not.toBe('');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bone').trim())).not.toBe('');
   expect(n).toBe(2);
   await openFile(page, 'kb_goblet_squat.webm'); // 骨架用樣式檔裡的顏色畫：顏色是空的會丟出錯誤，這個測試就會失敗
   await page.waitForTimeout(1500);
@@ -358,5 +361,5 @@ test('樣式檔第一次沒載到：自動再要一次，畫面和骨架照常�
   await expect(page.getByText('網頁沒有載入完整')).toBeVisible({ timeout: 10_000 });
   await page.unroute(/\.css(\?|$)/);
   await page.getByRole('button', { name: '重新整理' }).click();
-  await expect(page.locator('#go-live')).toBeVisible();
+  await expect(page.locator('#home-actions [data-quick]').first()).toBeVisible();
 });

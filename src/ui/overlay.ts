@@ -1,8 +1,8 @@
-// 負責：Canvas 疊圖——畫鏡頭畫面（或「只看骨架」的底色）、骨架、被檢查部位的發光、對位取景框。
+// 負責：Canvas 疊圖——畫鏡頭畫面（或「只看骨架」的底色）、骨架、要修正的部位、對位取景框。
 // 不負責：文字與數值（DOM，見 app.ts）、顏色定義（tokens.css；這裡透過 theme.ts 讀取，不寫色碼）。
 //
-// 骨架樣式：關節是小圓點，骨線從軀幹往四肢漸層，被檢查到的部位用該 severity 的顏色加柔和發光。
-// 角度扇形（angleArc.ts）：主色扇形 = 目標範圍，一條線 = 目前幾度，旁邊一張小卡寫度數與目標。
+// 骨架樣式：骨線、關節點都是白色；要修正的部位琥珀黃、加粗，關節多一圈；安全問題紅色，關節換成驚嘆號。不發光。
+// 角度扇形（angleArc.ts）：藍色扇形 = 目標範圍，一條線 = 目前幾度，旁邊一張小卡寫度數與目標。
 
 import { CONFIG } from '../config';
 import type { PosePoint } from '../pose/landmarker';
@@ -13,8 +13,9 @@ import { correction, rayAt, targetText, type AngleArc } from './angleArc';
 import { palette, type Palette } from './theme/theme';
 import type { EdgeHits, Placement } from '../pose/calibration';
 
-export function toneColor(t: Tone, p: Palette = palette()): string {
-  return { safety: p.safety, form: p.form, polish: p.polish, good: p.pass, info: p.info }[t];
+/** 畫在影像上的顏色：每組主題都一樣（影像不會跟著主題變亮變暗） */
+function toneColor(t: Tone, p: Palette): string {
+  return { safety: p['ov-alert'], form: p['ov-fix'], polish: p['ov-fix'], good: p['ov-ok'], info: p['ov-info'] }[t];
 }
 
 /** mid_x / best_x / dom_x / off_x 這類虛擬點展開成實際的點 */
@@ -30,14 +31,6 @@ function expandParts(parts: string[], hand: 'right' | 'left'): Set<LandmarkName>
   }
   return out;
 }
-
-/** 骨線漸層的方向：靠近軀幹的一端用 bone-a，往四肢末端漸變成 bone-b */
-const DEPTH: Partial<Record<LandmarkName, number>> = {
-  left_shoulder: 0, right_shoulder: 0, left_hip: 0, right_hip: 0,
-  left_elbow: 1, right_elbow: 1, left_knee: 1, right_knee: 1,
-  left_wrist: 2, right_wrist: 2, left_ankle: 2, right_ankle: 2,
-  left_heel: 3, right_heel: 3, left_foot_index: 3, right_foot_index: 3,
-};
 
 export interface DrawOptions {
   mirror: boolean;
@@ -61,7 +54,7 @@ export interface DrawOptions {
   arcs?: AngleArc[];
   /** 畫布大小；省略 = 影片大小（片段用自己的大小） */
   size?: { w: number; h: number };
-  /** 對位時的站位指引：身體貼到的邊畫成紅色、左右移動畫箭頭（座標已經是顯示的方向） */
+  /** 對位時的站位指引：身體貼到的邊畫一條琥珀黃粗線、左右移動畫箭頭（座標已經是顯示的方向） */
   placement?: { cue: Placement | null; edges: EdgeHits; center: { x: number; y: number } } | null;
 }
 
@@ -129,7 +122,7 @@ export class Overlay {
     if (o.ball) {
       ctx.beginPath();
       ctx.arc(o.ball.x * w, o.ball.y * h, Math.max(6 * bs, o.ball.r * w), 0, Math.PI * 2);
-      ctx.lineWidth = 3 * bs; ctx.strokeStyle = p.info; ctx.stroke();
+      ctx.lineWidth = 3 * bs; ctx.strokeStyle = p['ov-info']; ctx.stroke();
     }
     const ui = this.uiScale(h, scale);
     for (const a of o.arcs ?? []) this.drawArc(a, bs, p, ui);
@@ -142,13 +135,13 @@ export class Overlay {
 
   /**
    * 站位指引（在鏡像之外畫，座標已經是顯示的方向）：
-   * 身體貼到的那一邊畫一條紅色粗線（「腳被切掉」一看就懂）；要往左右移時，在身體旁邊畫一個大箭頭。
+   * 身體貼到的那一邊畫一條琥珀黃粗線（「腳被切掉」一看就懂）；要往左右移時，在身體旁邊畫一個大箭頭。
    */
   private drawPlacement(pl: NonNullable<DrawOptions['placement']>, w: number, h: number, scale: number, p: Palette): void {
     const { ctx } = this;
     const t = 10 * scale;
     ctx.save();
-    ctx.fillStyle = p.safety;
+    ctx.fillStyle = p['ov-fix'];
     ctx.globalAlpha = 0.9;
     if (pl.edges.top) ctx.fillRect(0, 0, w, t);
     if (pl.edges.bottom) ctx.fillRect(0, h - t, w, t);
@@ -169,7 +162,7 @@ export class Overlay {
       };
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.lineWidth = 22 * scale; ctx.strokeStyle = p['bone-outline']; shape(); ctx.stroke();
-      ctx.lineWidth = 13 * scale; ctx.strokeStyle = p.info; shape(); ctx.stroke();
+      ctx.lineWidth = 13 * scale; ctx.strokeStyle = p['ov-info']; shape(); ctx.stroke();
     }
     ctx.restore();
   }
@@ -189,15 +182,15 @@ export class Overlay {
     const { ctx } = this;
     const r = this.arcRadius(a, ui);
     const ok = !a.range || inRange(a.value, a.range);
-    const cur = ok ? p.pass : a.goal ? p.info : toneColor(a.tone, p);
+    const cur = ok ? p['ov-ok'] : a.goal ? p['ov-info'] : toneColor(a.tone, p);
     ctx.save();
     ctx.lineCap = 'round';
-    // 目標範圍：主色扇形
+    // 目標範圍：藍色扇形
     if (a.range) {
       const a0 = rayAt(a, a.range[0] ?? 0), a1 = rayAt(a, a.range[1] ?? 180);
       ctx.beginPath(); ctx.moveTo(a.vx, a.vy); ctx.arc(a.vx, a.vy, r, a0, a1, a.sign < 0); ctx.closePath();
-      ctx.globalAlpha = 0.3; ctx.fillStyle = p.pass; ctx.fill();
-      ctx.globalAlpha = 0.85; ctx.lineWidth = 2 * scale; ctx.strokeStyle = p.pass; ctx.stroke();
+      ctx.globalAlpha = 0.34; ctx.fillStyle = p['ov-ok']; ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.lineWidth = 2 * scale; ctx.strokeStyle = p['ov-ok']; ctx.stroke();
       ctx.globalAlpha = 1;
     }
     // 和垂直線比的角度：畫一條虛線當起點
@@ -242,7 +235,7 @@ export class Overlay {
     };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.lineWidth = 11 * scale; ctx.strokeStyle = p['bone-outline']; shape(); ctx.stroke();
-    ctx.lineWidth = 6 * scale; ctx.strokeStyle = p.info; shape(); ctx.stroke();
+    ctx.lineWidth = 6 * scale; ctx.strokeStyle = p['ov-info']; shape(); ctx.stroke();
   }
 
   /** 度數小卡：放在角度的另一側（不壓到兩根骨頭）。mirrorW = 鏡像時的畫面寬，null = 沒鏡像 */
@@ -285,7 +278,7 @@ export class Overlay {
     ctx.restore();
     ctx.globalAlpha = 0.94; ctx.fillStyle = p.surface;
     ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 10 * scale); ctx.fill();
-    ctx.globalAlpha = 1; ctx.fillStyle = ok ? p.pass : a.goal ? p.info : toneColor(a.tone, p);
+    ctx.globalAlpha = 1; ctx.fillStyle = ok ? p['ov-ok'] : a.goal ? p['ov-info'] : toneColor(a.tone, p);
     ctx.fillRect(bx, by + 8 * scale, 5 * scale, bh - 16 * scale);
     ctx.textBaseline = 'top'; ctx.fillStyle = p.text;
     ctx.font = `800 ${f1}px system-ui, sans-serif`;
@@ -297,57 +290,51 @@ export class Overlay {
   private drawSkeleton(pose: PosePoint[], w: number, h: number, scale: number, o: DrawOptions, p: Palette): void {
     const { ctx } = this;
     const hl = expandParts(o.highlight, o.hand);
-    const hot = toneColor(o.highlightTone, p);
+    const hot = toneColor(o.highlightTone, p), alert = o.highlightTone === 'safety';
     const pt = (n: LandmarkName) => pose[LANDMARK_INDEX[n]];
     const ok = (q: PosePoint) => q.visibility >= o.minVisibility;
-    const lw = CONFIG.ui.skeletonWidth * scale;
+    const xy = (n: LandmarkName) => [pt(n).x * w, pt(n).y * h] as const;
+    const lw = CONFIG.ui.skeletonWidth * scale, thick = lw * 1.6;
     ctx.lineCap = 'round';
 
-    const segs = SKELETON.filter(([a, b]) => ok(pt(a)) && ok(pt(b)));
-    const xy = (n: LandmarkName) => [pt(n).x * w, pt(n).y * h] as const;
+    const segs = SKELETON.filter(([a, b]) => ok(pt(a)) && ok(pt(b))), isHot = ([a, b]: (typeof SKELETON)[number]) => hl.has(a) || hl.has(b);
+    const lines = (list: typeof segs, width: number, color: string) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+      for (const [a, b] of list) { ctx.moveTo(...xy(a)); ctx.lineTo(...xy(b)); }
+      ctx.stroke();
+    };
+    const plain = segs.filter((q) => !isHot(q)), marked = segs.filter(isHot);
+    // 1. 深色描邊：讓骨架在亮背景上也看得到
+    lines(plain, lw + 3 * scale, p['bone-outline']);
+    lines(marked, thick + 3 * scale, p['bone-outline']);
+    // 2. 骨線：白色；要修正、有安全問題的部位換顏色而且加粗
+    lines(plain, lw, p.bone);
+    lines(marked, thick, hot);
 
-    // 1. 細描邊：讓骨架在亮背景上也看得到
-    ctx.strokeStyle = p['bone-outline'];
-    ctx.lineWidth = lw + 3 * scale;
-    for (const [a, b] of segs) { const [ax, ay] = xy(a), [bx, by] = xy(b); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
-
-    // 2. 漸層骨線
-    ctx.lineWidth = lw;
-    for (const [a, b] of segs) {
-      if (hl.has(a) || hl.has(b)) continue;
-      const [ax, ay] = xy(a), [bx, by] = xy(b);
-      const [near, far] = (DEPTH[a] ?? 0) <= (DEPTH[b] ?? 0) ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
-      const g = ctx.createLinearGradient(near[0], near[1], far[0], far[1]);
-      g.addColorStop(0, p['bone-a']); g.addColorStop(1, p['bone-b']);
-      ctx.strokeStyle = g;
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    }
-
-    // 3. 被檢查到的部位：同色系漸層 + 柔和發光
-    ctx.save();
-    ctx.shadowColor = hot;
-    ctx.shadowBlur = 18 * scale;
-    ctx.lineWidth = lw * 1.25;
-    ctx.strokeStyle = hot;
-    for (const [a, b] of segs) {
-      if (!hl.has(a) && !hl.has(b)) continue;
-      const [ax, ay] = xy(a), [bx, by] = xy(b);
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-    }
-    ctx.restore();
-
-    // 4. 關節小圓點
+    // 3. 關節：白色小圓點；要修正的加一圈；安全問題的主要關節（規則寫在最前面的那個）換成驚嘆號（左右對稱，畫面鏡像時不會變形）
     const r = CONFIG.ui.jointRadius * scale;
+    const disc = (x: number, y: number, rad: number, color: string) => { ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); };
+    const main = alert ? /^(?:left|right|mid|best|dom|off)_(.+)$/.exec(o.highlight[0] ?? '')?.[1] : undefined;
+    const alerts: LandmarkName[] = [];
     for (const n of new Set(SKELETON.flat())) {
       const q = pt(n);
       if (!ok(q)) continue;
-      const bad = hl.has(n);
       const [x, y] = xy(n);
-      ctx.beginPath(); ctx.arc(x, y, r + 1.5 * scale, 0, Math.PI * 2); ctx.fillStyle = p['joint-ring']; ctx.fill();
-      ctx.save();
-      if (bad) { ctx.shadowColor = hot; ctx.shadowBlur = 14 * scale; }
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = bad ? hot : p.joint; ctx.fill();
-      ctx.restore();
+      if (!hl.has(n)) { disc(x, y, r + 1.5 * scale, p['joint-ring']); disc(x, y, r, p.joint); continue; }
+      if (main && n.endsWith(`_${main}`)) { alerts.push(n); continue; }
+      disc(x, y, r * 1.9 + 1.5 * scale, p['joint-ring']); disc(x, y, r * 1.9, hot);
+      disc(x, y, r * 1.2, p['ov-ink']); disc(x, y, r * 0.75, hot);
+    }
+    // 側面看時左右兩邊疊在一起：只畫看得比較清楚的那一個
+    const R = r * 2.4, drawn: (readonly [number, number])[] = [];
+    for (const n of alerts.sort((a, b) => pt(b).visibility - pt(a).visibility)) {
+      const [x, y] = xy(n);
+      if (drawn.some(([u, v]) => Math.hypot(u - x, v - y) < R * 2)) continue;
+      drawn.push([x, y]);
+      disc(x, y, R + 1.5 * scale, p['joint-ring']); disc(x, y, R, hot);
+      ctx.strokeStyle = p['ov-ink']; ctx.lineWidth = R * 0.27;
+      ctx.beginPath(); ctx.moveTo(x, y - R * 0.55); ctx.lineTo(x, y + R * 0.1); ctx.stroke();
+      disc(x, y + R * 0.53, R * 0.17, p['ov-ink']);
     }
     const nose = pose[LANDMARK_INDEX.nose];
     if (ok(nose)) {
@@ -356,7 +343,7 @@ export class Overlay {
     }
   }
 
-  /** 相機取景框：四角括號，對位完成時變主色 */
+  /** 相機取景框：四角白色括號，對位完成時變藍色（旁邊的指示卡同時會寫「好了」） */
   private drawGuide(w: number, h: number, scale: number, shape: 'tall' | 'wide', ready: boolean, p: Palette, top: number): void {
     const { ctx } = this;
     // 站著的框：腳在畫面的 96%，上緣排在指示卡下面
@@ -377,13 +364,13 @@ export class Overlay {
     ctx.strokeStyle = p['bone-outline'];
     ctx.lineWidth = 9 * scale;
     corners();
-    ctx.strokeStyle = ready ? p.pass : p['guide-line'];
+    ctx.strokeStyle = ready ? p['ov-ok'] : p['guide-line'];
     ctx.lineWidth = 5 * scale;
     corners();
     // 地面參考線（腳踩在這條虛線上）＋站的位置（兩個腳印，站著的動作才有）：不用讀字也知道站哪裡
     // 大小用 ui（手機上縮小顯示時放大），腳印在手機上約 30 個 CSS 像素寬
     const ui = this.uiScale(h, h / 720); // scale 參數是骨架比例（boneScale）；腳印、地面線照字的比例，大小和以前一樣
-    const gy = y + gh * 0.97, col = ready ? p.pass : p['guide-line'];
+    const gy = y + gh * 0.97, col = ready ? p['ov-ok'] : p['guide-line'];
     ctx.setLineDash([16 * ui, 11 * ui]);
     ctx.beginPath(); ctx.moveTo(x + gw * 0.06, gy); ctx.lineTo(x + gw * 0.94, gy);
     ctx.strokeStyle = p['bone-outline']; ctx.lineWidth = 8 * ui; ctx.stroke();

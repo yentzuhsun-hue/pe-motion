@@ -9,11 +9,11 @@ body.diag { overflow: auto; height: auto; min-height: 100%; background: var(--bg
 .diag-main th { width: 34%; font-weight: 600; color: var(--muted); }
 .diag-main .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .diag-main .warn-box { margin: 6px 0; }
-.diag-main .ok { color: var(--pass); font-weight: 600; }
+.diag-main .ok { color: var(--good); font-weight: 600; }
 .diag-main video { width: 100%; max-height: 260px; background: var(--bg); border-radius: 8px; }
 .diag-main .stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .diag-main .stage { border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 64px; }
 .diag-main .stage b { display: block; font-size: 20px; }
-.diag-main .stage.on { border-color: var(--pass); }
+.diag-main .stage.on { border-color: var(--primary); }
 .diag-main .note { color: var(--muted); font-size: 14px; }
 @media (max-width: 600px) { .diag-main .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

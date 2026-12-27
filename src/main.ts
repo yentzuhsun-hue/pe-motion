@@ -3,6 +3,7 @@
 import { registerOffline } from './offline/client';
 import { App } from './ui/app';
 import { html, setHtml } from './ui/html';
+import { skipOpening, startOpening } from './ui/opening';
 import { ensureStyles } from './ui/theme/ensureStyles';
 
 const framed = (() => { try { return window.top !== window.self; } catch { return true; } })();
@@ -17,5 +18,6 @@ else void ensureStyles().then((ok) => {
   // 只在開發伺服器：讓 console 能檢查畫面狀態（正式版不會有這行）
   if (import.meta.env.DEV) (globalThis as unknown as { __app: App }).__app = app;
   void app.init();
-  void registerOffline({ idle: () => app.idle, offer: (apply) => app.offerUpdate(apply), blocked: () => app.updateBlocked(), stale: () => app.staleTab() });
+  startOpening(); // 首頁畫好之後：按任意鍵或點一下就看得到卡片
+  void registerOffline({ idle: () => app.idle, offer: (apply) => app.offerUpdate(apply), blocked: () => app.updateBlocked(), stale: () => app.staleTab(), reloading: skipOpening });
 });

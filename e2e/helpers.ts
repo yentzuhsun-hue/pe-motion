@@ -5,6 +5,8 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 // @ts-expect-error 純 JS 模組，給一次性的截圖腳本共用
 import { fakeCamera as fake, pinVideos as pinV, VIEWPORTS as VP } from './viewports.mjs';
 
+/** 開場畫面（每次打開網頁都有，按一下才進首頁）先略過；它自己的測試在 brand.spec.ts。自己開 newContext 的測試要自己呼叫 */
+export const noOpening = (x: Page | BrowserContext) => x.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank 沒有 sessionStorage */ } });
 /** GitHub 檢查用的 Linux 版 WebKit：看不到的影片會停住（用 pinVideos 避開），也沒有錄影功能（MediaRecorder，存影片的測試要略過） */
 export const linuxWebkit = (browser: string) => browser === 'webkit' && process.platform === 'linux';
 export const pinVideos = pinV as (target: Page | BrowserContext) => Promise<void>;
@@ -21,6 +23,7 @@ export const test = base.extend<{ logs: string[] }>({
     page.on('domcontentloaded', () => { for (let i = errors.length - 1; i >= 0; i--) if (CUT.test(errors[i])) errors.splice(i, 1); });
     // 「大小改變」的通知又改到自己的大小（ResizeObserver loop）：Safari 會報成頁面錯誤，Chrome 只送給 window、測試工具收不到。自己收，本機只跑 Chrome 也抓得到
     page.on('console', (m) => { if (m.text().startsWith(LOOP)) errors.push(m.text().slice(0, 600)); });
+    await noOpening(page.context());
     await page.addInitScript((tag) => window.addEventListener('error', (e) => { if (/^ResizeObserver loop/.test(e.message)) console.error(`${tag} ${e.message}`); }), LOOP);
     await use(logs);
     if (info.status !== info.expectedStatus || errors.length) console.log([...new Set([...errors, ...logs])].slice(0, 20).join('\n'));
@@ -74,12 +77,21 @@ export async function toHome(page: Page): Promise<void> {
   await waitScreen(page, 'home');
 }
 
-/** 到練習設定頁：從首頁按入口（預設「即時分析」）；已經在設定頁就不動 */
+/** 首頁上「目前的動作」那張卡片：按了到練習設定，不會換動作 */
+export const homeCard = async (page: Page) => {
+  const id = await page.evaluate(() => { const now = document.getElementById('action-name')!.textContent; return [...document.querySelectorAll<HTMLElement>('#home-actions [data-quick]')].find((b) => b.textContent!.replace(/（(桌球|羽球)）$/, '') === now)?.dataset.quick; });
+  expect(id, '首頁有目前這個動作的卡片').toBeTruthy();
+  return page.locator(`#home-actions [data-quick="${id}"]`);
+};
+
+/** 到練習設定頁：從首頁按目前動作的卡片，再選最上面的方式（預設就是「即時分析」）；已經在設定頁就不動 */
 export async function toSetup(page: Page, entry: '#go-live' | '#go-file' | '#go-compare' = '#go-live'): Promise<void> {
   if ((await screen(page)) === 'setup') return;
   await toHome(page);
-  await page.click(entry);
+  await (await homeCard(page)).click();
   await waitScreen(page, 'setup');
+  if (entry !== '#go-live') await page.click(entry);
+  await expect(page.locator(entry)).toHaveAttribute('aria-checked', 'true');
 }
 
 /** 開相機：首頁 → 即時分析 → 開啟相機（三下以內） */
@@ -98,10 +110,11 @@ export async function setMode(page: Page, m: 'student' | 'teacher' | 'compare'):
   await page.waitForFunction((x) => document.body.dataset.mode === x, m);
 }
 
-/** 到導覽列的頁面（課堂紀錄、設定）或首頁右上角的課堂與資料；即時分析時先停相機 */
+/** 到導覽列的頁面（課堂紀錄、設定）；課堂與資料的鎖頭在這兩頁的右上角（鎖定時每一頁都有）；即時分析時先停相機 */
 export async function openPage(page: Page, btn: '#btn-report' | '#btn-settings' | '#btn-class' | '#btn-help'): Promise<void> {
   if (btn === '#btn-help') { await page.click(btn); return; }
   await toHome(page);
+  if (btn === '#btn-class' && !(await page.isVisible(btn))) { await page.click('#btn-report'); await page.locator('#report-dialog[open]').waitFor(); }
   await page.click(btn);
   await page.locator(`${{ '#btn-report': '#report-dialog', '#btn-settings': '#settings-dialog', '#btn-class': '#class-dialog' }[btn]}[open]`).waitFor();
 }
@@ -164,12 +177,14 @@ export async function noOverflow(page: Page): Promise<void> {
   const o = await page.evaluate(() => {
     const x = document.documentElement.scrollWidth - innerWidth, y = document.documentElement.scrollHeight - innerHeight;
     const sc = document.body.dataset.screen;
-    const main = sc === 'home' ? 'go-live' : sc === 'setup' ? 'btn-open' : null;
-    if (sc === 'live' || !main || y <= 0) return { x, y, sc, top: true, bottom: true };
-    const se = document.scrollingElement!, keep = se.scrollTop, b = document.getElementById(main)!;
-    const seen = () => { const r = b.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
+    const b = document.querySelector<HTMLElement>(sc === 'home' ? '#home-actions button' : sc === 'setup' ? '#btn-open' : '#沒有');
+    if (sc === 'live' || !b || y <= 0) return { x, y, sc, top: true, bottom: true };
+    const se = document.scrollingElement!, keep = se.scrollTop;
+    // 首頁：第一張卡片要露出一半以上（橫放的手機放不下整張），下面的導覽蓋住的不算
+    const low = Math.min(innerHeight, ...[...document.querySelectorAll('#tabbar')].filter((t) => getComputedStyle(t).position === 'fixed' && t.getBoundingClientRect().top > innerHeight / 2).map((t) => t.getBoundingClientRect().top));
+    const seen = () => { const r = b.getBoundingClientRect(); return r.height > 0 && r.top >= -0.5 && (sc === 'home' ? Math.min(r.bottom, low) - r.top >= r.height / 2 : r.bottom <= innerHeight + 0.5); };
     se.scrollTop = 0; const top = seen();
-    se.scrollTop = se.scrollHeight; const bottom = sc === 'setup' ? seen() : true; // 首頁的大入口在最上面，捲下去看不到沒關係
+    se.scrollTop = se.scrollHeight; const bottom = sc === 'setup' ? seen() : true; // 首頁的第一張卡片捲下去看不到沒關係
     se.scrollTop = keep;
     return { x, y, sc, top, bottom };
   });

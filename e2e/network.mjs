@@ -12,11 +12,11 @@ const [base, out] = process.argv.slice(2), site = new URL(base).host, only = pro
 const SOFT = !!process.env.E2E_SOFT;
 const CANARY = 'ZQXCANARY701'; // 不會自然出現的記號：當成班級與代號輸入，再到瀏覽器送出的位元組裡找
 const CAM = resolve('node_modules/.perf/cam.mjpeg'), VIDEO = 'dev/videos/kb_goblet_squat.webm';
-const open = async (p) => { await p.goto(base); await p.waitForTimeout(1500); };
+const open = async (p) => { await p.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank */ } }); await p.goto(base); await p.waitForTimeout(1500); };
 const st = (p, s, t = 60000) => p.waitForFunction((x) => document.body.dataset.state === x, s, { timeout: t });
 // v0.5 的畫面：首頁 → 練習設定 → 即時分析；課堂紀錄、設定、課堂與資料是整頁（和 e2e/helpers.ts 同一套走法）
 const scr = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 15000 });
-const toSetup = async (p) => { await p.click('#go-live'); await scr(p, 'setup'); };
+const toSetup = async (p) => { await p.click('#home-actions [data-quick=squat]'); await scr(p, 'setup'); };
 const pick = async (p, id) => { await p.click('#btn-action'); await p.locator(`#picker-dialog .a-card[data-id=${id}]`).click(); await scr(p, 'setup'); };
 const ready = (p) => p.waitForFunction(() => /^開始/.test(document.getElementById('btn-primary').textContent.trim()), null, { timeout: 60000 });
 const camera = async (p) => { await toSetup(p); await p.click('#btn-open'); await scr(p, 'live'); await st(p, 'align'); await ready(p); };
@@ -32,10 +32,10 @@ const home = async (p) => {
   if (await p.evaluate(() => document.body.dataset.screen) !== 'home') await p.click('#nav-home');
   await scr(p, 'home');
 };
-const dlg = async (p, btn) => { await p.click(btn); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); };
+const dlg = async (p, btn) => { await p.click(btn); await p.locator('dialog[open]').waitFor(); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForFunction((b) => b === '#btn-class' || !document.querySelector('dialog[open]'), btn); };
 const report = async (p) => { await p.click('#btn-report'); await p.locator('#report-dialog[open]').waitFor(); for (const k of ['匿名報告', '全班摘要', '完整報告']) for (const f of ['CSV', 'PNG']) { await p.click('#r-export'); await p.getByRole('button', { name: k }).click(); if (k === '完整報告') await p.getByRole('button', { name: '我知道，匯出' }).click(); const d = p.waitForEvent('download'); await p.getByRole('button', { name: f }).click(); await d; } };
 const FLOWS = [
-  ['打開網頁、看說明、設定、課堂與資料、選動作', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class']) { await dlg(p, b); await home(p); } await toSetup(p); await dlg(p, '#btn-action'); }],
+  ['打開網頁、看說明、設定、課堂與資料、選動作', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class']) { if (b === '#btn-class') await p.click('#btn-report'); await dlg(p, b); await home(p); } await toSetup(p); await dlg(p, '#btn-action'); }],
   ['相機：對位、做 2 下、延遲重播、重看、教師數據、結束這組、停止', async (p) => {
     await open(p); await camera(p); await p.click('#btn-primary'); await reps(p, 2); await pause(p);
     const delay = p.locator('#btn-delay'); if (await delay.isVisible()) { await delay.click(); await p.waitForTimeout(2500); await delay.click(); }

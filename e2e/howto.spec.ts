@@ -38,6 +38,16 @@ test('怎麼做：一打開只列步驟；按「看詳細」才有細部講解�
   await expect(dlg.locator('.st-more').first()).toBeHidden();
 });
 
+// 2026-12-28 Safari 的核心：視窗記得上次捲到哪裡，再打開時停在中間，示範動畫每播一格，捲動位置就在 467、466 之間跳，整個視窗一直抖
+test('怎麼做：捲到中間關掉再打開，從最上面看起，視窗不會抖', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 412, height: 690 });
+  await open(page, baseURL!);
+  const dlg = page.locator('#howto-dialog');
+  await dlg.evaluate((d) => { d.scrollTop = 467; (d as HTMLDialogElement).close(); });
+  await page.click('#btn-howto');
+  expect(await dlg.evaluate(async (d) => { const s = new Set<number>(); for (let i = 0; i < 30; i++) { await new Promise((k) => requestAnimationFrame(k)); s.add(d.scrollTop); } return [...s]; })).toEqual([0]);
+});
+
 test('參考資料：平常收起來，打開是另開分頁的 https 連結；打開講解本身不連外', async ({ page, baseURL }) => {
   const outside: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith(baseURL!) && /^https?:/.test(r.url())) outside.push(r.url()); });

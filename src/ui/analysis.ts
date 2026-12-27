@@ -100,20 +100,20 @@ class ClipPane {
       if (this.trackCache?.clip !== c || this.trackCache.joint !== this.track) this.trackCache = { clip: c, joint: this.track, pts: trackPoints(c.frames, this.track, c.hand) };
       const pts = this.trackCache.pts;
       g.lineCap = 'round'; g.lineJoin = 'round';
-      // 整段淡淡的，走過的部分實線
-      for (const [upto, alpha, lw] of [[pts.length - 1, 0.28, 3], [this.idx, 0.95, 5]] as const) {
-        g.globalAlpha = alpha; g.strokeStyle = p.form; g.lineWidth = lw * k; g.beginPath();
+      // 整段淡淡的，走過的部分實線；底下墊一層深色，亮的背景上也看得到
+      for (const [upto, alpha, lw, color] of [[pts.length - 1, 0.28, 3, p['ov-info']], [this.idx, 0.7, 8, p['bone-outline']], [this.idx, 0.95, 5, p['ov-info']]] as const) {
+        g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = lw * k; g.beginPath();
         let pen = false;
         for (let i = 0; i <= upto; i++) { const q = pts[i]; if (!q) { pen = false; continue; } if (pen) g.lineTo(q.x * w, q.y * h); else { g.moveTo(q.x * w, q.y * h); pen = true; } }
         g.stroke();
       }
       g.globalAlpha = 1;
       const cur = pts[this.idx];
-      if (cur) { g.fillStyle = p.form; g.beginPath(); g.arc(cur.x * w, cur.y * h, 7 * k, 0, Math.PI * 2); g.fill(); }
+      if (cur) { g.fillStyle = p['ov-info']; g.beginPath(); g.arc(cur.x * w, cur.y * h, 7 * k, 0, Math.PI * 2); g.fill(); }
     }
     if (this.ghost) {
       const q = this.ghost, ok = (i: number) => q[i] && q[i].visibility >= 0.5;
-      g.setLineDash([10 * k, 7 * k]); g.lineWidth = 4 * k; g.strokeStyle = p.polish; g.globalAlpha = 0.95; g.lineCap = 'round';
+      g.setLineDash([10 * k, 7 * k]); g.lineWidth = 4 * k; g.strokeStyle = p['ov-ok']; g.globalAlpha = 0.95; g.lineCap = 'round';
       for (const [a, b] of SKELETON) {
         const ia = LANDMARK_INDEX[a], ib = LANDMARK_INDEX[b];
         if (!ok(ia) || !ok(ib)) continue;
@@ -130,10 +130,10 @@ class ClipPane {
       g.fillStyle = p.text; g.globalAlpha = 0.86; g.beginPath(); g.roundRect(bx, by, tw + pad * 2, bh, 8 * k); g.fill(); g.globalAlpha = 1;
       g.fillStyle = p.bg; g.textBaseline = 'middle'; g.fillText(text, bx + pad, by + bh / 2);
     };
-    const dot = (q: Pt) => { g.fillStyle = p.info; g.beginPath(); g.arc(q.x, q.y, 7 * k, 0, Math.PI * 2); g.fill(); g.lineWidth = 2 * k; g.strokeStyle = p.bg; g.stroke(); };
+    const dot = (q: Pt) => { g.fillStyle = p['ov-info']; g.beginPath(); g.arc(q.x, q.y, 7 * k, 0, Math.PI * 2); g.fill(); g.lineWidth = 2 * k; g.strokeStyle = p['ov-ink']; g.stroke(); };
     g.lineCap = 'round';
     for (const n of this.notes) {
-      g.strokeStyle = p.info; g.lineWidth = 4 * k; g.beginPath(); n.pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.stroke();
+      g.strokeStyle = p['ov-info']; g.lineWidth = 4 * k; g.beginPath(); n.pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.stroke();
       if (n.kind === 'line') { const [a, b] = n.pts; g.setLineDash([6 * k, 6 * k]); g.lineWidth = 2 * k; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.x + Math.sign(b.x - a.x || 1) * Math.max(40 * k, Math.abs(b.x - a.x)), a.y); g.stroke(); g.setLineDash([]); }
       n.pts.forEach(dot);
       const at = n.kind === 'line' ? { x: (n.pts[0].x + n.pts[1].x) / 2, y: Math.min(n.pts[0].y, n.pts[1].y) } : n.pts[1];
@@ -356,7 +356,7 @@ export class Analysis {
     const el = $('an-feedback'), c = this.b.clip;
     const lines = c && c.owner === 'student' ? clipFeedback(this.host.action(), c) : [];
     el.classList.toggle('hidden', !lines.length);
-    const mark = (l: FeedbackLine) => (l.kind === 'pass' ? ICON.check : l.kind === 'framing' ? ICON.camera : l.kind === 'none' || l.kind === 'unseen' ? ICON.question : l.tone === 'safety' ? ICON.cross : ICON.bang);
+    const mark = (l: FeedbackLine) => (l.kind === 'pass' ? ICON.check : l.kind === 'framing' ? ICON.camera : l.kind === 'none' || l.kind === 'unseen' ? ICON.question : l.tone === 'safety' ? ICON.bang : ICON.up);
     // 最需要改善的那一項分三行：哪一項 → 下一次怎麼做 → 量到多少、目標多少
     const body = (l: FeedbackLine) => l.kind === 'focus'
       ? html`<span class="fb-step">最需要改善</span><b>${l.title}</b><span class="fb-next">下一次：${l.text}</span>${l.detail ? html`<small>${l.detail}</small>` : ''}`
@@ -602,12 +602,12 @@ export class Analysis {
     const pad = Math.max(1e-3, (hi - lo) * 0.08); lo -= pad; hi += pad;
     const X = (t: number) => ((t - tl.from) / Math.max(1, tl.to - tl.from)) * w, Y = (v: number) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
     if (band) {
-      g.globalAlpha = 0.14; g.fillStyle = p.pass;
+      g.globalAlpha = 0.14; g.fillStyle = p.good;
       const y1 = Y(band[1] ?? hi), y0 = Y(band[0] ?? lo);
       g.fillRect(0, y1, w, y0 - y1); g.globalAlpha = 1;
     }
     series.forEach((s, i) => {
-      g.beginPath(); g.setLineDash(i === 0 ? [6, 5] : []); g.lineWidth = i === 0 ? 2 : 2.5; g.strokeStyle = i === 0 ? p.polish : p.info;
+      g.beginPath(); g.setLineDash(i === 0 ? [6, 5] : []); g.lineWidth = i === 0 ? 2 : 2.5; g.strokeStyle = i === 0 ? p.info : p.primary;
       s.forEach((q, k) => (k && q.t - s[k - 1].t < 200 ? g.lineTo(X(q.t), Y(q.v)) : g.moveTo(X(q.t), Y(q.v)))); g.stroke();
     });
     g.setLineDash([]);
@@ -615,7 +615,7 @@ export class Analysis {
     g.font = '600 11px system-ui, sans-serif';
     [blocked ? null : this.a.clip, this.b.clip].forEach((c, i) => c?.marks.forEach((m) => {
       const x = X(m.t - tl.offset(c));
-      g.fillStyle = i === 0 ? p.polish : p.info;
+      g.fillStyle = i === 0 ? p.info : p.primary;
       g.beginPath(); g.moveTo(x, bottom + 2); g.lineTo(x - 5, bottom + 11); g.lineTo(x + 5, bottom + 11); g.closePath(); g.fill();
       if (i === 1 || !this.b.clip) { const tw = g.measureText(m.label).width; g.fillStyle = p.muted; g.fillText(m.label, Math.max(2, Math.min(w - tw - 2, x - tw / 2)), 12); }
     }));

@@ -15,8 +15,24 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="application-name" content="PE MOTION" />
+  <meta name="apple-mobile-web-app-title" content="PE MOTION" />
   <title>PE MOTION</title>
-  <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+  <!-- 品牌圖片都在 public/brand/。建置時每個網址後面會加上檔案內容的版本（vite.config.ts），換了圖大家馬上看到新的 -->
+  <link rel="icon" href="%BASE_URL%brand/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="%BASE_URL%brand/favicon.svg" type="image/svg+xml" sizes="any" />
+  <link rel="apple-touch-icon" href="%BASE_URL%brand/apple-touch-icon.png" />
+  <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+  <!-- 用 LINE 等傳網址時的預覽。圖一定要寫完整的正式網址 -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PE MOTION" />
+  <meta property="og:url" content="https://yentzuhsun-hue.github.io/pe-motion/" />
+  <meta property="og:image" content="https://yentzuhsun-hue.github.io/pe-motion/brand/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="PE MOTION" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="/src/ui/theme/tokens.css" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
@@ -27,34 +43,24 @@
 -->
 <body data-screen="home" data-mode="student" data-state="off">
 
-  <!-- ─────────── A 首頁 ─────────── -->
+  <!-- 開場畫面（投影用）：按任意鍵或點一下，進入首頁（src/ui/opening.ts）。寫在這裡，程式還沒載入就看得到 -->
+  <button id="opening" class="opening" type="button" aria-label="PE MOTION。按任意鍵或點一下，開始選擇動作">
+    <img class="op-pic" src="%BASE_URL%brand/opening.svg" width="1440" height="810" alt="" />
+    <img class="op-word" src="%BASE_URL%brand/word-white.svg" width="867" height="102" alt="" />
+  </button>
+
+  <!-- 頁首：每一頁都有（即時分析另外排在 .live-top）。標誌今天用哪一個、配哪種底色由 src/ui/brand.ts 決定；按了回首頁 -->
+  <header id="topbar" class="topbar">
+    <a id="brand" class="brand" href="./"><img class="logo" data-logo="page" src="%BASE_URL%brand/logo-light.svg" width="234" height="44" alt="PE MOTION 首頁" /></a>
+    <button id="btn-class" class="icon-btn" aria-label="課堂與資料" title="課堂與資料"><span data-icon="lock"></span></button>
+    <button id="btn-help" class="icon-btn" aria-label="說明" title="說明（?）"><span data-icon="help"></span></button>
+  </header>
+
+  <!-- ─────────── A 首頁：選擇動作（卡片由 src/ui/homePage.ts 畫） ─────────── -->
   <section id="home" class="screen page-screen" aria-labelledby="home-title">
-    <header class="appbar">
-      <span class="mark" data-icon="logo"></span>
-      <h1 id="home-title" class="appbar-title">PE MOTION</h1>
-      <button id="btn-class" class="icon-btn" aria-label="課堂與資料" title="課堂與資料"><span data-icon="lock"></span></button>
-      <button id="btn-help" class="icon-btn" aria-label="說明" title="說明（?）"><span data-icon="help"></span></button>
-    </header>
     <div class="page-body home-body">
-      <div class="home-start" role="group" aria-label="開始">
-        <button id="go-live" class="start-card main" data-go="live">
-          <span class="sc-icon" data-icon="camera"></span>
-          <span class="sc-text"><b>即時分析</b><small>開相機，邊做邊數次數、給一句提示</small></span>
-        </button>
-        <button id="go-file" class="start-card" data-go="file">
-          <span class="sc-icon" data-icon="film"></span>
-          <span class="sc-text"><b>影片分析</b><small>選一支影片，逐格看、看數值</small></span>
-        </button>
-        <button id="go-compare" class="start-card" data-go="compare">
-          <span class="sc-icon" data-icon="compare"></span>
-          <span class="sc-text"><b>動作比較</b><small>和標準示範、老師或上一次對照</small></span>
-        </button>
-      </div>
-      <section class="home-quick" aria-labelledby="quick-title">
-        <h2 id="quick-title" class="sec-title">常用動作</h2>
-        <div id="home-actions" class="quick-list"></div>
-      </section>
-      <p class="privacy"><span data-icon="lock"></span>畫面只在這台裝置處理：不上傳、不辨識身分，影像只暫存在記憶體，你自己按「存影片」才會變成檔案。結果僅供學習參考，不是評分依據。</p>
+      <h1 id="home-title" class="home-title">選擇動作</h1>
+      <div id="home-actions" class="move-grid"></div>
     </div>
   </section>
 
@@ -62,9 +68,15 @@
   <section id="setup-page" class="screen page-screen" aria-labelledby="setup-title">
     <header class="appbar">
       <button class="icon-btn back" data-back aria-label="返回首頁"><span data-icon="back"></span></button>
-      <h1 id="setup-title" class="appbar-title">即時分析</h1>
+      <h1 id="setup-title" class="appbar-title">練習設定</h1>
     </header>
     <div class="page-body setup-body">
+      <!-- 怎麼看：開相機邊做邊看、選一支影片逐格看、和標準示範或上一次對照 -->
+      <div id="start-kind" class="seg kinds" role="radiogroup" aria-label="用什麼方式看">
+        <button id="go-live" data-go="live" role="radio" aria-checked="true"><span data-icon="camera"></span>即時分析</button>
+        <button id="go-file" data-go="file" role="radio" aria-checked="false"><span data-icon="film"></span>影片分析</button>
+        <button id="go-compare" data-go="compare" role="radio" aria-checked="false"><span data-icon="compare"></span>動作比較</button>
+      </div>
       <!-- 相機被自動停掉時說明原因（切走太久等）；下次開相機就收起來 -->
       <p id="setup-notice" class="setup-notice hidden" role="status"><span data-icon="bang"></span><span></span></p>
       <!-- 動作：名稱、圖示、拍攝方向、驗證程度；按了換動作 -->
@@ -148,7 +160,9 @@
   <!-- ─────────── D／E／F／G 即時分析（相機開著時）─────────── -->
   <section id="live" class="screen live" aria-label="即時分析">
     <header class="live-top">
-      <button id="btn-live-back" class="icon-btn back" aria-label="停止並返回"><span data-icon="back"></span></button>
+      <!-- 標誌：寬的畫面放橫式標誌（不能按：按到就會關相機）；手機放不下，改成小圖示，和返回鍵排在一起 -->
+      <img class="lv-logo" data-logo="live" src="%BASE_URL%brand/logo-dark.svg" width="191" height="36" alt="PE MOTION" loading="lazy" />
+      <button id="btn-live-back" class="icon-btn back" aria-label="停止並返回"><span data-icon="back"></span><img class="lv-mark" src="%BASE_URL%brand/favicon.svg" width="26" height="26" alt="" loading="lazy" /></button>
       <div class="live-head">
         <b id="live-action">深蹲</b>
         <span id="live-status" class="status-pill" role="status"><i data-icon></i><span></span></span>
@@ -261,7 +275,7 @@
                   <button class="step-btn" data-body="1" aria-label="多 1 公分">＋</button>
                 </div>
               </div>
-              <p class="note">數字是從一台鏡頭的畫面算的，取到 5 度，和實際可能差 10 度以上。拿來跟自己這組前後比，不跟別人比。</p>
+              <p class="note">拿來跟自己這組前後比，不跟別人比。</p>
             </div>
             <div class="res-advice">
               <h3>下一次注意</h3>

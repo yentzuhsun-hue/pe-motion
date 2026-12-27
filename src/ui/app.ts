@@ -28,7 +28,7 @@ import { log } from '../log';
 import { listActions, removeAllCustom } from '../rules/registry';
 import { checkMetric, SEVERITY_RANK, VIEW_LABEL, type ActionDef, type CheckDef } from '../rules/schema';
 import { unseenNotes } from './clipFeedback';
-import { CATEGORY_COLOR, ICON, SPORT_ICON, VIEW_ICON } from './icons';
+import { ICON, SPORT_ICON, VIEW_ICON } from './icons';
 import { Overlay } from './overlay';
 import { AutoFrame, bodyBox, IDENTITY, type View } from './autoFrame';
 import { categoryOf, LEVEL_SHORT, levelOf, openPicker } from './picker';
@@ -69,7 +69,9 @@ import { countsText, gradeSet, GRADE_LABEL, GRADE_REP_NOTE, GRADE_SET_NOTE } fro
 import { MOVED_TO, VERSION } from '../version';
 import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { forgetSettings, loadSettings, saveSettings, type Mode, type Settings } from './settings';
-import { applyTheme } from './theme/theme';
+import { applyTheme, measuring, onThemeChange } from './theme/theme';
+import { syncLogos } from './brand';
+import { skipOpening } from './opening';
 import { openSettings } from './settingsDialog';
 import { withTeacherCues } from '../rules/teacherCue';
 import { rangeText, unitOf } from './units';
@@ -266,6 +268,7 @@ export class App {
   private looping = false;
 
   async init(): Promise<void> {
+    onThemeChange(syncLogos); // 標誌配合底色換版本（淺色底、深色底各一張）
     applyTheme(this.settings.theme);
     document.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
       const name = el.dataset.icon as keyof typeof ICON;
@@ -343,6 +346,8 @@ export class App {
   }
 
   private enteredScreen(sc: Screen, _from: Screen): void {
+    measuring(sc === 'live' && this.state !== 'off'); // 測量畫面換成深色配色，離開就換回來
+    syncLogos(); // 一天換一個標誌：網頁開著過了半夜也會換
     document.querySelectorAll<HTMLElement>('[data-nav]').forEach((b) => {
       const on = b.dataset.nav === sc || (b.dataset.nav === 'records' && sc === 'class');
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -384,7 +389,7 @@ export class App {
     if (text) setHtml(n.querySelector('[data-icon]')!, ICON.bang);
   }
 
-  /** 首頁的入口：決定練習設定頁的標題、主要按鈕和畫面模式 */
+  /** 練習設定最上面選的「用什麼方式看」：決定主要按鈕和畫面模式 */
   private startIntent(i: 'live' | 'file' | 'compare'): void {
     if (this.lock.on) i = 'live'; // 鎖定：學生只能做即時練習
     this.intent = i;
@@ -393,13 +398,12 @@ export class App {
   }
 
   private renderHomePage(): void {
-    renderHome($('home-actions'), { actions: this.actions, favorites: this.settings.favorites, recent: this.settings.recent, currentId: this.action.id },
+    renderHome($('home-actions'), { actions: this.actions, favorites: this.settings.favorites, recent: this.settings.recent, currentId: this.action.id, locked: this.lock.on },
       (id) => {
         this.startIntent('live');
         if (id !== this.action.id && !this.blocked()) this.selectAction(id);
         this.nav.go('setup');
-      },
-      () => { this.startIntent('live'); this.nav.go('setup'); this.openPicker(); });
+      });
   }
 
   /** 遠距大字：學生站遠或投影時用。全螢幕（瀏覽器不給就只放大）、只留次數與提示、字放大 */
@@ -596,7 +600,7 @@ export class App {
     $<HTMLInputElement>('set-voice').checked = this.settings.voice;
     this.renderRecordSwitch();
     document.querySelectorAll<HTMLButtonElement>('#voice-rate button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.rate === this.settings.voiceRate)));
-    $('setup-title').textContent = { live: '即時分析', file: '影片分析', compare: '動作比較' }[this.intent];
+    document.querySelectorAll<HTMLButtonElement>('#start-kind button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.go === this.intent)));
     // 影片分析：主要按鈕換成「選影片」，相機變成次要
     const file = this.intent === 'file';
     $('btn-open').className = file ? 'btn big' : 'primary-btn';
@@ -803,6 +807,7 @@ export class App {
     await removeOffline();
     this.frozen = true; // 之後不要再存任何設定
     forgetSettings();
+    skipOpening();
     location.reload();
   }
 
@@ -830,6 +835,7 @@ export class App {
     $<HTMLButtonElement>('btn-action').disabled = on;
     $('btn-class').setAttribute('aria-label', on ? '課堂已鎖定，按這裡解鎖' : '課堂與資料');
     if (on) this.toggleSheet(false);
+    if (this.nav.screen === 'home') this.renderHomePage(); // 鎖定時首頁只剩老師選好的那一張
     this.updatePanel();
   }
   /**
@@ -960,8 +966,6 @@ export class App {
     this.freshStudent();
     if (this.state !== 'off' && this.state !== 'loading' && this.state !== 'error') { void this.ensurePoses(); void this.ensureBall(); void this.ensureHands(); this.toAlign(); }
     const cat = categoryOf(this.action);
-    const chip = $('btn-action');
-    chip.style.setProperty('--cat', CATEGORY_COLOR[cat]);
     setHtml($('action-icon'), SPORT_ICON[cat]);
     setHtml($('action-name'), actionName(this.action.name));
     setHtml($('live-action'), actionName(this.action.name));
@@ -2284,7 +2288,7 @@ export class App {
   /** 已達成／待改善／無法判定。顏色之外一定有形狀與文字 */
   private countChips(c: FrameResult['counts']): SafeHtml {
     const chip = (cls: string, icon: SafeHtml, label: string, n: number) => html`<span class="vchip ${cls}${n ? '' : ' zero'}"><i>${icon}</i><span>${label}</span><b>${n}</b></span>`;
-    return html`${chip('achieved', ICON.check, '已達成', c.achieved)}${chip('improve', ICON.bang, '待改善', c.improve)}${chip('undetermined', ICON.question, '無法判定', c.undetermined)}`;
+    return html`${chip('achieved', ICON.check, '已達成', c.achieved)}${chip('improve', ICON.up, '待改善', c.improve)}${chip('undetermined', ICON.question, '無法判定', c.undetermined)}`;
   }
 
   private updatePanel(): void {
@@ -2529,7 +2533,7 @@ export class App {
     $('res-title').textContent = `辨識到 ${reps} ${unit}`;
     const row = (cls: string, icon: SafeHtml, label: string, n: number, note: string) =>
       html`<li class="${cls}${n ? '' : ' zero'}"><i>${icon}</i><span class="rv-text"><b>${label}</b><small>${note}</small></span><em>${n}</em></li>`;
-    setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '看得到的要求都做到')}${row('improve', ICON.bang, '待改善', counts.improve, '有要求沒做到，或沒做完整')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '沒拍到全身，或不像這個動作')}`);
+    setHtml($('res-verdicts'), html`${row('achieved', ICON.check, '已達成', counts.achieved, '看得到的要求都做到')}${row('improve', ICON.up, '待改善', counts.improve, '有要求沒做到，或沒做完整')}${row('undetermined', ICON.question, '無法判定', counts.undetermined, '沒拍到全身，或不像這個動作')}`);
     // 這組的評等：沒有任何一次（例：影片裡沒做到動作）就整塊收起來
     const gradeOn = counts.attempts > 0;
     $('res-grade').classList.toggle('hidden', !gradeOn);
@@ -2667,10 +2671,10 @@ export class App {
     tap('res-video', () => void this.openVideo());
     tap('res-replay', () => this.playLastClip());
     tap('res-detail', () => void this.showDetail());
-    // 首頁三個入口 → 練習設定（預設值都帶好，再按一下就開相機）
-    tap('go-live', () => { this.startIntent('live'); this.nav.go('setup'); });
-    tap('go-file', () => { this.startIntent('file'); this.nav.go('setup'); });
-    tap('go-compare', () => { this.startIntent('compare'); this.nav.go('setup'); });
+    // 練習設定最上面：即時分析（開相機）、影片分析（選影片）、動作比較
+    for (const i of ['live', 'file', 'compare'] as const) tap(`go-${i}`, () => this.startIntent(i));
+    // 標誌：回首頁。按著 ⌘、Ctrl 點的照瀏覽器的（在新分頁打開）
+    $('brand').addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (e.detail > 0) $('brand').blur(); this.nav.home(); });
     document.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((b) => b.addEventListener('click', () => this.nav.back()));
     tap('nav-home', () => this.nav.home());
     // 手機、平板開相機：先全螢幕（要在點擊當下要求；不支援或被拒絕就照舊）
@@ -2786,7 +2790,7 @@ export class App {
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     document.addEventListener('visibilitychange', () => {
       clearTimeout(hiddenTimer);
-      if (document.visibilityState === 'visible') { this.frameClock.touch(); this.sweep(); if (this.nav.screen === 'setup') this.warmUp(); return; }
+      if (document.visibilityState === 'visible') { this.frameClock.touch(); this.sweep(); syncLogos(); if (this.nav.screen === 'setup') this.warmUp(); return; }
       this.clearReplay();
       this.setRec.idle();
       if (this.state === 'running' && !this.camera.isFile) void this.runPrimary('pause');

@@ -10,6 +10,8 @@ import { PoseTracker } from '../pose/landmarker';
 import { builtinActions } from '../rules/registry';
 import { html, setHtml, type SafeHtml } from '../ui/html';
 import { loadSettings } from '../ui/settings';
+import { syncLogos } from '../ui/brand';
+import { skipOpening } from '../ui/opening';
 import { applyTheme } from '../ui/theme/theme';
 import { VERSION } from '../version';
 
@@ -30,7 +32,7 @@ function staticPage(): SafeHtml {
   const model = lock.files.find((f) => f.path.endsWith('pose_landmarker_lite.task'));
   const sw = 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? '有（離線快取接手中）' : '有，但這一頁還沒由它接手') : '沒有';
   return html`
-  <header class="row"><h1>PE MOTION 裝置診斷</h1><a class="btn ghost" href="./">回到上課畫面</a></header>
+  <header class="row"><h1>裝置診斷</h1><a class="btn ghost" href="./">回到上課畫面</a></header>
   <p class="note">這一頁的檢查都在這台裝置上做，不上傳、不存影像。顯示卡名稱只顯示在這裡，不會存下來。短測試要用到相機時，請先關掉上課畫面的相機。</p>
   <section aria-labelledby="h-warn"><h2 id="h-warn">相容性提醒</h2>
     ${cap.warnings.length ? cap.warnings.map((w) => html`<p class="warn-box">⚠ ${w}</p>`) : html`<p class="ok">沒有發現已知的問題。</p><p class="note">這只代表沒有符合已知問題的條件，不代表這台裝置一定順。請按下面的「開始測試」實際量一次。</p>`}
@@ -149,7 +151,10 @@ async function runTest(source: 'camera' | File): Promise<void> {
 }
 
 applyTheme(loadSettings().theme);
+syncLogos();
 setHtml($('diag'), staticPage());
+// 從這裡回到上課畫面：不用再按一次開場畫面
+document.querySelectorAll('a[href="./"]').forEach((a) => a.addEventListener('click', () => skipOpening()));
 renderRecord();
 $('d-camera').addEventListener('click', () => void runTest('camera'));
 $('d-file').addEventListener('click', () => ($('d-file-input') as HTMLInputElement).click());

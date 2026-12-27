@@ -2,11 +2,11 @@
 // 自動檢查只能抓到一部分問題；不等於通過無障礙認證，也沒有用真的報讀軟體測過。
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, hasVideo, noOverflow, openFile, setMode, test, toHome, toSetup } from './helpers';
+import { expect, hasVideo, noOverflow, openFile, openPage, setMode, test, toHome, toSetup } from './helpers';
 
 /** 首頁打得開的頁面與對話框；選動作（#btn-action）在練習設定頁 */
 const DIALOGS = ['#btn-settings', '#btn-report', '#btn-class', '#btn-help', '#btn-action'];
-const openDlg = async (page: Page, b: string) => { if (b === '#btn-action') await toSetup(page); else await toHome(page); await page.click(b); };
+const openDlg = async (page: Page, b: string) => { if (b === '#btn-class') { await openPage(page, b); return; } if (b === '#btn-action') await toSetup(page); else await toHome(page); await page.click(b); };
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}：${v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`.slice(0, 160)).join('｜')}`);
 const theme = (page: Page, t: string) => page.addInitScript((x) => localStorage.setItem('pe-motion.settings', JSON.stringify({ themeVersion: 2, theme: x })), t);
 
@@ -33,7 +33,7 @@ const reach = (page: Page, ids: string[]) => page.evaluate((list) => {
   return out;
 }, ids);
 /** 首頁與練習設定頁的主要按鈕（各自在自己的畫面檢查） */
-const HOME = ['go-live', 'go-file', 'go-compare', 'btn-class', 'btn-help', 'btn-report', 'btn-settings'], SETUP = ['btn-action', 'btn-open', 'btn-source'];
+const HOME = ['brand', 'btn-help', 'btn-report', 'btn-settings'], SETUP = ['go-live', 'go-file', 'go-compare', 'btn-action', 'btn-open', 'btn-source'];
 
 test.describe('放大', () => {
   for (const [n, w, h] of [['筆電 1366×768 放大 200%', 683, 384], ['平板 1024×768 放大 200%', 512, 384], ['1280×1024 放大 400%', 320, 256], ['小手機', 320, 568]] as const) test(`整頁放大：${n}`, async ({ page, baseURL }) => {
@@ -57,12 +57,12 @@ test.describe('放大', () => {
 test('鍵盤：Tab 走得到每個按鈕，焦點框看得到；對話框關掉後焦點回來', async ({ page, baseURL, browserName }) => {
   test.skip(browserName === 'webkit', 'Safari 預設 Tab 不停在按鈕上（系統設定）');
   await page.goto(baseURL!); const seen = new Set<string>();
-  for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); const f = await page.evaluate(() => { const e = document.activeElement as HTMLElement, s = getComputedStyle(e); return { id: e.id, ok: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 }; }); if (f.id) { seen.add(f.id); expect(f.ok, `${f.id} 的焦點框`).toBe(true); } }
-  for (const id of ['go-live', 'go-file', 'go-compare', 'btn-settings', 'btn-report', 'btn-class']) expect(seen).toContain(id);
+  for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); const f = await page.evaluate(() => { const e = document.activeElement as HTMLElement, s = getComputedStyle(e); return { id: e.id || (e.dataset.quick ? `卡片 ${e.dataset.quick}` : ''), ok: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 }; }); if (f.id) { seen.add(f.id); expect(f.ok, `${f.id} 的焦點框`).toBe(true); } }
+  for (const id of ['brand', 'btn-help', '卡片 squat', '卡片 vb_spike_jump', '卡片 bs_pitch', 'btn-settings', 'btn-report']) expect(seen).toContain(id);
   // 練習設定頁：動作、班級、座號或暱稱、開啟相機都走得到
-  await page.focus('#go-live'); await page.keyboard.press('Enter'); await page.locator('#setup-page').waitFor(); seen.clear();
+  await page.focus('#home-actions [data-quick=vb_spike_jump]'); await page.keyboard.press('Enter'); await page.locator('#setup-page').waitFor(); seen.clear();
   for (let i = 0; i < 30; i++) { await page.keyboard.press('Tab'); const f = await page.evaluate(() => { const e = document.activeElement as HTMLElement, s = getComputedStyle(e); return { id: e.id, ok: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 }; }); if (f.id) { seen.add(f.id); expect(f.ok, `${f.id} 的焦點框`).toBe(true); } }
-  for (const id of ['btn-action', 'klass', 'student', 'btn-open', 'btn-source']) expect(seen).toContain(id);
-  await page.keyboard.press('Escape'); await expect.poll(() => page.evaluate(() => document.activeElement!.id)).toBe('go-live'); // 回首頁：焦點回到剛剛按的入口
-  await page.focus('#btn-class'); await page.keyboard.press('Enter'); await page.locator('#class-dialog[open]').waitFor(); await page.keyboard.press('Escape'); await expect.poll(() => page.evaluate(() => document.activeElement!.id)).toBe('btn-class');
+  for (const id of ['go-live', 'go-file', 'go-compare', 'btn-action', 'klass', 'student', 'btn-open', 'btn-source']) expect(seen).toContain(id);
+  await page.keyboard.press('Escape'); await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.quick)).toBe('vb_spike_jump'); // 回首頁：卡片照「最近用過」重排了，焦點還是回到剛剛按的那一張
+  await page.click('#btn-report'); await page.focus('#btn-class'); await page.keyboard.press('Enter'); await page.locator('#class-dialog[open]').waitFor(); await page.keyboard.press('Escape'); await expect.poll(() => page.evaluate(() => document.activeElement!.id)).toBe('btn-class');
 });

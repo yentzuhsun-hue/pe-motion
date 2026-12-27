@@ -10,7 +10,7 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   const outside: string[] = [];
   page.context().on('request', (r) => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.origin !== new URL(baseURL!).origin) outside.push(r.url()); });
   await page.goto(baseURL!);
-  await toSetup(page, '#go-compare'); // 首頁的「動作比較」
+  await toSetup(page, '#go-compare'); // 練習設定最上面選「動作比較」
   await openFile(page, SQUAT);
   await page.tap('#btn-demo-clip');
   expect(await text(page, 'btn-primary')).toBe('開始示範');

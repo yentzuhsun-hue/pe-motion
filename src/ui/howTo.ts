@@ -355,6 +355,7 @@ export function openHowTo(dlg: HTMLDialogElement, a: ActionDef, o: HowToOptions)
   dlg.querySelectorAll<HTMLButtonElement>('[data-watch]').forEach((b) => b.addEventListener('click', () => { dlg.close(); o.onWatch(Number(b.dataset.watch)); }));
   dlg.querySelector('#howto-record')?.addEventListener('click', () => { dlg.close(); o.onRecord(); });
   if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0; // 視窗會記住上次捲到哪裡：換了動作再打開，也從最上面看起
   stopDemo();
   stopDemo = playDemo(dlg, a.id, mirrored);
   dlg.addEventListener('close', () => stopDemo(), { once: true });

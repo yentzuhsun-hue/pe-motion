@@ -26,7 +26,7 @@ const nameOf = (f) => (isBig(f) ? BIG : APP);
 const cacheOf = (f) => caches.open(nameOf(f));
 /** 只讀的時候用：caches.open 會順手建立空的快取，「全部刪除」之後查狀態就會把名稱建回來 */
 const existing = async (f) => ((await caches.has(nameOf(f))) ? caches.open(nameOf(f)) : null);
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm', json: 'application/json', svg: 'image/svg+xml' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', wasm: 'application/wasm', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
 const HEX64 = /^[0-9a-f]{64}$/;
 
 /** 「全部刪除」之後：這個 Service Worker 剩下的時間不再寫入任何快取（別的分頁正在下載也一樣），只直接從網路核對後交出 */

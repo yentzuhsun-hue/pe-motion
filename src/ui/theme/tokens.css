@@ -1,111 +1,128 @@
 /*
   負責：PE MOTION 全部的色票與四組主題。這是全專案唯一允許出現色碼的檔案
-  （src/ui/theme/tokens.test.ts 會檢查其他檔案不得出現 #hex / rgb() / hsl()）。
+  （src/ui/theme/tokens.test.ts 會檢查其他檔案不得出現 #hex / rgb() / hsl()；manifest.webmanifest 的兩個色碼也會和這裡核對）。
   不負責：版面與元件樣式（styles.css）。Canvas 透過 theme.ts 讀這裡的變數。
 
+  一般頁面用淺色（light）；測量畫面一律用深色（court，投影用），由 theme.ts 的 measuring() 換。
+  另外兩組是使用者自己選的：投影高對比、戶外高對比。
+
   語意色：
-    --pass   通過 / 進行中（主色，藍色系；2026-12 由綠色改藍）
-    --form   形式類提醒
-    --safety 安全類提醒
-    --polish 細節類提醒
-    --info   中性資訊（焦點框、圖表線、連結）：藍灰，和主色的藍分開
-  顏色一律搭配形狀或文字使用（✓ ! ✕ 圖示），不單靠紅綠傳達對錯。
+    --primary      主色：主要按鈕、選到的項目、連結
+    --primary-deep 主色深：按下去、滑過去
+    --good         良好：做到了
+    --form         注意：要修正（形式類）；--polish 細節類和它同一個顏色，靠文字分
+    --safety       錯誤／安全問題：一定加驚嘆號
+    --info         中性資訊：焦點框、圖表線
+  顏色一律搭配形狀或文字使用（✓ ! ? 圖示），不單靠顏色傳達對錯。
 */
 
-/* ── 深色球場 ── */
-:root[data-theme="court"] {
-  --bg: #0b0f14;
-  --surface: #141b22;
-  --surface-2: #1a232c;
-  --surface-3: #222d38;
-  --line: #24303b;
-  --line-2: #314050;
-  --text: #e8edf2;
-  --muted: #93a1b0;
-  --dim: #5f6e7d;
+/* ── 每組主題都一樣：品牌色，以及畫在鏡頭影像上的顏色（影像不會跟著主題變亮變暗） ── */
+:root {
+  --brand-a: #2b69bc;
+  --brand-b: #174585;
+  --brand-c: #0b234a;
+  --brand-ink: #ffffff;
+  --brand-gradient: linear-gradient(135deg, var(--brand-a), var(--brand-b) 55%, var(--brand-c));
 
-  --pass: #5aa7ff;
-  --pass-ink: #001a3d;
-  --form: #ffc53d;
-  --safety: #ff4d5e;
-  --polish: #a594ff;
-  --info: #a9b8ca;
-
-  --scrim: rgba(11, 15, 20, 0.82);
-  --scrim-soft: rgba(11, 15, 20, 0.5);
-  --shadow: rgba(0, 0, 0, 0.5);
-  --hairline: rgba(255, 255, 255, 0.07);
-  --stage-bg: #000000;
-
-  /* Canvas：影像與骨架 */
-  --video-dim: rgba(5, 8, 12, 0.18);
-  --guide-scrim: rgba(5, 8, 12, 0.35);
-  --guide-line: rgba(255, 255, 255, 0.9);
-  --skeleton-bg-a: #121820;
-  --skeleton-bg-b: #05080c;
-  --bone-a: #ffffff;
-  --bone-b: #9fdcff;
-  --bone-outline: rgba(0, 0, 0, 0.45);
+  /* 骨架白線、深藍描邊；要修正的部位琥珀黃；安全問題紅色加驚嘆號（overlay.ts） */
+  --bone: #ffffff;
+  --bone-outline: rgba(11, 27, 54, 0.62);
   --joint: #ffffff;
-  --joint-ring: rgba(0, 0, 0, 0.55);
+  --joint-ring: rgba(11, 27, 54, 0.8);
+  --ov-ok: #5b93dc;
+  --ov-fix: #ffc233;
+  --ov-alert: #f0705c;
+  --ov-info: #a9c8f0;
+  --ov-ink: #0b1b36;
+  --guide-line: rgba(255, 255, 255, 0.92);
+  --skeleton-bg-a: #12294d;
+  --skeleton-bg-b: #0b1b36;
+}
+
+/* ── 深色：測量畫面，投影用 ── */
+:root[data-theme="court"] {
+  --bg: #0b1b36;
+  --surface: #12294d;
+  --surface-2: #1a3560;
+  --surface-3: #254474;
+  --line: #254474;
+  --line-2: #4d6fa3;
+  --text: #ffffff;
+  --muted: #a9c8f0;
+  --dim: #9db3d3;
+
+  --primary: #a9c8f0;
+  --primary-ink: #0b1b36;
+  --primary-deep: #c6dcf7;
+  --good: #a9c8f0;
+  --form: #ffc233;
+  --safety: #f0705c;
+  --polish: #ffc233;
+  --info: #7fb0ee;
+  --chrome: #0b1b36;
+
+  --scrim: rgba(11, 27, 54, 0.88);
+  --scrim-soft: rgba(11, 27, 54, 0.5);
+  --shadow: rgba(0, 0, 0, 0.45);
+  --hairline: rgba(169, 200, 240, 0.18);
+  --stage-bg: #071327;
+
+  /* Canvas：影像 */
+  --video-dim: rgba(11, 27, 54, 0.16);
+  --guide-scrim: rgba(11, 27, 54, 0.35);
 
   /* 報告時間軸 / PNG */
-  --chart-bg: #0b0f14;
-  --chart-track: #222d38;
-  --chart-text: #e8edf2;
-  --chart-muted: #93a1b0;
-  --chart-partial: #5f6e7d;
-
-  /* 運動分類 */
-  --c-fit: #5aa7ff;
-  --c-bb: #ff7a2f;
-  --c-vb: #22d3ee;
-  --c-tt: #ff4fa3;
-  --c-bd: #2ee6c5;
-  --c-tr: #ffd23f;
-  --c-bs: #b18cff;
+  --chart-bg: #0b1b36;
+  --chart-track: #254474;
+  --chart-text: #ffffff;
+  --chart-muted: #a9c8f0;
+  --chart-partial: #9db3d3;
 
   /* 示範人物 */
   --fig-skin: #d89a6e;
   --fig-palm: #ffe3cb;
   --fig-hair: #7a4f35;
-  --fig-shirt: #dbe3ec;
-  --fig-shorts: #75808d;
-  --fig-shoe: #c3cfdc;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球 */
-  --ball-bb: #ff9a4d;
-  --ball-vb: #ffe27a;
+  --fig-shirt: #dfe8f4;
+  --fig-shorts: #7d93b5;
+  --fig-shoe: #c9d6e8;
+  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
+  --ball-bb: #ee9850;
+  --ball-vb: #ffc233;
   --ball-bs: #f4f1ea;
   --ball-seam: #3a2413;
-  --ball-tt: #ffb347;
+  --ball-tt: #f3a94a;
   --ball-sc: #ffffff;
+  --baton: #ffc233;
   /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
   --mitt: #a8592c;
   --mitt-web: #7a3c1b;
-  --bat-fore: #f0563f;
-  --bat-back: #6b7480;
+  --bat-fore: #d95a47;
+  --bat-back: #6d7c94;
 
   color-scheme: dark;
 }
 
-/* ── 高對比（投影用）：純黑底、更亮的語意色、更粗的骨架 ── */
+/* ── 高對比（投影用）：純黑底、更亮的文字 ── */
 :root[data-theme="contrast"] {
   --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #141414;
-  --surface-3: #1f1f1f;
-  --line: #3a3a3a;
-  --line-2: #5a5a5a;
+  --surface: #0a1222;
+  --surface-2: #121d33;
+  --surface-3: #1f2e4c;
+  --line: #3d4e6b;
+  --line-2: #7189b0;
   --text: #ffffff;
-  --muted: #d0d0d0;
-  --dim: #9a9a9a;
+  --muted: #d3e2f6;
+  --dim: #aabbd3;
 
-  --pass: #7cc0ff;
-  --pass-ink: #00142e;
-  --form: #ffd400;
-  --safety: #ff3348;
-  --polish: #c2b5ff;
-  --info: #cfdbe8;
+  --primary: #bcd6f7;
+  --primary-ink: #06101f;
+  --primary-deep: #dce9fb;
+  --good: #bcd6f7;
+  --form: #ffc233;
+  --safety: #f0705c;
+  --polish: #ffc233;
+  --info: #93bdf3;
+  --chrome: #000000;
 
   --scrim: rgba(0, 0, 0, 0.92);
   --scrim-soft: rgba(0, 0, 0, 0.6);
@@ -115,196 +132,155 @@
 
   --video-dim: rgba(0, 0, 0, 0.3);
   --guide-scrim: rgba(0, 0, 0, 0.45);
-  --guide-line: #ffffff;
-  --skeleton-bg-a: #000000;
-  --skeleton-bg-b: #000000;
-  --bone-a: #ffffff;
-  --bone-b: #ffffff;
-  --bone-outline: rgba(0, 0, 0, 0.8);
-  --joint: #ffffff;
-  --joint-ring: #000000;
 
   --chart-bg: #000000;
-  --chart-track: #2a2a2a;
+  --chart-track: #1f2e4c;
   --chart-text: #ffffff;
-  --chart-muted: #d0d0d0;
-  --chart-partial: #8a8a8a;
-
-  --c-fit: #7cc0ff;
-  --c-bb: #ff8a3d;
-  --c-vb: #3ee6ff;
-  --c-tt: #ff6bb5;
-  --c-bd: #3dffd8;
-  --c-tr: #ffe066;
-  --c-bs: #c4a6ff;
+  --chart-muted: #d3e2f6;
+  --chart-partial: #aabbd3;
 
   /* 示範人物 */
   --fig-skin: #e6a679;
   --fig-palm: #fff0e0;
   --fig-hair: #94603f;
   --fig-shirt: #ffffff;
-  --fig-shorts: #858e99;
+  --fig-shorts: #8697b3;
   --fig-shoe: #ffffff;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球 */
-  --ball-bb: #ffa35c;
-  --ball-vb: #ffe98f;
+  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
+  --ball-bb: #f2a05b;
+  --ball-vb: #ffc233;
   --ball-bs: #ffffff;
   --ball-seam: #1a0f06;
-  --ball-tt: #ffb85c;
+  --ball-tt: #f7b057;
   --ball-sc: #ffffff;
+  --baton: #ffc233;
   /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
   --mitt: #b8632f;
   --mitt-web: #84411c;
-  --bat-fore: #ff5a43;
-  --bat-back: #6b7480;
+  --bat-fore: #e0604c;
+  --bat-back: #6d7c94;
 
   color-scheme: dark;
 }
 
-/* ── 淺色（預設）：暖米白底、柔和不刺眼；文字用深炭灰而非純黑。
-   對比度（WCAG）：內文對底 ≥ 11:1，語意色與分類色對白卡 ≥ 4.8:1。 ── */
+/* ── 淺色（預設）：一般頁面。文字和語意色在底色、卡片上的對比都在 4.5:1 以上 ── */
 :root,
 :root[data-theme="light"] {
-  --bg: #f4f1eb;
-  --surface: #fdfbf7;
-  --surface-2: #efebe3;
-  --surface-3: #e5dfd4;
-  --line: #e3ddd2;
-  --line-2: #d0c8ba;
-  --text: #2e3236;
-  --muted: #585f66;
-  --dim: #67635c;
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --surface-2: #e9eff7;
+  --surface-3: #dbe5f1;
+  --line: #d4dfeb;
+  --line-2: #b3c4d8;
+  --text: #14223a;
+  --muted: #4b5b71;
+  --dim: #566579;
 
-  --pass: #2d5fb0;
-  --pass-ink: #ffffff;
-  --form: #a65300; /* 2026-12-21 由 #8a5d00（偏橄欖褐）改成琥珀橘：比較乾淨；在底色與卡片上的對比 4.8／5.3，字母方塊上的字 4.8 */
-  --safety: #b42f3c;
-  --polish: #5f4bc0;
-  --info: #4e6275;
+  --primary: #174f9d;
+  --primary-ink: #ffffff;
+  --primary-deep: #153970;
+  --good: #216444;
+  --form: #8c550d;
+  --safety: #a3413d;
+  --polish: #8c550d;
+  --info: #2b69bc;
+  --chrome: #174585;
 
-  --scrim: rgba(250, 248, 243, 0.9);
-  --scrim-soft: rgba(244, 241, 235, 0.6);
-  --shadow: rgba(70, 58, 40, 0.14);
-  --hairline: rgba(46, 50, 54, 0.08);
-  --stage-bg: #e9e4da;
+  --scrim: rgba(255, 255, 255, 0.94);
+  --scrim-soft: rgba(20, 34, 58, 0.32);
+  --shadow: rgba(11, 35, 74, 0.16);
+  --hairline: rgba(20, 34, 58, 0.1);
+  --stage-bg: #dbe5f1;
 
-  /* 鏡頭畫面不加暗；骨架改深色線 + 白色光暈，亮背景與真實影像上都看得清楚 */
-  --video-dim: rgba(255, 255, 255, 0);
-  --guide-scrim: rgba(244, 241, 235, 0.4);
-  --guide-line: #2f4f5f;
-  --skeleton-bg-a: #fbf9f4;
-  --skeleton-bg-b: #e6e0d5;
-  --bone-a: #2f4f5f;
-  --bone-b: #4f8199;
-  --bone-outline: rgba(255, 255, 255, 0.85);
-  --joint: #2f4f5f;
-  --joint-ring: rgba(255, 255, 255, 0.95);
+  --video-dim: rgba(11, 27, 54, 0.16);
+  --guide-scrim: rgba(11, 27, 54, 0.35);
 
-  --chart-bg: #fdfbf7;
-  --chart-track: #ebe6dd;
-  --chart-text: #2e3236;
-  --chart-muted: #585f66;
-  --chart-partial: #b3ab9e;
-
-  --c-fit: #2d5fb0;
-  --c-bb: #b4531a;
-  --c-vb: #0b6a85;
-  --c-tt: #ad3670;
-  --c-bd: #1d7068;
-  --c-tr: #8a6608;
-  --c-bs: #6a46b0;
+  --chart-bg: #ffffff;
+  --chart-track: #dbe5f1;
+  --chart-text: #14223a;
+  --chart-muted: #4b5b71;
+  --chart-partial: #7c8da4;
 
   /* 示範人物 */
   --fig-skin: #b07650;
   --fig-palm: #f4d3b5;
-  --fig-hair: #3a2f2a;
-  --fig-shirt: #646b72;
-  --fig-shorts: #2e3236;
-  --fig-shoe: #2e3236;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球 */
+  --fig-hair: #1b2230;
+  --fig-shirt: #66758c;
+  --fig-shorts: #24344f;
+  --fig-shoe: #141a24;
+  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
   --ball-bb: #e08a3c;
-  --ball-vb: #f3cd5a;
-  --ball-bs: #fffdf8;
+  --ball-vb: #ffc233;
+  --ball-bs: #ffffff;
   --ball-seam: #5a3a1c;
-  --ball-tt: #f0912e;
+  --ball-tt: #ea9235;
   --ball-sc: #ffffff;
+  --baton: #d98c12;
   /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
   --mitt: #8a4a22;
   --mitt-web: #64331a;
-  --bat-fore: #cf3b2a;
-  --bat-back: #2b2b2b;
+  --bat-fore: #c2402f;
+  --bat-back: #2a3140;
 
   color-scheme: light;
 }
 
-/* ── 戶外高對比（太陽下的平板、手機）：純白底黑字、深而飽和的語意色、粗骨架；不用半透明，反光時也讀得到 ── */
+/* ── 戶外高對比（太陽下的平板、手機）：純白底黑字、深一階的語意色；不用半透明，反光時也讀得到 ── */
 :root[data-theme="outdoor"] {
   --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f0f0f0;
-  --surface-3: #d9d9d9;
-  --line: #8a8a8a;
+  --surface-2: #edf1f6;
+  --surface-3: #d3dce8;
+  --line: #7f8fa5;
   --line-2: #000000;
   --text: #000000;
-  --muted: #1f1f1f;
-  --dim: #3a3a3a;
+  --muted: #1c2736;
+  --dim: #36445a;
 
-  --pass: #0046a8;
-  --pass-ink: #ffffff;
-  --form: #7a3d00;
-  --safety: #a30015;
-  --polish: #3d1fa3;
-  --info: #364250;
+  --primary: #153970;
+  --primary-ink: #ffffff;
+  --primary-deep: #0b234a;
+  --good: #17492f;
+  --form: #6b3f06;
+  --safety: #8a2b27;
+  --polish: #6b3f06;
+  --info: #174f9d;
+  --chrome: #174585;
 
   --scrim: #ffffff;
   --scrim-soft: rgba(255, 255, 255, 0.82);
   --shadow: rgba(0, 0, 0, 0.35);
   --hairline: #000000;
-  --stage-bg: #d9d9d9;
+  --stage-bg: #d3dce8;
 
   --video-dim: rgba(255, 255, 255, 0);
-  --guide-scrim: rgba(255, 255, 255, 0.35);
-  --guide-line: #000000;
-  --skeleton-bg-a: #ffffff;
-  --skeleton-bg-b: #ffffff;
-  --bone-a: #000000;
-  --bone-b: #000000;
-  --bone-outline: #ffffff;
-  --joint: #000000;
-  --joint-ring: #ffffff;
+  --guide-scrim: rgba(11, 27, 54, 0.3);
 
   --chart-bg: #ffffff;
-  --chart-track: #d9d9d9;
+  --chart-track: #d3dce8;
   --chart-text: #000000;
-  --chart-muted: #1f1f1f;
-  --chart-partial: #5a5a5a;
-
-  --c-fit: #0046a8;
-  --c-bb: #8a3300;
-  --c-vb: #005d73;
-  --c-tt: #8a0046;
-  --c-bd: #00544c;
-  --c-tr: #5c4300;
-  --c-bs: #3d1fa3;
+  --chart-muted: #1c2736;
+  --chart-partial: #4e5d74;
 
   /* 示範人物 */
   --fig-skin: #9a5629;
   --fig-palm: #f6d2b0;
   --fig-hair: #000000;
-  --fig-shirt: #555b61;
+  --fig-shirt: #4d5a6e;
   --fig-shorts: #000000;
   --fig-shoe: #000000;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球 */
+  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
   --ball-bb: #e07a1f;
-  --ball-vb: #ffd23d;
+  --ball-vb: #ffc233;
   --ball-bs: #ffffff;
   --ball-seam: #000000;
-  --ball-tt: #f08a1d;
+  --ball-tt: #e88a22;
   --ball-sc: #ffffff;
+  --baton: #b06a00;
   /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
   --mitt: #6e3512;
   --mitt-web: #4a2209;
-  --bat-fore: #c42a1a;
+  --bat-fore: #b53326;
   --bat-back: #111111;
 
   color-scheme: light;

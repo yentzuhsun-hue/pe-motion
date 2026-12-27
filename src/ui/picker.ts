@@ -5,7 +5,7 @@
 import { html, resetHtml, type SafeHtml } from './html';
 import { CATEGORIES, infoTypeOf, VALIDATION_LABEL, VIEW_LABEL, type ActionDef, type Category, type ValidationLevel } from '../rules/schema';
 import { actionIcon } from './actionIcon';
-import { CATEGORY_COLOR, ICON, SPORT_ICON } from './icons';
+import { ICON, SPORT_ICON } from './icons';
 import { present } from './nav';
 
 export const categoryOf = (a: ActionDef): Category => a.category ?? '體能';
@@ -48,7 +48,7 @@ const cannotLine = (a: ActionDef): string => (a.cannot?.length ? `不判定：${
 function card(a: ActionDef, currentId: string, fav: boolean, teacher: boolean): SafeHtml {
   const c = categoryOf(a), lv = levelOf(a), fig = actionIcon(a.id);
   return html`<div class="a-item">
-    <button class="a-card ${a.id === currentId ? 'current' : ''} ${lv === 'none' ? 'experimental' : ''}" data-id="${a.id}" data-css="--c:${CATEGORY_COLOR[c]}" aria-describedby="a-lv-${a.id}">
+    <button class="a-card ${a.id === currentId ? 'current' : ''} ${lv === 'none' ? 'experimental' : ''}" data-id="${a.id}" aria-describedby="a-lv-${a.id}">
       <div class="top"><span class="sport${fig ? ' fig' : ''}">${fig ?? SPORT_ICON[c]}</span><span class="cat">${c}</span></div>
       <div class="nm">${a.name}${lv === 'none' ? html`<span class="exp-badge">實驗中</span>` : ''}</div>
       <div class="meta"><span>${VIEW_LABEL[a.view]}拍</span><span class="lv-short lv-${lv}">${LEVEL_SHORT[lv]}</span></div>
@@ -112,9 +112,9 @@ export function openPicker(dlg: HTMLDialogElement, actions: ActionDef[], current
       <h2>選動作</h2>
       <label class="pk-search"><span data-icon>${ICON.search}</span><input id="pk-search" type="search" placeholder="搜尋，例：籃球、深蹲" aria-label="搜尋動作" autocomplete="off" enterkeyhint="search" /></label>
       <div class="tabs" role="tablist">
-        <button class="tab" role="tab" data-tab="常用" aria-selected="false" data-css="--c:var(--info)">★ 常用</button>
-        <button class="tab" role="tab" data-tab="全部" aria-selected="false" data-css="--c:var(--text)">全部</button>
-        ${cats.map((c) => html`<button class="tab" role="tab" data-tab="${c}" aria-selected="false" data-css="--c:${CATEGORY_COLOR[c]}"><span class="sport">${SPORT_ICON[c]}</span>${c}</button>`)}
+        <button class="tab" role="tab" data-tab="常用" aria-selected="false">★ 常用</button>
+        <button class="tab" role="tab" data-tab="全部" aria-selected="false">全部</button>
+        ${cats.map((c) => html`<button class="tab" role="tab" data-tab="${c}" aria-selected="false"><span class="sport">${SPORT_ICON[c]}</span>${c}</button>`)}
       </div>
     </div>
     <div class="dlg-body"></div>`);

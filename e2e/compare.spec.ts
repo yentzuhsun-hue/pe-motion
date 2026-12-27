@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1366, height: 900 } });
 /** 錄一段老師示範、再做一下學生的動作；between = 兩段之間要做的事（例：改設定） */
 async function demoThenStudent(page: Page, baseURL: string, between?: () => Promise<void>) {
   await page.goto(baseURL);
-  await toSetup(page, '#go-compare'); // 首頁的「動作比較」
+  await toSetup(page, '#go-compare'); // 練習設定最上面選「動作比較」
   await openFile(page, SQUAT);
   await page.click('#btn-demo-clip');
   await page.click('#btn-primary');

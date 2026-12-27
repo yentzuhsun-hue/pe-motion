@@ -9,7 +9,6 @@ const svg = (s: TemplateStringsArray): SafeHtml =>
   html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${html(s)}</svg>`;
 
 export const ICON = {
-  logo: html`<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--pass)"/><path d="M9 22l5-6 4 3 5-8" stroke="var(--pass-ink)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="11" r="2.4" fill="var(--pass-ink)"/></svg>`,
   chevron: svg`<path d="M6 9l6 6 6-6"/>`,
   expand: svg`<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>`,
   lock: svg`<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>`,
@@ -43,10 +42,11 @@ export const ICON = {
   user: svg`<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>`,
   download: svg`<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>`,
   help: svg`<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>`,
-  /** 結果標記（勾、驚嘆號、問號）：畫在圓底上，三個一樣重、一樣大，放在正中間 */
+  /** 結果標記（勾、往上的箭頭、驚嘆號、問號）：畫在圓底上，一樣重、一樣大，放在正中間。驚嘆號只給安全問題和「請注意」用 */
   check: svg`<path d="M5.5 12.6l4.3 4.3 8.7-9.3"/>`,
   bang: svg`<path d="M12 4.6v8.6M12 18.9v.1"/>`,
-  cross: svg`<path d="M6 6l12 12M18 6L6 18"/>`,
+  /** 待改善：往上一點（和報告裡的 ▲ 同一個意思） */
+  up: svg`<path d="M12 18.6V6M6.4 11.4L12 5.8l5.6 5.6"/>`,
   question: svg`<path d="M8 8.7a4 4 0 1 1 5.9 3.5c-1.3.7-1.9 1.3-1.9 2.6M12 18.9v.1"/>`,
   dash: svg`<path d="M7 12h10"/>`,
   film: svg`<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9v6l5-3z"/>`,
@@ -79,8 +79,4 @@ export const VIEW_ICON: Record<'front' | 'side' | 'oblique45' | 'rearOblique', S
   side: svg`<circle cx="12" cy="4" r="2"/><path d="M12 6.5l-.5 7M11.5 9l3.5 2.5M11.5 13.5l-2 7.5M11.5 13.5l2.5 7.5"/>`,
   oblique45: svg`<circle cx="12" cy="4" r="2"/><path d="M12 6.5l-.3 7M8.5 9.5l3.3.8 4-1.8M11.7 13.5l-2.5 7.5M11.7 13.5l3 7.5"/>`,
   rearOblique: svg`<circle cx="7" cy="6" r="1.6"/><path d="M7 8v5M7 13l-2 6M7 13l2 6"/><circle cx="16" cy="5" r="1.4"/><path d="M16 6.5v4.5M16 11l-1.6 5M16 11l1.6 5M7 10l4.5 0"/>`,
-};
-
-export const CATEGORY_COLOR: Record<Category, string> = {
-  體能: 'var(--c-fit)', 籃球: 'var(--c-bb)', 排球: 'var(--c-vb)', 桌球: 'var(--c-tt)', 羽球: 'var(--c-bd)', 田徑: 'var(--c-tr)', 棒壘球: 'var(--c-bs)',
 };

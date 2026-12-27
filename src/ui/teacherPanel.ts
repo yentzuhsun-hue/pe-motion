@@ -47,7 +47,7 @@ function checksHtml(d: TeacherData, o: RepOutcome | null): SafeHtml {
     const m = o?.measured?.[c.id], r = d.range(c), u = unitOf(a, c);
     // 沒通過時顯示最超過的那一端
     const v = !m ? null : st === 'fail' && r[0] !== null && m[0] < r[0] ? m[0] : st === 'fail' && r[1] !== null ? m[1] : (m[0] + m[1]) / 2;
-    const mk = st === 'pass' ? ICON.check : st === 'fail' ? (c.severity === 'safety' ? ICON.cross : ICON.bang) : st === 'idle' ? ICON.dash : ICON.question;
+    const mk = st === 'pass' ? ICON.check : st === 'fail' ? (c.severity === 'safety' ? ICON.bang : ICON.up) : st === 'idle' ? ICON.dash : ICON.question;
     const text = st === 'pass' ? '符合' : st === 'fail' ? '待改善' : st === 'idle' ? '' : st === 'na' ? '這次不適用' : '無法判定';
     return html`<li class="${st} ${c.severity}"><span class="mk">${mk}</span><span class="lbl">${c.label}<small>${rangeText(r, u)}</small></span>
       <span class="val">${v === null ? '' : `${fmt(v, u.trim())}${u}`}</span><span class="sev">${text || SEVERITY_LABEL[c.severity]}</span></li>`;
@@ -139,7 +139,7 @@ export class TeacherPanel {
     const lo = lo0 ?? (unit === '°' ? 40 : Math.min(...vs)), hi = hi0 ?? (unit === '°' ? 180 : Math.max(...vs) + 0.01);
     const t1 = this.hist[this.hist.length - 1].t, X = (t: number) => r.width - ((t1 - t) / 8000) * r.width, Y = (v: number) => r.height - 4 - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (r.height - 8);
     const b = d.band(d.action.display[0][0]);
-    if (b) { g.globalAlpha = 0.15; g.fillStyle = p.pass; const y = Y(b[1] ?? hi); g.fillRect(0, y, r.width, Y(b[0] ?? lo) - y); g.globalAlpha = 1; }
+    if (b) { g.globalAlpha = 0.15; g.fillStyle = p.good; const y = Y(b[1] ?? hi); g.fillRect(0, y, r.width, Y(b[0] ?? lo) - y); g.globalAlpha = 1; }
     g.strokeStyle = p.info; g.lineWidth = 2; g.beginPath();
     let pen = false;
     for (const q of this.hist) { if (q.v === undefined) { pen = false; continue; } if (pen) g.lineTo(X(q.t), Y(q.v)); else g.moveTo(X(q.t), Y(q.v)); pen = true; }

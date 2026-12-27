@@ -1,9 +1,10 @@
-// 負責：Vite 建置與 Vitest 測試設定、版本資訊、離線快取清單。base 用相對路徑，讓 dist/ 可以放在任何資料夾或隨身碟直接開。
+// 負責：Vite 建置與 Vitest 測試設定、版本資訊、品牌圖片的版本、離線快取清單。base 用相對路徑，讓 dist/ 可以放在任何資料夾或隨身碟直接開。
 /// <reference types="node" />
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 // @ts-expect-error 純 JS 工具，給建置與腳本共用
 import { checkPublic } from './scripts/assets.mjs';
@@ -17,6 +18,25 @@ const commit = (() => {
     return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() + dirty;
   } catch { return ''; }
 })();
+
+/** public/brand/ 每個檔案的內容雜湊（前 8 碼）。換了同名的圖，網址就跟著變，大家打開就是新的（src/ui/brand.ts） */
+const brandDir = fileURLToPath(new URL('./public/brand/', import.meta.url));
+const brand: Record<string, string> = Object.fromEntries((readdirSync(brandDir, { recursive: true }) as string[]).map((f) => f.split('\\').join('/')).filter((f) => /\.(svg|png)$/.test(f)).sort()
+  .map((f) => [f, createHash('sha256').update(readFileSync(join(brandDir, f))).digest('hex').slice(0, 8)]));
+/** 網頁、manifest 裡寫的 brand/檔名 → 加上 ?v=雜湊；寫錯檔名就不建置 */
+const stamp = (s: string) => s.replace(/(\bbrand\/)([\w./-]+\.(?:svg|png))(?!\?)/g, (_, dir: string, f: string) => { if (!brand[f]) throw new Error(`public/brand/ 沒有 ${f}`); return `${dir}${f}?v=${brand[f]}`; });
+/** 網頁從來不會用到的（主畫面圖示、分享預覽、單色版…）：瀏覽器或 LINE 需要時自己拿，不放進離線清單，第一次打開才不用多下載 */
+const NOT_OFFLINE = /^brand\/(?:(?:opening|og-image|apple-touch-icon|icon-192|icon-512|icon-maskable-512)\.png|(?:icon|mono-navy|mono-white|word-navy|alt\/icon-spike)\.svg)$/;
+function brandVersion(): Plugin {
+  let out = 'dist';
+  return {
+    name: 'pe-brand',
+    configResolved(c) { out = c.build.outDir; },
+    transformIndexHtml: { order: 'post', handler: stamp },
+    // 要在離線清單（offline）算雜湊之前改好：外掛的 closeBundle 依序執行
+    closeBundle: { order: 'pre', sequential: true, handler() { const p = join(out, 'manifest.webmanifest'); if (existsSync(p)) writeFileSync(p, stamp(readFileSync(p, 'utf8'))); } },
+  };
+}
 
 /** 建置完，把 dist 的檔案清單（雜湊、大小）寫進 sw.js。離線「準備好了」就是用這份清單核對 */
 function offline(): Plugin {
@@ -34,7 +54,7 @@ function offline(): Plugin {
       for (const page of readdirSync(out).filter((n) => n.endsWith('.html')).map((n) => join(out, n))) writeFileSync(page, readFileSync(page, 'utf8').replace(/<(script|link)\b[^>]*?(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"[^>]*>/g, (tag, _t, u: string) =>
         (tag.includes('integrity=') ? tag : tag.replace(/>$/, ` integrity="sha384-${createHash('sha384').update(readFileSync(join(out, u))).digest('base64')}">`))));
       const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-      const files = walk(out).filter((p) => !/(^|\/)(sw\.js|\.nojekyll|\.DS_Store)$/.test(p) && !p.endsWith('.map')).map((p) => {
+      const files = walk(out).filter((p) => !/(^|\/)(sw\.js|\.nojekyll|\.DS_Store)$/.test(p) && !p.endsWith('.map') && !NOT_OFFLINE.test(relative(out, p).split('\\').join('/'))).map((p) => {
         const b = readFileSync(p);
         return { url: relative(out, p).split('\\').join('/'), hash: createHash('sha256').update(b).digest('hex'), size: b.length };
       }).sort((a, b) => a.url.localeCompare(b.url));
@@ -64,8 +84,8 @@ export default defineConfig({
   base: './',
   // 兩個網頁：上課畫面（index.html）、裝置診斷（diag.html）
   build: { rollupOptions: { input: { main: 'index.html', diag: 'diag.html' } } },
-  plugins: [offline()],
+  plugins: [brandVersion(), offline()],
   worker: { format: 'es' },
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_DATE__: JSON.stringify(now), __BUILD_COMMIT__: JSON.stringify(commit), __MOVED_TO__: JSON.stringify(movedTo) },
+  define: { __BRAND__: JSON.stringify(brand), __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_DATE__: JSON.stringify(now), __BUILD_COMMIT__: JSON.stringify(commit), __MOVED_TO__: JSON.stringify(movedTo) },
   test: { include: ['src/**/*.test.ts'] },
 });

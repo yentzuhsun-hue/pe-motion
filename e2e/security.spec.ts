@@ -31,9 +31,9 @@ test.describe('被污染的儲存資料：畫面不被竄改，其他功能照�
     ['自訂規則 id', { custom: { ...squat, id: 'e' + P } }, '#btn-settings'], ['自訂規則檢查 id', { custom: { ...squat, checks: [{ ...squat.checks[0], id: P }, ...squat.checks.slice(1)], science: undefined }, settings: { actionId: 'my_squat' } }, '#btn-settings'],
     ['自訂規則單位與連結', { custom: { ...squat, display: [[squat.display[0][0], P, P]], science: { ...squat.science, sources: [{ title: P, url: 'javascript:alert(1)' }] } }, settings: { actionId: 'my_squat', mode: 'teacher' } }, '#btn-settings'],
     ['課堂紀錄', { session: session((d) => { d.students.push({ ...d.students[0], label: P }); d.students[0].rule.key = P; d.notes = [P]; d.labels.push([P, P]); }) }, '#btn-report'],
-  ] as [string, Parameters<typeof seed>[1], string][]) test(name, async ({ page, baseURL }) => {
+  ] as [string, Parameters<typeof seed>[1], Parameters<typeof openPage>[1]][]) test(name, async ({ page, baseURL }) => {
     await seed(page, o); await page.goto(baseURL!); expect(await injected(page)).toEqual(none);
-    await page.tap(open); await page.locator('dialog[open] button').first().waitFor(); expect(await injected(page)).toEqual(none);
+    await openPage(page, open); await page.locator('dialog[open] button').first().waitFor(); expect(await injected(page)).toEqual(none);
     expect(await text(page, 'btn-primary')).toBe('開啟相機');
   });
   test('直接寫 innerHTML 會被瀏覽器拒絕（支援 Trusted Types 的瀏覽器）', async ({ page, baseURL }) => {
@@ -74,7 +74,7 @@ const asks = (page: Page) => page.evaluate(() => (window as any).__asks.map((a: 
 test.describe('相機生命週期', () => {
   test('打開網頁、換設定、看說明都不會要求相機或麥克風', async ({ page, baseURL }) => {
     await gated(page); await page.goto(baseURL!);
-    for (const b of ['#btn-settings', '#btn-report', '#btn-class', '#btn-help'] as const) { await openPage(page, b); await page.locator('dialog[open]').waitFor(); await page.keyboard.press('Escape'); }
+    for (const b of ['#btn-settings', '#btn-report', '#btn-class', '#btn-help'] as const) { await openPage(page, b); await page.locator('dialog[open]').last().waitFor(); await page.keyboard.press('Escape'); } // 說明可以蓋在紀錄頁上面，看最上面那層
     await toSetup(page); await page.tap('#btn-action'); await page.locator('dialog[open]').waitFor(); await page.keyboard.press('Escape');
     await page.locator('details.more-settings summary').tap(); // 其他選項也看過
     expect(await asks(page)).toEqual([]);
@@ -128,16 +128,16 @@ test('麥克風：只有按「檢查」才要求；關掉設定立刻停', async
 test.describe('學生資料', () => {
   test('看得到保存期限；清除本堂資料後 storage 沒有、重新整理也沒有，班級名單還在', async ({ page, baseURL }) => {
     await seed(page, { session: session(), settings: { classes: [{ name: '701', size: 30 }], currentClass: '701' } }); await page.goto(baseURL!);
-    await page.tap('#btn-class'); const d = page.locator('#class-dialog'); await expect(d).toContainText('自動刪除'); await expect(d).toContainText('1 位、2 次嘗試');
+    await openPage(page, '#btn-class'); const d = page.locator('#class-dialog'); await expect(d).toContainText('自動刪除'); await expect(d).toContainText('1 位、2 次嘗試');
     await shot(page, 'class-data');
     await page.tap('#c-clear'); await page.getByRole('button', { name: '清除', exact: true }).tap(); await expect(d).toContainText('目前沒有紀錄');
-    expect(await saved(page)).not.toContain('5號'); await page.reload(); await page.tap('#btn-class'); await expect(d).toContainText('目前沒有紀錄'); await expect(d).toContainText('701');
+    expect(await saved(page)).not.toContain('5號'); await page.reload(); await openPage(page, '#btn-class'); await expect(d).toContainText('目前沒有紀錄'); await expect(d).toContainText('701');
   });
   test('清除全部學生資料：班級名單也沒了，其他分頁一起清，重新打開關掉的分頁也不會回來', async ({ context, page, baseURL }) => {
     const s = session(); await seed(page, { session: s, settings: { classes: [{ name: '701', size: 30 }], currentClass: '701' } }); await page.goto(baseURL!);
     const other = await context.newPage(); await other.addInitScript((x) => { if (!sessionStorage.getItem('__s')) { sessionStorage.setItem('__s', '1'); sessionStorage.setItem(x[0], x[1]); } }, s); await other.goto(baseURL!);
     expect(await saved(other)).toContain('701 5號');
-    await page.tap('#btn-class'); await page.tap('#c-students'); await page.getByRole('button', { name: '全部清除' }).tap(); await expect(page.locator('#class-dialog')).toContainText('沒有班級名單');
+    await openPage(page, '#btn-class'); await page.tap('#c-students'); await page.getByRole('button', { name: '全部清除' }).tap(); await expect(page.locator('#class-dialog')).toContainText('沒有班級名單');
     for (const p of [page, other]) { await expect.poll(() => saved(p)).not.toMatch(K701); expect(await p.locator('#klass option').allTextContents()).toEqual(['匿名', '＋ 新增班級…']); }
     await other.evaluate((x) => sessionStorage.setItem(x[0], x[1]), s); await other.reload(); expect(await saved(other)).not.toMatch(K701); // 瀏覽器把舊的 sessionStorage 還原回來的情況
   });
@@ -180,14 +180,15 @@ test.describe('學生資料', () => {
 
 test('課堂鎖定：學生改不到動作、班級、設定、報告；鍵盤也不行；重新整理還是鎖著；PIN 對才解開', async ({ page, baseURL }) => {
   await seed(page, { session: session(), settings: { mode: 'teacher', classes: [{ name: '701', size: 30 }], currentClass: '701' } }); await page.goto(baseURL!);
-  await page.tap('#btn-class'); await page.fill('#c-pin', '48'); await page.tap('#c-lock'); await expect(page.locator('#c-msg')).toContainText('4 到 6'); await page.fill('#c-pin', '4821'); await page.tap('#c-lock');
+  await openPage(page, '#btn-class'); await page.fill('#c-pin', '48'); await page.tap('#c-lock'); await expect(page.locator('#c-msg')).toContainText('4 到 6'); await page.fill('#c-pin', '4821'); await page.tap('#c-lock');
   const check = async () => {
     await expect.poll(() => page.evaluate(() => [document.body.dataset.locked, document.body.dataset.mode])).toEqual(['true', 'student']);
-    // 首頁：只剩「即時分析」；沒有導覽列（課堂紀錄、設定）
-    for (const b of ['#go-file', '#go-compare', '#btn-settings', '#btn-report', '#tabbar']) await expect(page.locator(b)).toBeHidden();
+    // 首頁：只剩老師選好的那一張卡片、解鎖用的鎖頭；沒有導覽列（課堂紀錄、設定）
+    await expect(page.locator('#home-actions [data-quick]')).toHaveCount(1); await expect(page.locator('#btn-class')).toBeVisible();
+    for (const b of ['#btn-settings', '#btn-report', '#tabbar']) await expect(page.locator(b)).toBeHidden();
     // 練習設定：沒有模式切換、用影片、老師觀察；動作與班級改不了，座號可以
     await toSetup(page);
-    for (const b of ['#mode', '#btn-source', '#btn-observe']) await expect(page.locator(b)).toBeHidden();
+    for (const b of ['#mode', '#start-kind', '#btn-source', '#btn-observe']) await expect(page.locator(b)).toBeHidden();
     await expect(page.locator('#btn-action')).toBeDisabled(); await expect(page.locator('#klass')).toBeDisabled(); await expect(page.locator('#seat')).toBeEnabled(); await expect(page.locator('#btn-open')).toBeEnabled();
     for (const k of ['a', 'd', 'c']) await page.keyboard.press(k);
     for (const b of ['btn-settings', 'btn-report', 'btn-action', 'btn-source']) await page.evaluate((id) => document.getElementById(id)!.click(), b); // 就算把藏起來的按鈕叫出來按
@@ -196,6 +197,6 @@ test('課堂鎖定：學生改不到動作、班級、設定、報告；鍵盤�
     await toHome(page);
   };
   await check(); await shot(page, 'locked'); await page.reload(); await check();
-  await page.tap('#btn-class'); await page.fill('#c-pin', '0000'); await page.keyboard.press('Enter'); await expect(page.locator('#c-msg')).toContainText('PIN 不對'); await page.fill('#c-pin', '4821'); await page.keyboard.press('Enter');
-  await expect(page.locator('#c-lock')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#btn-settings')).toBeVisible(); await expect(page.locator('#go-compare')).toBeVisible(); expect(await saved(page)).toContain('701 5號');
+  await openPage(page, '#btn-class'); await page.fill('#c-pin', '0000'); await page.keyboard.press('Enter'); await expect(page.locator('#c-msg')).toContainText('PIN 不對'); await page.fill('#c-pin', '4821'); await page.keyboard.press('Enter');
+  await expect(page.locator('#c-lock')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#btn-settings')).toBeVisible(); await toHome(page); expect(await page.locator('#home-actions [data-quick]').count()).toBeGreaterThan(20); expect(await saved(page)).toContain('701 5號');
 });

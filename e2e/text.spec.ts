@@ -3,7 +3,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, fakeCamera, hasVideo, linuxWebkit, openFile, pickAction, test, toSetup, V } from './helpers';
+import { expect, fakeCamera, hasVideo, linuxWebkit, openFile, openPage, pickAction, test, toSetup, V } from './helpers';
 // @ts-expect-error 純 JS 模組，一次性的檢查腳本共用
 import { findTextProblems } from './textcheck.mjs';
 
@@ -107,9 +107,9 @@ test('首頁、練習設定、選動作、怎麼做、說明、紀錄、設定',
   await setup(page, 'student');
   await page.goto(baseURL!);
   const bad = await check(page, '首頁');
-  for (const [btn, name] of [['#btn-help', '說明'], ['#btn-class', '課堂'], ['#btn-report', '紀錄'], ['#btn-settings', '設定']]) {
+  for (const [btn, name] of [['#btn-help', '說明'], ['#btn-class', '課堂'], ['#btn-report', '紀錄'], ['#btn-settings', '設定']] as const) {
     await page.goto(baseURL!);
-    await page.click(btn);
+    await openPage(page, btn);
     await page.waitForTimeout(300);
     bad.push(...await check(page, name, (await page.locator('dialog[open]').count()) ? 'dialog[open]' : 'body'));
   }

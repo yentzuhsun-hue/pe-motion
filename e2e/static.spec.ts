@@ -4,7 +4,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, noOverflow, screen, tapProblems, test, toHome, toSetup, VIEWPORTS } from './helpers';
+import { expect, noOverflow, openPage, screen, tapProblems, test, toSetup, VIEWPORTS } from './helpers';
 import { PILL } from '../src/ui/pill';
 
 const OUT = process.env.E2E_SHOTS ?? 'node_modules/.e2e-shots/static';
@@ -20,9 +20,9 @@ for (const [kind, w, h] of VIEWPORTS) {
     await page.setViewportSize({ width: w, height: h });
     await page.addInitScript((kv) => { for (const [k, v] of kv) sessionStorage.setItem(k, v); }, seeded);
     await page.goto('./');
-    // 首頁：三個入口、常用動作、下方導覽
-    await expect(page.locator('#home .start-card')).toHaveCount(3);
-    await expect(page.locator('#home-actions [data-quick]').first()).toBeVisible();
+    // 首頁：標誌、標題、每個動作一張卡片、下方導覽
+    await expect(page.locator('#home-title')).toHaveText('選擇動作');
+    await expect(page.locator('#home-actions [data-quick]')).toHaveCount(28);
     await noOverflow(page);
     expect(await tapProblems(page), '首頁').toEqual([]);
     await shot('home');
@@ -37,15 +37,14 @@ for (const [kind, w, h] of VIEWPORTS) {
     await page.click('#btn-action'); await expect(page.locator('#picker-dialog')).toBeVisible();
     await checkPage(page, '#picker-dialog'); await shot('picker');
     await page.keyboard.press('Escape'); await expect(page.locator('#picker-dialog')).toBeHidden();
-    await toHome(page);
     for (const [btn, dlg, n] of [['#btn-settings', '#settings-dialog', 'settings'], ['#btn-help', '#help-dialog', 'help'], ['#btn-report', '#report-dialog', 'report'], ['#btn-class', '#class-dialog', 'class']] as const) {
-      await page.click(btn);
+      await openPage(page, btn);
       await expect(page.locator(dlg)).toBeVisible();
       await checkPage(page, dlg);
       await shot(n);
       await page.keyboard.press('Escape');
       await expect(page.locator(dlg)).toBeHidden();
-      expect(await screen(page)).toBe('home');
+      expect(await screen(page)).toBe(btn === '#btn-class' ? 'records' : 'home'); // 回到打開它的那一頁
     }
   });
 }

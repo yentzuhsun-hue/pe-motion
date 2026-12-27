@@ -1,5 +1,5 @@
 // 介面改版前後的截圖與量測（docs/UI-v0.5.md 對照用）。不是自動測試，結果要人看。
-// 用法：node e2e/ui-shots.mjs <網址> <輸出資料夾> <v042|v050>
+// 用法：node e2e/ui-shots.mjs <網址> <輸出資料夾> <v042|v050|v016>
 //   網址：本機 dist（python3 -m http.server）或測試網站。鏡頭一律是假的（dev/videos 的公開影片），不開真的相機。
 // 量什麼（每張截圖一筆，寫進 <輸出資料夾>/metrics.json）：
 //   stageShare：影像區（.stage，含黑邊）看得到的高度 ÷ 視窗高度
@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fakeCamera } from './viewports.mjs';
 
 const [base, out, ver = 'v050'] = process.argv.slice(2);
-if (!base || !out) { console.error('用法：node e2e/ui-shots.mjs <網址> <輸出資料夾> <v042|v050>'); process.exit(1); }
+if (!base || !out) { console.error('用法：node e2e/ui-shots.mjs <網址> <輸出資料夾> <v042|v050|v016>'); process.exit(1); }
 mkdirSync(out, { recursive: true });
 
 // 改版要求列的 13 種畫面大小
@@ -139,6 +139,26 @@ const drive = {
     ],
   },
 };
+// v0.16 起：首頁是動作卡片（按了到練習設定），方式在練習設定最上面選，鎖頭在課堂紀錄、設定
+drive.v016 = {
+  ...drive.v050,
+  async toLive(page) {
+    await page.click('#home-actions [data-quick=squat]');
+    await page.waitForFunction(() => document.body.dataset.screen === 'setup');
+    await page.setInputFiles('#video-file', FILE);
+    await page.waitForFunction(() => document.body.dataset.screen === 'live' && document.body.dataset.state === 'align', null, { timeout: 60000 });
+    await page.waitForFunction(() => document.getElementById('btn-primary')?.getAttribute('aria-disabled') === 'false', null, { timeout: 90000 });
+  },
+  others: drive.v050.others.map(([name, go]) => [name, async (p) => {
+    // 舊的步驟裡「按首頁的入口」換成「按卡片，再選方式」；其他照舊
+    const page = { ...Object.fromEntries(['waitForFunction', 'waitForSelector', 'waitForTimeout', 'setInputFiles'].map((k) => [k, p[k].bind(p)])), async click(s) {
+      if (/^#go-|^#home-all/.test(s)) { await p.click('#home-actions [data-quick=squat]'); await p.click(s === '#home-all' ? '#btn-action' : s); return; }
+      if (s === '#btn-class') await p.click('#btn-report');
+      await p.click(s);
+    } };
+    await go(page);
+  }]),
+};
 const d = drive[ver];
 if (!d) { console.error(`不認得的版本 ${ver}`); process.exit(1); }
 
@@ -148,6 +168,7 @@ const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null;
 for (const [kind, w, h] of SIZES.filter(([, w, h]) => !ONLY || ONLY.has(`${w}x${h}`))) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: kind !== 'desktop', isMobile: kind === 'phone', serviceWorkers: 'block' });
   const page = await ctx.newPage();
+  await page.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank */ } }); // 開場畫面先略過
   await fakeCamera(page, 'dev/videos/cdc_half_squat.webm', base);
   try {
     await page.goto(base); await d.home(page); await shot(page, w, h, '1-home');

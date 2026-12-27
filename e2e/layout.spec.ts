@@ -58,7 +58,7 @@ for (const [kind, w, h] of VIEWPORTS) {
     await check('教師模式'); await shot('4b-teacher');
     if (await page.locator('#detail-close').isVisible()) await page.click('#detail-close');
 
-    // 動作比較：首頁的入口（停相機 → 首頁 → 動作比較 → 用影片）
+    // 動作比較：練習設定最上面選（停相機 → 首頁 → 卡片 → 動作比較 → 用影片）
     await toSetup(page, '#go-compare');
     await openFile(page, FILE);
     await page.waitForTimeout(400);

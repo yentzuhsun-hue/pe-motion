@@ -4,13 +4,13 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { expect, hasVideo, openFile, pickAction, test } from './helpers';
+import { expect, hasVideo, noOpening, openFile, pickAction, test } from './helpers';
 // @ts-expect-error 純 JS 模組，沒有型別
 import { headersFor, parseHeaders } from '../scripts/cfheaders.mjs';
 
 test.skip(({ browserName }) => browserName === 'webkit' || !!process.env.E2E_URL, '只在本機 Chrome 測');
 const H = Object.fromEntries(Object.entries(JSON.parse(readFileSync('deploy/headers.json', 'utf8')) as Record<string, string>).filter(([k]) => k !== '//'));
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const serve = async (headers: Record<string, string> | ((path: string) => Record<string, string>), pretty = false) => {
   const s = createServer((q, r) => {
     let path = decodeURIComponent(new URL(q.url!, 'http://x').pathname);
@@ -68,21 +68,21 @@ test('Cloudflare 的 _headers：每種檔案都拿到安全標頭；離線快取
     // 只放過這兩個名稱；其他不認得的名稱（例如打錯字）照樣算失敗。
     const platformOnly = /Unrecognized feature: '(bluetooth|web-share)'/;
     const bad: string[] = []; page.on('console', (m) => { const t = m.text(); if (/Content Security Policy|Permissions.policy|Trusted Type/i.test(t) && !platformOnly.test(t)) bad.push(t.slice(0, 200)); });
-    await page.goto(cf.url); await expect(page.locator('#go-live')).toBeVisible();
+    await page.goto(cf.url); await expect(page.locator('#home-actions [data-quick]').first()).toBeVisible();
     // 相機、麥克風：只查 Permissions-Policy 允不允許，不真的打開裝置（測試機是有實體鏡頭的 Mac，打開會跳系統權限視窗）
     expect(await page.evaluate(() => { const p = (document as any).featurePolicy ?? (document as any).permissionsPolicy; return ['camera', 'microphone', 'fullscreen', 'geolocation', 'display-capture'].map((f) => p.allowsFeature(f)); })).toEqual([true, true, true, false, false]);
-    await page.goto(`${cf.url}diag.html`); await expect(page.locator('h1')).toHaveText('PE MOTION 裝置診斷'); await expect(page.locator('#d-record')).not.toBeEmpty();
+    await page.goto(`${cf.url}diag.html`); await expect(page.locator('h1')).toHaveText('裝置診斷'); await expect(page.locator('#d-record')).not.toBeEmpty();
     expect(new URL(page.url()).pathname).toBe('/diag'); // 照 Cloudflare 的規則被轉到沒有 .html 的網址
     expect(bad).toEqual([]);
     // 離線快取：Service Worker 回的標頭（從 deploy/headers.json 內建）要和主機給的一樣
-    const ctx = await browser.newContext({ serviceWorkers: 'allow' }), p = await ctx.newPage(), url = cf.url.replace('localhost', 'pe.localhost');
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' }); await noOpening(ctx); const p = await ctx.newPage(), url = cf.url.replace('localhost', 'pe.localhost');
     await p.goto(url); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
     const viaSw = await p.evaluate(async (names) => { const r = await fetch('./index.html'); return Object.fromEntries(names.map((n) => [n, r.headers.get(n)])); }, Object.keys(H));
     expect(viaSw).toEqual(H);
     // 離線：沒有 .html 的網址（Cloudflare 轉過去的）也由 Service Worker 從快取給
     await ctx.setOffline(true);
-    await p.goto(`${url}diag`); await expect(p.locator('h1')).toHaveText('PE MOTION 裝置診斷');
-    await p.goto(url); await expect(p.locator('#go-live')).toBeVisible();
+    await p.goto(`${url}diag`); await expect(p.locator('h1')).toHaveText('裝置診斷');
+    await p.goto(url); await expect(p.locator('#home-actions [data-quick]').first()).toBeVisible();
     await ctx.close();
   } finally { cf.s.closeAllConnections(); cf.s.close(); }
 });
