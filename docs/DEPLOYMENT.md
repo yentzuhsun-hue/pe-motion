@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.14.0**（建置提交 `1e6d418`）：`gh-pages` 提交 `f76d7ce`，2026-12-24 10:33 部署（擁有者說「升到 0.14.0」）。上一版是 `gh-pages` 的 `dd946e0`：程式相同，只是畫面上的版本號還是 0.13.0。
+目前是 **v0.15.0**（建置提交 `c1362f5`）：`gh-pages` 提交 `ae80f62`，2026-12-27 14:41 部署（擁有者說「好 正式也要」）。上一版是 `gh-pages` 的 `f76d7ce`：v0.14.0。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,14 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.15.0 上測試網站和正式網址（2026-12-27）
+
+- 內容：深蹲、弓箭步、羽球、桌球用研究資料核對後修正；「實驗中」從 20 個減到 7 個；全身關節角度、什麼球類拿什麼；被切掉、疊在一起的字。模型和 WASM 沒有變。
+- 深蹲、弓箭步、高遠球、切球與殺球的規則是 3.0.0，以前的分數不能直接比；老師改過的門檻要重新看。
+- 測試網站：`main` 的 `c1362f5`。正式網址：`gh-pages` 從 `f76d7ce` 換成 `ae80f62`。
+- **換回 v0.14.0**：在 `gh-pages` 用 `git revert ae80f62` 再推送。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 59 節。
 
 ### v0.14.0 上測試網站和正式網址（2026-12-24）
 
@@ -285,6 +293,8 @@ npm run test:e2e
 ```bash
 E2E_SOFT=1 E2E_NO_VIDEOS=1 npx playwright test --project=chrome
 ```
+
+**先推 `main`（測試網站），等 GitHub 的 `security` 檢查全過，再放 `gh-pages`。** 它用 Chrome 和 WebKit（Safari 的核心）跑不需要影片的測試，約 10 分鐘（有沒過的會重試，要 20 分鐘）；這台電腦不跑 WebKit。2026-12-27 就是它抓到一個只有 WebKit 會報的錯誤（[AUDIT.md](../AUDIT.md) 第 59 節）。
 
 把 `dist/` 的內容放到 `gh-pages` 分支。部署後跑：
 
