@@ -52,7 +52,8 @@ export class Nav {
       // 模組自己關掉整頁（按了 ×、選好了動作）：等同按上一頁。
       // 關掉就把內容清空（課堂紀錄裡有座號、暱稱）：下次打開各模組會整頁重畫，不會留在看不到的地方
       d?.addEventListener('close', () => {
-        if (!this.closing && this.cur.screen === screen) this.back();
+        // close 事件會晚一點才到：這時視窗又開著，就是換畫面時關掉、已經回來的那一次，不是使用者關的
+        if (!this.closing && !d.open && this.cur.screen === screen) this.back();
         queueMicrotask(() => { if (!d.open) d.replaceChildren(); });
       });
     }
@@ -152,7 +153,7 @@ export function setNav(n: Nav): void { nav = n; }
 /** 蓋在即時分析上面的整頁：頁首被蓋住了，在它自己的最上面放標誌（這裡不能按：回首頁會關掉相機） */
 function overBrand(): HTMLElement {
   const bar = document.createElement('div'), img = document.createElement('img');
-  bar.className = 'over-brand'; img.className = 'logo'; img.dataset.logo = 'live'; img.alt = 'PE MOTION'; img.width = 234; img.height = 44;
+  bar.className = 'over-brand'; img.className = 'logo'; img.dataset.logo = 'live'; img.alt = 'PE MOTION'; img.width = 170; img.height = 32;
   bar.append(img);
   return bar;
 }

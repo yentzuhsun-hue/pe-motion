@@ -78,7 +78,7 @@ test.describe('標誌', () => {
   for (const [w, h] of [[390, 844], [320, 568], [1024, 768], [1440, 900]]) test(`每一頁左上角都是標誌（${w}×${h}）`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(baseURL!);
-    const check = async (name: string, height = 44) => {
+    const height = 32, check = async (name: string) => {
       const l = await logoAt(page);
       expect(l, `${name} 沒有標誌`).not.toBeNull();
       expect(l, name).toMatchObject({ count: 1, h: height, ratioOk: true, plain: true });
@@ -88,12 +88,16 @@ test.describe('標誌', () => {
     };
     await loaded(page, '#brand .logo');
     await check('首頁');
+    // 頁首的實際高度要等於 --bar：固定的導覽、整頁的位置都照它算
+    expect(await page.evaluate(() => [document.getElementById('topbar')!.getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar'))])).toEqual([57, 57]);
     await toSetup(page); await check('練習設定');
     await page.click('#btn-action'); await page.locator('#picker-dialog[open]').waitFor(); await check('選動作');
-    const small = w <= 345 ? 38 : 44; // 320 寬放不下 44 高的標誌加兩個按鈕
-    await openPage(page, '#btn-report'); await check('課堂紀錄', small);
-    await openPage(page, '#btn-settings'); await check('設定', small);
-    await openPage(page, '#btn-class'); await check('課堂與資料'); // 這頁沒有鎖頭，放得下
+    await openPage(page, '#btn-report'); await check('課堂紀錄');
+    await openPage(page, '#btn-settings'); await check('設定');
+    await openPage(page, '#btn-class'); await check('課堂與資料');
+    // 標誌變小了，按得到的範圍還是 44 高：點標誌上面 5 點的地方也算
+    const b = (await page.locator('#brand').boundingBox())!;
+    expect(await page.evaluate(([x, y0, y1]) => [y0, y1].every((y) => !!document.elementFromPoint(x, y)?.closest('#brand')), [b.x + 60, b.y - 5, b.y + b.height + 5])).toBe(true);
     // 按標誌回首頁，網址不變成別的頁
     await page.click('#brand'); await expect.poll(() => page.evaluate(() => document.body.dataset.screen)).toBe('home');
     await page.goto(new URL('diag.html', baseURL!).href); await loaded(page, '.logo'); await check('裝置診斷');
@@ -128,7 +132,7 @@ test.describe('標誌', () => {
 });
 
 test.describe('首頁的卡片', () => {
-  for (const [w, h, cols] of [[320, 568, 1], [390, 844, 1], [1024, 768, 2], [1440, 900, 2], [1920, 1080, 2]] as const) test(`${w}×${h}：${cols} 欄，每張只有圖和動作名稱，尺寸照指定的`, async ({ page, baseURL }) => {
+  for (const [w, h, cols] of [[320, 568, 2], [390, 844, 2], [820, 1180, 3], [1024, 768, 3], [1280, 720, 4], [1920, 1080, 4]] as const) test(`${w}×${h}：${cols} 欄，每張只有圖和動作名稱，尺寸照指定的`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(baseURL!);
     await loaded(page, '#home-actions img');
@@ -142,7 +146,7 @@ test.describe('首頁的卡片', () => {
     expect(r.length).toBe(28);
     expect(new Set(r.map((x) => x.left)).size).toBe(cols);
     expect(r.filter((x) => x.art).map((x) => x.art)).toEqual(Array(4).fill('176,6px')); // 600:340
-    for (const x of r) expect(x).toMatchObject({ extra: 0, onlyName: true, frame: '1px,12px,8px,8px', font: '24px,700', centred: true, fits: true, ...(x.art ? {} : { tile: true }) });
+    for (const x of r) expect(x).toMatchObject({ extra: 0, onlyName: true, frame: w < 600 ? '1px,12px,6px,6px' : '1px,12px,8px,8px', font: w < 600 ? '17px,700' : '19px,700', centred: true, fits: true, ...(x.art ? {} : { tile: true }) });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 });

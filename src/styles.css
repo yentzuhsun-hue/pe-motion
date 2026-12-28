@@ -28,7 +28,7 @@
   --font: "SF Pro Display", "SF Pro Text", Inter, system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   --fade: 180ms ease-out;
   /* 捲動時固定在上面的標題列要停在哪裡：手機是瀏海下面；寬螢幕的頁首（標誌）也固定，停在它下面 */
-  --bar: 67px; --top: var(--sat);
+  --bar: 57px; --top: var(--sat);
 }
 
 * { box-sizing: border-box; }
@@ -63,21 +63,20 @@ body[data-screen="live"] #live { display: flex; }
 @media (min-aspect-ratio: 23/10) { .op-pic { object-position: 50% 10%; } .opening .op-word { display: block; bottom: calc(7% + var(--sab)); width: min(34%, 520px); } }
 @media (min-aspect-ratio: 8801/10000) and (max-aspect-ratio: 15999/10000) { .op-pic { inset: 0 0 auto; top: calc((100% - 100vw / 1.6) / 2); height: auto; aspect-ratio: 8 / 5; -webkit-mask-image: linear-gradient(transparent, black 9%, black 91%, transparent); mask-image: linear-gradient(transparent, black 9%, black 91%, transparent); } }
 
-/* 頁首：標誌高 44、四周留 11（圖示高度的四分之一）。手機跟著頁面捲走，寬螢幕固定在上面 */
-.topbar { display: flex; align-items: center; gap: 0; min-height: calc(var(--bar) + var(--sat)); padding: calc(11px + var(--sat)) calc(6px + var(--sar)) 11px calc(11px + var(--sal)); background: var(--surface); border-bottom: 1px solid var(--line); }
+/* 頁首：標誌高 32（使用者看過 44 的，說太大），上下各留 12。手機跟著頁面捲走，寬螢幕固定在上面。按得到的範圍還是 44 高（.brand 的 ::after） */
+.topbar { display: flex; align-items: center; gap: 0; min-height: calc(var(--bar) + var(--sat)); padding: calc(4px + var(--sat)) calc(6px + var(--sar)) 4px calc(14px + var(--sal)); background: var(--surface); border-bottom: 1px solid var(--line); }
 body[data-screen="live"] .topbar { display: none; }
-.brand { flex: none; margin-right: auto; border-radius: 6px; }
-.logo { display: block; width: auto; height: 44px; }
+.brand { position: relative; flex: none; margin-right: auto; border-radius: 6px; }
+.brand::after { content: ""; position: absolute; inset: -6px; }
+.logo { display: block; width: auto; height: 32px; }
 /* 首頁右上角只有「?」。鎖頭在課堂紀錄、設定；鎖定時每一頁都有 */
 #btn-class { display: none; }
 body:is([data-screen="records"], [data-screen="settings"], [data-locked="true"]) #btn-class { display: inline-grid; }
-/* 320 寬放不下標誌加兩個按鈕：標誌小一點 */
-@media (max-width: 345px) { body:is([data-screen="records"], [data-screen="settings"], [data-locked="true"]) .topbar .logo { height: 38px; } }
 /* 加到主畫面時沒有網址列：捲動的內容不要從瀏海、時間底下透出來 */
 body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 26; height: var(--sat); background: var(--surface); }
 body[data-screen="live"]::before { display: none; }
 /* 蓋在即時分析上面的整頁（調規則、解鎖）：標誌放在它自己的最上面 */
-.over-brand { padding: calc(11px + var(--sat)) 11px 11px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.over-brand { padding: calc(12px + var(--sat)) 14px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
 
 /* 頁面標題列 */
 .appbar { position: sticky; top: var(--top); z-index: 10; display: flex; align-items: center; gap: var(--sp-2); min-height: 56px; padding: 4px calc(8px + var(--sar)) 4px calc(12px + var(--sal)); background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -108,15 +107,17 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 /* ─────────── A 首頁：選擇動作 ─────────── */
 .home-body { max-width: 1120px; }
 .home-title { margin: 0; font-size: var(--fs-2xl); font-weight: 800; }
-.move-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.m-card { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-align: center; }
+/* 一次看得到比較多動作：手機 2 欄、平板 3 欄、電腦 4 欄（使用者看過「電腦兩欄、手機一欄」，說圖太大） */
+.move-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.m-card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-align: center; }
 .m-card img { display: block; width: 100%; height: auto; aspect-ratio: 600 / 340; border-radius: 6px; }
-.m-card b { font-size: 24px; font-weight: 700; line-height: 1.3; }
+.m-card b { font-size: 17px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
 /* 沒有圖的動作：品牌漸層底，名稱寫在上面；和有圖的排在同一列時一樣高 */
-.m-tile { flex: 1; display: grid; place-items: center; min-height: 96px; padding: 10px 12px; border-radius: 6px; background: var(--brand-gradient); color: var(--brand-ink); }
+.m-tile { flex: 1; display: grid; place-items: center; min-height: 72px; padding: 8px; border-radius: 6px; background: var(--brand-gradient); color: var(--brand-ink); }
 .m-card:active { background: var(--surface-2); }
 @media (hover: hover) { .m-card:hover { border-color: var(--primary); } }
-@media (min-width: 600px) { .move-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .m-tile { min-height: 112px; } }
+@media (min-width: 600px) { .move-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .m-card { padding: 8px; } .m-card b { font-size: 19px; } .m-tile { min-height: 88px; } }
+@media (min-width: 1100px) { .move-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ─────────── C 練習設定 ─────────── */
 .setup-body { gap: 18px; }
@@ -339,7 +340,7 @@ body[data-locked="true"] #start-kind { display: none !important; }
 #live { flex-direction: column; height: 100vh; height: 100dvh; padding: 0 var(--sar) 0 var(--sal); }
 .live-top { flex: none; display: flex; align-items: center; gap: 2px; min-height: 56px; padding: calc(2px + var(--sat)) 6px 2px; }
 /* 標誌：平板、電腦是橫式標誌；手機的上方放不下，小圖示和返回鍵排在一起（多 4 點寬，影像不變小） */
-.lv-logo { display: none; flex: none; width: auto; height: 36px; margin: 0 9px 0 4px; }
+.lv-logo { display: none; flex: none; width: auto; height: 30px; margin: 0 9px 0 4px; }
 .lv-mark { display: block; flex: none; width: 26px; height: 26px; }
 .live-top .back { display: flex; align-items: center; justify-content: flex-start; width: 48px; }
 .live-top .back [data-icon] { margin: 0 -2px 0 -4px; }
@@ -1133,7 +1134,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
   .live-head b { flex: 0 1 auto; min-width: 0; font-size: 17px; }
   .status-pill { flex: none; }
   .icon-btn { width: var(--tap); height: var(--tap); } .live-top .back { width: 48px; } .lv-mark { width: 24px; height: 24px; }
-  .lv-logo { height: 28px; margin: 0 7px 0 8px; }
+  .lv-logo { height: 26px; margin: 0 7px 0 8px; }
   /* 影像至少佔螢幕高度的 44%；播放區放不下就在自己裡面捲 */
   .layout { grid-area: layout; padding: 0 0 6px 4px; grid-template-rows: minmax(44vh, 1fr) minmax(0, auto); }
   body[data-mode="compare"] .layout { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(44vh, 1fr) minmax(0, auto); grid-template-areas: "ref stage" "transport transport"; }

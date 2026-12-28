@@ -137,3 +137,19 @@ test('老師觀察記錄（不開相機）：不要求相機；記錄進報告�
   await expect(rd.locator('tr.observed .tag')).toHaveText('老師觀察');
   expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum), '要求了相機').toBe(0);
 });
+
+// 2026-12-28 瀏覽器的 close 事件會晚一點才到：紀錄頁 → 課堂與資料 → 馬上返回，紀錄頁已經又打開了，
+// 遲到的那一次被當成「使用者關掉紀錄頁」，多退一層回到首頁。這裡在同一個工作裡做完，每次都是這個順序
+test('很快地返回：只退一層，回到課堂紀錄，焦點在鎖頭', async ({ page }) => {
+  await page.goto('./');
+  await openPage(page, '#btn-report');
+  await page.evaluate(() => {
+    const b = document.getElementById('btn-class')!; b.focus(); b.click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+  await page.waitForTimeout(300); // 等遲到的通知都到齊
+  expect(await page.evaluate(() => [document.body.dataset.screen, document.activeElement!.id, [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join()])).toEqual(['records', 'btn-class', 'report-dialog']);
+  // 再返回一次才是首頁；瀏覽器的上一頁也跟得上
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => [document.body.dataset.screen, location.hash].join())).toBe('home,');
+});
