@@ -52,7 +52,6 @@ for (let tries = 1; ; tries++) {
   page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
   page.on('console', (m) => { if (/CONTEXT_LOST/.test(m.text())) lost = true; if (/降級|恢復|重新載入模型|顯示卡|鏡頭/.test(m.text())) console.log('  [console]', m.text().slice(0, 160)); });
   cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
-  await page.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank */ } });
   await page.goto(base);
   const card = page.locator('#home-actions [data-quick=squat]'); await card.waitFor(); await card.click(); // 首頁的動作卡片 → 練習設定
   await page.click('#btn-action'); await page.locator(`.a-card[data-id=${action}]`).click();

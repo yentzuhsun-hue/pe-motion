@@ -43,12 +43,6 @@
 -->
 <body data-screen="home" data-mode="student" data-state="off">
 
-  <!-- 開場畫面（投影用）：按任意鍵或點一下，進入首頁（src/ui/opening.ts）。寫在這裡，程式還沒載入就看得到 -->
-  <button id="opening" class="opening" type="button" aria-label="PE MOTION。按任意鍵或點一下，開始選擇動作">
-    <img class="op-pic" src="%BASE_URL%brand/opening.svg" width="1440" height="810" alt="" />
-    <img class="op-word" src="%BASE_URL%brand/word-white.svg" width="867" height="102" alt="" />
-  </button>
-
   <!-- 頁首：每一頁都有（即時分析另外排在 .live-top）。標誌今天用哪一個、配哪種底色由 src/ui/brand.ts 決定；按了回首頁 -->
   <header id="topbar" class="topbar">
     <a id="brand" class="brand" href="./"><img class="logo" data-logo="page" src="%BASE_URL%brand/logo-light.svg" width="170" height="32" alt="PE MOTION 首頁" /></a>

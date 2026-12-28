@@ -71,7 +71,6 @@ import { html, resetHtml, safeHttps, setHtml, type SafeHtml } from './html';
 import { forgetSettings, loadSettings, saveSettings, type Mode, type Settings } from './settings';
 import { applyTheme, measuring, onThemeChange } from './theme/theme';
 import { syncLogos } from './brand';
-import { skipOpening } from './opening';
 import { openSettings } from './settingsDialog';
 import { withTeacherCues } from '../rules/teacherCue';
 import { rangeText, unitOf } from './units';
@@ -807,7 +806,6 @@ export class App {
     await removeOffline();
     this.frozen = true; // 之後不要再存任何設定
     forgetSettings();
-    skipOpening();
     location.reload();
   }
 

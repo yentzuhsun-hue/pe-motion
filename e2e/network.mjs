@@ -12,7 +12,7 @@ const [base, out] = process.argv.slice(2), site = new URL(base).host, only = pro
 const SOFT = !!process.env.E2E_SOFT;
 const CANARY = 'ZQXCANARY701'; // 不會自然出現的記號：當成班級與代號輸入，再到瀏覽器送出的位元組裡找
 const CAM = resolve('node_modules/.perf/cam.mjpeg'), VIDEO = 'dev/videos/kb_goblet_squat.webm';
-const open = async (p) => { await p.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank */ } }); await p.goto(base); await p.waitForTimeout(1500); };
+const open = async (p) => { await p.goto(base); await p.waitForTimeout(1500); };
 const st = (p, s, t = 60000) => p.waitForFunction((x) => document.body.dataset.state === x, s, { timeout: t });
 // v0.5 的畫面：首頁 → 練習設定 → 即時分析；課堂紀錄、設定、課堂與資料是整頁（和 e2e/helpers.ts 同一套走法）
 const scr = (p, s) => p.waitForFunction((x) => document.body.dataset.screen === x, s, { timeout: 15000 });

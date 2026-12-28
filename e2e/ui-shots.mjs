@@ -168,7 +168,6 @@ const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null;
 for (const [kind, w, h] of SIZES.filter(([, w, h]) => !ONLY || ONLY.has(`${w}x${h}`))) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: kind !== 'desktop', isMobile: kind === 'phone', serviceWorkers: 'block' });
   const page = await ctx.newPage();
-  await page.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank */ } }); // 開場畫面先略過
   await fakeCamera(page, 'dev/videos/cdc_half_squat.webm', base);
   try {
     await page.goto(base); await d.home(page); await shot(page, w, h, '1-home');

@@ -5,8 +5,6 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
 // @ts-expect-error 純 JS 模組，給一次性的截圖腳本共用
 import { fakeCamera as fake, pinVideos as pinV, VIEWPORTS as VP } from './viewports.mjs';
 
-/** 開場畫面（每次打開網頁都有，按一下才進首頁）先略過；它自己的測試在 brand.spec.ts。自己開 newContext 的測試要自己呼叫 */
-export const noOpening = (x: Page | BrowserContext) => x.addInitScript(() => { try { sessionStorage.setItem('pe-motion-quiet', '1'); } catch { /* about:blank 沒有 sessionStorage */ } });
 /** GitHub 檢查用的 Linux 版 WebKit：看不到的影片會停住（用 pinVideos 避開），也沒有錄影功能（MediaRecorder，存影片的測試要略過） */
 export const linuxWebkit = (browser: string) => browser === 'webkit' && process.platform === 'linux';
 export const pinVideos = pinV as (target: Page | BrowserContext) => Promise<void>;
@@ -23,7 +21,6 @@ export const test = base.extend<{ logs: string[] }>({
     page.on('domcontentloaded', () => { for (let i = errors.length - 1; i >= 0; i--) if (CUT.test(errors[i])) errors.splice(i, 1); });
     // 「大小改變」的通知又改到自己的大小（ResizeObserver loop）：Safari 會報成頁面錯誤，Chrome 只送給 window、測試工具收不到。自己收，本機只跑 Chrome 也抓得到
     page.on('console', (m) => { if (m.text().startsWith(LOOP)) errors.push(m.text().slice(0, 600)); });
-    await noOpening(page.context());
     await page.addInitScript((tag) => window.addEventListener('error', (e) => { if (/^ResizeObserver loop/.test(e.message)) console.error(`${tag} ${e.message}`); }), LOOP);
     await use(logs);
     if (info.status !== info.expectedStatus || errors.length) console.log([...new Set([...errors, ...logs])].slice(0, 20).join('\n'));

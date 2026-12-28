@@ -52,17 +52,6 @@ h1, h2, h3 { line-height: 1.25; }
 body[data-screen="home"] #home, body[data-screen="setup"] #setup-page { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar) - var(--sat)); }
 body[data-screen="live"] #live { display: flex; }
 
-/* 開場畫面（投影用）：整頁一張圖，圖裡字在左下、人在右邊。16:10、16:9 左右填滿整頁；
-   直的手機、特別扁的螢幕只留人，字另外放下面；4:3、3:2 的投影機和平板填滿會切到字或人，改成照寬度放，上下接同一種漸層 */
-.opening { position: fixed; inset: 0; z-index: 100; display: block; width: 100%; height: 100%; padding: 0; border: 0; overflow: hidden; background: var(--brand-gradient); }
-.opening:focus-visible { outline: none; } /* 整頁就是一個按鈕，框在畫面外面 */
-.opening img { position: absolute; display: block; }
-.op-pic { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 68%; }
-.opening .op-word { display: none; left: 0; right: 0; bottom: calc(8% + var(--sab)); width: min(66%, 520px); height: auto; margin: 0 auto; }
-@media (max-aspect-ratio: 22/25) { .op-pic { object-position: 87% 50%; } .opening .op-word { display: block; } }
-@media (min-aspect-ratio: 23/10) { .op-pic { object-position: 50% 10%; } .opening .op-word { display: block; bottom: calc(7% + var(--sab)); width: min(34%, 520px); } }
-@media (min-aspect-ratio: 8801/10000) and (max-aspect-ratio: 15999/10000) { .op-pic { inset: 0 0 auto; top: calc((100% - 100vw / 1.6) / 2); height: auto; aspect-ratio: 8 / 5; -webkit-mask-image: linear-gradient(transparent, black 9%, black 91%, transparent); mask-image: linear-gradient(transparent, black 9%, black 91%, transparent); } }
-
 /* 頁首：標誌高 32（使用者看過 44 的，說太大），上下各留 12。手機跟著頁面捲走，寬螢幕固定在上面。按得到的範圍還是 44 高（.brand 的 ::after） */
 .topbar { display: flex; align-items: center; gap: 0; min-height: calc(var(--bar) + var(--sat)); padding: calc(4px + var(--sat)) calc(6px + var(--sar)) 4px calc(14px + var(--sal)); background: var(--surface); border-bottom: 1px solid var(--line); }
 body[data-screen="live"] .topbar { display: none; }

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { expect, hasVideo, noOpening, openFile, pickAction, test } from './helpers';
+import { expect, hasVideo, openFile, pickAction, test } from './helpers';
 // @ts-expect-error 純 JS 模組，沒有型別
 import { headersFor, parseHeaders } from '../scripts/cfheaders.mjs';
 
@@ -75,7 +75,7 @@ test('Cloudflare 的 _headers：每種檔案都拿到安全標頭；離線快取
     expect(new URL(page.url()).pathname).toBe('/diag'); // 照 Cloudflare 的規則被轉到沒有 .html 的網址
     expect(bad).toEqual([]);
     // 離線快取：Service Worker 回的標頭（從 deploy/headers.json 內建）要和主機給的一樣
-    const ctx = await browser.newContext({ serviceWorkers: 'allow' }); await noOpening(ctx); const p = await ctx.newPage(), url = cf.url.replace('localhost', 'pe.localhost');
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' }); const p = await ctx.newPage(), url = cf.url.replace('localhost', 'pe.localhost');
     await p.goto(url); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
     const viaSw = await p.evaluate(async (names) => { const r = await fetch('./index.html'); return Object.fromEntries(names.map((n) => [n, r.headers.get(n)])); }, Object.keys(H));
     expect(viaSw).toEqual(H);

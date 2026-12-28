@@ -1,5 +1,5 @@
-// 驗收：標誌、開場畫面、首頁卡片、分頁與主畫面圖示。量的是真的畫出來的位置和樣式，不是只看程式碼。
-//   開場畫面：每種螢幕都看得到整個字樣、人的頭沒有被切掉；按任意鍵或點一下進首頁；重新整理換新版時不多跳一次。
+// 驗收：標誌、打開就是首頁、首頁卡片、分頁與主畫面圖示。量的是真的畫出來的位置和樣式，不是只看程式碼。
+//   打開網址、重新整理、從診斷頁回來都直接是首頁，中間沒有別的畫面，按一下卡片就進練習設定。
 //   標誌：每一頁左上角都有，用 <img>、維持比例、四周留白、底色配對；一天換一個。
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
@@ -8,62 +8,26 @@ import type { Browser, Page } from '@playwright/test';
 import { expect, hasVideo, openFile, openPage, test, toHome, toSetup, VIEWPORTS } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
-/** 有開場畫面的新分頁（其他測試都先略過開場） */
+/** 第一次來的人：全新的分頁，什麼都沒存過 */
 const fresh = async (browser: Browser, url: string, o: Parameters<Browser['newContext']>[0] = {}) => { const ctx = await browser.newContext({ serviceWorkers: 'block', ...o }), page = await ctx.newPage(); await page.goto(url); return page; };
 const loaded = (page: Page, sel: string) => page.waitForFunction((s) => { const i = document.querySelector<HTMLImageElement>(s); return !!i && i.complete && i.naturalWidth > 0; }, sel);
 
-test.describe('開場畫面', () => {
-  test('每種螢幕：填滿整頁；字樣完整看得到一次、不重複；人的頭和前面的腳在畫面裡', async ({ browser, baseURL }) => {
-    const page = await fresh(browser, baseURL!), bad: string[] = [];
-    await loaded(page, '.op-pic'); await loaded(page, '.op-word');
-    // 再加投影機常見的 4:3、16:10、超寬、方形，和平板分割畫面
-    for (const [w, h] of [...VIEWPORTS.map(([, w, h]) => [w, h]), [1024, 768], [1400, 1050], [1280, 800], [2560, 1080], [1000, 1000], [512, 768], [900, 1000], [1500, 1000]]) {
-      await page.setViewportSize({ width: w, height: h });
-      const r = await page.evaluate(() => {
-        const box = document.getElementById('opening')!.getBoundingClientRect(), pic = document.querySelector<HTMLImageElement>('.op-pic')!, word = document.querySelector<HTMLElement>('.op-word')!;
-        const p = pic.getBoundingClientRect(), s = getComputedStyle(pic), k = Math.max(p.width / 1440, p.height / 810), [px, py] = s.objectPosition.split(' ').map((x) => parseFloat(x) / 100);
-        // 圖（1440×810）裡的一塊，畫在螢幕上的位置
-        const at = (x0: number, y0: number, x1: number, y1: number) => { const ox = p.left + (p.width - 1440 * k) * px, oy = p.top + (p.height - 810 * k) * py; return [ox + x0 * k, oy + y0 * k, ox + x1 * k, oy + y1 * k]; };
-        const w = word.getBoundingClientRect();
-        return { fit: s.objectFit, box: [box.left, box.top, box.width, box.height], pic: [p.left, p.top, p.right, p.bottom], words: at(79, 683, 623, 748), head: at(1110, 116, 1282, 250), foot: at(985, 515, 1125, 585), own: word.checkVisibility() ? [w.left, w.top, w.right, w.bottom] : null };
-      });
-      const inside = (q: number[]) => q[0] >= Math.max(-0.5, r.pic[0]) && q[1] >= Math.max(-0.5, r.pic[1]) && q[2] <= Math.min(w, r.pic[2]) + 0.5 && q[3] <= Math.min(h, r.pic[3]) + 0.5, outside = (q: number[]) => q[2] <= 0.5 || q[0] >= w - 0.5 || q[3] <= 0.5 || q[1] >= h - 0.5;
-      const say = (x: string) => bad.push(`${w}×${h} ${x}`);
-      if (r.fit !== 'cover' || r.box.join() !== [0, 0, w, h].join()) say('沒有填滿整頁');
-      if (r.own ? !outside(r.words) : !inside(r.words)) say(`圖裡的字樣${r.own ? '還露出來，會變成兩個' : '被切掉'} ${r.words.map(Math.round)}`);
-      if (r.own && (r.own[0] < 0 || r.own[1] < 0 || r.own[2] > w || r.own[3] > h || (r.own[3] > r.foot[1] && r.own[1] < r.foot[3] && r.own[2] > r.foot[0] && r.own[0] < r.foot[2]))) say('下面的字樣超出畫面或疊到腳');
-      if (!inside(r.head)) say(`頭被切掉 ${r.head.map(Math.round)}`);
-      if (!inside(r.foot)) say(`前面的腳被切掉 ${r.foot.map(Math.round)}`);
-    }
-    expect(bad).toEqual([]);
-    await page.context().close();
-  });
-
-  test('按任意鍵或點一下進首頁；只按 Shift、瀏覽器快速鍵不算；那個鍵不會同時觸發別的；開著時後面不能操作', async ({ browser, baseURL }) => {
-    const page = await fresh(browser, baseURL!);
-    await page.locator('#home-actions [data-quick]').first().waitFor({ state: 'attached' });
-    await expect(page.locator('#opening')).toBeVisible();
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#topbar, #home, #tabbar')].every((e) => !!e.closest('[inert]')))).toBe(true);
-    await page.keyboard.press('Shift'); await page.keyboard.press('Control+F12');
-    await expect(page.locator('#opening')).toBeVisible();
-    await page.keyboard.press('a'); // 在首頁按 A 是「選動作」：這裡只離開開場畫面
-    await expect(page.locator('#opening')).toHaveCount(0);
-    await expect(page.locator('#home-title')).toBeVisible();
-    expect(await page.locator('dialog[open]').count()).toBe(0);
-    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.quick)).toBe('track_crouch_start'); // 接著用鍵盤選
-    expect(await page.locator('[inert]').count()).toBe(0);
-    // 重新整理又是開場畫面；點一下也進得去
-    await page.reload();
-    await page.locator('#opening').click();
-    await expect(page.locator('#opening')).toHaveCount(0);
-    await page.locator('#home-actions [data-quick=bb_layup]').click();
-    await expect(page.locator('#action-name')).toHaveText('上籃');
-    // 從裝置診斷頁回來：不再多按一次
-    await page.goto(new URL('diag.html', baseURL!).href);
-    await page.getByRole('link', { name: /回到上課畫面/ }).click();
-    await expect(page.locator('#home-title')).toBeVisible(); await expect(page.locator('#opening')).toHaveCount(0);
-    await page.context().close();
-  });
+test('打開就是首頁：不用先按任何東西；重新整理、從診斷頁回來也一樣；不下載開場圖', async ({ browser, baseURL }) => {
+  const page = await fresh(browser, baseURL!), got: string[] = []; page.on('request', (r) => got.push(r.url()));
+  const atHome = async (tag: string) => {
+    await expect(page.locator('#home-actions [data-quick]').first(), tag).toBeVisible();
+    // 每個角落和正中間都是首頁自己的東西，沒有別的畫面蓋著；後面的東西也沒有被鎖住
+    const r = await page.evaluate(() => ({ cover: [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98]].map(([x, y]) => document.elementFromPoint(innerWidth * x, innerHeight * y)).filter((e) => !e || (e !== document.body && e !== document.documentElement && !e.closest('#topbar, #home, #tabbar'))).map((e) => e?.outerHTML.slice(0, 80)), inert: document.querySelectorAll('[inert]').length, dialog: document.querySelectorAll('dialog[open]').length }));
+    expect(r, tag).toEqual({ cover: [], inert: 0, dialog: 0 });
+  };
+  for (const [w, h] of [[390, 844], [1366, 768]]) { await page.setViewportSize({ width: w, height: h }); await page.reload(); await atHome(`${w}×${h}`); }
+  await page.locator('#home-actions [data-quick=bb_layup]').click(); // 第一下就進得去
+  await expect(page.locator('#action-name')).toHaveText('上籃');
+  await page.goto(new URL('diag.html', baseURL!).href);
+  await page.getByRole('link', { name: /回到上課畫面/ }).click();
+  await atHome('從診斷頁回來');
+  expect(got.filter((u) => /brand\/(opening|word-white)/.test(u))).toEqual([]);
+  await page.context().close();
 });
 
 /** 畫面左上角的標誌：在最上面、左邊、載得到、維持比例、四周留白至少是高度的四分之一 */

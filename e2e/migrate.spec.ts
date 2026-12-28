@@ -5,7 +5,7 @@
 // 注意：「舊版」用的是現在建置的 dist/，不是正式網站上的 v0.3.1；兩版送出的換版訊息相同（{type:'activate'}），但沒有實際拿 v0.3.1 測。
 /// <reference types="node" />
 import { execFileSync } from 'node:child_process';
-import { expect, noOpening, test } from './helpers';
+import { expect, test } from './helpers';
 import { Site } from './site';
 
 test.use({ serviceWorkers: 'allow' });
@@ -56,7 +56,7 @@ test('搬家提示（過渡期）：建置時設 PE_MOVED_TO 才出現；不是 
   await page.goto(site.url);
   await expect(page.locator('#moved')).toBeHidden(); // 一般建置：不顯示
   site.dir = 'dist-moved';
-  const ctx = await page.context().browser()!.newContext({ serviceWorkers: 'block' }); await noOpening(ctx); const p2 = await ctx.newPage();
+  const ctx = await page.context().browser()!.newContext({ serviceWorkers: 'block' }); const p2 = await ctx.newPage();
   await p2.goto(site.url);
   await expect(p2.locator('#moved')).toContainText('網站搬家了');
   await expect(p2.locator('#moved')).toContainText('不會自動搬過去');

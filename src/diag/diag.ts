@@ -11,7 +11,6 @@ import { builtinActions } from '../rules/registry';
 import { html, setHtml, type SafeHtml } from '../ui/html';
 import { loadSettings } from '../ui/settings';
 import { syncLogos } from '../ui/brand';
-import { skipOpening } from '../ui/opening';
 import { applyTheme } from '../ui/theme/theme';
 import { VERSION } from '../version';
 
@@ -153,8 +152,6 @@ async function runTest(source: 'camera' | File): Promise<void> {
 applyTheme(loadSettings().theme);
 syncLogos();
 setHtml($('diag'), staticPage());
-// 從這裡回到上課畫面：不用再按一次開場畫面
-document.querySelectorAll('a[href="./"]').forEach((a) => a.addEventListener('click', () => skipOpening()));
 renderRecord();
 $('d-camera').addEventListener('click', () => void runTest('camera'));
 $('d-file').addEventListener('click', () => ($('d-file-input') as HTMLInputElement).click());

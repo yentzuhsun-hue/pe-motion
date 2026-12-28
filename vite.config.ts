@@ -25,8 +25,8 @@ const brand: Record<string, string> = Object.fromEntries((readdirSync(brandDir, 
   .map((f) => [f, createHash('sha256').update(readFileSync(join(brandDir, f))).digest('hex').slice(0, 8)]));
 /** 網頁、manifest 裡寫的 brand/檔名 → 加上 ?v=雜湊；寫錯檔名就不建置 */
 const stamp = (s: string) => s.replace(/(\bbrand\/)([\w./-]+\.(?:svg|png))(?!\?)/g, (_, dir: string, f: string) => { if (!brand[f]) throw new Error(`public/brand/ 沒有 ${f}`); return `${dir}${f}?v=${brand[f]}`; });
-/** 網頁從來不會用到的（主畫面圖示、分享預覽、單色版…）：瀏覽器或 LINE 需要時自己拿，不放進離線清單，第一次打開才不用多下載 */
-const NOT_OFFLINE = /^brand\/(?:(?:opening|og-image|apple-touch-icon|icon-192|icon-512|icon-maskable-512)\.png|(?:icon|mono-navy|mono-white|word-navy|alt\/icon-spike)\.svg)$/;
+/** 網頁從來不會用到的（主畫面圖示、分享預覽、單色版、沒有在用的開場圖…）：瀏覽器或 LINE 需要時自己拿，不放進離線清單，第一次打開才不用多下載 */
+const NOT_OFFLINE = /^brand\/(?:(?:og-image|apple-touch-icon|icon-192|icon-512|icon-maskable-512)\.png|(?:icon|mono-navy|mono-white|word-navy|word-white|alt\/icon-spike)\.svg|opening\.(?:svg|png))$/;
 function brandVersion(): Plugin {
   let out = 'dist';
   return {
