@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.17.0**（建置提交 `b17898a`）：`gh-pages` 提交 `dd3fe91`，2026-12-29 15:09 部署（擁有者看到測試網站上線後說「直接更新」）。上一版是 `gh-pages` 的 `3c3a772`：v0.16.2。
+目前是 **v0.18.0**（建置提交 `3c75df3`）：`gh-pages` 提交 `d61833c`，2026-12-29 晚上部署（擁有者說「做完直接上線」）。上一版是 `gh-pages` 的 `dd3fe91`：v0.17.0。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,13 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.18.0 上測試網站和正式網址（2026-12-29）
+
+- 內容：首頁另外 24 張卡片也有圖（`public/brand/moves/`，由 `scripts/cards.mjs` 產生）；第一列的圖先載。離線清單 33 → 57 個檔案。模型、WASM、動作偵測、規則、紀錄格式沒有變。
+- 測試網站：`main` 的 `3c75df3`。正式網址：`gh-pages` 從 `dd3fe91` 換成 `d61833c`。
+- **換回 v0.17.0**：在 `gh-pages` 用 `git revert d61833c` 再推送。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 67 節。
 
 ### v0.17.0 上測試網站和正式網址（2026-12-29）
 
