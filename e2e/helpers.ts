@@ -98,12 +98,16 @@ export async function openCamera(page: Page): Promise<void> {
   await waitScreen(page, 'live');
 }
 
-/** 選畫面模式（學生練習／教師數據／動作比較）：在練習設定頁的「其他選項」裡 */
+/**
+ * 開相機前先定好畫面：student（只有影像和提示）、teacher（打開詳細數字）、compare（和示範比較）。
+ * 詳細數字是開了相機以後按上方的圖示打開，App 會記得；這裡直接寫進記住的設定再重新整理，等於上次已經打開過。
+ */
 export async function setMode(page: Page, m: 'student' | 'teacher' | 'compare'): Promise<void> {
-  await toSetup(page);
-  const more = page.locator('details.more-settings');
-  if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click();
-  await page.click(`#mode [data-mode=${m}]`);
+  if (m !== 'compare') {
+    await page.evaluate((mode) => { const k = 'pe-motion.settings'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), mode })); }, m);
+    await page.reload();
+  }
+  await toSetup(page, m === 'compare' ? '#go-compare' : '#go-live');
   await page.waitForFunction((x) => document.body.dataset.mode === x, m);
 }
 

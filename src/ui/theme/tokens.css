@@ -37,6 +37,41 @@
   --guide-line: rgba(255, 255, 255, 0.92);
   --skeleton-bg-a: #12294d;
   --skeleton-bg-b: #0b1b36;
+
+  /* 火柴人（說明圖、標準示範動畫）：和標誌裡的人穿同一套，底也是標誌的藍。四組主題都一樣——
+     白色的身體在淺色頁面上看不出來，所以圖一定自己帶藍底，不跟著主題換 */
+  --fig-bg: #174585;
+  --fig-bg-a: #2b69bc;
+  --fig-bg-b: #0b234a;
+  --fig-haze: #2b5da8;
+  --fig-line: #5b83ba;
+  --fig-ink: #0b1b36;
+  --fig-note: #c6dcf7;
+  --fig-skin: #ffffff;
+  --fig-palm: #ffdc8a;
+  --fig-tone: #2a66bd;
+  --fig-cloth: #5b93dc;
+  --fig-trim: #ffc233;
+  --fig-trim-b: #e39f17;
+  --fig-bad: #f0705c;
+  --fig-bad-b: #cf513e;
+  --fig-neck: #0f2240;
+  --fig-hair: #141a24;
+  --fig-hair-line: #4a5871;
+  --fig-shoe: #141a24;
+  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
+  --ball-bb: #ffc233;
+  --ball-vb: #ffc233;
+  --ball-bs: #ffffff;
+  --ball-seam: #0f2240;
+  --ball-tt: #ffffff;
+  --ball-sc: #ffc233;
+  --baton: #ffc233;
+  /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
+  --mitt: #e39f17;
+  --mitt-web: #9a6408;
+  --bat-fore: #f0705c;
+  --bat-back: #141a24;
 }
 
 /* ── 深色：測量畫面，投影用 ── */
@@ -78,27 +113,6 @@
   --chart-muted: #a9c8f0;
   --chart-partial: #9db3d3;
 
-  /* 示範人物 */
-  --fig-skin: #d89a6e;
-  --fig-palm: #ffe3cb;
-  --fig-hair: #7a4f35;
-  --fig-shirt: #dfe8f4;
-  --fig-shorts: #7d93b5;
-  --fig-shoe: #c9d6e8;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
-  --ball-bb: #ee9850;
-  --ball-vb: #ffc233;
-  --ball-bs: #f4f1ea;
-  --ball-seam: #3a2413;
-  --ball-tt: #f3a94a;
-  --ball-sc: #ffffff;
-  --baton: #ffc233;
-  /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
-  --mitt: #a8592c;
-  --mitt-web: #7a3c1b;
-  --bat-fore: #d95a47;
-  --bat-back: #6d7c94;
-
   color-scheme: dark;
 }
 
@@ -138,27 +152,6 @@
   --chart-text: #ffffff;
   --chart-muted: #d3e2f6;
   --chart-partial: #aabbd3;
-
-  /* 示範人物 */
-  --fig-skin: #e6a679;
-  --fig-palm: #fff0e0;
-  --fig-hair: #94603f;
-  --fig-shirt: #ffffff;
-  --fig-shorts: #8697b3;
-  --fig-shoe: #ffffff;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
-  --ball-bb: #f2a05b;
-  --ball-vb: #ffc233;
-  --ball-bs: #ffffff;
-  --ball-seam: #1a0f06;
-  --ball-tt: #f7b057;
-  --ball-sc: #ffffff;
-  --baton: #ffc233;
-  /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
-  --mitt: #b8632f;
-  --mitt-web: #84411c;
-  --bat-fore: #e0604c;
-  --bat-back: #6d7c94;
 
   color-scheme: dark;
 }
@@ -201,27 +194,6 @@
   --chart-muted: #4b5b71;
   --chart-partial: #7c8da4;
 
-  /* 示範人物 */
-  --fig-skin: #b07650;
-  --fig-palm: #f4d3b5;
-  --fig-hair: #1b2230;
-  --fig-shirt: #66758c;
-  --fig-shorts: #24344f;
-  --fig-shoe: #141a24;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
-  --ball-bb: #e08a3c;
-  --ball-vb: #ffc233;
-  --ball-bs: #ffffff;
-  --ball-seam: #5a3a1c;
-  --ball-tt: #ea9235;
-  --ball-sc: #ffffff;
-  --baton: #d98c12;
-  /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
-  --mitt: #8a4a22;
-  --mitt-web: #64331a;
-  --bat-fore: #c2402f;
-  --bat-back: #2a3140;
-
   color-scheme: light;
 }
 
@@ -261,27 +233,6 @@
   --chart-text: #000000;
   --chart-muted: #1c2736;
   --chart-partial: #4e5d74;
-
-  /* 示範人物 */
-  --fig-skin: #9a5629;
-  --fig-palm: #f6d2b0;
-  --fig-hair: #000000;
-  --fig-shirt: #4d5a6e;
-  --fig-shorts: #000000;
-  --fig-shoe: #000000;
-  /* 球：籃球、排球、棒球、縫線、桌球、羽球；接力棒 */
-  --ball-bb: #e07a1f;
-  --ball-vb: #ffc233;
-  --ball-bs: #ffffff;
-  --ball-seam: #000000;
-  --ball-tt: #e88a22;
-  --ball-sc: #ffffff;
-  --baton: #b06a00;
-  /* 棒球手套（皮面、凹槽和網）、桌球拍（正手面、反手面） */
-  --mitt: #6e3512;
-  --mitt-web: #4a2209;
-  --bat-fore: #b53326;
-  --bat-back: #111111;
 
   color-scheme: light;
 }

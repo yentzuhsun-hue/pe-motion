@@ -1,4 +1,4 @@
-// 負責：「全身關節角度」那張表（重看片段、教師數據、標準示範動畫共用）。
+// 負責：「全身關節角度」那張表（重看片段、詳細數字、標準示範動畫共用）。
 // 不負責：怎麼量（kinematics/joints.ts）。只列數字，不判斷對錯。
 import { deg5, jointKey, JOINTS, jointRange } from '../kinematics/joints';
 import { html, type SafeHtml } from './html';

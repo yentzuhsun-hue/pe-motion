@@ -8,7 +8,8 @@ import type { Clip } from './clips';
 import { DEMO_MOVES } from './demoMoves';
 import { handFrame, LEN, racketOf, seamPath, turnArrow, type Figure } from './figure';
 import { footTags, mix, tagSizeAt, tagSpot } from './figurePaint';
-import { buildDemo, nameAt, pchip, stageOf, type StdDemo, netOf, sceneOf, type DemoFrame } from './stdDemo';
+import { pchip } from './pchip';
+import { buildDemo, nameAt, stageOf, type StdDemo, netOf, sceneOf, type DemoFrame } from './stdDemo';
 import { stdClip } from './stdClip';
 import { runDemo } from './stdDemoRun';
 

@@ -116,11 +116,9 @@ test('首頁、練習設定、選動作、怎麼做、說明、紀錄、設定',
   await page.goto(baseURL!);
   await toSetup(page);
   bad.push(...await check(page, '練習設定'));
-  await page.locator('details.more-settings summary').click();
-  bad.push(...await check(page, '其他選項'));
   await page.click('#btn-observe');
   await page.click('#o-bad');
-  bad.push(...await check(page, '老師觀察記錄', '#observe-dialog'));
+  bad.push(...await check(page, '不開相機，老師自己記', '#observe-dialog'));
   await page.click('#o-close');
   await page.click('#btn-howto');
   bad.push(...await check(page, '怎麼做', '#howto-dialog'));
@@ -178,7 +176,7 @@ test('拍攝校正：從設定開始，帶到練習設定，開相機做完 3 �
   expect(bad).toEqual([]);
 });
 
-for (const [mode, name] of [['student', '學生練習'], ['compare', '動作比較'], ['teacher', '教師數據']]) test(`${name}：分析中、暫停、看片段、工具、結果`, async ({ page, baseURL, browserName }) => {
+for (const [mode, name] of [['student', '學生練習'], ['compare', '動作比較'], ['teacher', '詳細數字']]) test(`${name}：分析中、暫停、看片段、工具、結果`, async ({ page, baseURL, browserName }) => {
   test.skip(!hasVideo(FILE), '沒有測試影片');
   test.setTimeout(240_000);
   await setup(page, mode);

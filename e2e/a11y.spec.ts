@@ -8,15 +8,16 @@ import { expect, hasVideo, noOverflow, openFile, openPage, setMode, test, toHome
 const DIALOGS = ['#btn-settings', '#btn-report', '#btn-class', '#btn-help', '#btn-action'];
 const openDlg = async (page: Page, b: string) => { if (b === '#btn-class') { await openPage(page, b); return; } if (b === '#btn-action') await toSetup(page); else await toHome(page); await page.click(b); };
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}：${v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`.slice(0, 160)).join('｜')}`);
-const theme = (page: Page, t: string) => page.addInitScript((x) => localStorage.setItem('pe-motion.settings', JSON.stringify({ themeVersion: 2, theme: x })), t);
+/** 只在第一次打開時寫：重新整理時不能把後來改的設定（setMode）蓋掉 */
+const theme = (page: Page, t: string) => page.addInitScript((x) => { const k = 'pe-motion.settings'; if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ themeVersion: 2, theme: x })); }, t);
 
 test.describe('自動無障礙檢查（主畫面與每個對話框）', () => {
   for (const t of ['light', 'outdoor', 'court', 'contrast']) test(`主題 ${t}`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1180, height: 820 }); await theme(page, t); await page.goto(baseURL!); expect(await axe(page), '首頁').toEqual([]);
     for (const b of DIALOGS) { await openDlg(page, b); await page.locator('dialog[open] button').first().waitFor(); await page.waitForTimeout(250); await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0)))); expect(await axe(page), b).toEqual([]); expect(await page.locator('dialog[open]').innerText(), `${b} 有殘留的標籤文字`).not.toMatch(/<\/?[a-z][^>]*>|\[object|undefined|NaN/); await page.keyboard.press('Escape'); }
-    await toSetup(page); await page.locator('details.more-settings summary').click(); expect(await axe(page), '練習設定').toEqual([]);
+    await toSetup(page); expect(await axe(page), '練習設定').toEqual([]);
     await setMode(page, 'teacher');
-    if (hasVideo('kb_goblet_squat.webm')) { await openFile(page, 'kb_goblet_squat.webm'); await page.waitForTimeout(300); expect(await axe(page), '即時分析（教師數據）').toEqual([]); }
+    if (hasVideo('kb_goblet_squat.webm')) { await openFile(page, 'kb_goblet_squat.webm'); await page.waitForTimeout(300); expect(await axe(page), '即時分析（詳細數字）').toEqual([]); }
   });
 });
 
@@ -62,7 +63,7 @@ test('鍵盤：Tab 走得到每個按鈕，焦點框看得到；對話框關掉�
   // 練習設定頁：動作、班級、座號或暱稱、開啟相機都走得到
   await page.focus('#home-actions [data-quick=vb_spike_jump]'); await page.keyboard.press('Enter'); await page.locator('#setup-page').waitFor(); seen.clear();
   for (let i = 0; i < 30; i++) { await page.keyboard.press('Tab'); const f = await page.evaluate(() => { const e = document.activeElement as HTMLElement, s = getComputedStyle(e); return { id: e.id, ok: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 }; }); if (f.id) { seen.add(f.id); expect(f.ok, `${f.id} 的焦點框`).toBe(true); } }
-  for (const id of ['go-live', 'go-file', 'go-compare', 'btn-action', 'klass', 'student', 'btn-open', 'btn-source']) expect(seen).toContain(id);
+  for (const id of ['go-live', 'go-file', 'go-compare', 'btn-action', 'klass', 'student', 'btn-observe', 'btn-setup-settings', 'btn-open', 'btn-source']) expect(seen).toContain(id);
   await page.keyboard.press('Escape'); await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.quick)).toBe('vb_spike_jump'); // 回首頁：卡片照「最近用過」重排了，焦點還是回到剛剛按的那一張
   await page.click('#btn-report'); await page.focus('#btn-class'); await page.keyboard.press('Enter'); await page.locator('#class-dialog[open]').waitFor(); await page.keyboard.press('Escape'); await expect.poll(() => page.evaluate(() => document.activeElement!.id)).toBe('btn-class');
 });

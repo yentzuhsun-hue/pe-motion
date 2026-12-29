@@ -108,7 +108,7 @@ const drive = {
       await page.click('#btn-end');
       await page.waitForFunction(() => document.body.dataset.state === 'rest');
       await shot(page, w, h, '5-result');
-      // 教師數據：寬螢幕固定在右邊，其他畫面在影像下面（直）或右邊（橫），不蓋住下面的按鈕
+      // 詳細數字：寬螢幕固定在右邊，其他畫面在影像下面（直）或右邊（橫），不蓋住下面的按鈕
       await page.click('#btn-detail');
       await page.waitForFunction(() => document.body.dataset.mode === 'teacher' && getComputedStyle(document.getElementById('detail')).display !== 'none');
       await page.waitForTimeout(400);

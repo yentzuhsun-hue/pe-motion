@@ -38,7 +38,7 @@ describe('首頁的卡片', () => {
     expect(homeOrder(s).sort()).toEqual(ACTIONS.map((a) => a.id).sort());
   });
   it('收藏在最前面，再來是最近用過的；刪掉的自訂動作不會留空格', () => {
-    expect(homeOrder({ ...s, favorites: ['plank'], recent: ['pushup', '不存在', 'squat'] }).slice(0, 4)).toEqual(['plank', 'pushup', 'squat', 'track_crouch_start']);
+    expect(homeOrder({ ...s, favorites: ['plank', 'bb_layup'], recent: ['pushup', '不存在', 'squat'] }).slice(0, 7)).toEqual(['track_crouch_start', 'vb_spike_jump', 'bb_layup', 'bd_overhead', 'plank', 'pushup', 'squat']);
   });
   it('每張卡片的名稱都不一樣（桌球、羽球都有準備姿勢）', () => {
     const names = ACTIONS.map((a) => cardName(a, ACTIONS));

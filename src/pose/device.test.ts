@@ -43,10 +43,10 @@ describe('不無限重試', () => {
 });
 
 describe('相容性提醒', () => {
-  it('沒有 WebGL2：說明沒有備援，指向不開相機的老師觀察記錄', () => {
+  it('沒有 WebGL2：說明沒有備援，指向「不開相機，老師自己記」', () => {
     const w = warningsFor({ ...caps, webgl2: false }, { gpuFailures: 0, lastFailureAt: 0 }, now);
     expect(w.join('')).toMatch(/沒有可用的備援/);
-    expect(w.join('')).toMatch(/老師觀察記錄/);
+    expect(w.join('')).toMatch(/老師自己記/);
   });
   it('一般裝置沒有提醒；Intel 內顯、軟體繪圖、2 核、最近出過問題各有一條', () => {
     expect(warningsFor(caps, { gpuFailures: 0, lastFailureAt: 0 }, now)).toEqual([]);

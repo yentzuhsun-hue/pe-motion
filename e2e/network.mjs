@@ -36,12 +36,11 @@ const dlg = async (p, btn) => { await p.click(btn); await p.locator('dialog[open
 const report = async (p) => { await p.click('#btn-report'); await p.locator('#report-dialog[open]').waitFor(); for (const k of ['匿名報告', '全班摘要', '完整報告']) for (const f of ['CSV', 'PNG']) { await p.click('#r-export'); await p.getByRole('button', { name: k }).click(); if (k === '完整報告') await p.getByRole('button', { name: '我知道，匯出' }).click(); const d = p.waitForEvent('download'); await p.getByRole('button', { name: f }).click(); await d; } };
 const FLOWS = [
   ['打開網頁、看說明、設定、課堂與資料、選動作', async (p) => { await open(p); for (const b of ['#btn-help', '#btn-settings', '#btn-class']) { if (b === '#btn-class') await p.click('#btn-report'); await dlg(p, b); await home(p); } await toSetup(p); await dlg(p, '#btn-action'); }],
-  ['相機：對位、做 2 下、延遲重播、重看、教師數據、結束這組、停止', async (p) => {
+  ['相機：對位、做 2 下、延遲重播、重看、詳細數字、結束這組、停止', async (p) => {
     await open(p); await camera(p); await p.click('#btn-primary'); await reps(p, 2); await pause(p);
     const delay = p.locator('#btn-delay'); if (await delay.isVisible()) { await delay.click(); await p.waitForTimeout(2500); await delay.click(); }
     if (await p.isEnabled('#btn-replay')) { await p.click('#btn-replay'); await p.waitForTimeout(4000); }
-    // 寬螢幕的教師數據固定在右邊，沒有切換鈕；比較小的畫面才按一下打開、再收起來。
-    // 學生練習時按「教師數據」會切到教師數據，寬螢幕上按鈕就收起來了（面板固定在右邊），這時不用再按
+    // 按一下打開詳細數字，再按一下收起來（寬螢幕在右邊，其他在影像下面）
     const det = p.locator('#btn-detail'); if (await det.isVisible()) { await det.click(); await p.waitForTimeout(800); if (await det.isVisible()) await det.click(); } else await p.waitForTimeout(800);
     await p.click('#btn-end'); await st(p, 'rest'); await p.click('#btn-camera'); await st(p, 'off');
   }],

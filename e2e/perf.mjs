@@ -55,11 +55,12 @@ for (let tries = 1; ; tries++) {
   await page.goto(base);
   const card = page.locator('#home-actions [data-quick=squat]'); await card.waitFor(); await card.click(); // 首頁的動作卡片 → 練習設定
   await page.click('#btn-action'); await page.locator(`.a-card[data-id=${action}]`).click();
-  // 效能表在教師數據裡：v0.5 起「畫面」在練習設定頁的「其他選項」，開相機前先選
+  // 效能表在詳細數字裡：v0.5～0.16 在練習設定頁的「其他選項」先選；之後的版本開了相機再按上方的圖示（下面）
   if (mode === 'run' && await page.locator('details.more-settings').count()) { await page.locator('details.more-settings summary').click(); await page.click('#mode [data-mode=teacher]'); }
   if (await page.locator('#btn-open').isVisible()) await page.click('#btn-open'); // v0.5 起：練習設定頁的「開啟相機」
   else if (await st() === 'off') await page.click('#btn-primary'); // 舊版：按「開啟相機」
   await page.waitForFunction(() => document.querySelector('#canvas')?.width > 300, null, { timeout: 60000 });
+  if (mode === 'run' && await page.locator('#teacher-tools').count() && await page.evaluate(() => document.body.dataset.mode !== 'teacher')) await page.click('#btn-detail');
   await page.waitForTimeout(18000); // 模型載入與暖機
   if (!lost || tries >= 5) break;
   console.log(`第 ${tries} 次啟動時顯示卡被收走，重開`); await browser.close();

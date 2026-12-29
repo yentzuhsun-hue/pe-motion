@@ -241,7 +241,7 @@ export class Analysis {
     chart.addEventListener('pointerdown', (e) => { chart.setPointerCapture(e.pointerId); scrub(e); });
     chart.addEventListener('pointermove', (e) => { if (chart.hasPointerCapture(e.pointerId)) scrub(e); });
     new ResizeObserver(() => this.drawChart()).observe(chart);
-    // 轉向、開關教師數據：重新決定建議放影像旁邊還是下面
+    // 轉向、開關詳細數字：重新決定建議放影像旁邊還是下面
     new ResizeObserver(() => this.placeFeedback()).observe($('clip-tools').parentElement!);
   }
 

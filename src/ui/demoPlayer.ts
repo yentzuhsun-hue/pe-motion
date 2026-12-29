@@ -1,11 +1,11 @@
 // 負責：「怎麼做」最上面的標準示範動畫：重複播放、暫停、慢動作、換角度看。不用開相機、不用先錄影片。
 // 不負責：動畫怎麼算（stdDemo.ts）、怎麼畫（figurePaint.ts）。
 import { DEMO_MOVES } from './demoMoves';
-import { paintDemo } from './figurePaint';
+import { paintDemo, paintTop } from './figurePaint';
 import { html, setHtml, type SafeHtml } from './html';
 import { ICON } from './icons';
-import { buildDemo, demoPoseFrame, nameAt, stageOf, type Stage, type StdDemo } from './stdDemo';
-import type { View } from './figure';
+import { buildDemo, demoPoseFrame, nameAt, stageOf, turnWord, widest, type Stage, type StdDemo } from './stdDemo';
+import { twistOf, type View } from './figure';
 import { jointAngles } from '../kinematics/joints';
 import { jointTable } from './jointTable';
 
@@ -27,14 +27,14 @@ export function demoHtml(id: string, name: string, mirrored: boolean): SafeHtml 
   const views = VIEWS.filter(([v]) => !(m.second && v === 'front'));
   return html`<section class="howto-std">
     <h3>標準示範（動畫）</h3>
-    <div class="std-stage"><canvas id="std-canvas" role="img" aria-label="${name}的標準示範動畫。順序：${names.join('、')}"></canvas><p id="std-phase" class="std-phase"></p></div>
+    <div class="std-stage${m.top ? ' has-top' : ''}"><canvas id="std-canvas" role="img" aria-label="${name}的標準示範動畫。順序：${names.join('、')}"></canvas>${m.top ? html`<div class="std-top"><canvas id="std-top" role="img" aria-label="從上面看：肩膀和髖部各轉到哪裡"></canvas><p><small>從上面看</small><span><i class="sh">肩膀</i><i class="hip">髖部</i></span><b id="std-twist"></b><em id="std-turn"></em></p></div>` : ''}<p id="std-phase" class="std-phase"></p></div>
     <div class="std-ctl">
       <button type="button" class="btn" id="std-play"></button>
       <button type="button" class="btn" id="std-slow" aria-pressed="true">慢動作</button>
       <span class="seg" role="radiogroup" aria-label="從哪邊看">${views.map(([v, t]) => html`<button type="button" role="radio" data-view="${v}" aria-checked="${v === m.view}">${t}</button>`)}</span>
     </div>
     <details class="std-joints" id="std-joints"><summary>關節角度</summary><div></div></details>
-    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。手上顏色比較亮的那一面是掌心。</p>
+    <p class="note">電腦照這個動作的要點畫的動畫，${mirrored ? '已經換成左手的方向' : '不是真人'}；也不是專家認證的標準動作，老師說的不一樣時聽老師的。手上淡黃色的那一面是掌心。</p>
   </section>`;
 }
 
@@ -49,7 +49,18 @@ export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () =
   if (!playing) t = m.keyAt;
 
   const box = root.querySelector<HTMLDetailsElement>('#std-joints')!, list = box.querySelector('div')!;
-  let listed = 0;
+  const top = root.querySelector<HTMLCanvasElement>('#std-top'), twist = root.querySelector<HTMLElement>('#std-twist'), turn = root.querySelector<HTMLElement>('#std-turn');
+  let listed = 0, most: number | undefined;
+  const above = (i: number) => {
+    if (!top || !twist || !turn) return;
+    const px = Math.max(1, Math.round(top.clientWidth * Math.min(2, devicePixelRatio || 1))), f = d.frames[i];
+    if (top.width !== px) top.width = top.height = px;
+    paintTop(top.getContext('2d')!, f.figs[0], px, mirrored);
+    // 取到 5 度：數字不會一直跳
+    const deg = `差 ${Math.round(Math.abs(twistOf(f.figs[0])) / 5) * 5} 度`, word = turnWord(d, f.t, most);
+    if (twist.textContent !== deg) twist.textContent = deg;
+    if (turn.textContent !== word) turn.textContent = word;
+  };
   /** 關節角度表：播放時每 0.15 秒換一次數字就好，太快看不清楚 */
   const angles = (i: number, now: number) => {
     if (!box.open || (playing && now - listed < 150)) return;
@@ -66,7 +77,8 @@ export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () =
     if (key === shown) return;
     shown = key;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    paintDemo(g, d.frames[i], d, stage, w, h, mirrored, 1, box.open);
+    paintDemo(g, d.frames[i], d, stage, w, h, mirrored, 1, box.open, true);
+    above(i);
     const n = nameAt(m, d.frames[i].t);
     if (phase.textContent !== n) phase.textContent = n;
   };
@@ -81,7 +93,7 @@ export function playDemo(root: HTMLElement, id: string, mirrored: boolean): () =
   };
   const go = () => { cancelAnimationFrame(raf); last = performance.now(); if (playing && seen && !stopped) raf = requestAnimationFrame(run); };
   const view = (v: View) => {
-    d = buildDemo(m, v, PLAY_FPS); stage = stageOf(d); shown = '';
+    d = buildDemo(m, v, PLAY_FPS); stage = stageOf(d); most = widest(d)?.t; shown = '';
     cv.style.aspectRatio = `${stage.w} / ${stage.h}`;
     cv.style.setProperty('--ratio', String(stage.w / stage.h));
     draw();

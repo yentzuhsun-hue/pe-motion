@@ -110,10 +110,16 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 
 /* ─────────── C 練習設定 ─────────── */
 .setup-body { gap: 18px; }
-.kinds { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-.kinds button { display: flex !important; align-items: center; justify-content: center; gap: 6px; padding: 0 4px !important; min-height: var(--tap-lg) !important; }
-.kinds [data-icon] { width: 18px; height: 18px; }
-@media (max-width: 345px) { .kinds [data-icon] { display: none; } }
+/* 怎麼練：三張小卡，圖示、名稱、一行說明。選到的框比較粗、名稱變主色 */
+/* 練習設定的選項列（慣用手、說話速度）：平均分滿一列，不擠在左邊 */
+#setup-page .field > .seg { display: flex; } #setup-page .field > .seg button { flex: 1 1 0; }
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kinds button { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 88px; padding: 10px 4px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); color: var(--text); text-align: center; cursor: pointer; }
+.kinds button[aria-checked="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.kinds [data-icon] { width: 24px; height: 24px; color: var(--muted); }
+.kinds b { font-size: 16px; font-weight: 800; line-height: 1.25; } .kinds small { font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; color: var(--muted); }
+.kinds button[aria-checked="true"] :is([data-icon], b) { color: var(--primary); }
+@media (max-width: 345px) { .kinds { gap: 6px; } .kinds button { padding-inline: 2px; } .kinds b { font-size: 15px; } }
 body[data-locked="true"] #start-kind { display: none !important; }
 .action-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); width: 100%; min-height: 76px; padding: 12px 14px; border-radius: 18px; border: 1px solid var(--line-2); background: var(--surface); text-align: left; color: var(--text); }
 .action-row .sport { width: 52px; height: 52px; padding: 11px; border-radius: 15px; background: var(--primary); color: var(--primary-ink); }
@@ -137,8 +143,16 @@ body[data-locked="true"] #start-kind { display: none !important; }
 .howto-demo .btn [data-icon] { width: 20px; height: 20px; margin-right: 6px; vertical-align: -4px; }
 /* 標準示範動畫：直的動作限制高度，橫的（伏地挺身、棒式）用滿寬度 */
 .howto-std { display: grid; gap: 8px; }
-.std-stage { position: relative; display: grid; justify-items: center; border-radius: var(--r-md); background: var(--surface-2); overflow: hidden; }
+.std-stage { position: relative; display: grid; justify-items: center; border-radius: var(--r-md); background: var(--brand-gradient); color: var(--brand-ink); overflow: hidden; }
 .std-stage canvas { display: block; width: min(100%, calc(min(46vh, 380px) * var(--ratio, 1))); }
+/* 轉體的動作：從上面看肩膀和髖部。手機放在人的下面，夠寬就放右邊，都不會把人縮小 */
+.std-top { display: grid; grid-template-columns: 84px 128px; gap: 12px; align-items: center; padding: 2px 12px 8px; }
+.std-stage .std-top canvas { width: 84px; height: 84px; }
+.std-top p { margin: 0; display: grid; gap: 1px; font-size: 14px; line-height: 1.35; }
+.std-top small { font-size: 13px; color: var(--fig-note); } .std-top b { font-size: 17px; font-variant-numeric: tabular-nums; } .std-top em { font-style: normal; font-weight: 800; color: var(--fig-trim); min-height: 1.35em; }
+.std-top span { white-space: nowrap; } .std-top i { font-style: normal; font-weight: 700; margin-right: 10px; } .std-top i::before { content: ""; display: inline-block; width: 14px; height: 5px; margin-right: 4px; border-radius: 3px; vertical-align: 3px; background: currentColor; }
+.std-top .sh { color: var(--fig-trim); } .std-top .hip { color: var(--fig-note); }
+@media (min-width: 700px) { .std-stage.has-top { grid-template-columns: minmax(0, 1fr) 136px; } .std-top { grid-column: 2; grid-row: 1; align-self: end; grid-template-columns: 128px; justify-items: center; text-align: center; padding: 0 8px 6px 0; gap: 4px; } .std-stage .std-top canvas { width: 96px; height: 96px; } .std-top i { margin: 0 3px; } }
 .std-phase { margin: 0; padding: 0 12px 10px; min-height: 1.5em; font-size: 17px; font-weight: 800; text-align: center; }
 .std-joints { border-top: 1px solid var(--line); } .std-joints summary, .an-joints summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 800; cursor: pointer; list-style: none; }
 :is(.std-joints, .an-joints) summary::-webkit-details-marker { display: none; }
@@ -201,7 +215,8 @@ body[data-locked="true"] #start-kind { display: none !important; }
 .pose-card figure { margin: 0; flex: none; display: grid; justify-items: center; gap: 2px; }
 .pose-card figcaption { font-size: var(--fs-sm); font-weight: 800; color: var(--text); }
 .pose-card.wrong figcaption { color: var(--form); }
-.pose-svg { height: 190px; width: auto; max-width: 170px; overflow: visible; }
+/* 圖自己帶標誌的藍底（figureSvg 畫的），四周是圓角 */
+.pose-svg { display: block; height: 190px; width: auto; min-width: 124px; max-width: 170px; overflow: hidden; border-radius: var(--r-sm); }
 .pose-svg.wide { height: auto; width: 100%; max-width: 360px; max-height: 170px; }
 /* 點圖放大：按鈕本身不加外框底色，只有鍵盤聚焦時看得到；放大的那張佔整排、圖撐滿寬度 */
 .pose-zoom { appearance: none; border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; display: block; border-radius: var(--r-sm); min-width: 44px; min-height: 44px; }
@@ -209,64 +224,65 @@ body[data-locked="true"] #start-kind { display: none !important; }
 .pose-card.zoomed figure { justify-items: stretch; }
 .pose-card.zoomed .pose-zoom { cursor: zoom-out; }
 .pose-card.zoomed .pose-svg { width: 100%; height: auto; max-width: none; max-height: 70vh; }
-/* 示意圖的顏色：皮膚、頭髮、上衣、短褲、鞋子分開（tokens.css 的 --fig-*，動畫 figurePaint.ts 用同一組）；
-   遠的一側往底色靠（--fade），要看的部位用藍色（「不要這樣」用橘色）；深色主題跟著換 */
-.pose-svg { --gap: var(--surface-2); --fade: 42%; --hi: var(--primary); --hi-far: color-mix(in srgb, var(--primary) 45%, var(--surface-2)); }
+/* 示意圖的顏色：和標誌裡的人穿同一套（tokens.css 的 --fig-*，動畫 figurePaint.ts 用同一組，兩邊要一起改）。
+   每一塊填 --c；遠的一側往底色靠；要看的部位用黃色（「不要這樣」用紅色） */
+.pose-svg { --c: var(--fig-skin); --hi: var(--fig-trim); --hi-b: var(--fig-trim-b); }
+.pose-card.wrong .pose-svg { --hi: var(--fig-bad); --hi-b: var(--fig-bad-b); }
 /* 動作清單的小圖示（actionIcon.ts）：同一個畫法，用分類的顏色；--tile 是圖示底色，縫也用它 */
-.pose-icon { display: block; width: 100%; height: 100%; --tile: color-mix(in srgb, var(--c, var(--info)) 14%, var(--surface)); --gap: var(--tile); --fig: var(--c, var(--info)); --fig-far: color-mix(in srgb, var(--c, var(--info)) 42%, var(--tile)); }
-.pose-card.wrong .pose-svg { --hi: var(--form); --hi-far: color-mix(in srgb, var(--form) 45%, var(--surface-2)); }
-.pose-svg .pf-ground { stroke: var(--line-2); stroke-width: 0.02; stroke-linecap: round; }
-.pose-svg .pf-shadow { fill: var(--text); opacity: 0.09; }
-:is(.pose-svg, .pose-icon) .pf-gap { fill: var(--gap); stroke: var(--gap); stroke-linecap: round; stroke-linejoin: round; }
-/* 每一塊都是填滿的輪廓（形狀在 figure.ts 的 bodyShapes） */
-.pose-svg .pf-limb, .pose-svg .pf-head { fill: var(--fig-skin); }
-.pose-svg .pf-hair { fill: var(--fig-hair); }
-.pose-svg .pf-shirt { fill: var(--fig-shirt); }
-.pose-svg .pf-shorts { fill: var(--fig-shorts); }
-.pose-svg .pf-shoe { fill: var(--fig-shoe); }
-.pose-svg .pf-limb.pf-far { fill: color-mix(in srgb, var(--fig-skin) var(--fade), var(--surface-2)); }
-.pose-svg .pf-shirt.pf-far { fill: color-mix(in srgb, var(--fig-shirt) var(--fade), var(--surface-2)); }
-.pose-svg .pf-shorts.pf-far { fill: color-mix(in srgb, var(--fig-shorts) var(--fade), var(--surface-2)); }
-.pose-svg .pf-shoe.pf-far { fill: color-mix(in srgb, var(--fig-shoe) var(--fade), var(--surface-2)); }
-.pose-svg :is(.pf-limb, .pf-shirt, .pf-head, .pf-shoe).pf-hi { fill: var(--hi); }
-.pose-svg :is(.pf-limb, .pf-shoe).pf-far.pf-hi { fill: var(--hi-far); }
+.pose-icon { display: block; width: 100%; height: 100%; --tile: color-mix(in srgb, var(--c, var(--info)) 14%, var(--surface)); --fig: var(--c, var(--info)); --fig-far: color-mix(in srgb, var(--c, var(--info)) 42%, var(--tile)); }
+.pf-bg-a { stop-color: var(--fig-bg-a); } .pf-bg-b { stop-color: var(--fig-bg); } .pf-bg-c { stop-color: var(--fig-bg-b); }
+.pose-svg .pf-ground { stroke: var(--fig-line); stroke-width: 0.02; stroke-linecap: round; }
+.pose-svg .pf-shadow { fill: var(--fig-ink); opacity: 0.35; }
+.pf-gap { stroke-linecap: round; stroke-linejoin: round; }
+.pose-icon .pf-gap { fill: var(--tile); stroke: var(--tile); }
+/* 每一塊都是填滿的輪廓（形狀在 figure.ts 的 bodyShapes）；.pf-ln 只有線 */
+.pose-svg :is(.pf-shirt, .pf-shorts, .pf-stripe) { --c: var(--fig-cloth); }
+.pose-svg .pf-trim { --c: var(--fig-trim); }
+.pose-svg .pf-neck { --c: var(--fig-neck); }
+.pose-svg .pf-hair { --c: var(--fig-hair); }
+.pose-svg .pf-glint { --c: var(--fig-hair-line); }
+.pose-svg .pf-shoe { --c: var(--fig-shoe); }
+.pose-svg .pf-palm { --c: var(--fig-palm); }
+.pose-svg .pf-tone { --c: var(--fig-tone); opacity: 0.24; } .pose-svg .pf-fold { --c: var(--fig-tone); opacity: 0.5; }
+.pose-svg .pf-mitt { --c: var(--mitt); }
+.pose-svg :is(.pf-mitt-web, .pf-mitt-seam) { --c: var(--mitt-web); }
+.pose-svg .pf-hi { --c: var(--hi); }
+.pose-svg .pf-hi-tone { --c: var(--hi-b); }
+.pose-svg :is(.pf-limb, .pf-head, .pf-hair, .pf-shirt, .pf-shorts, .pf-stripe, .pf-trim, .pf-neck, .pf-shoe, .pf-palm, .pf-tone, .pf-fold, .pf-hi-tone, .pf-edge, .pf-glint, .pf-mitt, .pf-mitt-web, .pf-mitt-seam) { fill: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+.pose-svg .pf-far { fill: color-mix(in srgb, var(--c) 60%, var(--fig-haze)); }
+.pose-svg :is(.pf-mitt, .pf-mitt-web, .pf-palm, .pf-trim, .pf-hi, .pf-hi-tone).pf-far { fill: color-mix(in srgb, var(--c) 86%, var(--fig-haze)); }
+.pose-svg .pf-edge[stroke-width] { stroke: var(--c); }
+.pose-svg .pf-edge.pf-far[stroke-width] { stroke: color-mix(in srgb, var(--c) 60%, var(--fig-haze)); }
+.pose-svg .pf-ln { fill: none; stroke: var(--c); }
 /* 小圖示只有一個顏色 */
 .pose-icon :is(.pf-limb, .pf-head, .pf-shirt, .pf-shorts, .pf-shoe) { fill: var(--fig); }
 .pose-icon :is(.pf-limb, .pf-shoe).pf-far { fill: var(--fig-far); }
-.pose-svg .pf-guide { stroke: var(--muted); stroke-width: 0.018; stroke-dasharray: 0.045 0.04; stroke-linecap: round; opacity: 0.8; }
-.pose-svg .pf-wedge { fill: var(--hi); opacity: 0.16; }
+.pose-svg .pf-guide { stroke: var(--fig-note); stroke-width: 0.018; stroke-dasharray: 0.045 0.04; stroke-linecap: round; opacity: 0.8; }
+.pose-svg .pf-wedge { fill: var(--hi); opacity: 0.28; }
 .pose-svg .pf-arc { fill: none; stroke: var(--hi); stroke-width: 0.025; stroke-linecap: round; }
 .pose-svg .pf-tag { fill: var(--hi); }
 .pose-svg .pf-lead { stroke: var(--hi); stroke-width: 0.016; stroke-linecap: round; }
-.pose-svg .pf-ref { --hi: color-mix(in srgb, var(--muted) 80%, var(--surface-2)); }
-.pose-svg .pf-arc-t { font-weight: 800; fill: var(--surface); text-anchor: middle; dominant-baseline: middle; }
+.pose-svg .pf-ref { --hi: var(--fig-note); }
+.pose-svg .pf-arc-t { font-weight: 800; fill: var(--fig-ink); text-anchor: middle; dominant-baseline: middle; }
 .pose-svg .pf-ball circle { fill: var(--ball-bb); stroke: var(--ball-seam); stroke-width: 0.016; }
 .pose-svg .pf-vb circle { fill: var(--ball-vb); }
 .pose-svg .pf-bs circle { fill: var(--ball-bs); }
 .pose-svg .pf-tt circle { fill: var(--ball-tt); stroke-width: 0.01; }
-/* 羽球：羽毛白色、球頭橘色 */
+/* 羽球 */
 .pose-svg .pf-skirt { fill: var(--ball-sc); }
 .pose-svg .pf-cork { fill: var(--ball-bb); stroke: var(--ball-seam); stroke-width: 0.008; }
-/* 棒球手套；桌球拍紅黑兩面 */
-.pose-svg .pf-mitt { fill: var(--mitt); }
-.pose-svg .pf-mitt-web { fill: var(--mitt-web); }
-.pose-svg .pf-mitt.pf-far { fill: color-mix(in srgb, var(--mitt) 70%, var(--surface-2)); }
-.pose-svg .pf-mitt-web.pf-far { fill: color-mix(in srgb, var(--mitt-web) 70%, var(--surface-2)); }
-.pose-svg .pf-mitt-seam { fill: none; stroke: var(--mitt-web); stroke-linecap: round; stroke-linejoin: round; }
-.pose-svg .pf-bat-fore { fill: var(--bat-fore); stroke: var(--ball-seam); }
-.pose-svg .pf-bat-back { fill: var(--bat-back); stroke: var(--muted); }
+/* 桌球拍紅黑兩面；羽球拍白框，拍面半透明 */
+.pose-svg .pf-bat-fore { fill: var(--bat-fore); stroke: var(--fig-skin); }
+.pose-svg .pf-bat-back { fill: var(--bat-back); stroke: var(--fig-skin); }
 .pf-seam { fill: none; stroke: var(--ball-seam); stroke-width: 0.01; }
-:is(.pose-svg, .pose-icon) .pf-prop { fill: none; stroke: var(--muted); stroke-linecap: round; }
-:is(.pose-svg, .pose-icon) .pf-prop-head { fill: color-mix(in srgb, var(--muted) 16%, transparent); stroke: var(--muted); }
-.pose-svg .pf-string { stroke: var(--muted); stroke-linecap: round; opacity: 0.55; }
-/* 掌心：比手背亮，看得出手往哪邊轉 */
-.pose-svg .pf-palm { fill: var(--fig-palm); }
-.pose-svg .pf-palm.pf-far { fill: color-mix(in srgb, var(--fig-palm) var(--fade), var(--surface-2)); }
+.pf-prop { fill: none; stroke: var(--fig-skin); stroke-linecap: round; }
+.pose-svg .pf-prop-head { fill: color-mix(in srgb, var(--fig-note) 20%, transparent); stroke: var(--fig-skin); }
+.pose-svg .pf-string { stroke: var(--fig-note); stroke-linecap: round; opacity: 0.6; }
 /* 內旋、外旋：繞著手臂的箭頭 */
-.pose-svg .pf-turn-gap { fill: none; stroke: var(--gap); stroke-width: 0.07; stroke-linecap: round; stroke-linejoin: round; }
+.pose-svg .pf-turn-gap { fill: none; stroke-width: 0.07; stroke-linecap: round; stroke-linejoin: round; }
 .pose-svg .pf-turn-line { fill: none; stroke: var(--hi); stroke-width: 0.034; stroke-linecap: round; stroke-linejoin: round; }
 .pose-svg .pf-turn-tip { fill: var(--hi); }
-:is(.pose-svg, .pose-icon) .pf-baton { stroke: var(--baton); stroke-width: 0.055; stroke-linecap: round; }
+.pf-baton { stroke: var(--baton); stroke-width: 0.055; stroke-linecap: round; }
 /* 小圖示的球：分類顏色和球一樣是橘色時分不出來，改成白底、外框用人形的顏色 */
 .pose-icon .pf-ball circle { fill: var(--surface); stroke: var(--fig); stroke-width: 0.035; }
 .pose-icon :is(.pf-skirt, .pf-cork) { fill: var(--surface); stroke: var(--fig); stroke-width: 0.02; }
@@ -301,11 +317,13 @@ body[data-locked="true"] #start-kind { display: none !important; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-lg); cursor: pointer; }
 .switch-row .field-label { font-size: var(--fs-md); color: var(--text); }
 .switch-row .field-label small { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; color: var(--muted); }
-.more-settings { border-top: 1px solid var(--line); padding-top: 4px; }
-.more-settings summary { min-height: var(--tap-lg); display: flex; align-items: center; font-weight: 800; cursor: pointer; color: var(--muted); }
-.more-settings summary::before { content: "▸"; margin-right: 8px; } .more-settings[open] summary::before { content: "▾"; }
-.more-settings > :not(summary) { margin-top: var(--sp-3); }
-.more-settings .seg { flex-wrap: wrap; }
+/* 老師用的功能：一列一件事 */
+.tools { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.tools h2 { margin: 0; }
+.tool-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 18px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.tool-row [data-icon] { width: 24px; height: 24px; color: var(--primary); } .tool-row [data-icon]:last-child { width: 18px; height: 18px; color: var(--muted); }
+.tool-row b { display: block; font-size: var(--fs-md); font-weight: 800; line-height: 1.3; } .tool-row small { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; color: var(--muted); }
+@media (hover: hover) { .kinds button:hover, .tool-row:hover { border-color: var(--primary); } }
 .page-cta { position: sticky; bottom: 0; z-index: 5; background: var(--bg); border-top: 1px solid var(--line); padding: 10px calc(16px + var(--sar)) calc(10px + var(--sab)) calc(16px + var(--sal)); }
 /* 放大文字時兩顆放不下就換行，不撐破畫面 */
 .cta-row { display: flex; flex-wrap: wrap; gap: 10px; max-width: 728px; margin: 0 auto; }
@@ -408,7 +426,7 @@ body[data-mode="compare"] .ref.std > canvas { top: calc(var(--tap) + 4px); heigh
 @media (min-width: 700px) and (min-height: 600px) { .pane-phase { font-size: 17px; line-height: 21px; } }
 .pane-empty { display: none; position: absolute; inset: 60px 16px 16px; place-items: center; text-align: center; color: var(--muted); font-weight: 600; }
 .ref.empty .pane-empty { display: grid; }
-.ref.std { background: var(--surface-2); }
+.ref.std { background: var(--brand-gradient); } .ref.std .pane-phase { color: var(--brand-ink); } /* 畫布不塗底，整格是同一片漸層，看不到畫布的邊 */
 body[data-mode="compare"] .stage > .center { bottom: calc(var(--tap) + 16px); grid-template-rows: minmax(0, 1fr); }
 body[data-mode="compare"] .stage > .center > .card { max-height: 100%; overflow: auto; }
 .pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: var(--tap); height: var(--tap); padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); font-weight: 700; font-size: 15px; white-space: nowrap; }
@@ -698,12 +716,12 @@ body[data-mode="compare"] .fb-body small { display: inline; margin-left: .5em; }
 .an-phase-t td { font-weight: 800; white-space: nowrap; }
 body.annotating #ref-canvas, body.annotating #clip-canvas { cursor: crosshair; touch-action: none; }
 
-/* ─────────── 教師數據：手機是下方面板，寬螢幕在右邊 ─────────── */
+/* ─────────── 詳細數字：手機是下方面板，寬螢幕在右邊 ─────────── */
 .detail { display: none; flex-direction: column; gap: 14px; min-height: 0; padding: 12px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; }
 .sheet-head { display: flex; align-items: center; gap: 8px; margin: -4px 0 0; position: sticky; top: -12px; z-index: 1; background: var(--surface); padding: 4px 0; }
 .sheet-head h2 { flex: 1; margin: 0; font-size: var(--fs-lg); }
 .grabber { display: none; position: absolute; left: 50%; top: -6px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line-2); }
-/* 教師數據（手機、平板）：按「教師數據」才出現，佔影像下面（直放）或右邊（橫放）的位置。
+/* 詳細數字（手機、平板）：按「詳細數字」才出現，佔影像下面（直放）或右邊（橫放）的位置。
    不蓋住下面的停止相機、大按鈕、下一位：停止相機永遠一下就按得到 */
 body.sheet-open[data-mode="teacher"] .layout { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "stage" "transport" "detail"; }
 body.sheet-open[data-mode="teacher"] .detail { display: flex; animation: fade-in var(--fade); }
@@ -950,7 +968,7 @@ h3.gap { margin-top: 18px; }
 tr.observed td { background: color-mix(in srgb, var(--info) 6%, transparent); }
 
 /* ─────────── 課堂鎖定、搬家、更新 ─────────── */
-body[data-locked="true"] #mode, body[data-locked="true"] #btn-source, body[data-locked="true"] #btn-reset, body[data-locked="true"] #btn-use-file, body[data-locked="true"] #btn-observe { display: none; }
+body[data-locked="true"] #teacher-tools, body[data-locked="true"] #btn-source, body[data-locked="true"] #btn-reset, body[data-locked="true"] #btn-use-file { display: none; }
 body[data-locked="true"] #btn-class { color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); }
 #klass:disabled { opacity: 1; cursor: default; }
 .moved { padding: 8px 14px; background: var(--surface); box-shadow: inset 0 -1.5px 0 var(--info); font-size: 15px; line-height: 1.5; }
@@ -1262,7 +1280,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 @media (min-width: 700px) and (orientation: portrait) {
   body.far:not([data-state="rest"]):not([data-state="done"]) .bar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "acts" "count" "main"; }
 }
-/* 寬螢幕：一般頁面的導覽改成左邊的直欄；教師數據固定在右邊 */
+/* 寬螢幕：一般頁面的導覽改成左邊的直欄；詳細數字固定在右邊 */
 @media (min-width: 840px) and (min-height: 501px) {
   :root { --top: calc(var(--bar) + var(--sat)); }
   .topbar { position: sticky; top: 0; z-index: 25; padding-inline: calc(20px + var(--sal)) calc(12px + var(--sar)); }
@@ -1272,10 +1290,11 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 }
 @media (min-width: 1100px) and (min-height: 600px) {
   body[data-mode="teacher"] .layout, body.sheet-open[data-mode="teacher"] .layout { grid-template-columns: minmax(0, 1fr) var(--detail); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "stage detail" "transport detail"; }
-  /* 寬螢幕的教師數據固定在右邊：就算剛剛按過「教師數據」（sheet-open），也不要變成蓋住按鈕的底部面板 */
+  /* 寬螢幕的詳細數字固定在右邊：就算剛剛按過「詳細數字」（sheet-open），也不要變成蓋住按鈕的底部面板 */
   body[data-mode="teacher"] .detail, body.sheet-open[data-mode="teacher"] .detail { display: flex; position: static; max-height: none; box-shadow: none; border-radius: var(--r-lg); padding: 12px; animation: none; }
   .sheet-head { display: none; }
-  body[data-mode="teacher"] #btn-detail { display: none !important; }
+  /* 看影片時本來就要看數字，不用收起來；開相機、和示範比較時按一下可以收 */
+  body[data-mode="teacher"][data-intent="file"] #btn-detail { display: none !important; }
 }
 @media (min-width: 1300px) { :root { --detail: 380px; } }
 

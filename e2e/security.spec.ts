@@ -76,7 +76,7 @@ test.describe('相機生命週期', () => {
     await gated(page); await page.goto(baseURL!);
     for (const b of ['#btn-settings', '#btn-report', '#btn-class', '#btn-help'] as const) { await openPage(page, b); await page.locator('dialog[open]').last().waitFor(); await page.keyboard.press('Escape'); } // 說明可以蓋在紀錄頁上面，看最上面那層
     await toSetup(page); await page.tap('#btn-action'); await page.locator('dialog[open]').waitFor(); await page.keyboard.press('Escape');
-    await page.locator('details.more-settings summary').tap(); // 其他選項也看過
+    await page.tap('#btn-setup-settings'); await page.locator('#settings-dialog[open]').waitFor(); await page.keyboard.press('Escape'); // 從練習設定進設定，再回來
     expect(await asks(page)).toEqual([]);
   });
   test('等授權時按取消，之後才按允許：鏡頭立刻停，畫面停在關閉', async ({ page, baseURL }) => {
@@ -160,7 +160,6 @@ test.describe('學生資料', () => {
     page.on('websocket', (w) => { ws.push(w.url()); w.on('framesent', (f) => ws.push(String(f.payload))); });
     await seed(page, { settings: { classes: [{ name: '機密班', size: 9 }], currentClass: '機密班' } }); await page.goto(baseURL!); await toSetup(page); await page.selectOption('#seat', '7');
     // 讓識別資料真的被用到：不開相機的老師觀察記錄（有班級座號、有暱稱各一筆）、課後報告、設定儲存；中間來回換畫面（網址會變）
-    await page.locator('details.more-settings summary').click();
     await page.click('#btn-observe'); await page.click('#o-bad'); await page.click('#o-close');
     await page.selectOption('#klass', ''); await page.fill('#student', '機密暱稱'); await page.locator('#student').blur();
     await page.click('#btn-observe'); await page.click('#o-ok'); await page.click('#o-close');
@@ -188,11 +187,11 @@ test('課堂鎖定：學生改不到動作、班級、設定、報告；鍵盤�
     for (const b of ['#btn-settings', '#btn-report', '#tabbar']) await expect(page.locator(b)).toBeHidden();
     // 練習設定：沒有模式切換、用影片、老師觀察；動作與班級改不了，座號可以
     await toSetup(page);
-    for (const b of ['#mode', '#start-kind', '#btn-source', '#btn-observe']) await expect(page.locator(b)).toBeHidden();
+    for (const b of ['#start-kind', '#btn-source', '#teacher-tools', '#btn-observe', '#btn-setup-settings']) await expect(page.locator(b)).toBeHidden();
     await expect(page.locator('#btn-action')).toBeDisabled(); await expect(page.locator('#klass')).toBeDisabled(); await expect(page.locator('#seat')).toBeEnabled(); await expect(page.locator('#btn-open')).toBeEnabled();
     for (const k of ['a', 'd', 'c']) await page.keyboard.press(k);
     for (const b of ['btn-settings', 'btn-report', 'btn-action', 'btn-source']) await page.evaluate((id) => document.getElementById(id)!.click(), b); // 就算把藏起來的按鈕叫出來按
-    for (const b of ['go-file', 'go-compare']) await page.evaluate((id) => document.getElementById(id)!.click(), b);
+    for (const b of ['go-file', 'go-compare', 'btn-observe', 'btn-setup-settings']) await page.evaluate((id) => document.getElementById(id)!.click(), b);
     await page.waitForTimeout(300); expect(await page.locator('dialog[open]').count()).toBe(0); expect(await page.evaluate(() => document.body.dataset.mode)).toBe('student');
     await toHome(page);
   };

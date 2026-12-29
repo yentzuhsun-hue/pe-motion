@@ -29,7 +29,7 @@ test('教師模式：卡片列出每一種資訊類型的項數', async ({ page 
   await expect(page.locator('#picker-dialog .a-card[data-id=squat] .fb')).toHaveText('回饋 4 項：模型推估 2、觀察提示 2');
 });
 
-test('收藏與最近用過：收藏後下次先開「常用」；最近用過的動作在裡面；重新整理還在；首頁的卡片先列收藏', async ({ page }) => {
+test('收藏與最近用過：收藏後下次先開「常用」；最近用過的動作在裡面；重新整理還在；首頁有圖的四張固定在前，再來是收藏', async ({ page }) => {
   await page.goto('./');
   await toSetup(page);
   await page.click('#btn-action');
@@ -40,9 +40,9 @@ test('收藏與最近用過：收藏後下次先開「常用」；最近用過�
   await expect(page.locator('#picker-dialog .a-fav[data-fav=plank]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await page.reload();
-  // 重新整理一律回首頁；卡片順序：收藏在前、最近用過在後
-  await expect(page.locator('#home-actions [data-quick]').first()).toHaveAttribute('data-quick', 'plank');
-  await expect(page.locator('#home-actions [data-quick]').nth(1)).toHaveAttribute('data-quick', 'pushup');
+  // 重新整理一律回首頁；卡片順序：有圖的四張、收藏、最近用過
+  await expect(page.locator('#home-actions [data-quick]').nth(4)).toHaveAttribute('data-quick', 'plank');
+  await expect(page.locator('#home-actions [data-quick]').nth(5)).toHaveAttribute('data-quick', 'pushup');
   await page.locator('#home-actions [data-quick=pushup]').click();
   await expect(page.locator('#action-name')).toHaveText('伏地挺身');
   await page.click('#btn-action');
@@ -112,7 +112,6 @@ test('老師觀察記錄（不開相機）：不要求相機；記錄進報告�
   });
   await page.goto('./');
   await toSetup(page);
-  await page.locator('details.more-settings summary').click();
   await page.click('#btn-observe');
   const dlg = page.locator('#observe-dialog');
   await expect(dlg).toBeVisible();

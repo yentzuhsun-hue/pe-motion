@@ -91,7 +91,9 @@ export const STAND_L: Leg = [[0, -4], [0, 0]];
 export const STAND_R: Leg = [[0, 4], [0, 0]];
 
 /** grip = 手指彎多少 [左, 右]；掌心的方向不用另外存，從手腕、食指、小指的位置就算得出來（handFrame） */
-export type Figure = Record<LandmarkName, Vec3> & { head: Vec3; ground: number; grip: readonly [number, number]; /** 腰（髖和肩的正中間）離直線多遠 */ spine: Vec3 };
+export type Figure = Record<LandmarkName, Vec3> & { head: Vec3; ground: number; grip: readonly [number, number]; /** 腰（髖和肩的正中間）離直線多遠 */ spine: Vec3; /** 動畫才有：頭、髖部動得多快（公尺／秒），頭髮和衣襬往反方向飄 */ flow?: { head: Vec3; hip: Vec3 } };
+/** 頭髮、衣襬往後飄多少（公尺）：速度 × k，最多 max */
+const flutter = (v: Vec3 | undefined, k: number, max: number): Vec3 => { if (!v) return { x: 0, y: 0, z: 0 }; const n = Math.hypot(v.x, v.y, v.z) * k; return mul(v, -k * (n > max ? max / n : 1)); };
 
 /**
  * 骨盆轉了 deg 度（往右為正）、兩腳還踩在原地：大腿跟著骨盆轉一點（follow = 幾成），小腿留在原來的方向，腳掌轉一點點。
@@ -271,7 +273,7 @@ export function isWide(figs: Figure[], marks: Marks = {}, top = 2.3): boolean {
 /** 畫出來的頭有多大：只用來算遠近、讓度數標籤避開；形狀在 headPaths */
 const HEAD_DRAW = 0.11;
 /** 手腳外面那一圈縫的寬度：手臂擋在身體前面、兩腳交叉時，看得出哪一段在前面 */
-const GAP = 0.045;
+const GAP = 0.038;
 /** 把 a 往 c 拉近 d 公尺（肩膀往內收，畫出來的肩寬才不會比真人寬） */
 const toward = (a: Vec3, c: Vec3, d: number): Vec3 => { const v = add(a, mul(c, -1)), n = Math.hypot(v.x, v.y, v.z); return n ? add(c, mul(v, Math.max(0, n - d) / n)) : a; };
 const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -350,7 +352,7 @@ const smooth = (a: number, b: number, x: number) => { const u = Math.max(0, Math
  * 一隻腳：照球鞋的立體形狀畫（腳跟、腳背、前腳掌、腳趾），每一塊都照 3D 位置投影，
  * 所以側面看是一隻鞋、正面看是圓頭的鞋尖，轉到中間也對。腳跟抬高、腳尖撐地時，腳趾在前腳掌那裡彎起來、平貼在地上。
  */
-function shoePath(f: Figure, s: SideName): string {
+function shoePath(f: Figure, s: SideName): { d: string; /** 鞋帶、鞋底那條線 */ laces: string; sole: string } {
   const an = f[`${s}_ankle`], he = f[`${s}_heel`], to = f[`${s}_foot_index`], t = unit(add(to, mul(he, -1)));
   // 腳底的方向：從腳踝垂直往腳底
   const v = add(he, mul(an, -1)), n = unit(add(v, mul(t, -dot(v, t)))), w = cross(t, n);
@@ -365,7 +367,13 @@ function shoePath(f: Figure, s: SideName): string {
   const tip = add(ball, mul(tt, 0.06 - 0.018 * bent), mul(tn, R - 0.021));
   const heel = [...wide(0.028, 0.008, P(-0.05, 0.028)), ...wide(0.024, 0.006, P(-0.046, 0.058))], collar: Knot = { p: P(-0.006, LEN.sole + 0.004), r: 0.037 };
   const instep = wide(0.022, 0.012, P(0.05, 0.05)), fore = wide(R, 0.021, ball), toe = wide(0.021, 0.014, tip);
-  return hullPath([...heel, collar, ...instep, ...wide(0.02, 0.016, P(0.05, 0.02))]) + hullPath([...instep, ...wide(0.02, 0.016, P(0.05, 0.02)), ...fore]) + hullPath([...fore, ...toe]);
+  // 朝著鏡頭的是鞋子的哪一側；腳尖對著鏡頭時兩側都看得到一點
+  const sg = w.z > 0 ? -1 : 1, side = Math.abs(w.z), seg = (a: Vec3, b: Vec3) => `M${f2(a)}L${f2(b)}`;
+  return {
+    d: hullPath([...heel, collar, ...instep, ...wide(0.02, 0.016, P(0.05, 0.02))]) + hullPath([...instep, ...wide(0.02, 0.016, P(0.05, 0.02)), ...fore]) + hullPath([...fore, ...toe]),
+    laces: n.z < -0.75 ? '' : [0.028, 0.047, 0.066].map((u, i) => seg(P(u, 0.079 - i * 0.011, sg * -0.016 * (1 - side)), P(u - 0.007, 0.06 - i * 0.009, sg * 0.022))).join(''),
+    sole: side < 0.25 ? '' : seg(P(-0.062, 0.018, sg * 0.03), P(0.06, 0.018, sg * 0.03)) + `L${f2(add(ball, mul(w, sg * 0.03), mul(tn, -R * 0.35)))}`,
+  };
 }
 
 // ── 手 ──
@@ -398,9 +406,9 @@ function plate(ps: Vec3[]): string {
 function handPaths(f: Figure, s: SideName): { d: string; palm: string } {
   const q = handFrame(f, s), c = f.grip[s === 'left' ? 0 : 1], P = (u: number, v: number, w = 0) => onHand(q, u, v, w);
   const kn = (r: number, ...ps: Vec3[]) => knotPath(ps.map((p) => ({ p, r: r * HAND_K })));
-  const fingers = (r: number, w: number) => FINGERS.map(([u, v, L, sp]) => {
-    // 手指分兩節往掌心彎；張開時四根散開一點
-    const a = c * 78 * RAD, b = c * 172 * RAD, e = sp * (1 - c) * RAD, at = (o: Vec3, ang: number, l: number) => add(o, mul(add(mul(add(mul(q.h, Math.cos(e)), mul(q.t, Math.sin(e))), Math.cos(ang)), mul(q.n, Math.sin(ang))), l * HAND_K));
+  const fingers = (r: number, w: number) => FINGERS.map(([u, v, L, sp], i) => {
+    // 手指分兩節往掌心彎；張開時四根散開一點；放鬆時食指最直、小指最彎
+    const ci = c + (i * 0.07 - 0.09) * 4 * c * (1 - c), a = ci * 78 * RAD, b = ci * 172 * RAD, e = sp * (1 - c) * RAD, at = (o: Vec3, ang: number, l: number) => add(o, mul(add(mul(add(mul(q.h, Math.cos(e)), mul(q.t, Math.sin(e))), Math.cos(ang)), mul(q.n, Math.sin(ang))), l * HAND_K));
     const p0 = P(u, v, w), p1 = at(p0, a, L * 0.52), p2 = at(p1, b, L * 0.48);
     return kn(r, p0, p1, p2);
   }).join('');
@@ -582,35 +590,151 @@ function cuff(a: Vec3, b: Vec3, ra: number, rb: number): string {
   const h = unit(add(b, mul(a, -1))), u = unit(Math.abs(h.y) < 0.9 ? cross(h, U) : cross(h, { x: 1, y: 0, z: 0 })), w = cross(h, u);
   return hullPath([{ p: a, r: ra }], ring(b, mul(u, rb), mul(w, rb), 14), 18);
 }
+/** 圓柱（手腳的一段）表面上看得到的那半圈：c = 圓心、h = 圓柱的方向、r = 半徑。從一邊的輪廓繞到另一邊 */
+function halfRing(c: Vec3, h: Vec3, r: number, n = 6): Vec3[] {
+  const m = Math.hypot(h.x, h.y), u: Vec3 = m > 1e-3 ? { x: -h.y / m, y: h.x / m, z: 0 } : { x: 1, y: 0, z: 0 }, w = mul(cross(h, u), -1);
+  return Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI; return add(c, mul(u, Math.cos(a) * r), mul(w, Math.sin(a) * r)); });
+}
+/** 套在手腳上的一圈（護腕、襪子的條紋、袖口的白邊）：從 a 到 b 的 t0–t1 那一段 */
+const band = (a: Vec3, b: Vec3, t0: number, t1: number, r0: number, r1 = r0): string => { const h = unit(add(b, mul(a, -1))); return plate([...halfRing(lerp(a, b, t0), h, r0), ...halfRing(lerp(a, b, t1), h, r1).reverse()]); };
+/** 立體的一圈：圓心 c，θ = 0 在 a 的方向、90 度在 b 的方向 */
+type Loop = { c: Vec3; a: Vec3; b: Vec3 };
+const onLoop = (q: Loop, deg: number): Vec3 => add(q.c, mul(q.a, Math.cos(deg * RAD)), mul(q.b, Math.sin(deg * RAD)));
+/** 這一圈朝著鏡頭的是哪一段（中間的角度；左右各 90 度）。整圈都側對鏡頭（從正上方看）時回傳 null */
+function facing(q: Loop): number | null {
+  const A = q.a.z / dot(q.a, q.a), B = q.b.z / dot(q.b, q.b), n = Math.hypot(q.a.z, q.b.z) / Math.hypot(Math.hypot(q.a.x, q.a.y, q.a.z), Math.hypot(q.b.x, q.b.y, q.b.z));
+  return n < 0.06 ? null : Math.atan2(-B, -A) / RAD;
+}
+/** 角度 x 換成離 mid 最近的那一個（差 360 度的都是同一個方向） */
+const nearTo = (x: number, mid: number) => x - 360 * Math.round((x - mid) / 360);
+/** 衣服表面上的一片：每一圈各從 from 度到 to 度，只畫朝著鏡頭的部分。身體轉過去時會自己被擋住 */
+function patch(loops: Loop[], from: (i: number) => number, to: (i: number) => number): string {
+  const L: Vec3[] = [], R: Vec3[] = []; let area = 0;
+  for (const [i, q] of loops.entries()) {
+    const m = facing(q); if (m === null) return '';
+    const a = from(i), b = to(i), k = nearTo((a + b) / 2, m) - (a + b) / 2, lo = Math.max(m - 90, Math.min(m + 90, a + k)), hi = Math.max(m - 90, Math.min(m + 90, b + k));
+    area += hi - lo;
+    // 最上面、最下面那一圈照弧線走，中間的只要兩端
+    if (i === 0 || i === loops.length - 1) for (let j = 0; j <= 6; j++) (i ? R : L).push(onLoop(q, lo + ((hi - lo) * j) / 6));
+    if (i > 0 && i < loops.length - 1) { L.push(onLoop(q, hi)); R.push(onLoop(q, lo)); }
+  }
+  // 順序：上緣（左 → 右）、右邊往下、下緣（右 → 左）、左邊往上
+  const n = 7, top = L.slice(0, n), right = L.slice(n), left = R.slice(0, R.length - n).reverse(), bottom = R.slice(R.length - n).reverse();
+  return area < 2 ? '' : plate([...top, ...right, ...bottom, ...left]);
+}
+/** 衣服表面上的一條線：每一圈的 deg 度連起來，轉到背面的那一段不畫 */
+function seamOn(loops: Loop[], deg: (i: number) => number): string {
+  let d = '', on = false;
+  for (const [i, q] of loops.entries()) { const m = facing(q); if (m === null || Math.abs(nearTo(deg(i), m) - m) > 84) { on = false; continue; } d += `${on ? 'L' : 'M'}${f2(onLoop(q, deg(i)))}`; on = true; }
+  return d;
+}
+/** 光從前上方來：陰影在手腳的這一側（畫面上的方向） */
+const SHADE = { x: -0.5, y: 0.866 };
+/** 手腳一段的陰影：貼著背光的那一邊，中間寬、兩頭尖。手腳轉到和光平行時慢慢變細，不會突然跳到另一邊 */
+function toneOf(ks: Knot[], from = 0): string {
+  const a = ks[0].p, b = ks[ks.length - 1].p, L = Math.hypot(b.x - a.x, b.y - a.y); if (L < 0.05) return '';
+  const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, k = nx * SHADE.x + ny * SHADE.y, sg = Math.sign(k), wide = Math.min(1, Math.abs(k) * 1.15) * 0.72, out: string[] = [], inn: string[] = [];
+  const radius = (t: number) => { const i = Math.min(ks.length - 2, Math.max(0, ks.findIndex((_, j) => j && at(j) >= t) - 1)), u = (t - at(i)) / (at(i + 1) - at(i) || 1); return lerpN(ks[i].r, ks[i + 1].r, u); };
+  function at(j: number): number { return Math.hypot(ks[j].p.x - a.x, ks[j].p.y - a.y) / L; }
+  for (let i = 0; i <= 8; i++) { const t = from + ((1 - from) * i) / 8, r = radius(t), c = { x: lerpN(a.x, b.x, t), y: lerpN(a.y, b.y, t) }, w = wide * Math.sqrt(Math.sin((Math.PI * (i + 0.6)) / 9.2)); out.push(f2({ x: c.x + nx * sg * r, y: c.y + ny * sg * r })); inn.push(f2({ x: c.x + nx * sg * r * (1 - w), y: c.y + ny * sg * r * (1 - w) })); }
+  return wide < 0.04 ? '' : `M${[...out, ...inn.reverse()].join('L')}Z`;
+}
+/** 上衣從領口到下襬的每一圈：[脊椎上的位置（0 = 髖、1 = 肩）, 半寬, 半厚, 往前多少, 白色從側面算起幾度開始, 陰影多寬（度）] */
+const KIT = (() => {
+  const K = [[0.93, 0.13, 0.086, 0.013, 62, 8], [0.74, 0.15, 0.098, 0.018, 31, 22], [0.57, 0.136, 0.0905, 0.009, 27, 30], [0.4, 0.122, 0.083, 0, 30, 34], [0.23, 0.136, 0.0915, -0.004, 38, 30], [0.07, 0.15, 0.1, -0.008, 48, 20]];
+  // 每兩圈中間補兩圈（Catmull–Rom），滾邊才是順的弧線
+  return K.flatMap((b, i) => { const a = K[i - 1] ?? b, c = K[i + 1], e = K[i + 2] ?? c; return !c ? [b] : [0, 1 / 3, 2 / 3].map((u) => b.map((_, j) => b[j] + 0.5 * u * (c[j] - a[j] + u * (2 * a[j] - 5 * b[j] + 4 * c[j] - e[j] + u * (3 * (b[j] - c[j]) + e[j] - a[j]))))); });
+})();
+/**
+ * 上衣扭轉的皺褶：肩膀比骨盆多轉 tw 度（正 = 右肩往前）時，布從一邊的髖部斜斜地拉到另一邊的肩膀。
+ * 扭得越多越寬，8 度以下不畫。每條中間寬、兩頭尖，轉到背面的不畫。
+ */
+function foldsOn(loops: Loop[], tw: number): string {
+  const k = Math.max(0, Math.min(1, (Math.abs(tw) - 8) / 26)), n = loops.length; if (!k) return '';
+  const s = Math.sign(tw); let d = '';
+  for (let j = 0; j < 8; j++) {
+    // 每條長短、高低錯開一點，不會像條紋衫
+    const i0 = 3 + (j % 3), i1 = n - 2 - ((j * 2) % 3), L: string[] = [], R: string[] = [];
+    for (let i = i0; i <= i1; i++) {
+      const m = facing(loops[i]), u = (i - i0) / (i1 - i0), deg = j * 45 + 12 + s * 46 * (0.5 - u), w = 5.5 * k * Math.sin(Math.PI * u) ** 0.8;
+      if (m === null || Math.abs(nearTo(deg, m) - m) > 80) { if (L.length) break; continue; }
+      L.push(f2(onLoop(loops[i], deg - w / 2))); R.push(f2(onLoop(loops[i], deg + w / 2)));
+    }
+    if (L.length > 3) d += `M${[...L, ...R.reverse()].join('L')}Z`;
+  }
+  return d;
+}
+/** 短褲前面的褲繩：跟著骨盆轉，從正面、斜前方看得到骨盆朝哪裡 */
+function cordsOn(q: Loop, up: Vec3): string {
+  const m = facing(q); if (m === null || Math.abs(nearTo(90, m) - m) > 62) return '';
+  return [[84, 77, 0.075], [96, 101, 0.062]].map(([a, b, l]) => `M${f2(onLoop(q, a))}L${f2(add(onLoop(q, b), mul(up, -l)))}`).join('');
+}
+/** 肩髖分離：沿著脊椎看，肩膀連線比骨盆連線多轉幾度（正 = 右肩往前）。前傾、側彎不影響 */
+export function twistOf(f: Figure): number {
+  const up = unit(add(pt(f, 'midSh'), mul(pt(f, 'midHip'), -1))), flat = (a: Vec3, b: Vec3) => { const v = add(a, mul(b, -1)); return unit(add(v, mul(up, -dot(v, up)))); };
+  const h = flat(f.right_hip, f.left_hip), s = flat(f.right_shoulder, f.left_shoulder);
+  return Math.atan2(dot(cross(h, s), up), dot(h, s)) / RAD;
+}
 /** 上身：胸、腰、下襬、骨盆各一圈，照 3D 位置投影，所以側面有胸有臀，肩膀和骨盆轉到不同方向時也看得出來 */
-function torsoPaths(f: Figure): { shirt: string; shorts: string; collar: string } {
+function torsoPaths(f: Figure): { shirt: string; shorts: string; collar: string; /** 上衣前面的白色、黃滾邊、下襬、陰影 */ white: string; pipe: string; hem: string; tone: string; /** 扭轉的皺褶、短褲前面的褲繩 */ folds: string; cords: string } {
   const sp = pt(f, 'midSh'), hp = pt(f, 'midHip'), up = unit(add(sp, mul(hp, -1)));
   const hr = unit(add(f.right_hip, mul(f.left_hip, -1))), sr = unit(add(f.right_shoulder, mul(f.left_shoulder, -1)));
   /** 脊椎上 t 的位置（0 = 髖、1 = 肩）：寬 w、厚 d（都是半徑）、往前 o。脊椎有彎時，每一圈跟著那一段的方向斜 */
-  const at = (t: number, w: number, d: number, o = 0): Vec3[] => { const r = unit(lerp(hr, sr, t)), along = unit(add(add(sp, mul(hp, -1)), mul(f.spine, 4 * (1 - 2 * t)))), fw = unit(cross(along, r)); return ring(add(lerp(hp, sp, t), mul(f.spine, 4 * t * (1 - t)), mul(fw, o)), mul(r, w), mul(fw, d)); };
+  const blow = flutter(f.flow?.hip, 0.011, 0.022);
+  const loop = (t: number, w: number, d: number, o = 0): Loop => { const low2 = Math.max(0, (0.42 - t) / 0.35) ** 2; const r = unit(lerp(hr, sr, t)), along = unit(add(add(sp, mul(hp, -1)), mul(f.spine, 4 * (1 - 2 * t)))), fw = unit(cross(along, r)); return { c: add(lerp(hp, sp, t), mul(f.spine, 4 * t * (1 - t)), mul(fw, o), mul(blow, low2)), a: mul(r, w), b: mul(fw, d) }; };
+  const at = (...q: Parameters<typeof loop>): Vec3[] => { const l = loop(...q); return ring(l.c, l.a, l.b); };
   const back = unit(cross(hr, up));
   const ls = toward(f.left_shoulder, sp, 0.05), rs = toward(f.right_shoulder, sp, 0.05), low = (p: Vec3) => add(p, mul(up, -0.012));
-  const chest = at(0.74, 0.15, 0.098, 0.018), waist = at(0.4, 0.122, 0.083), hem = at(0.07, 0.15, 0.1, -0.008), nape: Knot = { p: add(sp, mul(up, 0.012)), r: 0.056 };
+  const chest = at(0.74, 0.15, 0.098, 0.018), waist = [...at(0.44, 0.1235, 0.0835), ...at(0.36, 0.1235, 0.0835)], hem = at(0.07, 0.15, 0.1, -0.008), nape: Knot = { p: add(sp, mul(up, 0.012)), r: 0.056 };
+  // 和標誌裡的人穿同一件：前面白，兩側、肩膀和背後藍，白和藍中間一條黃滾邊。每一圈由上到下
+  const body = KIT.map((k) => loop(k[0], k[1], k[2], k[3]));
+  const lo = KIT.map((k) => k[4]), dark = KIT.map((k) => k[5]), mid0 = body[KIT.length >> 1], m = facing(mid0), sides = m === null ? null : ([-1, 1] as const).map((q) => { const e = onLoop(mid0, m + 90 * q), v = add(e, mul(mid0.c, -1)), n = Math.hypot(v.x, v.y) || 1; return { q, k: (v.x * SHADE.x + v.y * SHADE.y) / n }; }).sort((x, y) => y.k - x.k)[0];
   return {
+    white: patch(body, (i) => lo[i], (i) => 180 - lo[i]),
+    pipe: seamOn(body, (i) => lo[i]) + seamOn(body, (i) => 180 - lo[i]),
+    hem: `M${(m === null ? [] : Array.from({ length: 9 }, (_, i) => onLoop(body[body.length - 1], m - 72 + i * 18))).map(f2).join('L')}`.replace(/^M$/, ''),
+    tone: m === null || !sides || sides.k < 0.05 ? '' : patch(body, (i) => (sides.q < 0 ? m - 90 : m + 90 - dark[i] * Math.min(1, sides.k * 1.6)), (i) => (sides.q < 0 ? m - 90 + dark[i] * Math.min(1, sides.k * 1.6) : m + 90)),
     shirt: hullPath([{ p: low(ls), r: 0.054 }, { p: low(rs), r: 0.054 }, nape], chest) + hullPath([], [...chest, ...waist]) + hullPath([], [...waist, ...hem]),
     shorts: hullPath([{ p: toward(f.left_hip, hp, 0.008), r: 0.064 }, { p: toward(f.right_hip, hp, 0.008), r: 0.064 }, { p: add(hp, mul(back, 0.03), mul(up, -0.005)), r: 0.082 }, { p: add(hp, mul(up, -0.06)), r: 0.04 }], at(0.16, 0.122, 0.088)),
+    folds: foldsOn(body, twistOf(f)),
+    cords: cordsOn(loop(0.05, 0.126, 0.1, -0.004), up),
     collar: hullPath([nape, { p: toward(low(ls), sp, 0.05), r: 0.045 }, { p: toward(low(rs), sp, 0.05), r: 0.045 }]),
   };
 }
-/** 頭：頭頂、下巴、鼻子；hair = 頭髮那一塊（頭頂到後腦）。從側面、背面看都知道臉朝哪邊 */
-function headPaths(f: Figure): { head: string; hair: string } {
+/** 頭皮上的每一撮頭髮：[前, 右, 上, 翹多高]。位置固定在頭上，從哪個角度看都有，轉頭時跟著轉。前額和頭頂高、後腦低 */
+const TUFTS = [[0, 1], [24, 6], [47, 11], [70, 15], [93, 16]].flatMap(([tilt, n], ring) => Array.from({ length: n }, (_, i) => {
+  // 以頭頂偏前面的方向為中心，一圈一圈往外排，每一撮錯開一點
+  const a = ((i + ring * 0.37) / n) * 2 * Math.PI + 0.25 * Math.sin(i * 5.1 + ring), t = (tilt + 5 * Math.sin(i * 3.7 + ring * 2)) * RAD, x = Math.sin(t) * Math.cos(a), y = Math.sin(t) * Math.sin(a), z = Math.cos(t), c = Math.cos(32 * RAD), k = Math.sin(32 * RAD);
+  const f = x * c + z * k, u = z * c - x * k;
+  return [f, y, u, (0.24 + 0.14 * Math.max(0, f)) * (0.8 + 0.2 * Math.sin(i * 2.3 + ring)) * Math.max(0.15, Math.min(1, 0.55 + 0.7 * u + 0.35 * f))] as const;
+}));
+/** 一撮多寬：離中心 15 度就貼回頭皮 */
+const TUFT_COS = Math.cos(15 * RAD);
+/** 頭：頭頂、下巴、鼻子；hair = 頭髮那一塊（頭頂到後腦，前面和頭頂是一撮一撮的）；glint = 頭髮上的亮線；ear = 朝著鏡頭的耳朵。從側面、背面看都知道臉朝哪邊 */
+function headPaths(f: Figure): { head: string; hair: string; glint: string; ear: string; tone: string } {
   const c = f.head, r = unit(add(f.right_ear, mul(f.left_ear, -1))), n0 = add(f.nose, mul(mid(f.left_ear, f.right_ear), -1)), fw = unit(add(n0, mul(r, -dot(n0, r)))), u0 = cross(r, fw), up = dot(u0, add(c, mul(pt(f, 'midSh'), -1))) > 0 ? u0 : mul(u0, -1);
   const P = (o: number, u: number, s = 0): Vec3 => add(c, mul(fw, o), mul(up, u), mul(r, s)), R = 0.1, o = P(-0.006, 0.014);
   const head = hullPath([{ p: o, r: R - 0.002 }, { p: P(0.03, -0.056, 0.014), r: 0.056 }, { p: P(0.03, -0.056, -0.014), r: 0.056 }], [], 24) + hullPath([{ p: P(0.07, 0.014), r: 0.024 }, { p: P(0.07, -0.026), r: 0.024 }, { p: P(0.11, -0.016), r: 0.01 }]);
   // 頭髮：球面上的一塊（髮際線 → 後腦下緣）。看得到的範圍 = 髮際線在前面的那一段 ＋ 頭的邊緣屬於頭髮的那一段
-  const ax = add(mul(up, Math.cos(38 * RAD)), mul(fw, -Math.sin(38 * RAD))), a2 = cross(ax, r), q = 89 * RAD, N = 40, RH = R + 0.006;
+  const ax = add(mul(up, Math.cos(38 * RAD)), mul(fw, -Math.sin(38 * RAD))), a2 = cross(ax, r), q = 88 * RAD, N = 96, RH = R + 0.004;
   const around = (g: (t: number) => Vec3) => Array.from({ length: N }, (_, i) => g((i / N) * 2 * Math.PI));
   /** 一圈裡連續合格的那一段，從頭接到尾 */
   const run = (ds: Vec3[], ok: (d: Vec3) => boolean) => { const at = ds.findIndex((d, i) => ok(d) && !ok(ds[(i + N - 1) % N])); return (at < 0 ? ds : [...ds.slice(at), ...ds.slice(0, at)]).filter(ok); };
   const line = run(around((t) => add(mul(ax, Math.cos(q)), mul(r, Math.sin(q) * Math.cos(t)), mul(a2, Math.sin(q) * Math.sin(t)))), (d) => d.z <= 0);
   const rim = run(around((t) => ({ x: Math.cos(t), y: Math.sin(t), z: 0 })), (d) => dot(d, ax) > Math.cos(q));
+  /** 這個方向的頭髮往外翹多少（1 = 貼著頭） */
+  const tuft = (d: Vec3) => { const a = dot(d, fw), b = dot(d, r), c1 = dot(d, up); let k = 0; for (const [x, y, z, h] of TUFTS) { const c2 = a * x + b * y + c1 * z; if (c2 > TUFT_COS) k = Math.max(k, h * (1 - Math.sqrt((1 - c2) / (1 - TUFT_COS)))); } return 1 + k; };
   if (line.length && rim.length) { const e = line[line.length - 1], far = (d: Vec3) => Math.hypot(d.x - e.x, d.y - e.y); if (far(rim[0]) > far(rim[rim.length - 1])) rim.reverse(); }
-  return { head, hair: plate([...line, ...rim].map((d) => add(o, mul(d, RH)))) };
+  const wind = flutter(f.flow?.head, 0.011, 0.028);
+  // 亮線：頭頂往後梳的兩三條，只畫朝著鏡頭的
+  const glint = [-0.75, -0.28, 0.28, 0.75].map((s) => { const g = [0.1, 0.45, 0.8].map((t) => unit(add(mul(up, Math.cos(t - 0.35)), mul(fw, -Math.sin(t - 0.35)), mul(r, s)))); return g.every((d) => d.z < -0.12) ? `M${g.map((d) => f2(add(o, mul(d, RH * 0.96)))).join('L')}` : ''; }).join('');
+  // 耳朵：哪一邊朝著鏡頭就畫哪一邊，正面看時兩邊都只剩一條邊
+  const ears = ([-1, 1] as const).filter((s) => r.z * s < -0.25).map((s) => { const e = P(-0.03, -0.018, s * 0.088), k = Math.min(1, (-r.z * s - 0.25) / 0.4); return { e, k }; });
+  return {
+    head, glint, hair: plate([...line.map((d) => mul(d, RH)), ...rim.map((d) => { const q = tuft(d); return add(mul(d, RH * q), mul(wind, (q - 1) * 6), mul(fw, (q - 1) * 0.045)); })].map((d) => add(o, d))),
+    ear: ears.map(({ e, k }) => hullPath([{ p: add(e, mul(up, 0.009)), r: 0.021 * k }, { p: add(e, mul(up, -0.014), mul(fw, 0.005)), r: 0.013 * k }], [], 10)).join(''),
+    tone: ears.map(({ e, k }) => hullPath([{ p: add(e, mul(up, 0.008), mul(fw, -0.002)), r: 0.0095 * k }, { p: add(e, mul(up, -0.008), mul(fw, 0.003)), r: 0.006 * k }], [], 8)).join(''),
+  };
 }
 
 /** 球的種類：排球、籃球、棒球、桌球、羽球，顏色和樣子不一樣 */
@@ -639,13 +763,13 @@ export function seamPath(kind: BallKind, x: number, y: number, r: number): strin
 export type Shape = { cls: string; sw?: number; /** 有多遠（0 近、1 遠）：動畫的顏色慢慢變，不會突然跳 */ far?: number; } & ({ d: string } | { c: P2; r: number });
 function gloveShapes(m: ReturnType<typeof glovePaths>, isFar: boolean, far: number, icon: boolean): Shape[] {
   const c = (n: string) => `${n}${isFar ? ' pf-far' : ''}`;
-  return [{ d: m.web + m.d, cls: 'pf-gap', sw: GAP }, { d: m.web, cls: c('pf-mitt-web'), far }, { d: m.d, cls: c('pf-mitt'), far }, ...(icon ? [] : [...(m.pocket ? [{ d: m.pocket, cls: c('pf-mitt-web'), far }] : []), { d: m.seams, cls: c('pf-mitt-seam'), sw: 0.007 }])];
+  return [{ d: m.web + m.d, cls: 'pf-gap', sw: GAP }, { d: m.web, cls: c('pf-mitt-web'), far }, { d: m.d, cls: c('pf-mitt'), far }, ...(icon ? [] : [...(m.pocket ? [{ d: m.pocket, cls: c('pf-mitt-web'), far }] : []), { d: m.seams, cls: c('pf-mitt-seam pf-ln'), sw: 0.007 }])];
 }
 /** 身體的每一筆（照遠近排好）、地上的影子、每段骨頭佔的位置（度數標籤要避開）。說明圖和標準示範的動畫用同一套，畫出來才一樣 */
-export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), opt: { racket?: LandmarkName; bat?: boolean; glove?: 'left' | 'right'; /** 小圖示：手畫成一個圓就好 */ icon?: boolean } = {}): { items: { z: number; shapes: Shape[] }[]; shadows: { cx: number; rx: number }[]; bones: { a: P2; b: P2; w: number }[] } {
+export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), opt: { racket?: LandmarkName; bat?: boolean; glove?: 'left' | 'right'; /** 小圖示：手畫成一個圓就好 */ icon?: boolean } = {}): { items: { z: number; shapes: Shape[] }[]; shadows: { cx: number; rx: number; /** 離地越高越淡（1 = 踩在地上） */ k: number }[]; bones: { a: P2; b: P2; w: number }[] } {
   // 遠的先畫、近的蓋在上面
   const items: { z: number; shapes: Shape[] }[] = [];
-  const shadows: { cx: number; rx: number }[] = [], bones: { a: P2; b: P2; w: number }[] = [];
+  const shadows: { cx: number; rx: number; k: number }[] = [], bones: { a: P2; b: P2; w: number }[] = [];
   for (const f of figs) {
     const zMid = (f.left_hip.z + f.right_hip.z) / 2;
     const chains = CHAINS.map((chain) => { const parts = chain.map((k) => ({ k, knots: knotsOf(f, k) })), all = parts.flatMap((p) => p.knots); return { chain, parts, zz: all.reduce((t, q) => t + q.p.z, 0) / all.length }; });
@@ -673,7 +797,8 @@ export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), op
       const skip = arm ? 0.3 : 0.42, gapTop = knotPath([{ p: lerp(rk0.p, rk1.p, skip), r: lerpN(rk0.r, rk1.r, skip) }, rk1]);
       // 穿著衣服時，大腿的皮膚從褲管裡面才開始畫：大腿根部才不會在褲頭上面凸出一個圓
       const dressed = !opt.icon && !hi.has(root.k), bare = (p: { k: LimbPart; knots: Knot[] }) => knotPath(dressed && p === root ? [{ p: lerp(rk0.p, rk1.p, 0.45), r: lerpN(rk0.r, rk1.r, 0.45) }, rk1] : p.knots);
-      const d = parts.map((p) => ((hand || mitt) && p.k.endsWith('Fore') ? knotPath(p.knots.slice(0, -1)) + (hand?.d ?? '') : p.k.endsWith('Foot') ? shoePath(f, p.k[0] === 'l' ? 'left' : 'right') : bare(p)));
+      const legSide: SideName = chain[0][0] === 'l' ? 'left' : 'right', shoe = arm ? null : shoePath(f, legSide);
+      const d = parts.map((p) => ((hand || mitt) && p.k.endsWith('Fore') ? knotPath(p.knots.slice(0, -1)) + (hand?.d ?? '') : p.k.endsWith('Foot') ? shoe!.d : bare(p)));
       if (sd && opt.racket?.startsWith(sd)) {
         // 球拍畫在手的後面一點點：手指蓋住拍柄，看起來是握著的。拍頭在身體後面時，照真的遠近被身體擋住
         const rk = racketOf(f, opt.racket, opt.bat), seg = (a: P2, b: P2) => `M${f2(a)}L${f2(b)}`, rim = `M${rk.rim.map(f2).join('L')}Z`;
@@ -690,23 +815,53 @@ export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), op
       const farK = Math.max(0, Math.min(1, (zz - zRef - 0.01) / 0.07));
       // 袖子到上臂中間、褲管到大腿中間。要看的部位整段塗藍色，不畫衣服；小圖示只有一個顏色，也不畫
       const wear: Shape[] = !dressed ? [] : [{ d: arm ? cuff(rk0.p, lerp(rk0.p, rk1.p, 0.5), 0.055, 0.054) : cuff(lerp(rk0.p, rk1.p, 0.1), lerp(rk0.p, rk1.p, 0.55), 0.064, 0.072), cls: `${arm ? 'pf-shirt' : 'pf-shorts'}${far ? ' pf-far' : ''}`, far: farK }];
-      items.push({ z, shapes: [...[gapTop, ...d.slice(1)].map((s): Shape => ({ d: s, cls: 'pf-gap', sw: GAP })), ...parts.map((p, n): Shape => ({ d: d[n], cls: `${p.k.endsWith('Foot') ? 'pf-shoe' : 'pf-limb'}${far ? ' pf-far' : ''}${hi.has(p.k) ? ' pf-hi' : ''}`, far: farK })), ...wear, ...(hand?.palm ? [{ d: hand.palm, cls: `pf-palm${far ? ' pf-far' : ''}`, far: farK }] : []), ...(mitt ? gloveShapes(mitt, far, farK, !!opt.icon) : [])] });
+      const cl = (c: string, ln?: 1) => `${c}${ln ? ' pf-ln' : ''}${far ? ' pf-far' : ''}`, end = parts[1], ek = end.knots, limb = (p: { k: LimbPart }, q: string): Shape => ({ d: q, cls: `${p.k.endsWith('Foot') ? 'pf-shoe' : 'pf-limb'}${far ? ' pf-far' : ''}${hi.has(p.k) ? ' pf-hi' : ''}`, far: farK });
+      /** 要看的部位（塗成黃色）的陰影 */
+      const glow = (ks: Knot[], from: number): Shape => ({ d: toneOf(ks, from), cls: cl('pf-hi-tone'), far: farK });
+      const shapes: Shape[] = [gapTop, ...d.slice(1)].map((q): Shape => ({ d: q, cls: 'pf-gap', sw: GAP }));
+      if (opt.icon) shapes.push(...parts.map((p, n) => limb(p, d[n])), ...(mitt ? gloveShapes(mitt, far, farK, true) : []));
+      else if (arm) {
+        // 手指往鏡頭伸過來時，手蓋在護腕上面；往後指時，護腕蓋在手上面
+        const rf = ek[ek.length - 2].r, foreOnly = limb(end, knotPath(ek.slice(0, -1))), palm: Shape[] = hand?.palm ? [{ d: hand.palm, cls: cl('pf-palm'), far: farK }] : [], hands: Shape[] = hand ? [limb(end, hand.d), ...palm] : [], toCam = !!sd && handFrame(f, sd).h.z < 0;
+        const el = ek[0].p, wr = ek[ek.length - 2].p, cuffs: Shape[] = hi.has(end.k) ? [glow(ek.slice(0, -1), 0.05)] : [{ d: toneOf(ek.slice(0, -1), 0.05), cls: cl('pf-tone'), far: farK }, { d: band(el, wr, 0.79, 0.97, rf + 0.006, rf + 0.005), cls: cl('pf-trim'), far: farK }];
+        shapes.push(limb(root, d[0]), ...(dressed ? [] : [glow(root.knots, 0.1)]), ...(toCam ? [] : hands), foreOnly, ...cuffs, ...(toCam ? hands : []), ...wear);
+        if (dressed) shapes.push({ d: toneOf([{ p: rk0.p, r: 0.055 }, { p: lerp(rk0.p, rk1.p, 0.5), r: 0.054 }, rk1], 0.1), cls: cl('pf-tone'), far: farK }, { d: band(rk0.p, rk1.p, 0.35, 0.42, 0.0555), cls: cl('pf-edge'), far: farK });
+        if (mitt) shapes.push(...gloveShapes(mitt, far, farK, false));
+      } else {
+        const foot = parts[2], kn = ek[0].p, an = ek[ek.length - 1].p, side = legSide === 'left' ? -1 : 1, hd = unit(add(rk1.p, mul(rk0.p, -1)));
+        shapes.push(limb(root, d[0]), ...(dressed ? [] : [glow(root.knots, 0.05)]), limb(end, d[1]));
+        if (hi.has(end.k)) shapes.push(glow(ek, 0.06));
+        else shapes.push({ d: toneOf(ek, 0.06), cls: cl('pf-tone'), far: farK }, { d: band(kn, an, 0.4, 0.5, 0.0535, 0.0505), cls: cl('pf-stripe'), far: farK }, { d: band(kn, an, 0.545, 0.6, 0.0495, 0.0475), cls: cl('pf-trim'), far: farK });
+        if (!hi.has(foot.k)) shapes.push({ d: d[2], cls: cl('pf-edge'), sw: 0.018, far: farK });
+        shapes.push(limb(foot, d[2]));
+        if (!hi.has(foot.k)) shapes.push({ d: shoe!.sole, cls: cl('pf-glint', 1), sw: 0.007, far: farK }, { d: shoe!.laces, cls: cl('pf-edge', 1), sw: 0.0065, far: farK });
+        shapes.push(...wear);
+        if (dressed) {
+          // 短褲外側的白條：從褲頭到褲管，跟著大腿轉
+          const lat0 = mul(unit(add(f.right_hip, mul(f.left_hip, -1))), side), la = unit(add(lat0, mul(hd, -dot(lat0, hd)))), fw = cross(la, hd), tube = [0.06, 0.2, 0.4, 0.55].map((t): Loop => { const r = lerpN(0.0645, 0.072, (t - 0.1) / 0.45); return { c: lerp(rk0.p, rk1.p, t), a: mul(la, r), b: mul(fw, r) }; });
+          shapes.push({ d: toneOf([{ p: rk0.p, r: 0.064 }, { p: lerp(rk0.p, rk1.p, 0.55), r: 0.072 }], 0), cls: cl('pf-tone'), far: farK }, { d: patch(tube, () => -15, () => 15), cls: cl('pf-edge'), far: farK }, { d: toneOf([{ p: lerp(rk0.p, rk1.p, 0.55), r: 0.058 }, rk1], 0), cls: cl('pf-tone'), far: farK });
+        }
+      }
+      items.push({ z, shapes: shapes.filter((q) => !('d' in q) || q.d) });
     }
     // 上身：上衣蓋在短褲外面
-    const sp = pt(f, 'midSh'), hp = pt(f, 'midHip'), tc = hi.has('trunk') ? ' pf-hi' : '', { shirt, shorts, collar } = torsoPaths(f);
+    const sp = pt(f, 'midSh'), hp = pt(f, 'midHip'), tc = hi.has('trunk') ? ' pf-hi' : '', plain = !!tc || !!opt.icon, { shirt, shorts, collar, white, pipe, hem, tone, folds, cords } = torsoPaths(f);
     bones.push({ a: hp, b: sp, w: 0.21 });
     // 上身的縫比正面看時的腳先畫：腳畫在縫上面、上身下面，接成一塊
     items.push({ z: zMid + 0.003, shapes: [{ d: shorts, cls: 'pf-gap', sw: GAP }, { d: shirt, cls: 'pf-gap', sw: GAP }] });
-    items.push({ z: zMid + 0.001, shapes: [{ d: shorts, cls: 'pf-shorts' }, { d: shirt, cls: `pf-shirt${tc}` }] });
+    const some = (list: Shape[]) => list.filter((q) => !('d' in q) || q.d);
+    items.push({ z: zMid + 0.001, shapes: some([{ d: shorts, cls: 'pf-shorts' }, ...(opt.icon ? [] : [{ d: cords, cls: 'pf-edge pf-ln', sw: 0.008 }]), { d: shirt, cls: `pf-shirt${tc}` }, ...(opt.icon ? [] : [{ d: tone, cls: tc ? 'pf-hi-tone' : 'pf-tone' }, ...(tc ? [{ d: folds, cls: 'pf-hi-tone' }] : [])]), ...(plain ? [] : [{ d: white, cls: 'pf-edge' }, { d: tone, cls: 'pf-tone' }, { d: folds, cls: 'pf-fold' }, { d: hem, cls: 'pf-edge pf-ln', sw: 0.009 }, { d: pipe, cls: 'pf-trim pf-ln', sw: 0.013 }])]) });
     // 脖子和頭：蓋在上身上面，但手舉到臉前面時手在上面。頭外面那圈縫會切到肩膀，所以領口補畫一次
-    const c = f.head, hc = hi.has('head') ? ' pf-hi' : '', { head, hair } = headPaths(f);
+    const c = f.head, hc = hi.has('head') ? ' pf-hi' : '', { head, hair, glint, ear, tone: earTone } = headPaths(f);
     bones.push({ a: c, b: c, w: HEAD_DRAW * 2 });
-    const neck = knotPath([{ p: lerp(sp, c, 0.16), r: 0.047 }, { p: lerp(sp, c, 0.7), r: 0.045 }]);
-    items.push({ z: Math.min(c.z, zMid) - 0.002, shapes: [{ d: head, cls: 'pf-gap', sw: GAP }, { d: collar, cls: `pf-shirt${tc}` }, { d: neck, cls: `pf-limb${hc}` }, { d: head, cls: `pf-head${hc}` }, ...(opt.icon ? [] : [{ d: hair, cls: 'pf-hair' }])] });
+    const neck = knotPath([{ p: lerp(sp, c, opt.icon ? 0.16 : 0.4), r: 0.047 }, { p: lerp(sp, c, 0.7), r: 0.045 }]);
+    items.push({ z: Math.min(c.z, zMid) - 0.002, shapes: [{ d: head, cls: 'pf-gap', sw: GAP }, { d: collar, cls: `pf-shirt${tc}` }, { d: neck, cls: `pf-limb${hc}` }, // 下顎投在脖子上的影子（頭蓋在上面，只露出下緣）；領口
+      ...(opt.icon || hc ? [] : [{ d: band(sp, c, 0.44, 0.72, 0.0465), cls: 'pf-tone' }]), ...(plain ? [] : [{ d: band(sp, c, 0.09, 0.27, 0.056, 0.05), cls: 'pf-neck' }]), { d: head, cls: `pf-head${hc}` }, ...(opt.icon ? [] : some([{ d: hair, cls: 'pf-edge', sw: 0.014 }, { d: hair, cls: 'pf-hair' }, { d: glint, cls: 'pf-glint pf-ln', sw: 0.006 }, { d: ear, cls: `pf-head${hc}` }, { d: earTone, cls: 'pf-tone' }]))] });
     // 地上的影子：兩腳中間，跳起來時影子還在地上
     const feet = [f.left_heel, f.left_foot_index, f.right_heel, f.right_foot_index].map((q) => q.x);
     const fx = Math.min(...feet), fX = Math.max(...feet);
-    shadows.push({ cx: (fx + fX) / 2, rx: (fX - fx) / 2 + 0.2 });
+    const up = Math.max(0, Math.min(1, (f.ground - Math.max(f.left_heel.y, f.left_foot_index.y, f.right_heel.y, f.right_foot_index.y)) / 0.5));
+    shadows.push({ cx: (fx + fX) / 2, rx: ((fX - fx) / 2 + 0.2) * (1 - 0.35 * up), k: 1 - 0.55 * up });
   }
   items.sort((p, q) => q.z - p.z);
   return { items, shadows, bones };
@@ -719,13 +874,16 @@ export function bodyShapes(figs: Figure[], hi: ReadonlySet<Part> = new Set(), op
  * class 都加 pf- 開頭：App 的 CSS 已經有 .ref、.seg 這些名字（.ref 會整個藏起來）
  * icon = 動作清單的小圖示：同一個人形，不畫地面、影子、輔助線、度數，裁成正方形、只用一個顏色（CSS 的 --c）。
  */
+let figureNo = 0;
 export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = '', opt: { icon?: boolean } = {}): SafeHtml {
   const g = figs[0].ground, e = extent(figs, marks), icon = !!opt.icon;
   let minX = e.minX - 0.22, maxX = e.maxX + 0.22, y0 = g - top;
   const hi = new Set(icon ? [] : marks.hi ?? []);
   const line = (a: P2, b: P2, cls: string, sw?: number) => html`<line x1="${r2(a.x)}" y1="${r2(a.y)}" x2="${r2(b.x)}" y2="${r2(b.y)}" class="${cls}"${sw ? html` stroke-width="${sw}"` : ''}/>`;
   const body = bodyShapes(figs, hi, { racket: marks.racket, bat: marks.bat, glove: marks.glove, icon }), bones = body.bones;
-  const svgOf = (q: Shape) => ('d' in q ? html`<path d="${q.d}" class="${q.cls}"${q.sw ? html` stroke-width="${q.sw}"` : ''}/>` : html`<circle cx="${r2(q.c.x)}" cy="${r2(q.c.y)}" r="${q.r}" class="${q.cls}"/>`);
+  // 每張圖自己的漸層底；手腳之間的縫用同一個漸層填，才看不出是補上去的
+  const bg = `pf-bg${++figureNo}`, paint = html` fill="url(#${bg})" stroke="url(#${bg})"`;
+  const svgOf = (q: Shape) => ('d' in q ? html`<path d="${q.d}" class="${q.cls}"${q.cls === 'pf-gap' && !icon ? paint : ''}${q.sw ? html` stroke-width="${q.sw}"` : ''}/>` : html`<circle cx="${r2(q.c.x)}" cy="${r2(q.c.y)}" r="${q.r}" class="${q.cls}"/>`);
   const drawn = body.items.map((it) => html`${it.shapes.map(svgOf)}`);
   const shadows = body.shadows.map((q) => html`<ellipse cx="${r2(q.cx)}" cy="${r2(g)}" rx="${r2(q.rx)}" ry="0.035" class="pf-shadow"/>`);
   const guides: SafeHtml[] = [], props: SafeHtml[] = [], arcs: SafeHtml[] = [], tags: Rect[] = [];
@@ -762,7 +920,7 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
     const bc = { x: b.x, y: b.y, z: 0 };
     bones.push({ a: bc, b: bc, w: b.r * 2 });
   }
-  const turns = arrows.map(({ name, a }) => turnSvg(a, name, shapes, tags, [...avoid, ...bones.slice(-1)], g, labelScale));
+  const turns = arrows.map(({ name, a }) => turnSvg(a, name, shapes, tags, [...avoid, ...bones.slice(-1)], g, labelScale, paint));
   if (icon) {
     // 小圖示：用身體、球、拍子的範圍裁成正方形，四周留一點邊
     let x0 = Infinity, x1 = -Infinity, ya = Infinity, yb = -Infinity;
@@ -775,7 +933,8 @@ export function figureSvg(figs: Figure[], marks: Marks = {}, top = 2.3, label = 
   for (const t of tags) { minX = Math.min(minX, t.x - 0.04); maxX = Math.max(maxX, t.x + t.w + 0.04); y0 = Math.min(y0, t.y - 0.04); y1 = Math.max(y1, t.y + t.h + 0.04); }
   const h = y1 - y0, w = maxX - minX;
   const wide = isWide(figs, marks, top);
-  return html`<svg viewBox="${r2(minX)} ${r2(y0)} ${r2(w)} ${r2(h)}" width="${Math.round(w * 100)}" height="${Math.round(h * 100)}" class="pose-svg${wide ? ' wide' : ''}" role="img" aria-label="${label}">
+  const back = html`<defs><linearGradient id="${bg}" gradientUnits="userSpaceOnUse" x1="${r2(minX)}" y1="${r2(y0)}" x2="${r2(maxX)}" y2="${r2(y1)}"><stop class="pf-bg-a"/><stop offset=".55" class="pf-bg-b"/><stop offset="1" class="pf-bg-c"/></linearGradient></defs><rect x="${r2(minX - w * 2)}" y="${r2(y0 - h * 2)}" width="${r2(w * 5)}" height="${r2(h * 5)}" fill="url(#${bg})"/>`;
+  return html`<svg viewBox="${r2(minX)} ${r2(y0)} ${r2(w)} ${r2(h)}" width="${Math.round(w * 100)}" height="${Math.round(h * 100)}" class="pose-svg${wide ? ' wide' : ''}" role="img" aria-label="${label}">${back}
     <line x1="${r2(minX + 0.05)}" y1="${r2(g)}" x2="${r2(maxX - 0.05)}" y2="${r2(g)}" class="pf-ground"/>${shadows}${guides}
     ${drawn}${props}${arcs}${turns}
   </svg>`;
@@ -841,7 +1000,7 @@ function arcSvg(s: ArcShape, all: ArcShape[], placed: Rect[], bones: { a: P2; b:
   return html`<g class="pf-angle${s.m.ref ? ' pf-ref' : ''}">${s.deg < 170 ? html`<path d="M${r2(b.x)} ${r2(b.y)} L${arc.slice(1)}Z" class="pf-wedge"/>` : ''}<path d="${arc}" class="pf-arc"/>${far ? html`<line x1="${r2(near.x)}" y1="${r2(near.y)}" x2="${r2(c.x)}" y2="${r2(c.y)}" class="pf-lead"/>` : ''}<rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(r.w)}" height="${r2(th)}" rx="${r2(th / 2)}" class="pf-tag"/><text x="${r2(c.x)}" y="${r2(c.y + 0.004 * k)}" font-size="${r2(0.135 * k)}" class="pf-arc-t">${t}</text></g>`;
 }
 /** 旋轉箭頭＋「內旋」「外旋」的標籤：標籤放在箭頭旁邊的空位，不蓋到身體、關節、別的標籤 */
-function turnSvg(t: ReturnType<typeof turnArrow>, name: string, arcs: ArcShape[], placed: Rect[], bones: { a: P2; b: P2; w: number }[], ground: number, k = 1): SafeHtml {
+function turnSvg(t: ReturnType<typeof turnArrow>, name: string, arcs: ArcShape[], placed: Rect[], bones: { a: P2; b: P2; w: number }[], ground: number, k = 1, gap: SafeHtml | '' = ''): SafeHtml {
   const w = 0.37 * k, h = 0.2 * k;
   let best: Rect | null = null, top = -Infinity;
   for (const d of [0.2, 0.25, 0.3, 0.36, 0.43, 0.5]) for (let a = 0; a < 360; a += 15) {
@@ -855,7 +1014,7 @@ function turnSvg(t: ReturnType<typeof turnArrow>, name: string, arcs: ArcShape[]
     if (score > top) { top = score; best = r; }
   }
   const r = best!; placed.push(r);
-  return html`<g class="pf-turn"><path d="${t.line}" class="pf-turn-gap"/><path d="${t.tip}" class="pf-turn-gap"/><path d="${t.line}" class="pf-turn-line"/><path d="${t.tip}" class="pf-turn-tip"/><rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(h / 2)}" class="pf-tag"/><text x="${r2(r.x + w / 2)}" y="${r2(r.y + h / 2 + 0.004 * k)}" font-size="${r2(0.135 * k)}" class="pf-arc-t">${name}</text></g>`;
+  return html`<g class="pf-turn"><path d="${t.line}" class="pf-turn-gap"${gap}/><path d="${t.tip}" class="pf-turn-gap"${gap}/><path d="${t.line}" class="pf-turn-line"/><path d="${t.tip}" class="pf-turn-tip"/><rect x="${r2(r.x)}" y="${r2(r.y)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(h / 2)}" class="pf-tag"/><text x="${r2(r.x + w / 2)}" y="${r2(r.y + h / 2 + 0.004 * k)}" font-size="${r2(0.135 * k)}" class="pf-arc-t">${name}</text></g>`;
 }
 function unit2(p: { x: number; y: number }, o: { x: number; y: number }): { x: number; y: number } {
   const x = p.x - o.x, y = p.y - o.y, n = Math.hypot(x, y) || 1;

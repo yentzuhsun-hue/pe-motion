@@ -1,5 +1,5 @@
 // 驗收：不用影片、不開鏡頭的畫面，12 種 CSS viewport 都檢查（CI 也跑，截圖上傳成 artifact）。
-// 首頁、練習設定（站位圖、其他選項）、選動作、設定、說明、課堂紀錄（有資料）、課堂與資料：按得到（≥44×44、在畫面內、沒被蓋住）、不捲動、對話框不超出。
+// 首頁、練習設定（怎麼練、站位圖、老師用的功能）、選動作、設定、說明、課堂紀錄（有資料）、課堂與資料：按得到（≥44×44、在畫面內、沒被蓋住）、不捲動、對話框不超出。
 // 有影片時 layout.spec.ts 另外檢查對位、進行中、教師與比較模式。
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
@@ -32,8 +32,6 @@ for (const [kind, w, h] of VIEWPORTS) {
     await noOverflow(page);
     expect(await tapProblems(page), '練習設定').toEqual([]);
     await shot('setup');
-    await page.locator('details.more-settings summary').click();
-    expect(await tapProblems(page), '練習設定（其他選項展開）').toEqual([]);
     await page.click('#btn-action'); await expect(page.locator('#picker-dialog')).toBeVisible();
     await checkPage(page, '#picker-dialog'); await shot('picker');
     await page.keyboard.press('Escape'); await expect(page.locator('#picker-dialog')).toBeHidden();

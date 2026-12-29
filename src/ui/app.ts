@@ -256,8 +256,8 @@ export class App {
   private nav!: Nav;
   /** 從首頁哪個入口進來：即時分析（相機）、影片分析（選影片）、動作比較 */
   private intent: 'live' | 'file' | 'compare' = 'live';
-  /** 即時分析用的畫面（學生練習或教師數據）；影片分析、動作比較結束後回到這個 */
-  private liveMode: Mode = 'student';
+  /** 開相機練習時的畫面（student，或打開了詳細數字的 teacher）；看影片、和示範比較結束後回到這個 */
+  private liveMode: Mode = this.settings.mode === 'compare' ? 'student' : this.settings.mode;
   /** 開啟中的哪一步：等相機授權、開影片、載入模型（狀態列顯示不同的字） */
   private loadPhase: 'permission' | 'file' | 'model' = 'permission';
   private pillKey = '';
@@ -289,8 +289,7 @@ export class App {
     new ResizeObserver(([e]) => { this.guideCard = (e.target as HTMLElement).offsetHeight; }).observe(document.querySelector('.align-card')!);
     this.ready = true;
     this.bindUI();
-    this.liveMode = this.settings.mode === 'compare' ? 'student' : this.settings.mode;
-    this.setMode(this.lock.on ? 'student' : this.settings.mode);
+    this.setMode(this.lock.on ? 'student' : this.liveMode);
     this.syncLock();
     this.showOff();
     this.renderHomePage();
@@ -600,7 +599,8 @@ export class App {
     this.renderRecordSwitch();
     document.querySelectorAll<HTMLButtonElement>('#voice-rate button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.rate === this.settings.voiceRate)));
     document.querySelectorAll<HTMLButtonElement>('#start-kind button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.go === this.intent)));
-    // 影片分析：主要按鈕換成「選影片」，相機變成次要
+    document.body.dataset.intent = this.intent;
+    // 看影片：主要按鈕換成「選影片」，相機變成次要
     const file = this.intent === 'file';
     $('btn-open').className = file ? 'btn big' : 'primary-btn';
     $('btn-source').className = file ? 'primary-btn' : 'btn big';
@@ -813,7 +813,8 @@ export class App {
   private sweep(): void { if (this.report.expired() && this.state !== 'running') { this.clearSession(); log.info('課堂紀錄已超過保存期限，自動刪除'); } }
 
   private frozen = false;
-  private save(): void { if (!this.frozen && !saveSettings(this.settings)) log.info('設定沒有存進瀏覽器（空間不足或無痕視窗），這次使用不受影響'); }
+  /** 畫面只記「開相機練習」要不要看詳細數字：看過影片、比較過一次，下次開相機不會變成那個樣子 */
+  private save(): void { if (!this.frozen && !saveSettings({ ...this.settings, mode: this.liveMode })) log.info('設定沒有存進瀏覽器（空間不足或無痕視窗），這次使用不受影響'); }
 
   private openClass(): void {
     this.pauseForDialog();
@@ -2572,16 +2573,19 @@ export class App {
     $('live-text').textContent = `${$('res-eyebrow').textContent}。辨識到 ${reps} ${unit}：${gradeSay}已達成 ${counts.achieved}、待改善 ${counts.improve}、無法判定 ${counts.undetermined}。${top !== null ? `最高約 ${top} 公分。` : ''}${this.restMessage}${trend ?? ''}${wrist}`;
   }
 
-  /** 教師數據：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */
+  /** 寬螢幕：詳細數字固定在右邊，不是拉起來的面板（和 styles.css 同一個條件） */
+  private wideDetail(): boolean { return matchMedia('(min-width: 1100px) and (min-height: 600px)').matches; }
+
+  /** 詳細數字：手機、平板是影像下面（橫放在右邊）的面板，看完收起來；大螢幕固定在右邊 */
   private toggleSheet(open = !document.body.classList.contains('sheet-open')): void {
     if (open) this.lastPanelAt = 0;
-    // 寬螢幕（和 styles.css 同一個條件）的教師數據固定在右邊：沒有要拉起的面板，Esc 也不用先關它
-    const sheet = open && !matchMedia('(min-width: 1100px) and (min-height: 600px)').matches;
+    // 寬螢幕沒有要拉起的面板，Esc 也不用先關它
+    const wide = this.wideDetail(), sheet = open && !wide;
     document.body.classList.toggle('sheet-open', sheet);
-    $('btn-detail').setAttribute('aria-pressed', String(sheet));
+    $('btn-detail').setAttribute('aria-pressed', String(sheet || (wide && this.settings.mode === 'teacher')));
   }
 
-  /** 結果頁的「詳細分析」：切到教師數據；有這位同學的片段就打開最近一次（逐格、曲線），沒有就打開數據面板 */
+  /** 結果頁的「詳細分析」：切到詳細數字；有這位同學的片段就打開最近一次（逐格、曲線），沒有就打開數據面板 */
   private async showDetail(): Promise<void> {
     if (this.blocked()) return;
     // 一做完就按：等最後一下存好（不到半秒）再開，不然會開到前一下，或只有數據面板。等的時候換了人、開始下一組就不開
@@ -2643,11 +2647,10 @@ export class App {
     if (m !== 'student' && this.blocked()) return;
     this.settings.mode = m;
     if (this.intent === 'live' && m !== 'compare') this.liveMode = m;
-    if (m !== 'teacher') this.toggleSheet(false);
+    this.toggleSheet(m === 'teacher' && document.body.classList.contains('sheet-open'));
     if (m !== 'compare') this.setSolo('');
     this.save();
     document.body.dataset.mode = m;
-    document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
     if (m === 'student') this.analysis.reset(); else this.analysis.refresh();
     this.updatePanel();
   }
@@ -2669,7 +2672,7 @@ export class App {
     tap('res-video', () => void this.openVideo());
     tap('res-replay', () => this.playLastClip());
     tap('res-detail', () => void this.showDetail());
-    // 練習設定最上面：即時分析（開相機）、影片分析（選影片）、動作比較
+    // 練習設定最上面：開相機練習、看影片、和示範比較
     for (const i of ['live', 'file', 'compare'] as const) tap(`go-${i}`, () => this.startIntent(i));
     // 標誌：回首頁。按著 ⌘、Ctrl 點的照瀏覽器的（在新分頁打開）
     $('brand').addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (e.detail > 0) $('brand').blur(); this.nav.home(); });
@@ -2683,15 +2686,17 @@ export class App {
     tap('btn-howto', () => this.openHowTo());
     tap('align-howto', () => this.openHowTo());
     tap('btn-observe', () => this.openObserve());
+    tap('btn-setup-settings', () => void this.openSettings());
     // 即時分析左上角：停止相機並回到練習設定（做到一半先問）
     // 動作比較只看一邊：再按一次兩邊一起
     document.querySelectorAll<HTMLButtonElement>('.pane-solo').forEach((b) => b.addEventListener('click', () => this.setSolo(document.body.dataset.solo === b.dataset.solo ? '' : b.dataset.solo!)));
-    // 即時分析中調規則與門檻（比較工具、教師數據裡）：設定蓋在上面，不關相機
+    // 即時分析中調規則與門檻（比較工具、詳細數字裡）：設定蓋在上面，不關相機
     tap('an-rules', () => void this.openSettings());
     tap('detail-rules', () => void this.openSettings());
     tap('btn-live-back', () => { if (this.state === 'error' || this.state === 'off') { this.shutdown(); this.showOff(); } else void this.dispatch('stopCamera'); });
-    // 學生練習或動作比較時按「教師數據」：直接切到教師數據並打開面板（一下就到，不用回設定頁）
+    // 練習、比較時按「詳細數字」：一下就打開，再按一次收起來。寬螢幕的固定在右邊，收起來就是回到剛才的畫面
     tap('btn-detail', () => {
+      if (this.settings.mode === 'teacher' && this.wideDetail()) { this.setMode(this.intent === 'compare' ? 'compare' : 'student'); return; }
       if (this.settings.mode === 'teacher') { this.toggleSheet(); return; }
       if (this.blocked()) return;
       this.setMode('teacher'); this.toggleSheet(true);
@@ -2724,14 +2729,6 @@ export class App {
       this.updatePanel();
     });
     tap('btn-help', () => this.openHelp());
-    document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.addEventListener('click', () => {
-      b.blur();
-      const m = b.dataset.mode as Mode;
-      if (m !== 'student' && this.lock.on) { this.blocked(); return; }
-      this.intent = m === 'compare' ? 'compare' : this.intent === 'compare' ? 'live' : this.intent;
-      this.setMode(m);
-      this.renderSetup();
-    }));
     document.querySelectorAll<HTMLInputElement>('input.body-cm').forEach((i) => {
       // 打到一半（例：只打了 1、16）不換算，打完整了才算；離開欄位時把不合理的數字清掉
       i.addEventListener('input', () => { const v = parseBody(i.value); if (v !== null || i.value === '') this.setBody(v); });

@@ -44,6 +44,35 @@ test('怎麼做：標準示範會動、能暫停、換角度、慢動作，關�
   await expect(dlg).toBeHidden();
 });
 
+test('怎麼做：轉體的動作有「從上面看」的小圖，先寫髖部、再寫肩膀；不擋到人、不把人縮小', async ({ page, baseURL }) => {
+  for (const [width, height] of [[375, 812], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(baseURL!);
+    await page.locator('#home-actions [data-quick=bs_pitch]').click();
+    await page.locator('#setup-page').waitFor();
+    await page.click('#btn-howto');
+    await expect(page.locator('#std-top')).toBeVisible();
+    // 播一輪，記下寫過的字
+    await page.evaluate(() => { const w = window as unknown as { said: string[] }, el = document.querySelector('#std-turn')!; w.said = []; new MutationObserver(() => { const t = el.textContent!; if (t && w.said.at(-1) !== t) w.said.push(t); }).observe(el, { childList: true, characterData: true, subtree: true }); });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said.join('、')), { timeout: 25_000 }).toContain('髖部先轉、肩膀跟上');
+    await expect(page.locator('#std-twist')).toHaveText(/^差 \d+ 度$/);
+    const m = await page.evaluate(() => {
+      const box = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+      const c = box('#std-canvas'), t = box('.std-top'), p = document.querySelector<HTMLElement>('.std-top')!, stage = box('.std-stage');
+      p.style.display = 'none'; const alone = box('#std-canvas').w; p.style.display = '';
+      return { c, t, stage, alone, small: [...p.querySelectorAll('small, i, b, em')].filter((e) => parseFloat(getComputedStyle(e).fontSize) < 13).length, cut: p.scrollWidth > p.clientWidth + 1 || [...p.querySelectorAll<HTMLElement>('small, span, b')].some((e) => e.getBoundingClientRect().height > 30 || e.getBoundingClientRect().right > stage.r) };
+    });
+    expect(m.c.r <= m.t.l + 1 || m.c.b <= m.t.t + 1, `${width}：小圖碰到人`).toBe(true);
+    expect(m.t.r <= m.stage.r + 1 && m.t.b <= m.stage.b + 1, `${width}：小圖跑出去`).toBe(true);
+    expect(Math.abs(m.c.w - m.alone), `${width}：人被縮小`).toBeLessThan(1);
+    expect(m.small).toBe(0); expect(m.cut).toBe(false);
+    await noOverflow(page);
+  }
+  // 沒有轉體的動作不放
+  await page.goto(baseURL!); await page.locator('#home-actions [data-quick=squat]').click(); await page.locator('#setup-page').waitFor(); await page.click('#btn-howto');
+  await expect(page.locator('#std-canvas')).toBeVisible(); await expect(page.locator('#std-top')).toHaveCount(0);
+});
+
 test('怎麼做：關節角度打開才列，跟著動畫變，畫面不變小', async ({ page, baseURL, browserName }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(baseURL!);

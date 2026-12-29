@@ -13,7 +13,8 @@ import type { Vec3 } from '../kinematics';
 import type { PosePoint } from '../pose/landmarker';
 import { LANDMARK_NAMES, type LandmarkName } from '../pose/landmarks';
 import type { PoseFrame } from '../rules/metrics';
-import { buildFigure, dirOf, gripAt, HANG_L, HANG_R, LEN, palmOf, racketOf, RELAXED, STAND_L, STAND_R, vecOf, VIEW_YAW, type Arm, type BallKind, type Dir, type Figure, type Leg, type Marks, type PoseSpec, type Turn, type View } from './figure';
+import { buildFigure, dirOf, gripAt, HANG_L, HANG_R, LEN, palmOf, racketOf, RELAXED, STAND_L, STAND_R, twistOf, vecOf, VIEW_YAW, type Arm, type BallKind, type Dir, type Figure, type Leg, type Marks, type PoseSpec, type Turn, type View } from './figure';
+import { pchip } from './pchip';
 
 export type Pose = Partial<Omit<PoseSpec, 'view' | 'yaw' | 'dx' | 'air'>>;
 export interface MoveKey {
@@ -32,13 +33,24 @@ export interface Body {
   plant?: { from: number; to: number; foot: 'left' | 'right' }[];
   /** 跳起來：起跳、落地的時間；vx = 在空中往前移動的速度（公尺／秒） */
   jump?: { from: number; to: number; vx?: number }[];
+  /** 跑步：腿、骨盆、肩膀和髖部的高度 h（公尺）照步伐的循環算，keys 只管上身和手 */
+  gait?: (t: number) => { hips: number; chest: number; lLeg: Leg; rLeg: Leg; h: number };
+  /**
+   * 轉體的時間線：[第幾毫秒, 骨盆, 肩膀] 各往右後方拉開幾度。關鍵姿勢只有幾個，骨盆和肩膀會一起轉、同時停；
+   * 真人是骨盆先轉、肩膀留在後面，再甩過去。有寫的這一段用這裡的角度，頭還是看著原來的方向。頭尾要和關鍵姿勢一樣。
+   */
+  twist?: readonly (readonly [at: number, hips: number, chest: number])[];
   /** 鏡頭跟著跑：人留在畫面中間，地面往後退（公尺／秒） */
   follow?: number;
+  /** 準備姿勢停著時換重心：左右移 side 公尺、往下沉 dip 公尺，每 every 毫秒沉一次。兩腳要固定（lock）才能用 */
+  idle?: { side: number; dip: number; every: number };
 }
 export type P3 = { x: number; y: number; z: number };
 export interface Move extends Body {
   /** 手臂正在外旋、內旋的時間：畫旋轉箭頭和字 */
   turns?: { from: number; to: number; turn: Turn }[];
+  /** 轉體的動作：多畫一個「從上面看」的小圖（肩膀、髖部各一條線，差幾度）。go = 往前揮的那一段：髖部開始轉 → 打到、出手 */
+  top?: { go?: [number, number] };
   /** 揮得很快、看不清楚的那一段：開「慢動作」時再放慢 */
   slow?: [number, number];
   /** 從哪邊看（預設角度） */
@@ -48,6 +60,8 @@ export interface Move extends Body {
   /** 關鍵時刻（對齊用） */
   keyAt: number;
   marks?: Marks;
+  /** 揮得很快時，在後面畫一條黃色弧線（標誌裡那一條）：右手，或拍面中間 */
+  trail?: 'right_hand' | 'racket';
   /** 畫面要放得下的球：從第幾毫秒到第幾毫秒（其他時間球可以飛出畫面，人才不會被縮得很小）。省略 = 整段 */
   ballIn?: [number, number];
   /** 球的半徑（公尺）；省略 = 照球的種類（figure.ts 的 BALL_R） */
@@ -78,25 +92,6 @@ export interface StdDemo { frames: DemoFrame[]; view: View; yaw: number; ms: num
 
 const RAD = Math.PI / 180, G = 9.8;
 export const DEMO_FPS = 30;
-
-/** 單調三次內插（Fritsch–Carlson）：ys 在 xs 的值，取 x 的值。極值的地方斜率是 0，不會超過關鍵姿勢 */
-export function pchip(xs: number[], ys: number[], x: number): number {
-  const n = xs.length;
-  if (n === 1 || x <= xs[0]) return ys[0];
-  if (x >= xs[n - 1]) return ys[n - 1];
-  let i = 0;
-  while (x > xs[i + 1]) i++;
-  const h = (k: number) => xs[k + 1] - xs[k], d = (k: number) => (ys[k + 1] - ys[k]) / h(k);
-  const slope = (k: number) => {
-    if (k === 0 || k === n - 1) return 0; // 頭尾是停著的
-    const a = d(k - 1), b = d(k);
-    if (a * b <= 0) return 0;
-    const w1 = 2 * h(k) + h(k - 1), w2 = h(k) + 2 * h(k - 1);
-    return (w1 + w2) / (w1 / a + w2 / b);
-  };
-  const H = h(i), s = (x - xs[i]) / H, m0 = slope(i) * H, m1 = slope(i + 1) * H, s2 = s * s, s3 = s2 * s;
-  return (2 * s3 - 3 * s2 + 1) * ys[i] + (s3 - 2 * s2 + s) * m0 + (3 * s2 - 2 * s3) * ys[i + 1] + (s3 - s2) * m1;
-}
 
 /** 腳掌沒寫方向 = 平放、腳尖稍微朝外 */
 const flatToe = (side: 'l' | 'r'): Dir => [90, side === 'l' ? -8 : 8];
@@ -137,14 +132,46 @@ export function poseAt(b: Body, t: number): Pose {
   return f(t);
 }
 const tracks = new WeakMap<Body, (t: number) => Pose>();
+
+// ── 細節 ──
+// 只照關鍵姿勢內插，全身會同時到位、同時停住，看起來像換姿勢。真人：手臂比身體晚一點到、放鬆的手腕跟在前臂後面甩、停著時還在呼吸。
+// 這些都很小（幾度），出手、擊球、起跳前後不加：那幾段的姿勢是一格一格排好的。
+/** 手臂比身體晚多少毫秒；放鬆的手腕比前臂晚多少毫秒、最多差幾度 */
+const ARM_LAG = 70, WRIST_LAG = 55, WRIST_MAX = 20;
+/** 一次呼吸幾毫秒；吸氣時上身抬多少度、胸口挺多少度 */
+const BREATH = 3200, BREATH_LEAN = 0.5, BREATH_CHEST = 1.8;
+/** 從 a 到 b 的平滑開關（0–1） */
+const ramp = (a: number, b: number, t: number) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+/** 整段的頭尾慢慢出現、慢慢消失：重播接回開頭時不會跳一下 */
+const inside = (b: Body, t: number) => { const xs = b.keys, a = xs[0].at, z = xs[xs.length - 1].at; return ramp(a, a + 500, t) * (1 - ramp(z - 500, z, t)); };
+/** 手臂晚幾毫秒。跑步、手撐地、整段都拿著球的動作不晚；有球的動作打完、投完才開始晚；揮臂和跳起來那幾段慢慢變成 0 */
+function armLag(b: Body): (t: number) => number {
+  const m = b as Partial<Move>;
+  if (b.follow || b.lock?.some((l) => l.parts.includes('hands')) || (m.ball && !m.slow)) return () => 0;
+  const busy = [...(m.slow ? [[m.ball ? -1e4 : m.slow[0], m.slow[1]] as const] : []), ...(b.jump ?? []).map((j) => [j.from - 150, j.to] as const)];
+  return (t) => ARM_LAG * (1 - Math.max(0, ...busy.map(([a, z]) => ramp(a - 300, a, t) * (1 - ramp(z, z + 300, t)))));
+}
+/** 手臂的方向和前後 50 毫秒內平均：手臂有重量，轉向時會慢下來再回頭，不會在關鍵姿勢那一格突然改方向。先排成每 8 毫秒一格的表，播放時查表 */
+function calm(f: (t: number) => Dir, from: number, to: number): (t: number) => Dir {
+  const a = from - 200, n = Math.ceil((to - a + 100) / STEP) + 1, raw = Array.from({ length: n }, (_, i) => vecOf(f(a + i * STEP)));
+  const w = Array.from({ length: 13 }, (_, i) => Math.exp(-0.5 * (((i - 6) * STEP) / 20) ** 2)), at = (i: number) => raw[Math.max(0, Math.min(n - 1, i))];
+  const soft = raw.map((_, i): V3 => unit3([0, 1, 2].map((c) => w.reduce((x, k, j) => x + k * at(i + j - 6)[c], 0)) as V3));
+  return (t) => { const u = Math.max(0, Math.min(n - 1.001, (t - a) / STEP)), i = Math.floor(u), p = soft[i], q = soft[i + 1]; return dirOf([0, 1, 2].map((c) => p[c] + (q[c] - p[c]) * (u - i))); };
+}
 function trackOf(b: Body): (t: number) => Pose {
-  const ks = b.keys, xs = ks.map((k) => k.at);
+  const ks = b.keys, xs = ks.map((k) => k.at), late = armLag(b);
   const num = (f: (p: Pose) => number | undefined) => { const ys = ks.map((k) => f(k.pose) ?? 0); return (t: number) => pchip(xs, ys, t); };
   const dir = (f: (p: Pose) => Dir) => { const vs = ks.map((k) => vecOf(f(k.pose))), ys = [0, 1, 2].map((c) => vs.map((v) => v[c])); return (t: number) => dirOf(ys.map((y) => pchip(xs, y, t))); };
   const arm = (side: 'l' | 'r'): ((t: number) => Arm) => {
     const of = (p: Pose) => (side === 'l' ? p.lArm ?? HANG_L : p.rArm ?? HANG_R);
-    const upper = dir((p) => of(p)[0]), fore = dir((p) => of(p)[1]), hand = dir((p) => of(p)[2] ?? of(p)[1]), palm = palmTrack(b, side, hand, of), grip = num((p) => of(p)[4] ?? RELAXED);
-    return (t) => [upper(t), fore(t), hand(t), palm(t), grip(t)];
+    const slow = (f: (p: Pose) => Dir) => calm(dir(f), xs[0], xs[xs.length - 1]), upper = slow((p) => of(p)[0]), fore = slow((p) => of(p)[1]), hand = slow((p) => of(p)[2] ?? of(p)[1]), palm = palmTrack(b, side, hand, of), grip = num((p) => of(p)[4] ?? RELAXED), loose = num((p) => (of(p)[2] ? 0 : 1));
+    /** 沒有指定手掌方向（手腕放鬆）時，手跟在前臂後面：用前臂剛才的方向，最多差 WRIST_MAX 度 */
+    const trailing = (t: number): Dir => {
+      const w = loose(t); if (w < 0.02 || b.follow) return hand(t);
+      const h = vecOf(hand(t)), v = vecOf(fore(t - WRIST_LAG)), deg = Math.acos(Math.max(-1, Math.min(1, dot3(h, v)))) / RAD, u = w * Math.min(1, WRIST_MAX / (deg || 1));
+      return dirOf([0, 1, 2].map((i) => h[i] + (v[i] - h[i]) * u));
+    };
+    return (t0) => { const t = t0 - late(t0); return [upper(t), fore(t), trailing(t), palm(t), grip(t)]; };
   };
   const leg = (side: 'l' | 'r'): ((t: number) => Leg) => {
     const of = (p: Pose) => (side === 'l' ? p.lLeg ?? STAND_L : p.rLeg ?? STAND_R);
@@ -153,8 +180,11 @@ function trackOf(b: Body): (t: number) => Pose {
   };
   // 上身：離垂直幾度、傾向哪邊。用「往上的方向」內插，站直時方位不重要
   const up = dir((p) => { const [lean, az] = p.trunk ?? [0, 0]; return [180 - lean, az]; });
-  const hips = num((p) => p.hips), chest = num((p) => p.chest), spine = num((p) => p.spine), look = num((p) => p.look), turnHead = num((p) => p.turnHead), lArm = arm('l'), rArm = arm('r'), lLeg = leg('l'), rLeg = leg('r');
-  return (t) => { const u = up(t); return { trunk: [180 - u[0], u[1]], hips: hips(t), chest: chest(t), spine: spine(t), look: look(t), turnHead: turnHead(t), lArm: lArm(t), rArm: rArm(t), lLeg: lLeg(t), rLeg: rLeg(t) }; };
+  const hips0 = num((p) => p.hips), chest0 = num((p) => p.chest), spine = num((p) => p.spine), look = num((p) => p.look), turnHead0 = num((p) => p.turnHead);
+  const tw = b.twist, turned = (c: 1 | 2, base: (t: number) => number) => { if (!tw) return base; const x = tw.map((q) => q[0]), y = tw.map((q) => q[c]); return (t: number) => (t <= x[0] || t >= x[x.length - 1] ? base(t) : pchip(x, y, t)); };
+  const hips = turned(1, hips0), chest = turned(2, chest0), turnHead = (t: number) => turnHead0(t) + chest0(t) - chest(t), lArm = arm('l'), rArm = arm('r'), lLeg = leg('l'), rLeg = leg('r');
+  const breath = (t: number) => (b.follow ? 0 : Math.sin((2 * Math.PI * (t - xs[0])) / BREATH) * inside(b, t));
+  return (t) => { const u = up(t), air = breath(t), g = b.gait?.(t); if (g) { const { h: _h, ...legs } = g; return { trunk: [180 - u[0], u[1]], look: look(t), turnHead: turnHead(t), lArm: lArm(t), rArm: rArm(t), ...legs }; } return { trunk: [180 - u[0] - BREATH_LEAN * air, u[1]], hips: hips(t), chest: chest(t), spine: spine(t) - BREATH_CHEST * air, look: look(t), turnHead: turnHead(t), lArm: lArm(t), rArm: rArm(t), lLeg: lLeg(t), rLeg: rLeg(t) }; };
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -164,7 +194,7 @@ const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 /** 兩段骨頭（長 l1、l2）從 a 到 c：中間關節放在 hint 那一側。太遠搆不到時盡量伸直 */
 function bend(a: Vec3, c: Vec3, hint: Vec3, l1: number, l2: number): { joint: Vec3; end: Vec3 } {
-  const v = sub(c, a), d0 = len(v) || 1e-6, d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(l1 + l2 - 1e-3, d0)), u = { x: v.x / d0, y: v.y / d0, z: v.z / d0 };
+  const v = sub(c, a), d0 = len(v) || 1e-6, d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min(l1 + l2 - 1e-5, d0)), u = { x: v.x / d0, y: v.y / d0, z: v.z / d0 };
   const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const w = sub(hint, a), side = add(w, u, -dot(w, u)), n = len(side) || 1;
   return { joint: add(add(a, u, x), side, h / n), end: add(a, u, d) };
@@ -180,15 +210,16 @@ function moveAll(f: Figure, dx: number, dy: number, dz: number): Figure {
   return o;
 }
 /** 把腳（手）放回固定的位置，膝蓋（手肘）重算 */
-function pin(f: Figure, part: 'left_foot' | 'right_foot' | 'left_hand' | 'right_hand', at: Vec3): void {
+function pin(f: Figure, part: 'left_foot' | 'right_foot' | 'left_hand' | 'right_hand', at: Vec3, /** 手撐在地上 */ ground = false): void {
   const s = part.startsWith('left') ? 'left' : 'right', foot = part.endsWith('foot');
   const anchor = f[`${s}_${foot ? 'foot_index' : 'wrist'}` as LandmarkName], by = sub(at, anchor);
-  if (len(by) < 1e-6) return;
+  if (len(by) < 1e-6 && !ground) return;
   const root = f[`${s}_${foot ? 'hip' : 'shoulder'}` as LandmarkName], midN = `${s}_${foot ? 'knee' : 'elbow'}` as LandmarkName, endN = `${s}_${foot ? 'ankle' : 'wrist'}` as LandmarkName;
   const want = add(f[endN], by), solve = (hint: Vec3) => bend(root, want, hint, foot ? LEN.thigh : LEN.upper, foot ? LEN.shank : LEN.fore);
   let r = solve(f[midN]);
-  // 腿本來幾乎打直時，膝蓋可能被算到後面去：膝蓋只能往腳尖那一側彎
-  if (foot) { const front = sub(f[`${s}_foot_index`], f[`${s}_heel`]); if (dot(sub(r.joint, lerp(root, r.end, 0.5)), front) < 0) r = solve(add(f[midN], front)); }
+  // 腿（手）本來幾乎打直時，關節可能被算到反的那一邊去：膝蓋只能往腳尖那一側彎，撐在地上的手肘往腳那一側彎。差多少補多少，不會一格就跳到另一邊
+  const v = foot ? sub(f[`${s}_foot_index`], f[`${s}_heel`]) : sub(mid(f.left_hip, f.right_hip), root), way = add({ x: 0, y: 0, z: 0 }, v, 1 / (len(v) || 1)), back = 0.015 - dot(sub(r.joint, lerp(root, r.end, 0.5)), way);
+  if (back > 0 && (foot || ground)) r = solve(add(r.joint, way, back));
   const real = sub(r.end, f[endN]);
   f[midN] = r.joint;
   for (const n of foot ? FOOT(s) : HAND(s)) f[n] = add(f[n], real);
@@ -205,7 +236,10 @@ function animate(b: Body, times: number[], yaw: number, fps: number): Figure[] {
     const air = j ? (G / 2) * ((t - j.from) / 1000) * ((j.to - t) / 1000) : 0;
     let f = buildFigure({ view: 'side', yaw, ...poseAt(b, t), air });
     const low = (s: 'left' | 'right') => Math.max(...FOOT(s).map((n) => f[n].y));
-    if (b.follow) { /* 鏡頭跟著跑：不移動 */ } else if (j) {
+    if (b.follow) {
+      // 鏡頭跟著跑：不往前移。髖部的高度照步伐走，兩腳都離地時人才會騰空
+      if (b.gait) f = moveAll(f, 0, Math.min(0, -(f.left_hip.y + f.right_hip.y) / 2 - b.gait(t).h), 0);
+    } else if (j) {
       const dt = 1 / fps;
       off = { x: off.x + fwd.x * (j.vx ?? 0) * dt, z: off.z + fwd.z * (j.vx ?? 0) * dt };
       hold = null;
@@ -219,17 +253,76 @@ function animate(b: Body, times: number[], yaw: number, fps: number): Figure[] {
     }
     prevAir = !!j;
     f = moveAll(f, off.x, 0, off.z);
+    if (b.idle) {
+      // 換重心：骨盆往一邊移、往下沉一點，兩腳留在原地（下面的 lock 會重算膝蓋）
+      const q = b.idle, k = inside(b, t), a = (t * Math.PI) / q.every, side = q.side * Math.sin(a) * k;
+      f = moveAll(f, fwd.z * side, q.dip * ((1 - Math.cos(2 * a)) / 2) * k, -fwd.x * side);
+    }
     for (const [i, k] of (b.lock ?? []).entries()) {
       if (t < k.from || t > k.to) continue;
       for (const p of k.parts.flatMap((q) => (q === 'hands' ? (['left_hand', 'right_hand'] as const) : [q]))) {
         const key = `${i}:${p}`, s = p.startsWith('left') ? 'left' : 'right', at = f[`${s}_${p.endsWith('foot') ? 'foot_index' : 'wrist'}` as LandmarkName];
         if (!pins.has(key)) pins.set(key, at);
-        pin(f, p, pins.get(key)!);
+        pin(f, p, pins.get(key)!, true);
       }
     }
     out.push(f);
   }
+  return b.gait ? out : soften(b, out, times, fps);
+}
+
+/** 磨順時取前後多少毫秒的平均（標準差） */
+const SOFTEN = 18;
+/** 一條路線在突然變速的地方附近要挪多少（其他地方是 0）。kink(i) = 第 i 格突然變速多少（0–1） */
+function smoothing(count: number, fps: number, kink: (i: number) => number): { on: number[]; around: (i: number) => { j: number; w: number }[] } {
+  const n = Math.ceil((SOFTEN * 2.5 * fps) / 1000), w = Array.from({ length: 2 * n + 1 }, (_, i) => Math.exp(-0.5 * (((i - n) * 1000) / fps / SOFTEN) ** 2)), sum = w.reduce((a, x) => a + x, 0), last = count - 1;
+  const around = (i: number) => w.map((x, k) => ({ j: Math.max(0, Math.min(last, i + k - n)), w: x / sum })), raw = Array.from({ length: count }, (_, i) => (i === 0 || i === last ? 0 : kink(i)));
+  if (!raw.some((x) => x > 0)) return { on: raw, around };
+  // 慢慢開、慢慢關：一格磨、一格不磨，反而會抖
+  const wide = raw.map((_, i) => Math.max(...around(i).map((q) => raw[q.j])));
+  return { on: wide.map((_, i) => (i === 0 || i === last ? 0 : around(i).reduce((a, q) => a + wide[q.j] * q.w, 0))), around };
+}
+/**
+ * 起跳、落地、換腳踩的那一刻，照關鍵姿勢算出來的身體會突然變速，看起來像頓一下。
+ * 身體有重量，不會這樣：把髖部走的路線在那附近磨順（最多差兩三公分），上身跟著移。踩著的腳和撐在地上的手留在原來的位置，膝蓋、手肘重算；騰空的腳跟著身體。
+ * 沒有突然變速的地方完全不動：姿勢才會和「怎麼做」的圖一樣。
+ */
+function soften(b: Body, figs: Figure[], times: number[], fps: number): Figure[] {
+  const hip = figs.map((f) => mid(f.left_hip, f.right_hip)), hands = (t: number) => !!b.lock?.some((l) => l.parts.includes('hands') && t >= l.from && t <= l.to);
+  // 前後兩格的速度差（公尺／秒），扣掉平常動作和自由落體本來就有的
+  const { on, around } = smoothing(figs.length, fps, (i) => ramp(0.1, 0.45, len(add(sub(hip[i + 1], hip[i]), sub(hip[i - 1], hip[i]))) * fps - 14 / fps));
+  const out = figs.map((f, i) => {
+    if (on[i] < 1e-3) return f;
+    const d = around(i).reduce((a, q) => add(a, sub(hip[q.j], hip[i]), q.w * on[i]), { x: 0, y: 0, z: 0 }), o = moveAll(f, d.x, d.y, d.z), t = times[i];
+    // 踩著 = 1、騰空 = 0；離地、著地前後 50 毫秒慢慢換
+    const down = 1 - Math.max(0, ...(b.jump ?? []).map((j) => ramp(j.from, j.from + 50, t) * (1 - ramp(j.to - 50, j.to, t))));
+    if (down > 0) for (const s of ['left', 'right'] as const) pin(o, `${s}_foot`, lerp(o[`${s}_foot_index`], f[`${s}_foot_index`], down));
+    if (hands(t)) { pin(o, 'left_hand', f.left_wrist, true); pin(o, 'right_hand', f.right_wrist, true); }
+    return o;
+  });
+  for (const s of ['left', 'right'] as const) { straighten(out, fps, [`${s}_hip`, `${s}_knee`, `${s}_ankle`], FOOT(s)); if (b.lock?.some((l) => l.parts.includes('hands'))) straighten(out, fps, [`${s}_shoulder`, `${s}_elbow`, `${s}_wrist`], HAND(s)); }
   return out;
+}
+/**
+ * 腿（手）快要打直時，只要短一公釐，膝蓋（手肘）就會彈開兩公分；幾乎是直的時候，往哪一邊彎也會一格一格亂跳。
+ * 把「彎幾度」和「往哪邊彎」在那附近磨順，腳（手）跟著挪幾公釐，關節就不會彈一下。
+ */
+function straighten(figs: Figure[], fps: number, [a, b, c]: readonly [LandmarkName, LandmarkName, LandmarkName], tip: LandmarkName[]): void {
+  const l1 = len(sub(figs[0][b], figs[0][a])), l2 = len(sub(figs[0][c], figs[0][b]));
+  const bent = figs.map((f) => { const u = sub(f[b], f[a]), v = sub(f[c], f[b]); return Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (len(u) * len(v) || 1)))) / RAD; });
+  /** 關節離「頭尾連線」多遠、往哪邊 */
+  const off = figs.map((f) => { const v = sub(f[c], f[a]), n = len(v) || 1, u = { x: v.x / n, y: v.y / n, z: v.z / n }, w = sub(f[b], f[a]); return add(w, u, -dot(w, u)); });
+  const { on, around } = smoothing(figs.length, fps, (i) => ramp(0.4, 1.4, len(add(add(off[i + 1], off[i - 1]), off[i], -2)) * fps - 14 / fps));
+  const wide = Math.ceil(0.12 * fps), side = (i: number) => { let o = { x: 0, y: 0, z: 0 }; for (let k = -wide; k <= wide; k++) o = add(o, off[Math.max(0, Math.min(figs.length - 1, i + k))], 1 - Math.abs(k) / (wide + 1)); return o; };
+  const next = figs.map((f, i) => {
+    // 彎很多的時候不會彈，而且腳會被挪太遠：不動
+    const k = on[i] * (1 - ramp(35, 60, bent[i])); if (k < 1e-3) return f;
+    const deg = bent[i] + k * (around(i).reduce((x, q) => x + bent[q.j] * q.w, 0) - bent[i]);
+    const d = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(deg * RAD)), v = sub(f[c], f[a]), r = bend(f[a], add(f[a], v, d / (len(v) || 1)), add(f[b], side(i), k * (1 - ramp(6, 25, bent[i]))), l1, l2), by = sub(r.end, f[c]), o = { ...f };
+    o[b] = r.joint; for (const n of tip) o[n] = add(f[n], by);
+    return o;
+  });
+  next.forEach((f, i) => { figs[i] = f; });
 }
 
 const lerp = (a: Vec3, b: Vec3, w: number): Vec3 => add(a, sub(b, a), w);
@@ -255,6 +348,7 @@ function relay(s: NonNullable<Move['second']>, first: Figure[], times: number[],
     if (w > 0) pin(o, 'left_hand', lerp(o.left_wrist, target(i), w));
     return o;
   });
+  straighten(figs, fps, ['left_shoulder', 'left_elbow', 'left_wrist'], HAND('left'));
   const hand = (f: Figure, sd: 'left' | 'right', w: number): [P3, P3] => {
     // 跑的時候棒子和前臂垂直（往上）；交棒時和前進方向一樣
     const a = sub(f[`${sd}_wrist`], f[`${sd}_elbow`]), al = a.x * fwd.x + a.z * fwd.z, n = Math.hypot(al, a.y) || 1, k = Math.sign(al) || 1;
@@ -276,6 +370,17 @@ function besides(m: NonNullable<Move['mate']>, ref: Figure, times: number[], yaw
   return raw.map((f) => moveAll(f, dx, 0, dz));
 }
 
+/** 頭和髖部動得多快（公尺／秒）：畫頭髮、衣襬時往反方向飄。取前後的平均，布料才不會跟著每一格抖 */
+function addFlow(figs: Figure[], fps: number, wind: Vec3): void {
+  const k = 1 - Math.exp(-1 / (fps * 0.07)), zero = { x: 0, y: 0, z: 0 };
+  let head = zero, hip = zero;
+  figs.forEach((f, i) => {
+    const o = figs[Math.max(0, i - 1)], v = (a: Vec3, b: Vec3) => { const d = sub(a, b); return { x: d.x * fps + wind.x, y: d.y * fps, z: d.z * fps + wind.z }; };
+    head = lerp(head, v(f.head, o.head), k); hip = lerp(hip, v(mid(f.left_hip, f.right_hip), mid(o.left_hip, o.right_hip)), k);
+    f.flow = { head, hip };
+  });
+}
+
 /** 整段示範。view 省略 = 這個動作的預設角度；fps = 每秒算幾幀（給系統判定用 30，播放時算密一點，慢動作才順） */
 export function buildDemo(m: Move, view: View = m.view, fps = DEMO_FPS): StdDemo {
   const ms = Math.max(...m.keys.map((k) => k.at), ...(m.second?.keys.map((k) => k.at) ?? [0]));
@@ -290,6 +395,9 @@ export function buildDemo(m: Move, view: View = m.view, fps = DEMO_FPS): StdDemo
     return b && n ? { aim: sub(n, b) } : b && l ? { aim: sub(b, l) } : {};
   };
   const frames = times.map((t, i) => ({ t, figs: pair ? [first[i], pair.figs[i]] : [first[i]], ball: m.ball?.(t, at, mateAt) ?? null, ...(m.ballKind === 'sc' ? aim(t) : {}), ...(pair ? { baton: pair.baton[i] } : {}), ...(mates ? { mate: mates[i] } : {}) }));
+  // 鏡頭跟著跑的，人留在畫面中間，但風還是往後吹
+  const wind = (m.follow ?? 0) * 0.6, run = { x: Math.cos(yaw * RAD) * wind, y: 0, z: Math.sin(yaw * RAD) * wind };
+  for (const one of [first, ...(pair ? [pair.figs] : []), ...(mates ? [mates] : [])]) addFlow(one, fps, run);
   const key = at(m.keyAt);
   return { frames, view, yaw, ms, move: m, at0: mid(key.left_hip, key.right_hip) };
 }
@@ -348,6 +456,16 @@ export function stageOf(d: StdDemo, ratio: [number, number] = [0.75, 16 / 9]): S
 }
 
 const PX_H = 720;
+/** 肩髖分離最大的那一刻：髖部已經往前轉、肩膀還留在後面。只找往前揮的那一段（top.go） */
+export function widest(d: StdDemo): { t: number; deg: number } | null {
+  const go = d.move.top?.go; if (!go) return null;
+  return d.frames.filter((f) => f.t >= go[0] && f.t <= go[1]).reduce((m, f) => { const deg = Math.abs(twistOf(f.figs[0])); return deg > m.deg ? { t: f.t, deg } : m; }, { t: go[0], deg: 0 });
+}
+/** 小圖旁邊的字：現在是誰在轉。不在往前揮的那一段就不寫 */
+export function turnWord(d: StdDemo, t: number, at: number | undefined): '' | '髖部先轉' | '肩膀跟上' {
+  const go = d.move.top?.go;
+  return !go || at === undefined || t < go[0] || t > go[1] ? '' : t <= at ? '髖部先轉' : '肩膀跟上';
+}
 /** 給系統的量法用：和真的鏡頭一樣的世界座標（髖部中心為原點）、畫面座標、可見度 */
 export function demoPoseFrame(f: DemoFrame, s: Stage, m0: Pick<Move, 'roles' | 'ballR'> = {}, hand: 'right' | 'left' = 'right'): PoseFrame {
   const roles = m0.roles ?? [];

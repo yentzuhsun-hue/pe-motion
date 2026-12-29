@@ -137,7 +137,7 @@ test('做到一半換座號：先問；回去繼續會還原選單；保留後�
   expect(await chips(page)).toEqual([0, 0, 0]);
   expect(await reps(page)).toBe(0);
   expect(await page.isDisabled('#btn-replay')).toBe(true);
-  await page.tap('#btn-detail'); // 教師數據：片段清單裡沒有前一位的
+  await page.tap('#btn-detail'); // 詳細數字：片段清單裡沒有前一位的
   expect(await page.locator('#clip-pick option').allTextContents()).toEqual(['即時畫面']);
   await page.tap('#detail-close');
 

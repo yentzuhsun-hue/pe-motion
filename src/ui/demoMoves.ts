@@ -6,6 +6,7 @@
 
 import { ballKindOf, inGlove, inPalm, LEN, planted, racketOf, type Arm, type Dir, type Figure, type Leg, type PoseSpec } from './figure';
 import { GLOVE, HOW_TO_POSES, SOFT } from './howToPoses';
+import { pchip } from './pchip';
 import type { Move, MoveKey, P3, Pose } from './stdDemo';
 
 /** 拿「怎麼做」的某一張圖的姿勢（who = 兩個人時第幾個） */
@@ -27,7 +28,7 @@ const still = (to: number, from = 0) => [{ from, to, parts: [...BOTH] }];
 const k = (at: number, pose: Pose, name?: string): MoveKey => ({ at, pose, ...(name ? { name } : {}) });
 
 // ── 球 ──
-const G = 9.8;
+const G = 9.8, RAD = Math.PI / 180;
 const midP = (a: P3, b: P3): P3 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 /** 球的半徑（公尺）：籃球、排球；棒球 */
 const BB = 0.11, BASEBALL = 0.045;
@@ -67,16 +68,54 @@ const bumpReady: Pose = { trunk: [18, 0], ...legs(150, 4), lArm: [[4, -10], [22,
 const bumpArms = (deg: number): Pick<Pose, 'lArm' | 'rArm'> => ({ lArm: [[deg, 18], [deg, 18], [deg - 21, 14], [deg + 69, 14], 0.6], rArm: [[deg, -18], [deg, -18], [deg - 21, -14], [deg + 69, -14], 0.6] });
 
 // ── 跑步（接力）：一個循環 600 毫秒，左右腳交替；手臂和腳相反 ──
+// 一隻腳的順序：著地 → 踩在身體下面 → 腳跟先離地、蹬出去 → 小腿往後收 → 抬膝 → 往前伸 → 再著地。踩著的時候腳和地面一起往後走，才不會滑；兩腳都離地的時候有兩次。
+/** 一個循環幾毫秒、跑多快（公尺／秒）、踩著佔幾成、著地時腳尖在髖部前面幾公尺 */
+const RUN = 600, RUN_V = 4.4, CONTACT = 0.31, LAND = 0.4;
+/** 髖部的高度（公尺）：踩著的中間最低，兩腳都離地時最高，上下約 5 公分。u = 這個循環走到哪（0–1） */
+const runHip = (u: number) => 0.855 - 0.026 * Math.cos(4 * Math.PI * (u - CONTACT / 2));
+/** 兩段一樣長的骨頭，從髖部搆到（往前 dx、往下 dy）：[大腿, 小腿] 往前幾度（負的 = 往後），膝蓋朝前 */
+const reach = (dx: number, dy: number): [number, number] => {
+  const d = Math.min(LEN.thigh + LEN.shank - 0.003, Math.hypot(dx, dy)), line = Math.atan2(dx, dy) / RAD, half = Math.acos(d / (LEN.thigh + LEN.shank)) / RAD;
+  return [line + half, line - half];
+};
+/** 腳尖在前面 toe 公尺、離地 up 公尺、腳掌朝 down 度時，腳踝在 [前面幾公尺, 多高] */
+const ankleOf = ([toe, up, down]: Step): [number, number] => { const s = Math.sin(down * RAD), c = Math.cos(down * RAD); return [toe - LEN.toe * s + LEN.sole * c, up + LEN.sole * s + Math.max(LEN.toe * c, -LEN.heel * c)]; };
+/** 一隻腳的一個循環：[走到哪, 大腿, 小腿, 腳掌]（度，往前為正）。踩著的時候由腳的位置反推，離地之後是關鍵姿勢 */
+const RUN_LEG: readonly (readonly [number, number, number, number])[] = [
+  ...Array.from({ length: 13 }, (_, i) => {
+    const u = (CONTACT * i) / 12, down = pchip([0, 0.04, 0.15, 0.25, CONTACT], [97, 90, 90, 64, 30], u), [x, h] = ankleOf([LAND - (RUN_V * RUN * u) / 1000, 0, down]);
+    return [u, ...reach(x, runHip(u) - h), down] as [number, number, number, number];
+  }),
+  [0.41, -15, -70, -4], [0.53, 11, -92, -14], [0.66, 40, -60, 24], [0.78, 52, -20, 70], [0.9, 43, 9, 99],
+];
+/** 把上面的表排成一圈 120 格，每一格和前後 40 毫秒內的平均：真的腿有重量，不會一到關鍵姿勢就突然轉向 */
+const RUN_RING = (() => {
+  const loop = [-1, 0, 1].flatMap((w) => RUN_LEG.map((r) => [r[0] + w, r[1], r[2], r[3]] as const)), xs = loop.map((r) => r[0]), n = 120;
+  return [1, 2, 3].map((k) => {
+    const ys = loop.map((r) => r[k]), raw = Array.from({ length: n }, (_, i) => pchip(xs, ys, i / n)), w = Array.from({ length: 17 }, (_, i) => Math.exp(-0.5 * ((i - 8) / 3) ** 2)), sum = w.reduce((a, x) => a + x, 0);
+    return raw.map((_, i) => w.reduce((a, x, j) => a + (x / sum) * raw[(i + j - 8 + n) % n], 0));
+  });
+})();
+const runLeg = (u: number): number[] => { const v = (((u % 1) + 1) % 1) * 120, i = Math.floor(v); return RUN_RING.map((r) => r[i % 120] + (r[(i + 1) % 120] - r[i % 120]) * (v - i)); };
+/** phase = 差幾個循環（傳棒手和接棒手差半個，步伐才會一樣；−0.07 = 手擺到最前面時，剛好是另一側的腳伸到最前面） */
+const running = (phase: number): NonNullable<Move['gait']> => (t) => {
+  const u = t / RUN + phase, turn = Math.cos(2 * Math.PI * (u - 0.375));
+  // 骨盆跟著腳步轉一點：哪一隻腳在後面，那一側的髖就往後；肩膀往反方向轉
+  const hips = 7 * turn, leg = (side: 1 | -1): Leg => {
+    // 往內收一點：跑步時兩腳幾乎踩在同一條線上
+    const bone = (deg: number, inward: number): Dir => { const f = Math.sin(deg * RAD), d = Math.cos(deg * RAD), l = -side * inward, n = Math.hypot(f, d, l); return [Math.acos(d / n) / RAD, Math.atan2(l, f) / RAD - hips]; };
+    const [a, b, c] = runLeg(side > 0 ? u : u + 0.5);
+    return [bone(a, 0.075), bone(b, 0.045), [c, side * 5 - hips]];
+  };
+  return { hips, chest: -6 * turn, lLeg: leg(-1), rLeg: leg(1), h: runHip(u) };
+};
 type Arms = Pick<Pose, 'lArm' | 'rArm'>;
 function runKeys(ms: number, phase: 0 | 1, arms: (t: number, swing: Arms) => Pose, names: Record<number, string> = {}): MoveKey[] {
-  const stance: Leg = [[28, 0], [10, 180]], push: Leg = [[6, 180], [26, 180], [42, 0]], back: Leg = [[22, 180], [85, 180], [15, 180]], knee: Leg = [[38, 0], [80, 180], [8, 0]];
-  const F: Arm = [[35, 0], [105, 0], ...HALF], B: Arm = [[40, 180], [50, 0], ...HALF], M: Arm = [[5, 0], [75, 0], ...HALF];
+  // 手肘彎著前後擺：往前時手擺到胸口前面、稍微往中間，往後時手肘抬高
+  const F = (s: 1 | -1): Arm => [[33, -s * 14], [112, -s * 20], ...HALF], B = (s: 1 | -1): Arm => [[46, 180 - s * 12], [48, s * 6], ...HALF], M = (s: 1 | -1): Arm => [[6, 0], [80, -s * 6], ...HALF];
   return Array.from({ length: Math.floor(ms / 150) + 1 }, (_, i) => {
-    const q = (i + phase * 2) % 4, right = q < 2, a = q % 2 ? push : stance, b = q % 2 ? knee : back, t = i * 150;
-    const swing: Arms = q % 2 ? { lArm: M, rArm: M } : right ? { lArm: F, rArm: B } : { lArm: B, rArm: F };
-    // 骨盆跟著腳步轉一點：哪一隻腳在後面，那一側的髖就往後
-    const hips = (right ? 1 : -1) * (q % 2 ? 7 : -7);
-    return k(t, { trunk: [10, 0], hips, ...(right ? { rLeg: a, lLeg: b } : { lLeg: a, rLeg: b }), ...swing, ...arms(t, swing) }, names[t]);
+    const q = (i + phase * 2) % 4, t = i * 150, swing: Arms = q % 2 ? { lArm: M(-1), rArm: M(1) } : q === 0 ? { lArm: F(-1), rArm: B(1) } : { lArm: B(-1), rArm: F(1) };
+    return k(t, { trunk: [10, 0], ...swing, ...arms(t, swing) }, names[t]);
   });
 }
 /** 接力：後面的人（左手拿棒）追上來，前面的人右手往後伸好不動，交棒之後繼續跑 */
@@ -84,10 +123,10 @@ const relay = (id: 'relay_downsweep' | 'relay_upsweep'): Move => {
   const recv = p(id, '交接棒（側面看）', {}, 0).rArm!, give = p(id, '交接棒（側面看）', {}, 1).lArm!;
   return {
     turns: id === 'relay_downsweep' ? [{ from: 1020, to: 1560, turn: ['rFore', 'in'] }] : [],
-    view: 'side', cam: 'rearOblique', keyAt: 2400, roles: ['receiver', 'passer'], follow: 5, recede: { speed: 3.5, from: 10 },
-    keys: runKeys(3300, 0, (t) => (t >= 1200 && t <= 2400 ? { rArm: recv } : t === 1050 || t === 2550 ? { rArm: [[28, 180], [22, 180], null, null, 0.3] } : {}), { 0: '兩個人都不要減速', 1200: '接棒手：手往後伸好，不要回頭', 2400: '交棒', 2700: '接到之後繼續加速' }),
+    view: 'side', cam: 'rearOblique', keyAt: 2400, roles: ['receiver', 'passer'], follow: RUN_V, gait: running(-0.07), recede: { speed: 3.5, from: 10 },
+    keys: runKeys(3300, 0, (t) => (t >= 1200 && t <= 2400 ? { rArm: recv } : t === 1050 || t === 2550 ? { rArm: [[8, 180], [30, 0], null, null, 0.3] } : {}), { 0: '兩個人都不要減速', 1200: '接棒手：手往後伸好，不要回頭', 2400: '交棒', 2700: '接到之後繼續加速' }),
     // 傳棒手一路握著棒子，交出去之後才放鬆
-    second: { follow: 5, keys: runKeys(3300, 1, (t, sw) => ({ lArm: t >= 2250 && t <= 2550 ? (t > 2400 ? [give[0], give[1], give[2], give[3], 0.2] : give) : [sw.lArm![0], sw.lArm![1], null, null, t < 2400 ? 1 : 0.7] })), behind: -2.3, chaseFrom: 600, give: { from: 1600, at: 2400, to: 2600 } },
+    second: { follow: RUN_V, gait: running(0.43), keys: runKeys(3300, 1, (t, sw) => ({ lArm: t >= 2250 && t <= 2550 ? (t > 2400 ? [give[0], give[1], give[2], give[3], 0.2] : give) : [sw.lArm![0], sw.lArm![1], null, null, t < 2400 ? 1 : 0.7] })), behind: -2.3, chaseFrom: 600, give: { from: 1600, at: 2400, to: 2600 } },
   };
 };
 
@@ -143,6 +182,8 @@ const spikeLand = (down: number): MoveKey[] => [
   k(down + 800, { trunk: [8, 0], ...legs(165) }),
 ];
 
+/** 揮拍的轉體：引拍到底時肩膀比骨盆多拉開約 33 度，擊球時肩膀反過來超前約 8 度（King 等 2020，出處：docs/HOWTO-SOURCES.md） */
+const SMASH_TURN: Move['twist'] = [[300, 0, 0], [1100, 60, 78], [1400, 60, 80], [1540, 46, 78], [1650, 26, 62], [1735, 9, 40], [1785, 1, 17], [1840, -3, -9], [1930, -9, -15], [2080, -13, -15]];
 /** 揮拍（高遠球、切球、殺球共用）：側身 → 手肘往前上方帶 → 最高點 → 收拍 */
 const overhead = (id: 'bd_clear' | 'bd_overhead', side: string): MoveKey[] => {
   const back: Pick<Pose, 'lLeg' | 'rLeg'> = { lLeg: [[14, -40], [6, 140]], rLeg: [[20, 140], [14, 170]] };
@@ -171,6 +212,9 @@ const twist = (id: 'twist_hips' | 'twist_shoulders', key: 'hips' | 'chest', deg:
   const c = p(id, '中間'), at = (d: number): Pose => ({ ...c, ...(key === 'hips' ? planted(d, SOFT.lLeg, SOFT.rLeg, 0.7) : { chest: d }) });
   return [k(0, c, '中間'), k(500, c), k(1150, at(deg), name), k(1350, at(deg)), k(2000, c, '中間'), k(2250, c), k(2900, at(-deg), `${name}（另一邊）`), k(3100, at(-deg)), k(3750, c, '中間'), k(4000, c)];
 };
+
+/** 往前跨一步時的手：出腳的那一側往後、另一側往前 */
+const STEP_ARMS: Pick<Pose, 'lArm' | 'rArm'> = { lArm: [[20, -14], [34, -6]], rArm: [[17, 160], [9, 120]] };
 
 /** 原地跳高離地的時間 */
 const JUMP_UP = 1500;
@@ -204,11 +248,12 @@ export const DEMO_MOVES: Record<string, Move> = {
     view: 'side', keyAt: 1900, lock: [{ from: 900, to: 2750, parts: [...BOTH] }],
     keys: [
       k(0, STAND, '站好'), k(200, STAND),
-      k(520, { trunk: [3, 0], rLeg: [[48, 0], [18, 180], [80, 0]], lLeg: [[4, 180], [6, 180]] }, '往前跨一大步'),
+      // 跨步時手自然擺動：和腳相反，踩穩後放下來
+      k(520, { trunk: [3, 0], rLeg: [[48, 0], [18, 180], [80, 0]], lLeg: [[4, 180], [6, 180]], ...STEP_ARMS }, '往前跨一大步'),
       k(900, { trunk: [4, 0], rLeg: [[58, 0], [6, 0]], lLeg: [[28, 180], [66, 180], [38, 0]] }),
       k(1750, p('lunge', '最低點'), '最低點'), k(2050, p('lunge', '最低點')),
       k(2750, { trunk: [4, 0], rLeg: [[58, 0], [6, 0]], lLeg: [[28, 180], [66, 180], [38, 0]] }, '推回來'),
-      k(3100, { trunk: [3, 0], rLeg: [[44, 0], [30, 180], [70, 0]], lLeg: [[4, 180], [6, 180]] }),
+      k(3100, { trunk: [3, 0], rLeg: [[44, 0], [30, 180], [70, 0]], lLeg: [[4, 180], [6, 180]], ...STEP_ARMS }),
       k(3450, STAND, '站好'), k(3800, STAND),
     ],
   },
@@ -267,10 +312,12 @@ export const DEMO_MOVES: Record<string, Move> = {
       return t <= 1560 ? one(t) : t < 2150 ? (() => { const a = one(1560); return fly(a, plus(a, plus(ahead(at(1560), 0.6), { x: 0, y: 0.05, z: 0 })), 1560, 2150, t); })() : null;
     },
   },
-  bd_clear: { turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', cam: 'oblique', keyAt: 1840, keys: overhead('bd_clear', '引拍'), marks: { racket: 'right_wrist' }, ballIn: [1790, 1850], ball: shuttle(1840, 0.7) },
-  bd_overhead: { turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', keyAt: 1840, keys: overhead('bd_overhead', '側身準備'), marks: { racket: 'right_wrist' }, ballIn: [1790, 1850], ball: shuttle(1840, -0.3) },
+  bd_clear: { twist: SMASH_TURN, top: { go: [1400, 1840] }, turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', cam: 'oblique', keyAt: 1840, keys: overhead('bd_clear', '引拍'), marks: { racket: 'right_wrist' }, ballIn: [1790, 1850], ball: shuttle(1840, 0.7) },
+  bd_overhead: { twist: SMASH_TURN, top: { go: [1400, 1840] }, turns: [{ from: 1500, to: 1740, turn: ['rFore', 'out'] }, { from: 1760, to: 2150, turn: ['rFore', 'in'] }], slow: [1480, 2150], view: 'side', keyAt: 1840, keys: overhead('bd_overhead', '側身準備'), marks: { racket: 'right_wrist' }, ballIn: [1790, 1850], ball: shuttle(1840, -0.3) },
   bs_pitch: {
-    turns: [{ from: 1480, to: 1780, turn: ['rUpper', 'out'] }, { from: 1810, to: 2160, turn: ['rUpper', 'in'] }], slow: [1450, 2160],
+    // 前腳著地（約 1600）時差最多，約 48 度（Bullock 等 2020，14–19 歲投手）；接著肩膀才甩過來
+    twist: [[1050, 18, 12], [1250, 8, 8], [1420, -14, 5], [1530, -36, 2], [1610, -54, -6], [1690, -68, -26], [1770, -76, -52], [1880, -82, -84], [1960, -87, -96], [2060, -90, -103], [2220, -90, -105]], top: { go: [1250, 1880] },
+    turns: [{ from: 1480, to: 1800, turn: ['rUpper', 'out'] }, { from: 1830, to: 2160, turn: ['rUpper', 'in'] }], slow: [1450, 2160],
     marks: { glove: 'left' }, ballIn: [0, 1900], view: 'front', keyAt: 1880,
     keys: [
       k(0, { turnHead: -90, ...GLOVE }, '準備'), k(250, { turnHead: -90, ...GLOVE }),
@@ -280,7 +327,7 @@ export const DEMO_MOVES: Record<string, Move> = {
       k(1450, p('bs_pitch', '跨步、拉開', { hips: -18, lLeg: [[55, -72], [10, -72], [90, -62]], rLeg: [[30, 108], [8, 108], [90, 14]], rArm: [[95, 90], [118, 90], [112, 90], [22, 90], 0.45] }), '跨步、拉開'),
       k(1590, { spine: -16, hips: -44, chest: -8, turnHead: -82, trunk: [6, -46], lLeg: [[52, -48], [12, -50], [90, -44]], rLeg: [[44, 122], [46, 129], [55, 50]], rArm: [[95, 86], [146, 112], [136, 122], [96, -4], 0.45], lArm: [[90, -82], [92, -82]] }),
       // 上臂外旋：手肘和肩同高，前臂往後倒、掌心朝上；接著內旋，前臂甩到前面，出手後拇指朝下
-      k(1720, { spine: -26, hips: -70, chest: -40, turnHead: -60, trunk: [6, -30], lLeg: [[48, -23], [14, -25], [90, -20]], rLeg: [[44, 150], [46, 150], [34, 0]], rArm: [[95, 80], [112, 170], [92, 180], [176, 0], 0.45], lArm: [[72, -66], [108, -44], null, null, 0.4] }, '上臂外旋，手往後倒'),
+      k(1765, { spine: -24, hips: -76, chest: -50, turnHead: -48, trunk: [6, -30], lLeg: [[48, -23], [14, -25], [90, -20]], rLeg: [[44, 150], [46, 150], [34, 0]], rArm: [[95, 80], [112, 170], [92, 180], [176, 0], 0.45], lArm: [[72, -66], [108, -44], null, null, 0.4] }, '上臂外旋，手往後倒'),
       k(1880, { spine: 0, hips: -80, chest: -75, turnHead: -15, trunk: [18, -5], lLeg: [[42, -8], [8, -10]], rLeg: [[42, 170], [45, 170], [22, 0]], rArm: [[112, 25], [130, 10], [122, 5], [34, 5], 0.35], lArm: [[44, -56], [122, -8], null, null, 0.6] }, '出手'),
       k(1960, { spine: 12, hips: -86, chest: -90, turnHead: 0, trunk: [24, 0], lLeg: [[41, -3], [8, -4]], rLeg: [[42, 176], [50, 176], [16, 0]], rArm: [[94, 8], [104, -4], [84, -8], [60, 90], 0.3], lArm: [[38, -52], [124, 2], null, null, 0.7] }, '上臂內旋，拇指朝下'),
       k(2060, { spine: 20, hips: -90, chest: -100, turnHead: 10, trunk: [28, 0], lLeg: [[40, 0], [8, 0]], rLeg: [[42, 180], [55, 180], [10, 0]], rArm: [[75, -5], [80, -15], [66, -22], [84, 76], 0.3], lArm: [[34, -50], [124, 8], null, null, 0.7] }),
@@ -302,6 +349,8 @@ export const DEMO_MOVES: Record<string, Move> = {
     ball: (t, at) => { const u = ((t % 660) / 660), a = inPalm(at(Math.floor(t / 660) * 660 + (u < 0.35 ? u * 660 : u > 0.75 ? u * 660 : 230)), 'right', BB), q = u < 0.35 ? 0 : u > 0.75 ? 0 : 1 - Math.abs((u - 0.55) / 0.2); return { x: a.x, y: a.y * (1 - q) - 0.11 * q, z: a.z }; },
   },
   tt_forehand: {
+    // 桌球沒有查到肩膀和骨盆差幾度的數字：角度是畫的，只照「骨盆先轉、肩膀再跟上」
+    twist: [[200, 0, 0], [750, 23, 37], [860, 22, 38], [960, 9, 35], [1030, -3, 22], [1100, -10, 2], [1190, -18, -22], [1300, -22, -35], [1450, -22, -35]], top: { go: [860, 1100] },
     marks: { racket: 'right_wrist', bat: true }, turns: [{ from: 960, to: 1420, turn: ['rUpper', 'in'] }], slow: [880, 1320],
     view: 'front', keyAt: 1100, lock: still(9999), table: { ahead: 0.62 }, ballIn: [900, 1200],
     // 球從對面斜斜過來，在桌上彈一下，往上彈到拍子；打回對角
@@ -316,8 +365,8 @@ export const DEMO_MOVES: Record<string, Move> = {
       k(1300, p('tt_forehand', '收拍'), '收拍'), k(1450, p('tt_forehand', '收拍')), k(2100, p('tt_ready', '準備姿勢（正面）'), '回到準備'), k(2400, p('tt_ready', '準備姿勢（正面）')),
     ],
   },
-  twist_hips: { view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_hips', 'hips', 42, '轉骨盆') },
-  twist_shoulders: { view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_shoulders', 'chest', 45, '轉胸口') },
+  twist_hips: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_hips', 'hips', 42, '轉骨盆') },
+  twist_shoulders: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_shoulders', 'chest', 45, '轉胸口') },
   vb_approach_side: approach('vb_approach_side', 'side', 6),
   vb_approach_front: approach('vb_approach_front', 'front', 14),
   vb_spike_jump: spikeMove(),
@@ -326,6 +375,8 @@ export const DEMO_MOVES: Record<string, Move> = {
   vb_serve_over: {
     turns: [{ from: 1230, to: 1355, turn: ['rUpper', 'out'] }, { from: 1370, to: 1690, turn: ['rUpper', 'in'] }], slow: [1110, 1640],
     ballIn: [0, 1470], view: 'side', keyAt: SERVE_HIT,
+    // 站著發飄球轉得比扣球少（J-STAGE 那篇只說比較小，沒有寫幾度，出處：docs/HOWTO-SOURCES.md）：畫最多約 27 度
+    twist: [[TOSS, 22, 30], [1100, 22, 38], [1210, 15, 40], [1300, 3, 29], [1380, -5, 10], [SERVE_HIT, -8, -8], [1630, -12, -18], [1930, -8, -12]], top: { go: [1100, SERVE_HIT] },
     plant: [{ from: 0, to: 1290, foot: 'right' }, { from: 1290, to: 2700, foot: 'left' }],
     keys: [
       k(0, { hips: 12, chest: 16, turnHead: -14, ...strideLegs(-0.02, 0.88, [0.3, 0, 90], [0, 0, 90], 12), lArm: [[48, -6], [88, 14], [90, 14], [172, 180], 0.1], rArm: [[48, 10], [102, -14], [92, -14], [2, -10], 0.1] }, '準備'),
@@ -405,6 +456,8 @@ function spikeMove(): Move {
   const setLow: Pose = { trunk: [6, 0], ...legs(150, 10), lArm: [[35, -20], [110, 10]], rArm: [[35, 20], [110, -10]] };
   return {
     turns: [{ from: UP + 80, to: UP + 210, turn: ['rUpper', 'out'] }, { from: UP + 215, to: UP + 490, turn: ['rUpper', 'in'] }], slow: [UP, UP + 500],
+    // 在空中拉弓到底約差 34 度，擊球時幾乎一樣（Coleman 量的是跳躍發球，扣球沒有查到度數，借用這一組）
+    twist: [[UP - 10, 48, 52], [UP + 70, 40, 61], [UP + 135, 26, 59], [UP + 185, 13, 45], [UP + 235, 3, 22], [HIT, -4, -3], [HIT + 80, -7, -15], [HIT + 180, -5, -17], [UP + AIR + 30, 0, 0]], top: { go: [UP + 40, HIT] },
     ballIn: [HIT - 140, HIT + 20], view: 'side', keyAt: HIT, jump: [HOP(GO), { from: UP, to: UP + AIR, vx: 0.6 }], lock: PLANTED(GO), plant: PLANT(GO),
     keys: [
       k(0, ready(0.87, -12), '等球：看著舉球員'), k(420, ready(0.85, -14)), k(SET, ready(0.86, -18), '球舉出來了'), ...run(GO, -20), ...crouch(GO, -20),
@@ -452,3 +505,8 @@ function setMove(id: 'vb_set_height' | 'volleyball_set', catchName: string): Mov
 }
 // 球照動作畫：排球、籃球、棒球的顏色和縫線不一樣
 for (const [id, m] of Object.entries(DEMO_MOVES)) if (m.ball) m.ballKind = ballKindOf(id);
+// 揮臂、揮拍的動作：揮得很快那一段，後面畫一條黃色弧線
+for (const id of ['bd_clear', 'bd_overhead', 'tt_forehand']) DEMO_MOVES[id].trail = 'racket';
+for (const id of ['vb_spike_jump', 'vb_serve_over', 'vb_serve_under', 'bs_pitch']) DEMO_MOVES[id].trail = 'right_hand';
+// 準備姿勢停著時：腳跟不黏在地上，左右換重心
+for (const [id, side, dip, every] of [['basketball_defense', 0.035, 0.02, 800], ['bd_ready', 0.03, 0.02, 720], ['tt_ready', 0.028, 0.018, 720]] as const) DEMO_MOVES[id].idle = { side, dip, every };

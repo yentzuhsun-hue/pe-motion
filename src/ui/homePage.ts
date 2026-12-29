@@ -1,5 +1,5 @@
 // 負責：首頁「選擇動作」的卡片：每張只有圖和動作名稱，按了到練習設定（預設值都帶好，再按一下就開相機）。
-//   順序：收藏 → 最近用過 → 有圖的 → 其他照運動分類。沒有圖的動作用品牌漸層底加名稱，不另外畫人物。
+//   順序：有圖的四張固定在最前面（電腦剛好一列）→ 收藏 → 最近用過 → 其他照運動分類。沒有圖的動作用品牌漸層底加名稱，不另外畫人物。
 // 不負責：套用動作（app.ts）、分類、搜尋與每個動作的說明（picker.ts，從練習設定的「換動作」進去）。
 import { html, setHtml } from './html';
 import { actionName } from './actionName';
@@ -10,11 +10,11 @@ import { CATEGORIES, type ActionDef } from '../rules/schema';
 
 export interface HomeState { actions: ActionDef[]; favorites: string[]; recent: string[]; currentId: string; /** 課堂鎖定：只能做老師選好的那一個 */ locked: boolean }
 
-/** 第一次打開時，預設的動作也記在「最近用過」裡，不是真的用過：還是從有圖的排起 */
+/** 第一次打開時，預設的動作也記在「最近用過」裡，不是真的用過：不往前排 */
 export function homeOrder(s: Omit<HomeState, 'currentId' | 'locked'>): string[] {
   const known = new Set(s.actions.map((a) => a.id)), recent = s.recent.length === 1 && s.recent[0] === DEFAULT_SETTINGS.actionId ? [] : s.recent;
   const rest = [...s.actions].sort((a, b) => CATEGORIES.indexOf(categoryOf(a)) - CATEGORIES.indexOf(categoryOf(b))).map((a) => a.id);
-  return [...new Set([...s.favorites, ...recent, ...Object.keys(CARD_ART), ...rest])].filter((id) => known.has(id));
+  return [...new Set([...Object.keys(CARD_ART), ...s.favorites, ...recent, ...rest])].filter((id) => known.has(id));
 }
 
 /** 桌球和羽球都有「準備姿勢」：同名的後面加上運動，才分得出來 */

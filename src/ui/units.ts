@@ -1,4 +1,4 @@
-// 負責：檢查項目的單位與範圍寫法（設定頁、教師數據、示範校正、重看時的建議共用）。
+// 負責：檢查項目的單位與範圍寫法（設定頁、詳細數字、示範校正、重看時的建議共用）。
 // 不負責：任何畫面；這裡只有純函式，單元測試不用載入整個設定頁。
 import type { Range } from '../rules/engine';
 import { checkMetric, type ActionDef, type CheckDef } from '../rules/schema';

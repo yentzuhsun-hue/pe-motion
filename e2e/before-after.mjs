@@ -15,7 +15,7 @@ for (const [w, h] of [[1366, 768], [390, 844]]) {
   await page.click('#btn-action'); await page.waitForTimeout(500);
   await shot('picker');
   await page.keyboard.press('Escape');
-  await page.click('#mode [data-mode=compare]'); await page.waitForTimeout(500);
+  await page.click(await page.locator('#go-compare').count() ? '#go-compare' : '#mode [data-mode=compare]'); await page.waitForTimeout(500);
   await shot('compare');
   await ctx.close();
 }

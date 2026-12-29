@@ -21,7 +21,7 @@ export function openObserve(dlg: HTMLDialogElement, h: ObserveHost): void {
   const a = h.action;
   const picked = new Set<string>();
   resetHtml(dlg, html`
-    <div class="dlg-head"><h2>老師觀察記錄（不開相機）</h2><button id="o-close" class="btn primary">完成</button></div>
+    <div class="dlg-head"><h2>不開相機，老師自己記</h2><button id="o-close" class="btn primary">完成</button></div>
     <div class="dlg-body">
       <p class="note"><span data-icon>${ICON.lock}</span>不開相機、不分析影像。次數和結果是老師用眼睛看的，報告標成「老師觀察」，不算進系統判定，也不和系統結果比較。</p>
       <p class="o-who">學生：<b>${h.who}</b>　動作：<b>${a.name}</b>（目標 ${h.target} ${a.unit}）</p>

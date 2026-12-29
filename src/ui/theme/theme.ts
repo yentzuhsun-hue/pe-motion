@@ -9,7 +9,7 @@ const KEYS = [
   'bg', 'surface', 'surface-2', 'line-2', 'text', 'muted', 'dim', 'primary', 'primary-ink', 'good', 'form', 'safety', 'polish', 'info', 'chrome',
   'video-dim', 'guide-scrim', 'guide-line', 'skeleton-bg-a', 'skeleton-bg-b',
   'bone', 'bone-outline', 'joint', 'joint-ring', 'ov-ok', 'ov-fix', 'ov-alert', 'ov-info', 'ov-ink',
-  'fig-skin', 'fig-palm', 'fig-hair', 'fig-shirt', 'fig-shorts', 'fig-shoe', 'ball-bb', 'ball-vb', 'ball-bs', 'ball-seam', 'ball-tt', 'ball-sc', 'baton', 'mitt', 'mitt-web', 'bat-fore', 'bat-back',
+  'fig-bg', 'fig-bg-a', 'fig-bg-b', 'fig-haze', 'fig-line', 'fig-ink', 'fig-note', 'fig-skin', 'fig-palm', 'fig-tone', 'fig-cloth', 'fig-trim', 'fig-neck', 'fig-hair', 'fig-hair-line', 'fig-shoe', 'ball-bb', 'ball-vb', 'ball-bs', 'ball-seam', 'ball-tt', 'ball-sc', 'baton', 'mitt', 'mitt-web', 'bat-fore', 'bat-back',
   'chart-bg', 'chart-track', 'chart-text', 'chart-muted', 'chart-partial',
 ] as const;
 

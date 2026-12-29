@@ -1,4 +1,4 @@
-// 驗收：各種 CSS viewport 的版面。首頁、練習設定、對位、進行中、暫停、教師數據、動作比較、各頁：按得到（≥44×44、在畫面內、沒被蓋住）、
+// 驗收：各種 CSS viewport 的版面。首頁、練習設定、對位、進行中、暫停、詳細數字、動作比較、各頁：按得到（≥44×44、在畫面內、沒被蓋住）、
 // 即時分析不捲動、影像沒變形、手機直放影像區夠大，並存截圖。
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
@@ -53,7 +53,7 @@ for (const [kind, w, h] of VIEWPORTS) {
     await page.click('#btn-primary'); // 暫停
     await waitState(page, 'paused');
     await check('暫停'); await shot('4-paused');
-    await page.click('#btn-detail'); // 一下切到教師數據
+    await page.click('#btn-detail'); // 一下切到詳細數字
     await page.waitForTimeout(400);
     await check('教師模式'); await shot('4b-teacher');
     if (await page.locator('#detail-close').isVisible()) await page.click('#detail-close');

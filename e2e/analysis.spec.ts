@@ -58,7 +58,7 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   await page.tap('#clip-mirror');
   await page.screenshot({ path: `${shotDir(browserName)}/compare-1180x820.jpg`, type: 'jpeg', quality: 72 });
 
-  await page.tap('#btn-detail'); await page.waitForTimeout(500); // 比較 → 教師數據：一下
+  await page.tap('#btn-detail'); await page.waitForTimeout(500); // 比較 → 詳細數字：一下
   expect(await page.evaluate(() => document.body.dataset.mode)).toBe('teacher');
   await page.screenshot({ path: `${shotDir(browserName)}/teacher-clip-1180x820.jpg`, type: 'jpeg', quality: 72 });
   await page.locator('#detail summary', { hasText: '全身關節角度' }).tap();
@@ -75,7 +75,7 @@ test('示範 → 學生動作 → 對齊並排、逐格、時間軸、曲線、�
   // 換同學：學生片段沒了，老師示範還在；關掉影片後全部清掉
   await page.tap('#btn-next');
   if (await page.locator('#ask-dialog').isVisible()) await page.getByRole('button', { name: '保留這一組' }).tap();
-  expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual(['老師示範']); // 這時是教師數據，標準示範只在動作比較列出（std-demo.spec.ts）
+  expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual(['老師示範']); // 這時是詳細數字，標準示範只在動作比較列出（std-demo.spec.ts）
   await page.tap('#btn-camera');
   await waitState(page, 'off');
   expect(await page.locator('#ref-pick optgroup').evaluateAll((e) => e.map((x) => (x as HTMLOptGroupElement).label))).toEqual([]);
