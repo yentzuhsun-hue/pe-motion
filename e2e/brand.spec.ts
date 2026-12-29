@@ -109,10 +109,21 @@ test.describe('首頁的卡片', () => {
     }));
     expect(r.length).toBe(28);
     expect(new Set(r.map((x) => x.left)).size).toBe(cols);
-    expect(r.filter((x) => x.art).map((x) => x.art)).toEqual(Array(4).fill('176,6px')); // 600:340
+    expect(r.filter((x) => x.art).map((x) => x.art)).toEqual(Array(28).fill('176,6px')); // 600:340，每張都有圖
     for (const x of r) expect(x).toMatchObject({ extra: 0, onlyName: true, frame: w < 600 ? '1px,12px,6px,6px' : '1px,12px,8px,8px', font: w < 600 ? '17px,700' : '19px,700', centred: true, fits: true, ...(x.art ? {} : { tile: true }) });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
+});
+
+test('首頁的圖：第一列先載，其他的快捲到才載；捲到底 28 張都在，沒有破圖', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const got: string[] = []; page.on('request', (r) => { const m = /brand\/(card-\w+|moves\/\w+)\.svg/.exec(r.url()); if (m) got.push(m[1]); });
+  await page.goto(baseURL!); await page.locator('#home-actions img').nth(8).waitFor();
+  await expect.poll(() => got.length).toBeGreaterThan(6);
+  expect(got.slice(0, 4).every((f) => f.startsWith('card-')), got.join()).toBe(true); expect(got.length).toBeLessThan(28);
+  await page.locator('#home-actions .m-card').last().scrollIntoViewIfNeeded();
+  for (let i = 0; i < 28; i++) await page.locator('#home-actions .m-card').nth(i).scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#home-actions img')].filter((i) => i.complete && i.naturalWidth === 600).length)).toBe(28);
 });
 
 test('分頁圖示、主畫面圖示、manifest：都拿得到，網址帶的版本和檔案內容一致，舊圖示沒有了', async ({ page, baseURL, request }) => {

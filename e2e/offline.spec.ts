@@ -32,6 +32,7 @@ test('離線：下載前說還不能離線；下載並核對後，沒有伺服�
   await expect(page.locator('#home-actions [data-quick]').first()).toBeVisible();
   // 標誌、有圖的卡片也在離線清單裡：沒有網路照樣看得到
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.topbar .logo, #home-actions img')].slice(0, 5).map((i) => i.complete && i.naturalWidth > 0))).toEqual([true, true, true, true, true]);
+  for (const i of [8, 16, 24, 27]) { const img = page.locator('#home-actions img').nth(i); await img.scrollIntoViewIfNeeded(); await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth), `斷網時第 ${i + 1} 張圖`).toBe(600); }
   expect(await text(page, 'btn-primary')).toBe('開啟相機');
   await page.click('#btn-help');
   await expect(panel).toContainText('這台裝置可以離線使用', { timeout: 30_000 });

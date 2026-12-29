@@ -17,10 +17,10 @@ const WEAR: Record<string, keyof Palette> = {
   'pf-palm': 'fig-palm', 'pf-hair': 'fig-hair', 'pf-glint': 'fig-hair-line', 'pf-shirt': 'fig-cloth', 'pf-shorts': 'fig-cloth', 'pf-stripe': 'fig-cloth', 'pf-trim': 'fig-trim', 'pf-neck': 'fig-neck', 'pf-shoe': 'fig-shoe', 'pf-tone': 'fig-tone', 'pf-fold': 'fig-tone',
 };
 /** 半透明的：陰影、拍面、拍線 */
-const ALPHA: Record<string, number> = { 'pf-tone': 0.24, 'pf-fold': 0.5, 'pf-prop-head': 0.2, 'pf-string': 0.6 };
+export const ALPHA: Record<string, number> = { 'pf-tone': 0.24, 'pf-fold': 0.5, 'pf-prop-head': 0.2, 'pf-string': 0.6 };
 /** 遠的那一側往暗藍靠幾成：手套、掌心、黃色的邊淡一點點就好，太淡會變成灰土色 */
 const FADE = 40;
-function colorOf(q: Shape, p: Palette): string {
+export function colorOf(q: Shape, p: Palette): string {
   const c = p[WEAR[q.cls.split(' ')[0]] ?? 'fig-skin'];
   return q.far ? mix(c, p['fig-haze'], 100 - (/^pf-(mitt|palm|trim)/.test(q.cls) ? 14 : FADE) * q.far) : c;
 }

@@ -28,10 +28,13 @@ export function syncLogos(): void {
   });
 }
 
-/** 有圖的動作（首頁卡片）。沒有圖的用品牌漸層底加名稱，不另外畫人物 */
+/** 使用者給的四張卡片圖：固定排在首頁第一列 */
 export const CARD_ART: Record<string, string> = {
   track_crouch_start: 'card-sprint.svg', vb_spike_jump: 'card-spike.svg', bb_layup: 'card-layup.svg', bd_overhead: 'card-smash.svg',
 };
+
+/** 這個動作的卡片圖。其他 24 張是用火柴人畫的（scripts/cards.mjs 產生）；匯入的自訂動作沒有圖，回 null */
+export const moveArt = (id: string): string | null => CARD_ART[id] ?? (__BRAND__[`moves/${id}.svg`] ? `moves/${id}.svg` : null);
 
 /** 載入一張品牌圖片（畫進 Canvas 用）；載不到回 null，由呼叫的人決定怎麼辦 */
 export async function loadBrand(file: string): Promise<HTMLImageElement | null> {

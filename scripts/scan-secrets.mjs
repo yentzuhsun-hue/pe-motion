@@ -38,7 +38,9 @@ for (const e of emails) if (!/@users\.noreply\.github\.com$|^noreply@github\.com
 const dist = join(root, 'dist'); let built = [];
 if (existsSync(dist)) {
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)])); built = walk(dist).map((p) => relative(root, p));
-  for (const f of built) { if (/\.map$/.test(f) || !/^dist\/((index|diag|404)\.html|_headers|sw\.js|manifest\.webmanifest|brand\/(?:alt\/)?[\w-]+\.(?:svg|png)|assets\/[\w.-]+\.(js|css)|models\/[\w.-]+\.(task|tflite)|mediapipe\/wasm\/[\w.-]+\.wasm|worklets\/pe-rec\.js)$/.test(f)) found.push({ where: '建置產物', file: f, rule: '不在預期清單的檔案', match: '' }); if (TEXT.test(f)) check('建置產物', f, readFileSync(join(root, f), 'utf8')); }
+  // 首頁卡片的圖：只認現有動作的名字（scripts/cards.mjs 產生）
+  const moves = new Set(readdirSync(join(root, 'src/actions')).filter((f) => f.endsWith('.json')).map((f) => `dist/brand/moves/${f.replace(/json$/, 'svg')}`));
+  for (const f of built) { if (moves.has(f)) continue; if (/\.map$/.test(f) || !/^dist\/((index|diag|404)\.html|_headers|sw\.js|manifest\.webmanifest|brand\/(?:alt\/)?[\w-]+\.(?:svg|png)|assets\/[\w.-]+\.(js|css)|models\/[\w.-]+\.(task|tflite)|mediapipe\/wasm\/[\w.-]+\.wasm|worklets\/pe-rec\.js)$/.test(f)) found.push({ where: '建置產物', file: f, rule: '不在預期清單的檔案', match: '' }); if (TEXT.test(f)) check('建置產物', f, readFileSync(join(root, f), 'utf8')); }
 }
 const uniq = (xs) => [...new Map(xs.map((x) => [JSON.stringify([x.file, x.rule, x.match]), x])).values()], bad = uniq(found), ok = uniq(noted);
 if (process.argv.includes('--json')) console.log(JSON.stringify({ files: tracked.length, commits: Number(git('rev-list', '--all', '--count').trim()), built: built.length, found: bad, accepted: ok }, null, 1));
