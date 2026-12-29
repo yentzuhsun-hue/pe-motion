@@ -33,9 +33,9 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="PE MOTION" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script type="module" crossorigin src="./assets/main-DJqCay_6.js" integrity="sha384-axx4qj+qCzZet/iSBB2vveJJKXT8GrVqslMrfadwdEg/RBh975SKjR63gWUhjKal"></script>
-  <link rel="modulepreload" crossorigin href="./assets/settings-C_uDlBuk.js" integrity="sha384-cc1SSLcZdJoUjeIA2y0BXxbE6i9wGuS60DF+wOwGXL8RQeOvo+aOJ6SFuk/BpNmL">
-  <link rel="stylesheet" crossorigin href="./assets/settings-5FIcGpS5.css" integrity="sha384-qXp42/mlpYUnuW2jiHRYVlQYtUTjNrpnRwULoMlAM61zoP7IX3L/154M+5Sc4Ljn">
+  <script type="module" crossorigin src="./assets/main-T2oyrSe6.js" integrity="sha384-ZJx3ZBq81JaT5N/ewuq2cCOoJMM/hQSN+Ej9hsRsQSN4dsiMJNSN+mJhSgOuFrwY"></script>
+  <link rel="modulepreload" crossorigin href="./assets/settings-Bk8fLA0M.js" integrity="sha384-deLNFZ9ya7OOWrITOBP5v1pKNB5mZRXSRL5u+JzjDMLA564GpOSsnXc/lkncE60b">
+  <link rel="stylesheet" crossorigin href="./assets/settings-tEFwVvGE.css" integrity="sha384-x4oGYGER8kMB8cPz31Bc/SffPKaqXASbz+UdWruYQl6YFEnoCY6tEgM8M4SJDqZ2">
 </head>
 <!--
   v0.5 版面：一次只顯示一個畫面（body[data-screen]）。
@@ -66,11 +66,11 @@
       <h1 id="setup-title" class="appbar-title">練習設定</h1>
     </header>
     <div class="page-body setup-body">
-      <!-- 怎麼看：開相機邊做邊看、選一支影片逐格看、和標準示範或上一次對照 -->
-      <div id="start-kind" class="seg kinds" role="radiogroup" aria-label="用什麼方式看">
-        <button id="go-live" data-go="live" role="radio" aria-checked="true"><span data-icon="camera"></span>即時分析</button>
-        <button id="go-file" data-go="file" role="radio" aria-checked="false"><span data-icon="film"></span>影片分析</button>
-        <button id="go-compare" data-go="compare" role="radio" aria-checked="false"><span data-icon="compare"></span>動作比較</button>
+      <!-- 怎麼練：先說要做什麼，下面一行小字說會看到什麼 -->
+      <div id="start-kind" class="kinds" role="radiogroup" aria-label="怎麼練">
+        <button id="go-live" data-go="live" role="radio" aria-checked="true"><span data-icon="camera"></span><b>開相機練習</b><small>邊做邊數次數</small></button>
+        <button id="go-file" data-go="file" role="radio" aria-checked="false"><span data-icon="film"></span><b>看影片</b><small>慢慢看每一格</small></button>
+        <button id="go-compare" data-go="compare" role="radio" aria-checked="false"><span data-icon="compare"></span><b>和示範比較</b><small>兩個畫面對照</small></button>
       </div>
       <!-- 相機被自動停掉時說明原因（切走太久等）；下次開相機就收起來 -->
       <p id="setup-notice" class="setup-notice hidden" role="status"><span data-icon="bang"></span><span></span></p>
@@ -123,25 +123,20 @@
         </div>
       </div>
       <label class="field switch-row"><span class="field-label">語音提示</span><span class="switch"><input id="set-voice" type="checkbox" /></span></label>
-      <label id="record-field" class="field switch-row"><span class="field-label">錄下整組<small id="record-note"></small></span><span class="switch"><input id="set-record" type="checkbox" aria-describedby="record-note" /></span></label>
       <div class="field">
         <span class="field-label" id="rate-label">說話速度</span>
         <div id="voice-rate" class="seg" role="radiogroup" aria-labelledby="rate-label">
           <button data-rate="slow" role="radio" aria-checked="false">慢</button><button data-rate="normal" role="radio" aria-checked="true">一般</button><button data-rate="fast" role="radio" aria-checked="false">快</button>
         </div>
       </div>
+      <label id="record-field" class="field switch-row"><span class="field-label">錄下整組<small id="record-note"></small></span><span class="switch"><input id="set-record" type="checkbox" aria-describedby="record-note" /></span></label>
 
-      <details class="more-settings">
-        <summary>其他選項</summary>
-        <div class="field">
-          <span class="field-label" id="mode-label">畫面</span>
-          <div id="mode" class="seg" role="radiogroup" aria-labelledby="mode-label">
-            <button data-mode="student" role="radio" aria-checked="true">學生練習</button><button data-mode="teacher" role="radio" aria-checked="false">教師數據</button><button data-mode="compare" role="radio" aria-checked="false">動作比較</button>
-          </div>
-        </div>
-        <p class="note">寬鬆度、相機、延遲重播、班級名單在「設定」。</p>
-        <button id="btn-observe" class="btn">不開相機：老師觀察記錄</button>
-      </details>
+      <!-- 老師用的：一列一件事，寫清楚按了會怎樣。課堂鎖定時整塊收起來 -->
+      <section id="teacher-tools" class="tools" aria-labelledby="tools-title">
+        <h2 id="tools-title" class="field-label">老師用的功能</h2>
+        <button id="btn-observe" class="tool-row" aria-haspopup="dialog"><span data-icon="user"></span><span><b>不開相機，老師自己記</b><small>邊看邊按「做到了」或「待改善」</small></span><span data-icon="chevronR"></span></button>
+        <button id="btn-setup-settings" class="tool-row"><span data-icon="settings"></span><span><b>更多設定</b><small>學生程度、鏡頭、主題、班級名單</small></span><span data-icon="chevronR"></span></button>
+      </section>
     </div>
     <footer class="page-cta">
       <div class="cta-row">
@@ -167,7 +162,7 @@
       <button id="btn-mute" class="icon-btn toggle" aria-label="語音提示：開，按一下靜音" title="靜音" aria-pressed="false"><span data-icon="sound"></span></button>
       <button id="btn-skeleton" class="icon-btn toggle" aria-label="只看骨架" title="只看骨架：遮住影像" aria-pressed="false"><span data-icon="skeleton"></span></button>
       <button id="btn-far" class="icon-btn toggle" aria-label="遠距大字" title="遠距大字：全螢幕、放大次數與提示" aria-pressed="false"><span data-icon="expand"></span></button>
-      <button id="btn-detail" class="icon-btn toggle" aria-label="教師數據" title="教師數據" aria-pressed="false" aria-controls="detail"><span data-icon="report"></span></button>
+      <button id="btn-detail" class="icon-btn toggle" aria-label="詳細數字" title="詳細數字" aria-pressed="false" aria-controls="detail"><span data-icon="report"></span></button>
       <button id="btn-unlock" class="icon-btn" aria-label="課堂已鎖定，按這裡解鎖"><span data-icon="lock"></span></button>
     </header>
 
@@ -322,12 +317,12 @@
         </div>
       </section>
 
-      <!-- 教師數據：大螢幕放右邊；手機是從下面拉起的面板，看完關掉 -->
-      <aside id="detail" class="detail" aria-label="教師數據">
+      <!-- 詳細數字：大螢幕放右邊；手機是從下面拉起的面板，看完關掉 -->
+      <aside id="detail" class="detail" aria-label="詳細數字">
         <div class="sheet-head">
           <span class="grabber" aria-hidden="true"></span>
-          <h2>教師數據</h2>
-          <button id="detail-close" class="icon-btn" aria-label="關閉教師數據"><span data-icon="close"></span></button>
+          <h2>詳細數字</h2>
+          <button id="detail-close" class="icon-btn" aria-label="關閉詳細數字"><span data-icon="close"></span></button>
         </div>
         <section><h4>這一組</h4><div id="t-counts" class="t-counts"></div></section>
         <section><h4>動作階段與數值</h4><div id="phases" class="stepper"></div><canvas id="t-live" class="t-live" role="img" aria-label="最近 8 秒的變化"></canvas><div id="gauges" class="gauges"></div></section>
@@ -400,7 +395,7 @@
   <dialog id="help-dialog" class="help" aria-label="說明"></dialog>
   <dialog id="demo-dialog" aria-label="老師示範校正結果"></dialog>
   <dialog id="howto-dialog" class="howto-dialog" aria-labelledby="howto-title"></dialog>
-  <dialog id="observe-dialog" aria-label="老師觀察記錄"></dialog>
+  <dialog id="observe-dialog" aria-label="不開相機，老師自己記"></dialog>
   <dialog id="video-dialog" class="ask-dialog" aria-labelledby="video-title"></dialog>
   <dialog id="ask-dialog" class="ask-dialog" aria-labelledby="ask-title"></dialog>
   <!-- 練習中換人：把設定頁的「誰在練習」整組搬進來用，關掉再搬回去（同一組控制項，換人一定先問） -->
