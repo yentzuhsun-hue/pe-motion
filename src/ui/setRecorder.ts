@@ -91,7 +91,7 @@ interface Session {
 export class SetRecorder {
   videos: SetVideo[] = [];
   onChange: () => void = () => {};
-  /** 最近一組有要錄、卻沒有留下影片的原因；本來就沒有要錄是 null。只在 videos 是空的時候看 */
+  /** 最近一組有要錄、卻沒有留下影片的原因；本來就沒有要錄是 null */
   why: NoVideo | null = null;
   private cv: HTMLCanvasElement | null = null;
   private ov: Overlay | null = null;
@@ -105,6 +105,12 @@ export class SetRecorder {
     this.why = null;
     if (!videoType()) return;
     this.cur = { setNo, long, push: () => {}, rec: null, parts: [], size: { w: 0, h: 0 }, aspect: 0, ms: 0, lastAt: null, hasImage: false, cut: null, dropped: false, done: Promise.resolve(null) };
+  }
+
+  /** 「存影片」視窗要不要多說一句。最近一組沒留下、清單裡卻有前幾組的：要說清楚，免得把前一組當成這一組存走 */
+  note(): string | null {
+    if (!this.why) return this.videos.length ? null : '想存整組：到練習設定打開「錄下整組」，下一次就會從頭錄到尾。';
+    return NO_VIDEO[this.why] + (this.videos.length && this.why !== 'skeleton' ? '清單裡的整組影片是前幾組的。' : '');
   }
 
   /** 這一組有沒有在錄（暫停中也算） */

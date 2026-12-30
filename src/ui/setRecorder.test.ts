@@ -56,6 +56,20 @@ describe('整組錄影', () => {
     expect([r.unsaved, r.why]).toEqual([1, null]);
   });
 
+  it('「存影片」的說明：最近一組沒留下、清單裡有前一組的，要說清楚', async () => {
+    const r = new SetRecorder();
+    expect(r.note()).toContain('打開「錄下整組」'); // 什麼都沒錄過
+    r.begin(1); feed(r, 0, 5000); r.finish(); await settle(r);
+    expect(r.note()).toBeNull(); // 剛做完的就在清單裡
+    r.begin(2); feed(r, 9000, 200); r.finish(); await settle(r);
+    expect(r.videos.map((v) => v.setNo)).toEqual([1]);
+    expect(r.note()).toBe('這一組錄到的太短，沒有留下整組的影片。清單裡的整組影片是前幾組的。');
+    r.begin(3); feed(r, 20000, 5000); r.finish(); await settle(r);
+    expect(r.note()).toBeNull();
+    r.dropImages();
+    expect([r.videos.length, r.note()]).toEqual([0, '打開「只看骨架」之前錄的影片已經丟掉。']);
+  });
+
   it('暫停的時間不算、不錄；繼續後接著錄同一支', async () => {
     const r = new SetRecorder();
     r.begin(1); feed(r, 0, 2000); r.idle(); r.idle();

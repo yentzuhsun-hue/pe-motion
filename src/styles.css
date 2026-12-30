@@ -477,6 +477,8 @@ body[data-state="loading"] .center.top, body[data-state="error"] .center.top { p
 .align-title { font-size: clamp(20px, 2.6vw, 40px); font-weight: 800; line-height: 1.2; }
 .align-hint { font-size: clamp(15px, 1.3vw, 18px); color: var(--muted); }
 .align-hint:empty { display: none; }
+/* 換行時兩行差不多長，不會剩最後一個字自己一行 */
+.align-title, .align-status, .align-hint { text-wrap: balance; }
 .align-status { font-size: clamp(17px, 1.8vw, 26px); margin-top: 4px; font-weight: 700; color: var(--muted); }
 .align-status.ready { color: var(--good); }
 .align-cam { margin-top: 4px; font-size: var(--fs-sm); color: var(--form); font-weight: 700; font-variant-numeric: tabular-nums; }

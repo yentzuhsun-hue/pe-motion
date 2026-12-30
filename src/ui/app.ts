@@ -55,8 +55,9 @@ import { stdClip } from './stdClip';
 import { BODY_MAX, BODY_MIN, bodyNote, JUMP_ACTION, JUMP_FEATURE, jumpBarsHtml, jumpSet, jumpText, parseBody, toCm } from './jumpHeight';
 import { degText, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { renderClip } from './exportClip';
-import { MAX_SET_MS, NO_VIDEO, SetRecorder, videoType } from './setRecorder';
+import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
 import { openVideos, videoName, type VideoItem } from './videoDialog';
+import { targetRange } from './targetRange';
 import { TeacherPanel } from './teacherPanel';
 import { jointAngles } from '../kinematics/joints';
 import { HandTracker } from '../hands/handTracker';
@@ -1108,19 +1109,13 @@ export class App {
     this.updatePanel();
   }
 
-  /** 儀表上的「目標範圍」：同一個 metric 的所有檢查門檻取交集（已套用寬鬆度與老師微調） */
+  /** 儀表上的「目標範圍」（已套用寬鬆度與老師微調） */
   private bands = new Map<string, Range | null>();
   private bandFor(metric: string): Range | null {
     if (this.bands.has(metric)) return this.bands.get(metric)!;
     const ov = this.settings.overrides[this.action.id] ?? {};
     const a = this.action;
-    const rs = a.checks.filter((c) => checkMetric(a, c) === metric).map((c) => effectiveRange(c, this.settings.tolerance, ov[c.id], a.tolerance));
-    let band: Range | null = null;
-    if (rs.length) {
-      const lo = Math.max(...rs.map((r) => r[0] ?? -Infinity));
-      const hi = Math.min(...rs.map((r) => r[1] ?? Infinity));
-      band = lo <= hi ? [Number.isFinite(lo) ? lo : null, Number.isFinite(hi) ? hi : null] : rs[0];
-    }
+    const band = targetRange(a, metric, (c) => effectiveRange(c, this.settings.tolerance, ov[c.id], a.tolerance));
     this.bands.set(metric, band);
     return band;
   }
@@ -1545,7 +1540,7 @@ export class App {
     this.pauseForDialog();
     await openVideos($<HTMLDialogElement>('video-dialog'), {
       items, ...(clip ? { first: `c${clip.id}` } : {}),
-      ...(this.setRec.videos.length || !videoType() ? {} : { hint: this.setRec.why ? NO_VIDEO[this.setRec.why] : '想存整組：到練習設定打開「錄下整組」，下一次就會從頭錄到尾。' }),
+      ...(videoType() ? { hint: this.setRec.note() ?? undefined } : {}),
     });
     this.updatePanel();
   }

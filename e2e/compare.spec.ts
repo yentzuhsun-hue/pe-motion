@@ -169,3 +169,18 @@ test.describe('比較的版面（v0.5）', () => {
     expect(await tapProblems(page, '#live')).toEqual([]);
   });
 });
+
+test('提示卡換行時，不會只剩一兩個字自己一行（電腦各種大小）', async ({ page, baseURL }) => {
+  await page.goto(baseURL!); await toSetup(page, '#go-compare'); await openFile(page, SQUAT);
+  await expect(page.locator('#align-status')).toHaveText('按「開始」，從頭開始數');
+  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1600, 900], [1920, 1080], [2560, 1440]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250);
+    const lines = await page.evaluate(() => ['align-title', 'align-status'].flatMap((id) => {
+      const t = document.getElementById(id)!.firstChild as Text | null; if (!t || !document.getElementById(id)!.checkVisibility()) return [];
+      const out: string[] = []; let y = -1e9;
+      for (let i = 0; i < t.length; i++) { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getBoundingClientRect(); if (b.top > y + 4) { out.push(''); y = b.top; } out[out.length - 1] += t.data[i]; }
+      return [out];
+    }));
+    expect(lines.filter((l) => l.length > 1 && l.at(-1)!.length < 3), `${w}×${h} ${JSON.stringify(lines)}`).toEqual([]);
+  }
+});
