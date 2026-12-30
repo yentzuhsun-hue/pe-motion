@@ -5,7 +5,8 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ActionDef } from '../rules/schema';
 import { brandUrl, CARD_ART, logoFile, lookOf } from './brand';
-import { cardName, homeOrder } from './homePage';
+import { cardName, homeGroups } from './homePage';
+import { CATEGORIES } from '../rules/schema';
 
 const ROOT = join(__dirname, '..', '..'), read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const ACTIONS = Object.values(import.meta.glob('../actions/*.json', { eager: true, import: 'default' }) as Record<string, ActionDef>);
@@ -32,15 +33,26 @@ describe('標誌', () => {
 });
 
 describe('首頁的卡片', () => {
-  const s = { actions: ACTIONS, favorites: [] as string[], recent: ['squat'] };
-  it('有圖的四個動作都存在；第一次打開從有圖的排起，每個動作剛好一張', () => {
-    expect(homeOrder(s).slice(0, 4)).toEqual(['track_crouch_start', 'vb_spike_jump', 'bb_layup', 'bd_overhead']);
-    expect(homeOrder(s).sort()).toEqual(ACTIONS.map((a) => a.id).sort());
+  const s = { actions: ACTIONS, favorites: [] as string[] }, ids = (x = s) => homeGroups(x).flatMap((g) => g.ids);
+  it('照球類分區，球類在前；每個動作剛好一張，都在自己的那一區', () => {
+    expect(homeGroups(s).map((g) => g.sport)).toEqual(['籃球', '排球', '羽球', '桌球', '棒壘球', '田徑', '體能']);
+    expect(ids().sort()).toEqual(ACTIONS.map((a) => a.id).sort());
+    for (const g of homeGroups(s)) for (const id of g.ids) expect(ACTIONS.find((a) => a.id === id)!.category, id).toBe(g.sport);
+    expect([...CATEGORIES].sort()).toEqual(homeGroups(s).map((g) => g.sport).sort()); // 多了新的分類，首頁也要有
   });
-  it('收藏在最前面，再來是最近用過的；刪掉的自訂動作不會留空格', () => {
-    expect(homeOrder({ ...s, favorites: ['plank', 'bb_layup'], recent: ['pushup', '不存在', 'squat'] }).slice(0, 7)).toEqual(['track_crouch_start', 'vb_spike_jump', 'bb_layup', 'bd_overhead', 'plank', 'pushup', 'squat']);
+  it('使用者給圖的四張，各自是那一區的第一張；收藏排在它後面', () => {
+    const head = (x: typeof s) => Object.fromEntries(homeGroups(x).map((g) => [g.sport, g.ids[0]]));
+    expect(head(s)).toMatchObject({ 籃球: 'bb_layup', 排球: 'vb_spike_jump', 羽球: 'bd_overhead', 田徑: 'track_crouch_start' });
+    const f = homeGroups({ ...s, favorites: ['vb_set_height', '不存在', 'plank'] });
+    expect(f.find((g) => g.sport === '排球')!.ids.slice(0, 2)).toEqual(['vb_spike_jump', 'vb_set_height']);
+    expect(f.find((g) => g.sport === '體能')!.ids[0]).toBe('plank');
+    expect(f.flatMap((g) => g.ids).length).toBe(ACTIONS.length);
   });
-  it('每張卡片的名稱都不一樣（桌球、羽球都有準備姿勢）', () => {
+  it('沒有動作的球類不出現；匯入的動作沒寫分類就放體能', () => {
+    const a = { ...ACTIONS.find((x) => x.id === 'squat')!, id: 'mine', category: undefined };
+    expect(homeGroups({ actions: [a], favorites: [] })).toEqual([{ sport: '體能', ids: ['mine'] }]);
+  });
+  it('報讀軟體念的名稱都不一樣（桌球、羽球都有準備姿勢）', () => {
     const names = ACTIONS.map((a) => cardName(a, ACTIONS));
     expect(new Set(names).size).toBe(names.length);
   });

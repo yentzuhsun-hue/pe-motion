@@ -135,7 +135,7 @@ export class Nav {
   /** 回上一頁：焦點回到當初按的那顆；往前或找不到：落在新畫面的第一個可以按的東西 */
   private placeFocus(prev: Element | null, screen: Screen): void {
     const seen = (x: Element | null): x is HTMLElement => x instanceof HTMLElement && x.isConnected && x.checkVisibility?.() !== false && x.getClientRects().length > 0;
-    // 首頁的卡片會照「最近用過」重排、重畫：原來那顆不在了，找同一個動作的
+    // 首頁的卡片在收藏改變時會重排、重畫：原來那顆不在了，找同一個動作的
     const card = prev instanceof HTMLElement && !prev.isConnected ? prev.dataset.quick : undefined;
     const back = card ? document.querySelector(`#home-actions [data-quick="${CSS.escape(card)}"]`) : prev;
     if (seen(back)) { back.focus({ preventScroll: true }); return; }

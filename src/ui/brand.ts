@@ -28,7 +28,7 @@ export function syncLogos(): void {
   });
 }
 
-/** 使用者給的四張卡片圖：固定排在首頁第一列 */
+/** 使用者給的四張卡片圖：在首頁各自的球類裡排第一張 */
 export const CARD_ART: Record<string, string> = {
   track_crouch_start: 'card-sprint.svg', vb_spike_jump: 'card-spike.svg', bb_layup: 'card-layup.svg', bd_overhead: 'card-smash.svg',
 };

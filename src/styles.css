@@ -96,6 +96,14 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 /* ─────────── A 首頁：選擇動作 ─────────── */
 .home-body { max-width: 1120px; }
 .home-title { margin: 0; font-size: var(--fs-2xl); font-weight: 800; }
+/* 球類按鈕：手機兩排（4＋3），平板以上一排；字一律看得到，不做左右捲 */
+.sport-jump { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sport-jump button { min-height: 44px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: 22px; background: var(--surface); color: var(--primary); font-size: var(--fs-md); font-weight: 700; white-space: nowrap; }
+.sport-jump button:active { background: var(--surface-2); }
+@media (hover: hover) { .sport-jump button:hover { border-color: var(--primary); } }
+@media (min-width: 600px) { .sport-jump { display: flex; flex-wrap: wrap; } .sport-jump button { padding: 0 18px; } }
+.sports { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 4px; }
+.sport-title { margin: 0 0 10px; font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; scroll-margin-top: 12px; outline: none; }
 /* 一次看得到比較多動作：手機 2 欄、平板 3 欄、電腦 4 欄（使用者看過「電腦兩欄、手機一欄」，說圖太大） */
 .move-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .m-card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); text-align: center; }
@@ -107,6 +115,20 @@ body[data-locked="true"][data-screen="home"] #home { padding-bottom: 0; }
 @media (hover: hover) { .m-card:hover { border-color: var(--primary); } }
 @media (min-width: 600px) { .move-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .m-card { padding: 8px; } .m-card b { font-size: 19px; } .m-tile { min-height: 88px; } }
 @media (min-width: 1100px) { .move-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 只有一兩張的球類（桌球、棒壘球）併成一排，不然右邊空一大片；卡片照樣對齊上下的格線 */
+@media (min-width: 600px) {
+  .sports { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; } .sports > * { grid-column: 1 / -1; }
+  .sports > .n1 { grid-column: span 1; } .sports > .n2 { grid-column: span 2; }
+  .n1 .move-grid { grid-template-columns: minmax(0, 1fr); } .n2 .move-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) { .sports { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 手機橫放很矮：標題和球類按鈕排同一行，一打開就看得到卡片 */
+@media (max-height: 500px) {
+  .home-body { grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; padding-top: 8px; } #home-actions { grid-column: 1 / -1; }
+  .home-title { font-size: var(--fs-xl); } .sport-title { margin-bottom: 6px; font-size: var(--fs-lg); } .sports { margin-top: 0; }
+  .sport-jump { display: flex; flex-wrap: wrap; gap: 4px; } .sport-jump button { padding: 0 8px; }
+}
+@media (max-height: 500px) and (min-width: 640px) { .sport-jump { gap: 6px; } .sport-jump button { padding: 0 11px; } }
 
 /* ─────────── C 練習設定 ─────────── */
 .setup-body { gap: 18px; }
@@ -1285,6 +1307,7 @@ body.far .live-top .icon-btn:not(#btn-far):not(.back) { display: none; }
 /* 寬螢幕：一般頁面的導覽改成左邊的直欄；詳細數字固定在右邊 */
 @media (min-width: 840px) and (min-height: 501px) {
   :root { --top: calc(var(--bar) + var(--sat)); }
+  .sport-title { scroll-margin-top: calc(var(--top) + 16px); }
   .topbar { position: sticky; top: 0; z-index: 25; padding-inline: calc(20px + var(--sal)) calc(12px + var(--sar)); }
   .tabbar { top: var(--top); right: auto; width: var(--rail); grid-template-columns: minmax(0, 1fr); grid-auto-rows: 84px; align-content: start; padding: 12px 0 var(--sab) var(--sal); border-top: 0; border-right: 1px solid var(--line); }
   body[data-screen="home"] #home, body[data-screen="records"] dialog.page[open], body[data-screen="settings"] dialog.page[open], body[data-screen="class"] dialog.page[open] { padding-bottom: 0; padding-left: calc(var(--rail) + var(--sal)); }

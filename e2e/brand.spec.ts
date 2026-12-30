@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
-import { expect, hasVideo, openFile, openPage, test, toHome, toSetup, VIEWPORTS } from './helpers';
+import { expect, hasVideo, openFile, openPage, test, toHome, toSetup, VIEWPORTS, noOverflow } from './helpers';
 
 const SQUAT = 'kb_goblet_squat.webm';
 /** 第一次來的人：全新的分頁，什麼都沒存過 */
@@ -100,7 +100,7 @@ test.describe('首頁的卡片', () => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(baseURL!);
     await loaded(page, '#home-actions img');
-    // 首頁只有標誌、標題、卡片（右上角的「?」和下面的導覽是全站都有的）
+    // 首頁只有標誌、標題、球類按鈕、卡片（右上角的「?」和下面的導覽是全站都有的）
     expect((await page.locator('#home').innerText()).split('\n')[0]).toBe('選擇動作');
     const r = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#home-actions .m-card')].map((c) => {
       const s = getComputedStyle(c), b = c.querySelector('b')!, bs = getComputedStyle(b), i = c.querySelector('img'), q = c.getBoundingClientRect(), t = b.getBoundingClientRect(), ir = i?.getBoundingClientRect();
@@ -115,12 +115,33 @@ test.describe('首頁的卡片', () => {
   });
 });
 
+test('首頁按球類分：七區都有標題，按上面的球類就跳到那一區；按鈕夠大、字沒被切', async ({ page, baseURL }) => {
+  for (const [w, h, rows] of [[320, 568, 2], [390, 844, 2], [820, 1180, 1], [1366, 768, 1], [863, 360, 1], [667, 375, 1], [568, 320, 1]] as const) {
+    await page.setViewportSize({ width: w, height: h }); await page.goto(baseURL!); await page.locator('#home-jump button').first().waitFor();
+    await noOverflow(page); // 一打開第一張卡片就露出一半以上
+    const names = ['籃球', '排球', '羽球', '桌球', '棒壘球', '田徑', '體能'];
+    await expect(page.locator('#home-jump button')).toHaveText(names); await expect(page.locator('#home-actions h2')).toHaveText(names);
+    const b = await page.locator('#home-jump button').evaluateAll((e) => e.map((x) => { const r = x.getBoundingClientRect(); return { h: r.height, top: Math.round(r.top), cut: x.scrollWidth > x.clientWidth }; }));
+    expect(b.filter((x) => x.h < 44 || x.cut), `${w}×${h}`).toEqual([]); expect(new Set(b.map((x) => x.top)).size, `${w}×${h} 幾排`).toBe(rows);
+    for (const name of ['桌球', '籃球']) {
+      await page.locator('#home-jump button', { hasText: name }).click();
+      const head = page.locator('#home-actions h2', { hasText: name });
+      await expect(head).toBeFocused(); await expect(head).toBeInViewport({ ratio: 1 });
+      // 標題沒有躲在上方固定的標題列後面，那一區的第一張卡片也看得到
+      await expect.poll(() => page.evaluate((n) => { const t = [...document.querySelectorAll('#home-actions h2')].find((x) => x.textContent === n)!, r = t.getBoundingClientRect(), e = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return e === t; }, name), `${w}×${h} ${name}`).toBe(true);
+      await expect(page.locator('#home-actions section', { has: page.locator('h2', { hasText: name }) }).locator('.m-card').first()).toBeInViewport();
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test('首頁的圖：第一列先載，其他的快捲到才載；捲到底 28 張都在，沒有破圖', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const got: string[] = []; page.on('request', (r) => { const m = /brand\/(card-\w+|moves\/\w+)\.svg/.exec(r.url()); if (m) got.push(m[1]); });
   await page.goto(baseURL!); await page.locator('#home-actions img').nth(8).waitFor();
   await expect.poll(() => got.length).toBeGreaterThan(6);
-  expect(got.slice(0, 4).every((f) => f.startsWith('card-')), got.join()).toBe(true); expect(got.length).toBeLessThan(28);
+  expect(new Set(got.slice(0, 4)), got.join()).toEqual(new Set(await page.locator('#home-actions [data-quick]').evaluateAll((e) => e.slice(0, 4).map((x) => /brand\/(.+)\.svg/.exec(x.querySelector('img')!.src)![1])))); expect(got.length).toBeLessThan(28);
   await page.locator('#home-actions .m-card').last().scrollIntoViewIfNeeded();
   for (let i = 0; i < 28; i++) await page.locator('#home-actions .m-card').nth(i).scrollIntoViewIfNeeded();
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#home-actions img')].filter((i) => i.complete && i.naturalWidth === 600).length)).toBe(28);

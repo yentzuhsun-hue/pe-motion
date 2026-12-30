@@ -183,7 +183,7 @@ test('課堂鎖定：學生改不到動作、班級、設定、報告；鍵盤�
   const check = async () => {
     await expect.poll(() => page.evaluate(() => [document.body.dataset.locked, document.body.dataset.mode])).toEqual(['true', 'student']);
     // 首頁：只剩老師選好的那一張卡片、解鎖用的鎖頭；沒有導覽列（課堂紀錄、設定）
-    await expect(page.locator('#home-actions [data-quick]')).toHaveCount(1); await expect(page.locator('#btn-class')).toBeVisible();
+    await expect(page.locator('#home-actions [data-quick]')).toHaveCount(1); await expect(page.locator('#home-jump')).toBeHidden(); await expect(page.locator('#home-actions h2')).toHaveCount(0); await expect(page.locator('#btn-class')).toBeVisible();
     for (const b of ['#btn-settings', '#btn-report', '#tabbar']) await expect(page.locator(b)).toBeHidden();
     // 練習設定：沒有模式切換、用影片、老師觀察；動作與班級改不了，座號可以
     await toSetup(page);

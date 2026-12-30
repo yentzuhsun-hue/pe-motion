@@ -397,7 +397,7 @@ export class App {
   }
 
   private renderHomePage(): void {
-    renderHome($('home-actions'), { actions: this.actions, favorites: this.settings.favorites, recent: this.settings.recent, currentId: this.action.id, locked: this.lock.on },
+    renderHome($('home-actions'), $('home-jump'), { actions: this.actions, favorites: this.settings.favorites, currentId: this.action.id, locked: this.lock.on },
       (id) => {
         this.startIntent('live');
         if (id !== this.action.id && !this.blocked()) this.selectAction(id);
