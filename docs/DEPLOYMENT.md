@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.19.0**（建置提交 `148c20d`）：`gh-pages` 提交 `4d11283`，2026-12-30 中午部署（擁有者說「改首頁 動作按球類分 然後部署測試與正式」）。上一版是 `gh-pages` 的 `d61833c`：v0.18.0。
+目前是 **v0.20.0**（建置提交 `0a74c9d`）：`gh-pages` 提交 `e1ad2b2`，2026-12-30 傍晚部署（擁有者說「都放」：測試和正式）。上一版是 `gh-pages` 的 `4d11283`：v0.19.0。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,14 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.20.0 上測試網站和正式網址（2026-12-30）
+
+- 內容：新練習「動力鏈（慢動作分解）」，標「實驗中」；重看的時間軸標籤不再重疊。離線清單 57 → 58 個檔案（多一張卡片圖）。模型、WASM、其他動作的規則、紀錄格式沒有變。
+- 測試網站：`main` 的 `0a74c9d`。正式網址：`gh-pages` 從 `4d11283` 換成 `e1ad2b2`。
+- 上線後兩個網站各比對 72 個檔案，和本機建置都相同；電腦和手機寬度的首頁 29 張卡片都載到。
+- **換回 v0.19.0**：在 `gh-pages` 用 `git revert e1ad2b2` 再推送。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 70 節。
 
 ### v0.19.0 上測試網站和正式網址（2026-12-30）
 
