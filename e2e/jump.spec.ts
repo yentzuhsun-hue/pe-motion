@@ -2,37 +2,12 @@
 // 畫面是陸軍示範影片裡的真人（一位成人）。影片裡是跳完才站直，所以把那兩段倒著播、放慢一半，變成「站直 → 跳 → 落地」。
 // 放慢是因為不用顯示卡時每秒只分析幾張；高度看的是位置，不受快慢影響。這裡驗的是「整條路走得通」，不是公分準不準（AUDIT.md 第 44 節）。
 import type { Page } from '@playwright/test';
-import { expect, hasVideo, openCamera, pickAction, shotDir, tapProblems, test, text, V, waitState } from './helpers';
+import { expect, hasVideo, openCamera, pickAction, shotDir, stillsCamera, tapProblems, test, text, waitState } from './helpers';
 
 const CLIP = 'army_squat_jump.webm';
 
-/** 假鏡頭：先把兩段的畫面抓成圖，再倒著畫 */
-async function reversedCamera(page: Page, base: string): Promise<void> {
-  const url = new URL('__cam__.webm', base).href;
-  await page.route('**/__cam__.webm', (r) => r.fulfill({ path: V(CLIP), contentType: 'video/webm' }));
-  await page.addInitScript((src) => {
-    const w = window as unknown as { __said: string[]; __ready: boolean };
-    w.__said = [];
-    speechSynthesis.speak = (u) => { w.__said.push(u.text); };
-    MediaDevices.prototype.getUserMedia = async () => {
-      const v = document.createElement('video');
-      v.src = URL.createObjectURL(await (await fetch(src)).blob()); v.muted = true;
-      await new Promise((ok) => v.addEventListener('loadeddata', ok, { once: true }));
-      const W = 640, H = 360, shots: ImageBitmap[] = [];
-      for (const [from, to] of [[17.5, 23.2], [28.0, 33.7]]) for (let t = to; t >= from; t -= 1 / 15) {
-        v.currentTime = t;
-        await new Promise((ok) => v.addEventListener('seeked', ok, { once: true }));
-        shots.push(await createImageBitmap(v, { resizeWidth: W, resizeHeight: H }));
-      }
-      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      const g = cv.getContext('2d')!, t0 = performance.now();
-      const tick = () => { g.drawImage(shots[Math.floor((performance.now() - t0) / (1000 / 7.5)) % shots.length], 0, 0); requestAnimationFrame(tick); };
-      tick(); w.__ready = true;
-      return cv.captureStream(30);
-    };
-    MediaDevices.prototype.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'fake', label: '測試影片', groupId: '' } as MediaDeviceInfo];
-  }, url);
-}
+/** 假鏡頭：兩段都倒著放、放慢一半 */
+const reversedCamera = (page: Page, base: string) => stillsCamera(page, base, CLIP, [[23.2, 17.5], [33.7, 28.0]], 640, 360);
 /** 身高的三個數字要整個看得到（數字框自己會把放不下的字切掉，畫面上量不出來，所以比字寬和框寬） */
 const cutOff = (page: Page, sel: string) => page.locator(sel).evaluate((i) => {
   const el = i as HTMLInputElement, st = getComputedStyle(el), g = document.createElement('canvas').getContext('2d')!;

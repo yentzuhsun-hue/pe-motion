@@ -19,7 +19,7 @@ for (const [w, h] of SIZES) {
       (document.querySelector('dialog[open]') as HTMLDialogElement | null)?.close();
       return [...new Set(list)];
     });
-    expect(ids.length).toBe(28);
+    expect(ids.length).toBe(29);
     const problems: string[] = [];
     for (const id of ids) {
       await page.click('#btn-action');

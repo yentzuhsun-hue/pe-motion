@@ -1,7 +1,7 @@
 // 片段暫存：數量上限、換人與只看骨架時清乾淨、兩段對齊
 import { describe, expect, it } from 'vitest';
 import type { ActionDef } from '../rules/schema';
-import { clipMarks, ClipStore, curve, frameIndexAt, MAX_STUDENT_CLIPS, timeline, type Clip } from './clips';
+import { clipMarks, ClipStore, curve, frameIndexAt, MAX_STUDENT_CLIPS, timeline, type Clip, spreadLabels } from './clips';
 
 const img = () => new Blob([new Uint8Array(100)]);
 const clip = (o: Partial<Clip> = {}, t0 = 0): Omit<Clip, 'id'> => ({
@@ -55,4 +55,13 @@ describe('對齊', () => {
     expect(at('contact', undefined).keyT).toBe(200);
   });
   it('找最近的一幀', () => expect(frameIndexAt([{ t: 0 }, { t: 100 }, { t: 200 }], 160)).toBe(2));
+});
+
+describe('時間軸的標籤不重疊', () => {
+  it('離得遠就放在中間；太近往右推；靠右邊界往左退；順序照位置，不照傳進來的順序', () => {
+    expect(spreadLabels([{ at: 50, w: 20 }, { at: 150, w: 20 }], 300)).toEqual([40, 140]);
+    expect(spreadLabels([{ at: 50, w: 20 }, { at: 52, w: 20 }, { at: 54, w: 30 }], 300)).toEqual([40, 68, 96]);
+    expect(spreadLabels([{ at: 299, w: 20 }, { at: 290, w: 20 }], 300)).toEqual([278, 250]);
+    expect(spreadLabels([{ at: 0, w: 20 }], 300)).toEqual([2]);
+  });
 });

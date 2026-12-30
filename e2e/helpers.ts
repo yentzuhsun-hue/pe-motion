@@ -194,3 +194,35 @@ export async function noOverflow(page: Page): Promise<void> {
   expect(o.top, `${o.sc}：一打開就要看得到主要按鈕`).toBe(true);
   expect(o.bottom, `${o.sc}：捲到最下面也要看得到主要按鈕`).toBe(true);
 }
+
+/**
+ * 假鏡頭：先把影片的幾段抓成圖（每秒 15 張），再用一半的速度一直輪流播。[從, 到] 秒；從 > 到就是倒著放；第三個數字 = 重複幾次（同一格停住用）。
+ * 放慢是因為測試不用顯示卡，每秒只分析幾張。語音念的話存在 window.__said，圖都抓好了 window.__ready 是 true。
+ */
+export async function stillsCamera(page: Page, base: string, clip: string, parts: [number, number, number?][], W: number, H: number): Promise<void> {
+  const url = new URL('__cam__.webm', base).href;
+  await page.route('**/__cam__.webm', (r) => r.fulfill({ path: V(clip), contentType: clip.endsWith('.mp4') ? 'video/mp4' : 'video/webm' }));
+  await page.addInitScript(({ src, parts: ps, W: w0, H: h0 }) => {
+    const w = window as unknown as { __said: string[]; __ready: boolean };
+    w.__said = [];
+    speechSynthesis.speak = (u) => { w.__said.push(u.text); };
+    MediaDevices.prototype.getUserMedia = async () => {
+      const v = document.createElement('video');
+      v.src = URL.createObjectURL(await (await fetch(src)).blob()); v.muted = true;
+      await new Promise((ok) => v.addEventListener('loadeddata', ok, { once: true }));
+      const shots: ImageBitmap[] = [];
+      for (const [from, to, times = 1] of ps) for (let i = 0, n = Math.round(Math.abs(to - from) * 15); i <= n; i++) {
+        v.currentTime = from + Math.sign(to - from) * (i / 15);
+        await new Promise((ok) => v.addEventListener('seeked', ok, { once: true }));
+        const shot = await createImageBitmap(v, { resizeWidth: w0, resizeHeight: h0 });
+        for (let k = 0; k < times; k++) shots.push(shot);
+      }
+      const cv = document.createElement('canvas'); cv.width = w0; cv.height = h0;
+      const g = cv.getContext('2d')!, t0 = performance.now();
+      const tick = () => { g.drawImage(shots[Math.floor((performance.now() - t0) / (1000 / 7.5)) % shots.length], 0, 0); requestAnimationFrame(tick); };
+      tick(); w.__ready = true;
+      return cv.captureStream(30);
+    };
+    MediaDevices.prototype.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'fake', label: '測試影片', groupId: '' } as MediaDeviceInfo];
+  }, { src: url, parts, W, H });
+}

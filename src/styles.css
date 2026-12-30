@@ -573,6 +573,15 @@ body[data-mode="teacher"] .count-side .vchips { display: none; }
 .rn-key { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 700; line-height: 18px; color: var(--muted); }
 .rn-key i { width: 28px; }
 .rn-chart:has(.rn-key) { padding-top: 0; }
+/* 動力鏈：一下一列「髖 ─ 肩 ─ 手」。線的長短 = 隔多久；最短也放得下字 */
+.ch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ch-list li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); align-items: center; gap: 6px; }
+.ch-list li > i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ch-row { display: flex; align-items: center; min-width: 0; }
+.ch-row b { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-2); font-size: 14px; font-weight: 800; }
+.ch-gap { flex: calc(0.25 + var(--w)) 1 5.4em; max-width: 12em; min-width: max-content; padding: 0 4px 5px; margin: -5px 0 0; border-bottom: 3px solid var(--c); text-align: center; font-size: 13px; --c: var(--dim); }
+.ch-gap em { font-style: normal; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--c); }
+.ch-gap.ok { --c: var(--good); } .ch-gap.no { --c: var(--form); border-bottom-style: dashed; } .ch-gap.na em { color: var(--muted); }
 .rn-trend { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.4; }
 /* 評等 A／B／C：字母是主要資訊，顏色只是輔助（A 良好、B 注意、C 安全） */
 .rep-grade, .res-grade { --c: var(--muted); } /* 「無法判定」：--dim 在深色主題的淡底上只有 2.96，看不清楚 */

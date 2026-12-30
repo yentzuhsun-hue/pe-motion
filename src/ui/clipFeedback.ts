@@ -4,6 +4,7 @@
 // 文字來源：動作定義裡每項檢查的 label、cue、praise（老師看得到、可以改），加上拍攝位置的固定句子（framing.ts）。
 // 不負責：判定（引擎已經判完，存在片段裡）、畫面（analysis.ts）。
 // 學生畫面不出現「推估」「信心」「偵測失敗」「看不清楚」。結果只看拍得到的項目，所以沒評到的（細節類除外）要寫出來，不能讓人以為也做到了。
+import { gapText, isGap } from './chainTimes';
 import type { Clip } from './clips';
 import { FRAMING_TEXT, framingIssues } from './framing';
 import { atFloor, REP_NUMBER } from './repNumbers';
@@ -55,6 +56,7 @@ export function clipFeedback(a: ActionDef, clip: Pick<Clip, 'verdict' | 'checks'
   const items = (clip.checks ?? []).map((x) => ({ x, c: byId.get(x.id) })).filter((y): y is { x: NonNullable<Clip['checks']>[number]; c: CheckDef } => !!y.c);
   const detail = (c: CheckDef, value: number | undefined, range: [number | null, number | null], fail: boolean) => {
     if (value === undefined) return undefined;
+    if (isGap(a.id, c.feature)) return `這一次${gapText(value)}${fail && range[0] !== null ? `，目標晚 ${Number(range[0].toFixed(2))} 秒以上` : ''}`;
     const { v, unit } = valueText(a, c, value);
     if (fail) return `這一次 ${v}${unit}，目標 ${rangeText(range, unit)}`;
     // 做到的項目：沒有單位的比值（例：膝寬比 1.27）對學生沒有意義，不寫

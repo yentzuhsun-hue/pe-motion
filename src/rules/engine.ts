@@ -78,7 +78,7 @@ export interface RepOutcome {
 export type EngineEvent =
   | ({ type: 'rep'; count: number; t: number } & RepOutcome)
   | ({ type: 'partial'; t: number } & RepOutcome)
-  | { type: 'rejected'; t: number; by: string[]; features: Record<string, number | undefined> }
+  | { type: 'rejected'; t: number; by: string[]; features: Record<string, number | undefined>; /** 只差一點點就算：跟學生說的一句話 */ hint?: string }
   | { type: 'violation'; check: CheckDef; value: number; t: number }
   | { type: 'phase'; from: string; to: string; t: number };
 
@@ -126,6 +126,20 @@ export function effectiveRange(
 
 export function inRange(v: number, r: Range): boolean {
   return (r[0] === null || v >= r[0]) && (r[1] === null || v <= r[1]);
+}
+
+/** 往上變最多的那一段（先低後高）：變了多少、走到一半的時間（兩格之間用比例算）。變化不到 minRise 就沒有 */
+export function halfRise(xs: { t: number; v: number }[], minRise: number): { at: number; size: number } | undefined {
+  let lo = 0, from = 0, to = 0;
+  for (let i = 1; i < xs.length; i++) {
+    if (xs[i].v < xs[lo].v) lo = i;
+    else if (xs[i].v - xs[lo].v > xs[to].v - xs[from].v) { from = lo; to = i; }
+  }
+  const size = xs.length ? xs[to].v - xs[from].v : 0;
+  if (size <= 0 || size < minRise) return undefined;
+  const mid = (xs[from].v + xs[to].v) / 2;
+  for (let i = from + 1; i <= to; i++) if (xs[i].v >= mid) { const a = xs[i - 1], b = xs[i]; return { at: a.t + ((mid - a.v) / (b.v - a.v)) * (b.t - a.t), size }; }
+  return undefined;
 }
 
 /** 一個評分區間（一次動作）內，每項檢查的累計 */
@@ -270,6 +284,19 @@ export class RuleEngine {
         if (f.fn === 'turn') return axialTurn(seq);
         return f.fn === 'min' ? min : f.fn === 'max' ? max : f.fn === 'range' ? max - min : sum / n;
       }
+      case 'halfRise': {
+        const win = this.win!, C = CONFIG.rules, all = [...(f.leadMs ? win.lead.filter((q) => q.t >= win.start - f.leadMs!) : []), ...win.samples];
+        let end = Infinity;
+        if (f.until) {
+          let top = -Infinity;
+          for (const q of all) top = Math.max(top, q.values[f.until] ?? -Infinity);
+          for (const q of all) if ((q.values[f.until] ?? -Infinity) >= top * 0.8) end = q.t;
+        }
+        const seen = all.filter((q) => q.t <= end), xs = seen.filter((q) => q.values[f.metric] !== undefined && (q.conf[f.metric] ?? 1) >= minConf).map((q) => ({ t: q.t, v: q.values[f.metric]! }));
+        if (xs.length < C.minEvalSamples || xs[xs.length - 1].t - xs[0].t < C.minEvalMs || xs.length < C.minEvalCoverage * seen.length) return undefined;
+        const h = halfRise(xs, f.minRise);
+        return h === undefined ? undefined : f.size ? h.size : (h.at - win.start) / 1000;
+      }
       default: return undefined;
     }
   }
@@ -293,7 +320,8 @@ export class RuleEngine {
     const features: Record<string, number | undefined> = {};
     const id = this.checkIdentity(durationMs, features);
     if (id.no.length) {
-      events.push({ type: 'rejected', t, by: id.no, features });
+      const q = id.no.length === 1 ? this.requirements().find((x) => x.feature === id.no[0] && x.range[0] !== null && features[x.feature]! < x.range[0]) : undefined;
+      events.push({ type: 'rejected', t, by: id.no, features, ...(q?.hint ? { hint: q.hint } : {}) });
       this.win = null; this.acc.clear();
       return null;
     }
@@ -321,6 +349,8 @@ export class RuleEngine {
     }
     // 沒有檢查用到、但老師報告想看的量
     for (const f of this.action.reportFields ?? []) if (!(f.feature in features)) features[f.feature] = this.repFeature(f.feature, this.opts.minConfidence, durationMs, sources);
+    // 重看的時間軸要標的時刻（例：動力鏈的髖、肩、手）
+    for (const k of Object.keys(this.action.eventLabels ?? {})) if (this.action.features?.[k] && !(k in features)) features[k] = this.repFeature(k, this.opts.minConfidence, durationMs, sources);
     const ev = this.evidence(durationMs);
     const reason: UnconfirmedReason | undefined = !reached ? 'small' : id.unseen.length ? 'unseen' : ev && ev.met < ev.need ? 'evidence' : undefined;
     const kind: AttemptKind = reason ? 'unconfirmed' : 'recognized';

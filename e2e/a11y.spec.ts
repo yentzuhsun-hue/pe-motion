@@ -58,7 +58,7 @@ test.describe('放大', () => {
 test('鍵盤：Tab 走得到每個按鈕，焦點框看得到；對話框關掉後焦點回來', async ({ page, baseURL, browserName }) => {
   test.skip(browserName === 'webkit', 'Safari 預設 Tab 不停在按鈕上（系統設定）');
   await page.goto(baseURL!); const seen = new Set<string>();
-  for (let i = 0; i < 40; i++) { await page.keyboard.press('Tab'); const f = await page.evaluate(() => { const e = document.activeElement as HTMLElement, s = getComputedStyle(e); return { id: e.id || (e.dataset.quick ? `卡片 ${e.dataset.quick}` : ''), ok: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 }; }); if (f.id) { seen.add(f.id); expect(f.ok, `${f.id} 的焦點框`).toBe(true); } }
+  for (let i = 0; i < 48; i++) { await page.keyboard.press('Tab'); const f = await page.evaluate(() => { const e = document.activeElement as HTMLElement, s = getComputedStyle(e); return { id: e.id || (e.dataset.quick ? `卡片 ${e.dataset.quick}` : ''), ok: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 }; }); if (f.id) { seen.add(f.id); expect(f.ok, `${f.id} 的焦點框`).toBe(true); } }
   for (const id of ['brand', 'btn-help', '卡片 squat', '卡片 vb_spike_jump', '卡片 bs_pitch', 'btn-settings', 'btn-report']) expect(seen).toContain(id);
   // 練習設定頁：動作、班級、座號或暱稱、開啟相機都走得到
   await page.focus('#home-actions [data-quick=vb_spike_jump]'); await page.keyboard.press('Enter'); await page.locator('#setup-page').waitFor(); seen.clear();

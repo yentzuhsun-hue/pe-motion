@@ -47,7 +47,7 @@ const baseId = (id: string): string => (id.startsWith(PREFIX) ? id.slice(PREFIX.
 function method(a: ActionDef, c: CheckDef): string {
   const out: Record<string, unknown> = {}, seen = new Set<string>();
   const metric = (m: string) => { if (seen.has(`m${m}`)) return; seen.add(`m${m}`); const d = a.metrics[m]; out[`m:${m}`] = d; if (d) metricRefs(d).forEach(metric); };
-  const feature = (f: string) => { if (seen.has(`f${f}`)) return; seen.add(`f${f}`); const d = a.features?.[f]; out[`f:${f}`] = d; if (d) { if ('metric' in d) metric(d.metric); featureRefs(d).forEach(feature); } };
+  const feature = (f: string) => { if (seen.has(`f${f}`)) return; seen.add(`f${f}`); const d = a.features?.[f]; out[`f:${f}`] = d; if (d) { if ('metric' in d) metric(d.metric); if ('until' in d && d.until) metric(d.until); featureRefs(d).forEach(feature); } };
   if (c.metric) metric(c.metric);
   if (c.feature) { feature(c.feature); if (a.mode === 'trial') { out.events = a.events; out.trigger = a.trigger; } }
   return JSON.stringify(out);

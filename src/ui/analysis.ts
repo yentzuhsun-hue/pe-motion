@@ -8,7 +8,7 @@ import { JOINT_CURVES } from '../kinematics/joints';
 import type { ActionDef, DisplayDef } from '../rules/schema';
 import { atLowest } from '../rules/standRef';
 import { VERDICT_LABEL } from '../rules/verdict';
-import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip } from './clips';
+import { alignPoint, curve, frameIndexAt, timeline, type Align, type Clip, spreadLabels } from './clips';
 import { clipFeedback, fitLines, type FeedbackLine } from './clipFeedback';
 import { angle3, compareBlockers, facingSign, fmt, ghostPose, lineAngle, phaseRows, snap, toCanvas, trackPoints, type Pt, type TrackJoint } from './compareTools';
 import type { PosePoint } from '../pose/landmarker';
@@ -613,16 +613,20 @@ export class Analysis {
     g.setLineDash([]);
     // 關鍵時刻
     g.font = '600 11px system-ui, sans-serif';
-    [blocked ? null : this.a.clip, this.b.clip].forEach((c, i) => c?.marks.forEach((m) => {
-      const x = X(m.t - tl.offset(c));
-      g.fillStyle = i === 0 ? p.info : p.primary;
-      g.beginPath(); g.moveTo(x, bottom + 2); g.lineTo(x - 5, bottom + 11); g.lineTo(x + 5, bottom + 11); g.closePath(); g.fill();
-      if (i === 1 || !this.b.clip) { const tw = g.measureText(m.label).width; g.fillStyle = p.muted; g.fillText(m.label, Math.max(2, Math.min(w - tw - 2, x - tw / 2)), 12); }
-    }));
+    [blocked ? null : this.a.clip, this.b.clip].forEach((c, i) => {
+      if (!c) return;
+      const ws = c.marks.map((m) => g.measureText(m.label).width), lefts = spreadLabels(c.marks.map((m, k) => ({ at: X(m.t - tl.offset(c)), w: ws[k] })), w);
+      c.marks.forEach((m, k) => {
+        const x = X(m.t - tl.offset(c));
+        g.fillStyle = i === 0 ? p.info : p.primary;
+        g.beginPath(); g.moveTo(x, bottom + 2); g.lineTo(x - 5, bottom + 11); g.lineTo(x + 5, bottom + 11); g.closePath(); g.fill();
+        if (i === 1 || !this.b.clip) { g.fillStyle = p.muted; g.fillText(m.label, lefts[k], 12); }
+      });
+    });
     // 目前位置與數值
     const x = X(this.pos);
     g.strokeStyle = p.text; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, bottom); g.stroke();
-    cv.setAttribute('aria-label', `${d?.[1] ?? ''}變化曲線，${this.clipsNow().map((c) => c.label).join('與')}`);
+    cv.setAttribute('aria-label', `${d?.[1] ?? ''}變化曲線，${this.clipsNow().map((c) => `${c.label}${c.marks.length ? `（${c.marks.map((m) => m.label).join('、')}）` : ''}`).join('與')}`);
   }
 
   /** 換人、停相機：清掉畫面 */

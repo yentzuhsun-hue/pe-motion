@@ -582,3 +582,11 @@ describe('2026-12-25 教學影片（成人；次數由 AI 助理先看逐格圖�
     expect(run(`ia_vbdrills.mp4@${k}`, 'vb_approach_front', { slow, pxPerHeight: loadDump(`ia_vbdrills.mp4@${k}`).h * h }).last!.counts.attempts).toBe(0);
   });
 });
+
+describe('動力鏈（慢動作分解）：只驗不會亂說達成', () => {
+  // 沒有「有人慢慢做髖 → 肩 → 手」的真人影片，所以抓不抓得到還沒驗證；這裡只確認別的運動不會被說成做對了
+  it.skipIf(!hasDump('kb_goblet_squat.webm'))('其他運動的真人影片：沒有一下被說「已達成」', { timeout: 60_000 }, () => {
+    const wrong = poseFiles().flatMap((f) => { const n = run(f, 'kinetic_chain').last?.counts.achieved ?? 0; return n ? [`${f} ${n}`] : []; });
+    expect(wrong).toEqual([]);
+  });
+});

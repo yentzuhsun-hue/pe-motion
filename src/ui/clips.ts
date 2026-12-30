@@ -98,8 +98,16 @@ export class ClipStore {
   }
 }
 
-/** 片段的動作階段和對齊用的關鍵時刻。一次一次做的動作用事件；來回的動作用計次那個量最低（往下型）或最高（往上型）的那一刻，再加上 phases（逐幀記下的階段） */
-export function clipMarks(a: ActionDef, trace: TrialTrace | null, frames: ReplayFrame[], e: { t: number; durationMs: number }, phases: Mark[]): { marks: Mark[]; keyT: number } {
+type RepTimes = { t: number; durationMs: number; features?: Record<string, number | undefined> };
+/** 來回的動作有寫 eventLabels 時：這一下量到的幾個時刻（feature = 從這一下開始算的秒數），照先後排 */
+export function repMarks(a: ActionDef, e: RepTimes): Mark[] {
+  if (a.repRule?.type !== 'cycle') return [];
+  return Object.entries(a.eventLabels ?? {}).flatMap(([k, label]) => { const s = e.features?.[k]; return s === undefined ? [] : [{ t: e.t - e.durationMs + s * 1000, label }]; }).sort((x, y) => x.t - y.t);
+}
+
+/** 片段的動作階段和對齊用的關鍵時刻。一次一次做的動作用事件；來回的動作用計次那個量最低（往下型）或最高（往上型）的那一刻，再加上 phases（逐幀記下的階段）。
+ * 來回的動作有寫 eventLabels 時（例：動力鏈的髖、肩、手），用量到的那幾個時刻（feature，從這一下開始算的秒數），對齊最早寫的那一個 */
+export function clipMarks(a: ActionDef, trace: TrialTrace | null, frames: ReplayFrame[], e: RepTimes, phases: Mark[]): { marks: Mark[]; keyT: number } {
   const t0 = frames[0].t, t1 = frames[frames.length - 1].t, marks: Mark[] = [], rule = a.repRule;
   let keyT = e.t;
   if (trace) {
@@ -110,6 +118,8 @@ export function clipMarks(a: ActionDef, trace: TrialTrace | null, frames: Replay
     const sign = rule.direction === 'up' ? -1 : 1;
     let best = Infinity;
     for (const f of frames) { const x = f.values?.[rule.metric]; if (x !== undefined && f.t >= e.t - e.durationMs && f.t <= e.t && sign * x < best) { best = sign * x; keyT = f.t; } }
+    const at = repMarks(a, e).filter((m) => m.t >= t0 && m.t <= t1);
+    if (at.length) return { marks: at, keyT: at.find((m) => m.label === Object.values(a.eventLabels!)[0])?.t ?? at[0].t };
     marks.push({ t: keyT, label: rule.direction === 'up' ? '最高點' : '最低點' });
     for (const q of phases) if (q.t >= t0 && q.t <= t1 && Math.abs(q.t - keyT) > 150 && q.label !== marks[0].label) marks.push(q);
   }
@@ -119,6 +129,16 @@ export function clipMarks(a: ActionDef, trace: TrialTrace | null, frames: Replay
 /** 某個量的曲線：時間以關鍵時刻為 0（毫秒） */
 export function curve(c: Clip, metric: string): { t: number; v: number }[] {
   return c.frames.flatMap((f) => { const v = f.values?.[metric]; return v === undefined || !Number.isFinite(v) ? [] : [{ t: f.t - c.keyT, v }]; });
+}
+
+/** 時間軸上的標籤排成一列不重疊：at = 想放的中心、w = 字寬，回傳每個的左邊界。太近就往右推，超出右邊再一起往左退；真的放不下才會超出左邊 */
+export function spreadLabels(items: readonly { at: number; w: number }[], width: number, gap = 8): number[] {
+  const order = items.map((_, i) => i).sort((a, b) => items[a].at - items[b].at), left: number[] = items.map(() => 0);
+  let edge = 2 - gap;
+  for (const i of order) { left[i] = Math.max(edge + gap, items[i].at - items[i].w / 2); edge = left[i] + items[i].w; }
+  edge = width - 2 + gap;
+  for (const i of [...order].reverse()) { left[i] = Math.min(left[i], edge - gap - items[i].w); edge = left[i]; }
+  return left;
 }
 
 /** 依時間找最近的一幀（索引） */

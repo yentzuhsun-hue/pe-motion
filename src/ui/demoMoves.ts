@@ -365,6 +365,15 @@ export const DEMO_MOVES: Record<string, Move> = {
       k(1300, p('tt_forehand', '收拍'), '收拍'), k(1450, p('tt_forehand', '收拍')), k(2100, p('tt_ready', '準備姿勢（正面）'), '回到準備'), k(2400, p('tt_ready', '準備姿勢（正面）')),
     ],
   },
+  // 慢動作：髖、肩、手各差半秒以上，中間停一下讓人看清楚（要的就是這個停頓）
+  kinetic_chain: {
+    top: {}, view: 'front', keyAt: 1500, lock: still(9999),
+    keys: [
+      k(0, p('kinetic_chain', '準備'), '準備'), k(700, p('kinetic_chain', '準備')), k(1350, p('kinetic_chain', '髖先轉'), '髖先轉'), k(1850, p('kinetic_chain', '髖先轉')),
+      k(2500, p('kinetic_chain', '肩膀跟上'), '肩膀跟上'), k(2800, p('kinetic_chain', '肩膀跟上')), k(3350, p('kinetic_chain', '手最後出去'), '手最後出去'), k(4000, p('kinetic_chain', '手最後出去')),
+      k(5000, p('kinetic_chain', '準備'), '回到準備'), k(5400, p('kinetic_chain', '準備')),
+    ],
+  },
   twist_hips: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_hips', 'hips', 42, '轉骨盆') },
   twist_shoulders: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_shoulders', 'chest', 45, '轉胸口') },
   vb_approach_side: approach('vb_approach_side', 'side', 6),

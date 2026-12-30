@@ -45,6 +45,7 @@ const feature = variant<unknown>('fn', {
   rise: obj({ fn: fn('rise'), metric: ident, window: win }), still: obj({ fn: fn('still'), metric: ident, window: win, holdMs: num(100, 3000), within: num(0.0001, 100_000) }, { when: arr(obj({ metric: ident, range }), 6) }), timeBetween: obj({ fn: fn('timeBetween'), from: when, to: when }),
   count: obj({ fn: fn('count'), event: ident, window: win }), interval: obj({ fn: fn('interval'), event: ident, index: num(-20, -1, true), before: when }),
   deltaAt: obj({ fn: fn('deltaAt'), metric: ident, event: ident, index: num(-20, -1, true), before: when }, { abs: bool }),
+  halfRise: obj({ fn: fn('halfRise'), metric: ident, window: win, minRise: num(0.0001, 100_000) }, { until: ident, leadMs: num(0, MAX_LEAD_MS), size: bool }),
   ratio: obj({ fn: fn('ratio'), a: ident, b: ident }), coalesce: obj({ fn: fn('coalesce'), of: list }),
   diff: obj({ fn: fn('diff'), a: ident, b: ident }, { abs: bool }), sameSide: obj({ fn: fn('sameSide'), event: ident }),
   vsClass: obj({ fn: fn('vsClass'), feature: ident, class: ident }),
@@ -63,7 +64,7 @@ const event = variant<unknown>('detector', {
   rise: obj({ detector: fn('rise'), metric: ident, after: ident, delta: num(0.0001, 100_000) }, { within: ms }),
 });
 
-const requires = arr(obj({ feature: ident, range }, { ifUnknown: one('count', 'reject') }), 12);
+const requires = arr(obj({ feature: ident, range }, { ifUnknown: one('count', 'reject'), hint: text(60) }), 12);
 const repRule = either<unknown>(obj({ type: fn('hold'), phase: ident }), either<unknown>(
   obj({ type: fn('cycle'), direction: fn('up'), metric: ident, startAbove: val, enterAbove: val, exitBelow: val }, { requires, restBelow: val, relative: obj({ rise: val, fall: val, phases: tuple<[string, string, string]>([ident, ident, ident]) }, { floor: val }) }),
   obj({ type: fn('cycle'), metric: ident, startBelow: val, enterBelow: val, exitAbove: val }, { direction: fn('down'), requires }),

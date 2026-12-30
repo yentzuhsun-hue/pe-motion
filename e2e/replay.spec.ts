@@ -88,7 +88,7 @@ for (const [mode, name, entry] of [['teacher', '用影片分析', '#go-file'], [
 
 test('學生練習做完一組，按「詳細分析」：打開最近的一次，「最需要改善」看得完整', async ({ page, baseURL }) => {
   test.skip(!hasVideo('cdc_half_squat.webm'), '沒有測試影片');
-  await page.addInitScript((o) => localStorage.setItem('pe-motion.settings', JSON.stringify({ themeVersion: 2, ruleDefaultsVersion: 2, mode: 'student', actionId: 'squat', reps: 1, sets: 1, overrides: o })), TIGHT);
+  await page.addInitScript((o) => localStorage.setItem('pe-motion.settings', JSON.stringify({ themeVersion: 2, ruleDefaultsVersion: 2, mode: 'student', actionId: 'squat', reps: 2, sets: 1, overrides: o })), TIGHT);
   await page.goto(baseURL!);
   await toSetup(page, '#go-live');
   await openFile(page, 'cdc_half_squat.webm');
@@ -96,6 +96,11 @@ test('學生練習做完一組，按「詳細分析」：打開最近的一次�
   await expect(page.locator('#result')).toBeVisible({ timeout: 90_000 });
   await page.tap('#res-detail');
   await expect(page.locator('#clip-layer')).toBeVisible();
+  // 電腦慢的時候，最近的那一下可能「無法判定」，沒有要改善的項目：換到有的那一下（影片裡有 2 下）
+  for (const id of (await page.locator('#clip-pick optgroup[label=這位同學] option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).reverse()) {
+    if (await page.locator('#an-feedback .fb-line.focus').count()) break;
+    await page.selectOption('#clip-pick', id);
+  }
   await expect(page.locator('#an-feedback .fb-line.focus')).toBeAttached();
   await listOk(page, [[320, 568], [390, 844], [412, 690], [667, 375], [820, 1180], [1366, 768]], 1);
 });

@@ -65,9 +65,13 @@ export class ReplayBuffer {
   clear(): void { this.frames = []; }
 }
 
-/** 一次動作的重看片段：動作開始前一點點到結束後一點點，最長 maxMs */
-export function clipWindow(endT: number, durationMs: number, o = { beforeMs: 600, afterMs: 300, maxMs: 8000 }): [number, number] {
+/**
+ * 一次動作的重看片段：動作開始前一點點到結束後一點點，最長 maxMs。太長時留最後面那一段；
+ * 有 first（這一下最早的關鍵時刻，例：動力鏈的髖先轉）時改成從那裡之前開始留，剪掉的是後面轉回來的部分。
+ */
+export function clipWindow(endT: number, durationMs: number, first?: number, o = { beforeMs: 600, afterMs: 300, maxMs: 8000 }): [number, number] {
   const t1 = endT + o.afterMs;
+  if (first !== undefined) { const t0 = Math.min(first, endT - durationMs) - o.beforeMs; return [t0, Math.min(t1, t0 + o.maxMs)]; }
   const t0 = Math.max(t1 - o.maxMs, endT - durationMs - o.beforeMs);
   return [t0, t1];
 }

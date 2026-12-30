@@ -96,6 +96,8 @@ export interface RepRequirement {
   range: [number | null, number | null];
   /** 這一下沒把握算出 feature 時怎麼辦：count = 照算（預設）；reject = 不確認（列為「無法判定」，不計入有效次數）。例：伏地挺身看不到腳時無法確認身體是橫的 */
   ifUnknown?: 'count' | 'reject';
+  /** 只差這一項、而且比下限小時，跟學生說的一句話（例：做太快，先後量不到）。省略 = 安靜略過 */
+  hint?: string;
 }
 
 export interface UpCycle { type: 'cycle'; direction: 'up'; metric: string; startAbove: number; enterAbove: number; exitBelow: number; restBelow?: number; relative?: RelativeCycle; requires?: RepRequirement[] }
@@ -163,6 +165,13 @@ export type FeatureDef =
   | { fn: 'range'; metric: string; window: 'rep' | [EventRef, EventRef] }
   /** 視窗內方向角（yaw，0–180 度）實際轉過的範圍：跨過 0／180 交界、左右點認反都不會被誤算成大轉動（例：骨盆有沒有轉身） */
   | { fn: 'turn'; metric: string; window: 'rep' | [EventRef, EventRef] }
+  /**
+   * 這個量「往上變最多的那一段」走到一半的時刻（從這一下開始算幾秒；開始前是負的）。幾個部位各算一個，相減就是誰先誰後（例：髖先轉、肩膀晚幾秒）。
+   * 用走到一半的時刻，不用最快的那一格：單一鏡頭會把轉動的角度少算，但不會改變先後。
+   * 變化不到 minRise 就沒有值（沒有動，談不上先後）。until：只看到這個量還有最高的八成為止，後面是轉回準備姿勢，不算。
+   * size：不要時間，要這一段變了多少（例：手肘伸直了幾度，不含轉回來時放下手的那一次）。
+   */
+  | { fn: 'halfRise'; metric: string; window: 'rep'; minRise: number; until?: string; leadMs?: number; size?: boolean }
   /** 起跳腳（最後離地的那隻腳）和慣用手同一側 = 1，不同側 = 0（例：上籃同手同腳） */
   | { fn: 'sameSide'; event: string }
   /** 這次的 feature 減去「之前被分類為 class 的那幾次」的平均（例：切球的準備動作和自己的殺球比） */
@@ -575,7 +584,7 @@ export function validateAction(raw: unknown): string[] {
   }
 
   const features = a.features ?? {};
-  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'still', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'turn', 'sameSide', 'vsClass', 'coalesce'];
+  const FNS = ['min', 'max', 'mean', 'duration', 'valueAt', 'rise', 'still', 'timeBetween', 'count', 'interval', 'deltaAt', 'ratio', 'diff', 'range', 'turn', 'sameSide', 'vsClass', 'coalesce', 'halfRise'];
   for (const [name, f] of Object.entries(features)) {
     if (!FNS.includes(f.fn)) { errs.push(`feature ${name} 的 fn 錯誤`); continue; }
     const where = `feature ${name}`;
@@ -586,7 +595,12 @@ export function validateAction(raw: unknown): string[] {
       else if (Array.isArray(f.window) && f.window.length === 2 && trial) f.window.forEach((w) => refOk(w, where));
       else errs.push(`${where} 的 window 錯誤（rep 動作只能寫 "rep"）`);
     }
-    if (!trial && !['min', 'max', 'mean', 'range', 'turn', 'duration', 'ratio', 'diff', 'coalesce'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
+    if (f.fn === 'halfRise') {
+      if (trial) errs.push(`${where}：halfRise 只用於 rep 動作`);
+      if (!(f.minRise > 0)) errs.push(`${where} 的 minRise 要大於 0`);
+      if (f.until !== undefined && !has(f.until)) errs.push(`${where} 用了不存在的 metric ${f.until}`);
+    }
+    if (!trial && !['min', 'max', 'mean', 'range', 'turn', 'duration', 'ratio', 'diff', 'coalesce', 'halfRise'].includes(f.fn)) errs.push(`${where}：${f.fn} 只用於 trial 動作`);
     if (f.fn === 'turn' && has(f.metric) && a.metrics?.[f.metric]?.fn !== 'yaw') errs.push(`${where}：turn 只能用在 yaw（方向角）metric`);
     if (f.fn === 'valueAt') refOk(f.at, where);
     if (f.fn === 'timeBetween') { refOk(f.from, where); refOk(f.to, where); }
@@ -642,6 +656,7 @@ export function validateAction(raw: unknown): string[] {
       if (!f) errs.push(`repRule.requires 用了不存在的 feature ${q.feature}`);
       if (!isRange(q.range)) errs.push('repRule.requires 的 range 必須是 [下限或 null, 上限或 null]');
       if (q.ifUnknown !== undefined && q.ifUnknown !== 'count' && q.ifUnknown !== 'reject') errs.push('repRule.requires 的 ifUnknown 必須是 count 或 reject');
+      if (q.hint !== undefined && q.range[0] === null) errs.push('repRule.requires 有 hint 時要有下限');
     }
   } else if (r?.type === 'hold') {
     if (!phaseIds.has(r.phase)) errs.push(`repRule.phase ${r.phase} 不存在`);

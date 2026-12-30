@@ -10,7 +10,7 @@ import type { Palette } from './theme/theme';
 /** 卡片圖的大小：和使用者給的四張一樣 */
 const W = 600, H = 340;
 /** 黃色弧線。path = 真的走過的路（毫秒）；ring = 繞著身體的一圈（轉體）、地上的一圈；sweep = 身體後面的一道弧，角度 0 在右邊、順時針；toBall = 像標誌那樣掃到球上：起點和兩個控制點離球多遠（卡片的點） */
-type Arc = { path: 'hand' | 'racket' | 'ball' | 'baton'; from: number; to: number; wide?: number } | { ring: 'hips' | 'chest' | 'floor' } | { sweep: [number, number]; r?: [number, number]; at?: [number, number] } | { toBall: [[number, number], [number, number], [number, number]] };
+type Arc = { path: 'hand' | 'racket' | 'ball' | 'baton'; from: number; to: number; wide?: number } | { ring: 'hips' | 'chest' | 'floor'; /** 前面往畫面右邊轉（省略 = 往左） */ right?: boolean } | { sweep: [number, number]; r?: [number, number]; at?: [number, number] } | { toBall: [[number, number], [number, number], [number, number]] };
 interface Card { /** 哪一刻（毫秒）；沒寫就是這個動作的關鍵姿勢 */ t?: number; view?: View; arc?: Arc; /** 圖上不畫球 */ noBall?: boolean; /** 球畫在離左手多遠的地方（公尺）：真的位置太高，照著畫人會縮得很小 */ ballBy?: [number, number]; /** 人在卡片裡往右、往下移幾點 */ shift?: [number, number]; /** 最高幾點 */ tall?: number }
 
 export const CARDS: Record<string, Card> = {
@@ -18,6 +18,7 @@ export const CARDS: Record<string, Card> = {
   pushup: { arc: { sweep: [196, 300], r: [235, 96], at: [-14, 0] } },
   plank: { arc: { sweep: [196, 300], r: [235, 96], at: [-14, 0] } },
   vertical_jump: { arc: { sweep: [140, 285], r: [125, 146] } },
+  kinetic_chain: { t: 1500, tall: 296, shift: [0, -12], arc: { ring: 'hips', right: true } },
   twist_hips: { tall: 296, shift: [0, -12], arc: { ring: 'hips' } },
   twist_shoulders: { tall: 296, shift: [0, -12], arc: { ring: 'chest' } },
   bb_dribble: { t: 315, tall: 296, shift: [0, -12], arc: { path: 'ball', from: 120, to: 315 } },
@@ -93,7 +94,7 @@ export function cardSvg(id: string, p: Palette, card: Card = CARDS[id]): string 
   } else if ('ring' in arc) {
     // 繞著身體的一圈：後半圈在人的後面，前半圈在人的前面。轉體的在前面加箭頭；地上的那一圈都在腳的後面
     const g = f.figs[0], chest = arc.ring === 'chest', floor = arc.ring === 'floor', [a, b] = chest ? [g.left_shoulder, g.right_shoulder] : [g.left_hip, g.right_hip];
-    const c = at({ x: (a.x + b.x) / 2, y: floor ? -0.03 : (a.y + b.y) / 2 + (chest ? 0.1 : -0.02) }), [rx, ry] = floor ? [box.w / 2 + 46, 26] : [0.44 * k, 0.12 * k], ring = ellipse(c, rx, ry, floor ? 20 : 215, floor ? 330 : 500, 96);
+    const c = at({ x: (a.x + b.x) / 2, y: floor ? -0.03 : (a.y + b.y) / 2 + (chest ? 0.1 : -0.02) }), [rx, ry] = floor ? [box.w / 2 + 46, 26] : [0.44 * k, 0.12 * k], ring = ellipse(c, rx, ry, floor ? 20 : arc.right ? 325 : 215, floor ? 330 : arc.right ? 40 : 500, 96);
     if (floor) behind = yellow(taper(ring, 13));
     else {
       const e = ring[ring.length - 1], o = ring[ring.length - 6], m = Math.hypot(e.x - o.x, e.y - o.y), ux = (e.x - o.x) / m, uy = (e.y - o.y) / m, whole = taper(ring, 14), tip = `M${n(e.x + ux * 24)} ${n(e.y + uy * 24)}L${n(e.x - uy * 17)} ${n(e.y + ux * 17)}L${n(e.x + uy * 17)} ${n(e.y - ux * 17)}Z`;

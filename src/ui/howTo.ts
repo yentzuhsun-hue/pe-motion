@@ -16,7 +16,7 @@ import { setupDiagram } from './setupGuide';
 import { checkMetric, SEVERITY_LABEL, type ActionDef, type CheckDef, type Severity } from '../rules/schema';
 import { MEASURE_TEXT, measureKind, type MeasureKind } from './units';
 
-/** 內建 28 個動作的步驟（3–5 步，一步一句）。匯入的自訂動作沒有，改用動作的一句說明 */
+/** 內建 29 個動作的步驟（3–5 步，一步一句）。匯入的自訂動作沒有，改用動作的一句說明 */
 export const HOW_TO_STEPS: Record<string, string[]> = {
   squat: [
     '雙腳與肩同寬站好，腳尖稍微朝外。',
@@ -126,6 +126,12 @@ export const HOW_TO_STEPS: Record<string, string[]> = {
     '面對球桌，雙腳比肩稍寬。',
     '膝蓋微彎，重心放在前腳掌，上身微微前傾。',
     '持拍手肘彎曲，球拍放在身體前方、腰部以上。',
+  ],
+  kinetic_chain: [
+    '側身站，胸口對著鏡頭。慣用手舉到耳朵旁邊，另一隻手指向旁邊的目標。',
+    '先轉髖：後腳跟離地，肚臍轉向目標，胸口還留在原地。',
+    '數一拍，胸口才轉過去。手肘還是彎的。',
+    '最後手肘伸直，手往目標送出去。停一下，再回到準備。',
   ],
   twist_hips: [
     '雙腳與肩同寬，雙手交叉放胸前，面向前方。',

@@ -22,7 +22,7 @@ for (const [kind, w, h] of VIEWPORTS) {
     await page.goto('./');
     // 首頁：標誌、標題、每個動作一張卡片、下方導覽
     await expect(page.locator('#home-title')).toHaveText('選擇動作');
-    await expect(page.locator('#home-actions [data-quick]')).toHaveCount(28);
+    await expect(page.locator('#home-actions [data-quick]')).toHaveCount(29);
     await noOverflow(page);
     expect(await tapProblems(page), '首頁').toEqual([]);
     await shot('home');
@@ -47,7 +47,7 @@ for (const [kind, w, h] of VIEWPORTS) {
   });
 }
 
-// 選動作：清單有 28 個，打開時會捲到目前的動作。以前捲到標題列後面，卡片上緣被蓋住（橫放的手機最明顯）
+// 選動作：清單有 29 個，打開時會捲到目前的動作。以前捲到標題列後面，卡片上緣被蓋住（橫放的手機最明顯）
 test('選動作：打開時目前的動作整張看得到，換分類從第一個看起，標題在返回鍵旁邊', async ({ page }) => {
   await page.goto('./');
   await toSetup(page); await page.click('#btn-action');

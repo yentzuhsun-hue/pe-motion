@@ -107,9 +107,9 @@ test.describe('首頁的卡片', () => {
       const mid = (q.left + q.right) / 2, range = document.createRange(); range.selectNodeContents(b); const text = range.getBoundingClientRect();
       return { left: Math.round(q.left), extra: [...c.querySelectorAll('*')].filter((e) => !/^(IMG|B|SMALL|I|SPAN)$/.test(e.tagName)).length, onlyName: c.textContent === b.textContent, frame: [s.borderTopWidth, s.borderTopLeftRadius, s.paddingTop, s.paddingLeft].join(), font: [bs.fontSize, bs.fontWeight].join(), centred: Math.abs((text.left + text.right) / 2 - mid) < 1.5, fits: t.left >= q.left && t.right <= q.right, art: ir ? [Math.round((ir.width / ir.height) * 100), getComputedStyle(i!).borderRadius].join() : null, tile: c.querySelector('.m-tile') ? getComputedStyle(c.querySelector('.m-tile')!).backgroundImage.startsWith('linear-gradient(135deg') : null };
     }));
-    expect(r.length).toBe(28);
+    expect(r.length).toBe(29);
     expect(new Set(r.map((x) => x.left)).size).toBe(cols);
-    expect(r.filter((x) => x.art).map((x) => x.art)).toEqual(Array(28).fill('176,6px')); // 600:340，每張都有圖
+    expect(r.filter((x) => x.art).map((x) => x.art)).toEqual(Array(29).fill('176,6px')); // 600:340，每張都有圖
     for (const x of r) expect(x).toMatchObject({ extra: 0, onlyName: true, frame: w < 600 ? '1px,12px,6px,6px' : '1px,12px,8px,8px', font: w < 600 ? '17px,700' : '19px,700', centred: true, fits: true, ...(x.art ? {} : { tile: true }) });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
@@ -136,15 +136,15 @@ test('首頁按球類分：七區都有標題，按上面的球類就跳到那�
   }
 });
 
-test('首頁的圖：第一列先載，其他的快捲到才載；捲到底 28 張都在，沒有破圖', async ({ page, baseURL }) => {
+test('首頁的圖：第一列先載，其他的快捲到才載；捲到底 29 張都在，沒有破圖', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const got: string[] = []; page.on('request', (r) => { const m = /brand\/(card-\w+|moves\/\w+)\.svg/.exec(r.url()); if (m) got.push(m[1]); });
   await page.goto(baseURL!); await page.locator('#home-actions img').nth(8).waitFor();
   await expect.poll(() => got.length).toBeGreaterThan(6);
   expect(new Set(got.slice(0, 4)), got.join()).toEqual(new Set(await page.locator('#home-actions [data-quick]').evaluateAll((e) => e.slice(0, 4).map((x) => /brand\/(.+)\.svg/.exec(x.querySelector('img')!.src)![1])))); expect(got.length).toBeLessThan(28);
   await page.locator('#home-actions .m-card').last().scrollIntoViewIfNeeded();
-  for (let i = 0; i < 28; i++) await page.locator('#home-actions .m-card').nth(i).scrollIntoViewIfNeeded();
-  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#home-actions img')].filter((i) => i.complete && i.naturalWidth === 600).length)).toBe(28);
+  for (let i = 0; i < 29; i++) await page.locator('#home-actions .m-card').nth(i).scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#home-actions img')].filter((i) => i.complete && i.naturalWidth === 600).length)).toBe(29);
 });
 
 test('分頁圖示、主畫面圖示、manifest：都拿得到，網址帶的版本和檔案內容一致，舊圖示沒有了', async ({ page, baseURL, request }) => {

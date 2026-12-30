@@ -48,11 +48,12 @@ import { pillFor } from './pill';
 import { afterPrimary, allowed, ArmedConfirm, primaryButton, replayNeedsConfirm, unfinished, type Command, type FlowContext, type PrimaryAction, type State } from './flow';
 import { ask } from './ask';
 import { Analysis } from './analysis';
-import { ClipStore, clipMarks, type Clip, type ClipCheck, type Mark } from './clips';
+import { ClipStore, clipMarks, repMarks, type Clip, type ClipCheck, type Mark } from './clips';
 import { openHowTo } from './howTo';
 import { actionName } from './actionName';
 import { stdClip } from './stdClip';
 import { BODY_MAX, BODY_MIN, bodyNote, JUMP_ACTION, JUMP_FEATURE, jumpBarsHtml, jumpSet, jumpText, parseBody, toCm } from './jumpHeight';
+import { CHAIN_ACTION, chainHtml, chainLast, chainReps } from './chainTimes';
 import { degText, REP_GAP_MAX_MS, REP_NUMBER, repBarsHtml, repNumbers, trendText, type RepNumbers, type RepNumberSpec } from './repNumbers';
 import { renderClip } from './exportClip';
 import { MAX_SET_MS, SetRecorder, videoType } from './setRecorder';
@@ -954,6 +955,7 @@ export class App {
     const def = this.actions.find((a) => a.id === id) ?? this.actions[0];
     // 老師改過門檻的那幾項：提示句裡的度數換成老師的門檻（說的和判斷的一致）
     this.action = withTeacherCues(def, this.settings.overrides[def.id]);
+    this.replayBuf.keepMs = this.replayKeepMs();
     this.settings.actionId = this.action.id;
     this.settings.recent = [this.action.id, ...this.settings.recent.filter((x) => x !== this.action.id)].slice(0, 6); // 最近用過
     if (resetCounts) { this.settings.sets = this.action.defaults.sets; this.settings.reps = this.action.defaults.reps; }
@@ -1617,7 +1619,8 @@ export class App {
   // ───────────── 延遲重播 ─────────────
 
   /** 保留多久：延遲秒數與重看片段（最長 8 秒）取大的，再多 1 秒餘裕 */
-  private replayKeepMs(): number { return Math.max(this.settings.replayDelaySec * 1000, 8000) + 1000; }
+  /** 緩衝區留多久。慢動作分解一下最多 12 秒，要留到最前面的「髖先轉」 */
+  private replayKeepMs(): number { return Math.max(this.settings.replayDelaySec * 1000, this.action?.repRule?.type === 'cycle' && this.action.eventLabels ? 14_000 : 8000) + 1000; }
 
   /** 這一幀放進重播緩衝區；「只看骨架」時不留畫面，只留骨架座標 */
   private captureReplay(video: HTMLVideoElement, t: number): void {
@@ -1775,7 +1778,7 @@ export class App {
   /** 一次動作做完：把那一段存成「重看上一次」的片段。沒把握（不給分）時不標示部位 */
   private keepClip(e: Extract<EngineEvent, { type: 'rep' }>): void {
     if (!this.settings.replay) return;
-    const win = clipWindow(e.t, e.durationMs);
+    const win = clipWindow(e.t, e.durationMs, repMarks(this.action, e)[0]?.t);
     const sure = e.verdict !== 'undetermined';
     const failed = sure ? e.failed.map((id) => this.checksById.get(id)).filter((c): c is CheckDef => !!c) : [];
     const worst = failed.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])[0];
@@ -1993,7 +1996,7 @@ export class App {
       this.teacher.push(frameT, this.action.display[0] ? sample.values[this.action.display[0][0]] : undefined, r.phase);
       for (const e of r.events) {
         if (e.type === 'phase') { const l = this.action.phases.find((x) => x.id === e.to)?.label; if (l) this.phaseLog.push({ t: e.t, label: l }); while (this.phaseLog.length > 40) this.phaseLog.shift(); continue; }
-        if (e.type === 'rejected') { this.lastRejected = e; this.hands?.reset(); log.info('不是目標動作，不算嘗試', { 動作: this.action.id, 不符合: e.by, 量到: e.features }); continue; }
+        if (e.type === 'rejected') { this.lastRejected = e; this.hands?.reset(); log.info('不是目標動作，不算嘗試', { 動作: this.action.id, 不符合: e.by, 量到: e.features }); if (e.hint && !this.demo && !this.recordingDemo && this.coach.remind(now, e.hint)) this.lastCoach = { text: e.hint, tone: 'info', highlight: [] }; continue; }
         if (e.type !== 'rep' && e.type !== 'partial') continue;
         if (this.demo) { if (e.type === 'rep') this.demo.push(e); log.rep({ 老師示範: this.demo.length, 未通過: e.failed, 量到: e.measured }); continue; }
         if (e.type === 'rep') this.keepClip(e);
@@ -2432,6 +2435,7 @@ export class App {
     el.classList.toggle('jump', this.isJump);
     if (this.isJump) { this.renderJump(st, el); return; }
     if (this.action.needs?.wristSnap) { this.renderWrist(st, el); return; }
+    if (this.action.id === CHAIN_ACTION) { this.renderChain(st, el); return; }
     const rn = st === 'running' || st === 'paused' ? this.repNums() : null;
     // 最近的這一下沒有數字（看不到關節、分析太慢）就不顯示，不留著前一下的
     const last = rn?.nums[rn.nums.length - 1];
@@ -2453,6 +2457,16 @@ export class App {
     el.classList.remove('no');
     if (!last) return;
     const parts: [string, string][] = [['rn-head', '上一次'], ['rn-k', '約'], ['rn-v', `${toCm(last.rise, this.bodyCm)} 公分`]];
+    if (el.textContent !== parts.map((x) => x[1]).join(' ')) el.replaceChildren(...parts.flatMap(([cls, text], i) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; return i ? [' ', sp] : [sp]; }));
+  }
+
+  /** 動力鏈，計數旁邊：「上一下 肩 晚約 0.5 秒」。這一下沒量到就不顯示 */
+  private renderChain(st: State, el: HTMLElement): void {
+    const last = (st === 'running' || st === 'paused') && this.settings.formTiming === 'live' && this.record && !this.demo && !this.recordingDemo ? chainLast(this.record.reps, this.setNo) : null;
+    el.classList.toggle('hidden', !last);
+    el.classList.toggle('no', last?.ok === false);
+    if (!last) return;
+    const parts: [string, string][] = [['rn-head', '上一下'], ['rn-k', '肩'], ['rn-v', last.text]];
     if (el.textContent !== parts.map((x) => x[1]).join(' ')) el.replaceChildren(...parts.flatMap(([cls, text], i) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; return i ? [' ', sp] : [sp]; }));
   }
 
@@ -2553,13 +2567,14 @@ export class App {
     // 每一下的角度：沒有數字（別的動作、都沒評到）就整塊收起來
     const js = this.isJump && this.record && !this.demo && !this.recordingDemo ? jumpSet(this.record.reps, this.setNo) : null;
     const has = !!rn && rn.nums.length > 0;
-    $('res-reps').classList.toggle('hidden', !has && !rn?.slow && !js?.best);
+    const chain = this.action.id === CHAIN_ACTION && this.record && !this.demo && !this.recordingDemo ? chainReps(this.record.reps, this.setNo).list : [];
+    $('res-reps').classList.toggle('hidden', !has && !rn?.slow && !js?.best && !chain.length);
     const slowNote = rn?.slow ? `有 ${rn.slow} 下這台裝置分析得太慢，可能漏掉最低點，沒有列出角度。` : '';
     const trend = [has ? trendText(rn.nums, rn.spec) : null, slowNote].filter(Boolean).join('') || null;
     const top = js?.best ? toCm(js.best.rise, this.bodyCm) : null;
     $('res-reps').classList.toggle('jump', !!js);
-    $('res-reps-title').textContent = top !== null ? `這組最高：約 ${top} 公分` : rn ? `${rn.spec.label}（約）` : '';
-    setHtml($('res-reps-chart'), js?.best ? jumpBarsHtml(js, this.bodyCm) : has ? repBarsHtml(rn.nums, rn.spec, rn.target) : html``);
+    $('res-reps-title').textContent = top !== null ? `這組最高：約 ${top} 公分` : rn ? `${rn.spec.label}（約）` : chain.length ? '每一下的順序（約）' : '';
+    setHtml($('res-reps-chart'), js?.best ? jumpBarsHtml(js, this.bodyCm) : has ? repBarsHtml(rn.nums, rn.spec, rn.target) : chain.length ? chainHtml(chain) : html``);
     $('res-body').classList.toggle('hidden', top === null);
     $('res-body-note').textContent = top !== null ? bodyNote(this.bodyMemory.get(this.studentLabel()) ?? null, this.settings.classHeightCm) : '';
     $('res-reps-trend').textContent = trend ?? '';

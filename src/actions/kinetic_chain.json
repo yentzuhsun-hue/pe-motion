@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 2,
+  "ruleVersion": "1.0.0",
+  "id": "kinetic_chain",
+  "name": "動力鏈（慢動作分解）",
+  "category": "體能",
+  "mode": "rep",
+  "summary": "慢慢做一次丟球：髖先轉、肩膀跟上、手最後，練習打球時不要全身一起轉",
+  "cannot": [
+    "全速揮拍、投球時的先後：差不到 0.1 秒，一般鏡頭量不到，請用慢動作做。",
+    "手腕的甩動、手指怎麼出力。",
+    "力量從腳傳到手傳了多少：系統只看各部位什麼時候轉。",
+    "受傷風險：系統不從動作外觀判斷受傷風險。"
+  ],
+  "view": "front",
+  "viewHint": "胸口對著鏡頭側身站，沒拿球的那隻手指向旁邊的目標，全身入鏡",
+  "guide": "tall",
+  "unit": "下",
+  "defaults": { "sets": 2, "reps": 5 },
+  "landmarksRequired": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"],
+  "metrics": {
+    "sh_face": { "fn": "frontYaw", "points": ["left_shoulder", "right_shoulder"] },
+    "hip_face": { "fn": "frontYaw", "points": ["left_hip", "right_hip"] },
+    "sh_abs": { "fn": "abs", "of": "sh_face" },
+    "hip_abs": { "fn": "abs", "of": "hip_face" },
+    "sh_turn": { "fn": "median", "of": "sh_abs", "ms": 133 },
+    "hip_turn": { "fn": "median", "of": "hip_abs", "ms": 133 },
+    "turn": { "fn": "max", "of": ["hip_turn", "sh_turn"], "all": true },
+    "elbow_raw": { "fn": "angle", "points": ["dom_shoulder", "dom_elbow", "dom_wrist"] },
+    "elbow": { "fn": "median", "of": "elbow_raw", "ms": 133 },
+    "stance_h": { "fn": "stanceHeight" },
+    "hip_x_img": { "fn": "imgX", "point": "mid_hip" },
+    "torso_img": { "fn": "torsoLen" }
+  },
+  "phases": [
+    { "id": "ready", "label": "準備", "transitions": [{ "to": "turning", "metric": "turn", "op": ">", "value": 25 }] },
+    { "id": "turning", "label": "轉過去", "transitions": [{ "to": "ready", "metric": "turn", "op": "<", "value": 20 }] }
+  ],
+  "repRule": {
+    "type": "cycle",
+    "direction": "up",
+    "metric": "turn",
+    "startAbove": 25,
+    "enterAbove": 45,
+    "exitBelow": 20,
+    "requires": [
+      { "feature": "stance_min", "range": [0.8, null], "ifUnknown": "reject" },
+      { "feature": "travel", "range": [null, 0.8] },
+      { "feature": "elbow_open", "range": [0, null], "ifUnknown": "reject" },
+      { "feature": "rep_time", "range": [1.5, 12], "hint": "太快了，慢一點：髖、肩、手一個一個來" }
+    ]
+  },
+  "eventLabels": { "hip_at": "髖轉", "sh_at": "肩轉", "hand_at": "手出去" },
+  "features": {
+    "hip_peak": { "fn": "max", "metric": "hip_turn", "window": "rep" },
+    "sh_peak": { "fn": "max", "metric": "sh_turn", "window": "rep" },
+    "hip_at": { "fn": "halfRise", "metric": "hip_turn", "window": "rep", "minRise": 20, "until": "turn", "leadMs": 1500 },
+    "sh_at": { "fn": "halfRise", "metric": "sh_turn", "window": "rep", "minRise": 25, "until": "turn", "leadMs": 1500 },
+    "hand_at": { "fn": "halfRise", "metric": "elbow", "window": "rep", "minRise": 25, "until": "turn", "leadMs": 1500 },
+    "sh_after_hip": { "fn": "diff", "a": "sh_at", "b": "hip_at" },
+    "hand_after_sh": { "fn": "diff", "a": "hand_at", "b": "sh_at" },
+    "elbow_open": { "fn": "halfRise", "metric": "elbow", "window": "rep", "minRise": 1, "until": "turn", "leadMs": 1500, "size": true },
+    "stance_min": { "fn": "min", "metric": "stance_h", "window": "rep" },
+    "hip_move": { "fn": "range", "metric": "hip_x_img", "window": "rep" },
+    "torso_mean": { "fn": "mean", "metric": "torso_img", "window": "rep" },
+    "travel": { "fn": "ratio", "a": "hip_move", "b": "torso_mean" },
+    "rep_time": { "fn": "duration", "window": "rep" }
+  },
+  "display": [["hip_turn", "髖轉動", "°", 0, 90], ["sh_turn", "肩膀轉動", "°", 0, 90], ["elbow", "手肘", "°", 40, 180]],
+  "checks": [
+    {
+      "id": "hip_small",
+      "label": "髖沒有轉過去",
+      "feature": "hip_peak",
+      "range": [35, null],
+      "slack": 5,
+      "cue": "先把肚臍轉向目標",
+      "praise": "髖有轉過去，很好！",
+      "severity": "form",
+      "parts": ["left_hip", "right_hip"],
+      "infoType": "estimated"
+    },
+    {
+      "id": "together",
+      "label": "髖和肩一起轉",
+      "feature": "sh_after_hip",
+      "range": [0.25, null],
+      "slack": 0.05,
+      "cue": "髖先轉，胸口留住，數一拍再跟上",
+      "praise": "髖先轉、肩膀後到，很好！",
+      "severity": "form",
+      "parts": ["left_shoulder", "right_shoulder", "left_hip", "right_hip"],
+      "infoType": "estimated"
+    },
+    {
+      "id": "hand_stays",
+      "label": "手沒有伸出去",
+      "feature": "elbow_open",
+      "range": [30, null],
+      "slack": 5,
+      "cue": "最後手肘伸直，手往目標送出去",
+      "praise": "手有往目標送出去，很好！",
+      "severity": "form",
+      "parts": ["dom_shoulder", "dom_elbow", "dom_wrist"],
+      "infoType": "estimated"
+    },
+    {
+      "id": "hand_early",
+      "label": "手太早出去",
+      "feature": "hand_after_sh",
+      "range": [0.2, null],
+      "slack": 0.05,
+      "cue": "胸口轉過去了，手才伸出去",
+      "praise": "手最後才出去，很好！",
+      "severity": "form",
+      "parts": ["dom_shoulder", "dom_elbow", "dom_wrist"],
+      "infoType": "estimated"
+    }
+  ],
+  "reportFields": [
+    { "feature": "sh_after_hip", "label": "肩比髖晚", "unit": "秒", "digits": 1 },
+    { "feature": "hand_after_sh", "label": "手比肩晚", "unit": "秒", "digits": 1 },
+    { "feature": "hip_peak", "label": "髖轉動", "unit": "°", "digits": 0 },
+    { "feature": "sh_peak", "label": "肩膀轉動", "unit": "°", "digits": 0 }
+  ],
+  "science": {
+    "teaching": [
+      "側身站，胸口對鏡頭，慣用手舉在耳朵旁邊、手肘彎，另一隻手指向目標",
+      "先轉髖：後腳跟離地，肚臍轉向目標，胸口還留在原地",
+      "數一拍，肩膀才轉過去",
+      "胸口轉到了，手肘才伸直，手往目標送出去，停一下再回到準備"
+    ],
+    "measures": [
+      "髖、肩膀各轉了幾度：左右髖連線、左右肩連線在水平面上偏離正對鏡頭幾度（單一鏡頭推估深度）",
+      "誰先誰後：髖、肩膀的轉動和手肘伸直，各自走到一半是第幾秒，再相減。只看轉過去的那一段，轉回來的不算；髖轉不到 20 度、肩膀轉不到 25 度、手肘伸直不到 25 度，就不說先後",
+      "是不是這個動作：站著（髖部高度 ÷ 腿長 ≥ 0.8；看不到腳就無法確認）、沒有走動（髖部左右移動 ≤ 0.8 個軀幹長）、一下在 1.5–12 秒之間（太快量不到先後）、看得到慣用手（看不到就不給結果）",
+      "髖或肩膀轉超過 45 度、再回到 20 度以內算 1 下"
+    ],
+    "thresholds": [
+      { "check": "hip_small", "basis": "teaching", "note": "35 度是教學初值。" },
+      { "check": "together", "basis": "video", "note": "0.25 秒來自量測誤差：用 18 段有貼身感測的公開影片（弓箭步、深蹲時轉身）比對，髖和肩真的一起轉（差不到 0.1 秒）的 33 次裡，系統說肩膀晚 0.2 秒以上的是 0 次。真的有先後時抓不抓得到，還沒有影片可以比對。" },
+      { "check": "hand_stays", "basis": "teaching", "note": "30 度是教學初值：舉在耳朵旁邊時手肘約彎 90 度，伸出去接近打直。" },
+      { "check": "hand_early", "basis": "teaching", "note": "0.2 秒是教學初值（慢動作數一拍約 0.5 秒）。手肘伸直的時間沒有和感測資料比對過。" }
+    ],
+    "sources": [
+      { "title": "Oyama 等（2014）高中投手的軀幹轉動順序，Am J Sports Med（只讀到摘要）", "url": "https://pubmed.ncbi.nlm.nih.gov/24944296/" },
+      { "title": "Bullock 等（2020）肩髖分離與投球，Int J Sports Phys Ther", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7727427/" }
+    ],
+    "limits": [
+      "只能看慢動作。全速揮拍、投球時髖和肩的時間差不到 0.1 秒，和系統的誤差一樣大，量不出來。",
+      "不顯示「肩髖差幾度」：和感測資料比對，真的差 20–40 度時系統只量到約 11 度，會少算，所以改看時間先後。",
+      "髖、肩膀各自的轉動角度通常差 6–7 度，九成在 18 度以內（同一批影片，弓箭步和深蹲，不是這個動作）。",
+      "手肘伸直是推估的；手往鏡頭方向伸會量不準，目標要在旁邊，不要在鏡頭那邊。",
+      "手腕不量。"
+    ],
+    "novice": "可以，而且適合初學。動作慢、不拿球；腰背不適的學生不要做，或只做小幅度。",
+    "validation": { "level": "none", "note": "還沒有「有人照這個練習慢慢做」的影片，所以標實驗中。量法用三種資料看過：貼身感測的 18 段公開影片（弓箭步、深蹲，成人）、放慢 2.3 倍的扣球 1 支（量到肩膀比髖晚 0.27 秒）、其他公開影片。沒有老師核對過。" }
+  }
+}
