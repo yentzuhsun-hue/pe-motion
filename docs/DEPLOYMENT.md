@@ -4,7 +4,7 @@
 
 GitHub Pages：<https://yentzuhsun-hue.github.io/pe-motion/>，`gh-pages` 分支，內容是 `npm run build` 的 `dist/`。
 
-目前是 **v0.18.0**（建置提交 `3c75df3`）：`gh-pages` 提交 `d61833c`，2026-12-29 晚上部署（擁有者說「做完直接上線」）。上一版是 `gh-pages` 的 `dd3fe91`：v0.17.0。
+目前是 **v0.19.0**（建置提交 `148c20d`）：`gh-pages` 提交 `4d11283`，2026-12-30 中午部署（擁有者說「改首頁 動作按球類分 然後部署測試與正式」）。上一版是 `gh-pages` 的 `d61833c`：v0.18.0。
 
 **部署到 `gh-pages` 要用 `npm run build`，不要用 `build:cloudflare` 的輸出**：後者多了 `_headers` 和 `404.html`，`404.html` 的「回首頁」連到網域根目錄 `/`，放在 GitHub Pages 的子路徑 `/pe-motion/` 會連錯地方。
 
@@ -108,6 +108,13 @@ curl -sI https://yentzuhsun-hue.github.io/pe-motion/
    - `alt-svc: h3`：支援 HTTP/3。
 
 **還沒測的**：真的 Safari／iPad（Playwright 的 WebKit 不等於 Safari）、真的手機與平板、學校網路（有沒有擋 `*.pages.dev`）。
+
+### v0.19.0 上測試網站和正式網址（2026-12-30）
+
+- 內容：首頁按球類分區、球類按鈕；連同沒有單獨上線的 0.18.1（低手發球的目標範圍、存影片的說明、提示卡換行）。圖片、模型、WASM、動作偵測、規則、紀錄格式沒有變。
+- 測試網站：`main` 的 `148c20d`。正式網址：`gh-pages` 從 `d61833c` 換成 `4d11283`。
+- **換回 v0.18.0**：在 `gh-pages` 用 `git revert 4d11283` 再推送。
+- 檢查結果在 [AUDIT.md](../AUDIT.md) 第 68、69 節。
 
 ### v0.18.0 上測試網站和正式網址（2026-12-29）
 
