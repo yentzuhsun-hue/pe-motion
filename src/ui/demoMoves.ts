@@ -352,7 +352,7 @@ export const DEMO_MOVES: Record<string, Move> = {
     // 桌球沒有查到肩膀和骨盆差幾度的數字：角度是畫的，只照「骨盆先轉、肩膀再跟上」
     twist: [[200, 0, 0], [750, 23, 37], [860, 22, 38], [960, 9, 35], [1030, -3, 22], [1100, -10, 2], [1190, -18, -22], [1300, -22, -35], [1450, -22, -35]], top: { go: [860, 1100] },
     marks: { racket: 'right_wrist', bat: true }, turns: [{ from: 960, to: 1420, turn: ['rUpper', 'in'] }], slow: [880, 1320],
-    view: 'front', keyAt: 1100, lock: still(9999), table: { ahead: 0.62 }, ballIn: [900, 1200],
+    view: 'front', keyAt: 1100, lock: still(9999), stand: true, table: { ahead: 0.62 }, ballIn: [900, 1200],
     // 球從對面斜斜過來，在桌上彈一下，往上彈到拍子；打回對角
     ball: (t, at) => {
       const f = at(1100), c = racketOf(f, 'right_wrist', true).c, on = (a: number, r: number, y: number): P3 => { const q = plus(c, plus(ahead(f, a), beside(f, r))); return { ...q, y: -y }; };
@@ -367,14 +367,15 @@ export const DEMO_MOVES: Record<string, Move> = {
   },
   // 慢動作：髖、肩、手各差半秒以上，中間停一下讓人看清楚（要的就是這個停頓）
   kinetic_chain: {
-    top: {}, view: 'front', keyAt: 1500, lock: still(9999),
+    top: {}, view: 'front', keyAt: 1500, lock: still(9999), stand: true,
     keys: [
       k(0, p('kinetic_chain', '準備'), '準備'), k(700, p('kinetic_chain', '準備')), k(1350, p('kinetic_chain', '髖先轉'), '髖先轉'), k(1850, p('kinetic_chain', '髖先轉')),
       k(2500, p('kinetic_chain', '肩膀跟上'), '肩膀跟上'), k(2800, p('kinetic_chain', '肩膀跟上')), k(3350, p('kinetic_chain', '手最後出去'), '手最後出去'), k(4000, p('kinetic_chain', '手最後出去')),
-      k(5000, p('kinetic_chain', '準備'), '回到準備'), k(5400, p('kinetic_chain', '準備')),
+      // 照原路轉回來：手先收、再轉。中間不放這一格，兩條腿會同時打直，人往上彈一下
+      k(4500, p('kinetic_chain', '髖先轉', { chest: -50, turnHead: -35, rArm: [[92, 62], [160, 60], [150, 50], [90, 0], 0.45], lArm: [[70, -70], [100, -50], null, null, 0.35] }), '回到準備'), k(5000, p('kinetic_chain', '準備')), k(5400, p('kinetic_chain', '準備')),
     ],
   },
-  twist_hips: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_hips', 'hips', 42, '轉骨盆') },
+  twist_hips: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), stand: true, keys: twist('twist_hips', 'hips', 42, '轉骨盆') },
   twist_shoulders: { top: {}, view: 'front', keyAt: 1250, lock: still(9999), keys: twist('twist_shoulders', 'chest', 45, '轉胸口') },
   vb_approach_side: approach('vb_approach_side', 'side', 6),
   vb_approach_front: approach('vb_approach_front', 'front', 14),

@@ -317,3 +317,30 @@ describe('和學生的片段比較', () => {
     expect(mix('red', '#ffffff', 50)).toBe('red');
   });
 });
+
+// 2026-12-31 使用者回報「腳壞掉了」：動力鏈的示範，骨盆一轉身體就飄走、兩隻腳釘在原地，從側面看整個人往前倒
+describe('站著做的動作：人要站得住', () => {
+  /** 兩隻腳從頭到尾都踩在原地的動作（跑、跳、跨步、手撐地的不算） */
+  const STANDING = Object.entries(DEMO_MOVES).filter(([, m]) => !m.jump && !m.second && !m.follow && m.lock?.length === 1 && m.lock[0].from === 0 && m.lock[0].to >= 9999 && !m.lock[0].parts.includes('hands')).map(([id]) => id);
+  type H = { x: number; z: number };
+  const at = (a: V, b: V, u: number): H => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u });
+  /** 全身重心的水平位置：各段重量用常見的人體分段比例（頭 8、軀幹 50、上臂 2.7、前臂連手 2.3、大腿 10、小腿連腳 6 %） */
+  const centre = (g: Figure): H => {
+    const mid = (a: V, b: V): V => ({ x: (a.x + b.x) / 2, y: 0, z: (a.z + b.z) / 2 }), parts: [number, H][] = [[8, g.head], [50, at(mid(g.left_shoulder, g.right_shoulder), mid(g.left_hip, g.right_hip), 0.45)]];
+    for (const s of ['left', 'right'] as const) parts.push([2.7, at(g[`${s}_shoulder`], g[`${s}_elbow`], 0.44)], [2.3, at(g[`${s}_elbow`], g[`${s}_wrist`], 0.6)], [10, at(g[`${s}_hip`], g[`${s}_knee`], 0.43)], [6, at(g[`${s}_knee`], g[`${s}_ankle`], 0.6)]);
+    const w = parts.reduce((a, [k]) => a + k, 0);
+    return { x: parts.reduce((a, [k, q]) => a + k * q.x, 0) / w, z: parts.reduce((a, [k, q]) => a + k * q.z, 0) / w };
+  };
+  /** 重心離「四個腳尖、腳跟圍起來的範圍」多遠：從每個方向看，最多超出多少 */
+  const outside = (g: Figure): number => {
+    const c = centre(g), feet = [g.left_heel, g.left_foot_index, g.right_heel, g.right_foot_index];
+    return Math.max(...Array.from({ length: 36 }, (_, i) => { const a = (i * Math.PI) / 18, d = (p: H) => p.x * Math.cos(a) + p.z * Math.sin(a); return d(c) - Math.max(...feet.map(d)); }));
+  };
+  it('有在檢查動力鏈、轉髖、轉肩、桌球正手', () => { for (const id of ['kinetic_chain', 'twist_hips', 'twist_shoulders', 'tt_forehand']) expect(STANDING).toContain(id); });
+  it.each(STANDING)('%s：重心在腳底範圍內、腳尖不滑、做完回到原來的位置', (id) => {
+    const f = demoOf(id).frames.map((x) => x.figs[0]), a = f[0], z = f[f.length - 1];
+    expect(Math.max(...f.map(outside))).toBeLessThan(0.05);
+    for (const s of ['left_foot_index', 'right_foot_index'] as const) expect(Math.max(...f.map((g) => Math.hypot(g[s].x - a[s].x, g[s].z - a[s].z)))).toBeLessThan(0.01);
+    const ks = DEMO_MOVES[id].keys; if (JSON.stringify(ks[0].pose) === JSON.stringify(ks[ks.length - 1].pose)) expect(Math.hypot(z.left_hip.x - a.left_hip.x, z.left_hip.z - a.left_hip.z)).toBeLessThan(0.02);
+  });
+});

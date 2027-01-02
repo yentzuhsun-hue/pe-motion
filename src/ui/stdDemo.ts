@@ -31,6 +31,8 @@ export interface Body {
   lock?: { from: number; to: number; parts: Fixed[] }[];
   /** 這段時間哪隻腳踩著（助跑）。沒寫就看哪隻腳比較低：步子快的時候會認錯，人會往後滑 */
   plant?: { from: number; to: number; foot: 'left' | 'right' }[];
+  /** 兩隻腳從頭到尾都踩在原地（lock 也要寫）：身體的位置由兩隻腳一起決定。只看一隻腳時，骨盆一轉，身體會被帶著飄走 */
+  stand?: true;
   /** 跳起來：起跳、落地的時間；vx = 在空中往前移動的速度（公尺／秒） */
   jump?: { from: number; to: number; vx?: number }[];
   /** 跑步：腿、骨盆、肩膀和髖部的高度 h（公尺）照步伐的循環算，keys 只管上身和手 */
@@ -230,7 +232,8 @@ function animate(b: Body, times: number[], yaw: number, fps: number): Figure[] {
   const out: Figure[] = [];
   const fwd = { x: Math.cos(yaw * RAD), z: Math.sin(yaw * RAD) };
   let stance: 'left' | 'right' = 'left', hold: Vec3 | null = null, off = { x: 0, z: 0 }, prevAir = false;
-  const pins = new Map<string, Vec3>();
+  const pins = new Map<string, Vec3>(), toes = (f: Figure) => mid(f.left_foot_index, f.right_foot_index);
+  let base: Vec3 | null = null;
   for (const t of times) {
     const j = b.jump?.find((q) => t > q.from && t < q.to);
     const air = j ? (G / 2) * ((t - j.from) / 1000) * ((j.to - t) / 1000) : 0;
@@ -239,6 +242,8 @@ function animate(b: Body, times: number[], yaw: number, fps: number): Figure[] {
     if (b.follow) {
       // 鏡頭跟著跑：不往前移。髖部的高度照步伐走，兩腳都離地時人才會騰空
       if (b.gait) f = moveAll(f, 0, Math.min(0, -(f.left_hip.y + f.right_hip.y) / 2 - b.gait(t).h), 0);
+    } else if (b.stand) {
+      const at = toes(f); base ??= at; off = { x: base.x - at.x, z: base.z - at.z };
     } else if (j) {
       const dt = 1 / fps;
       off = { x: off.x + fwd.x * (j.vx ?? 0) * dt, z: off.z + fwd.z * (j.vx ?? 0) * dt };

@@ -41,8 +41,17 @@ export const GLOVE: Pick<PoseSpec, 'lArm' | 'rArm'> = { lArm: [[22, -38], [118, 
 
 /** 膝蓋微彎站著：骨盆轉的時候，膝蓋跟著指向那一邊，才看得出髖關節在轉 */
 export const SOFT = legs(145, 8);
-/** 動力鏈分解的站法：兩腳比肩寬、膝蓋微彎；慣用手舉在耳朵旁邊，另一隻手指向目標 */
-const CHAIN_L: Leg = [[24, -62], [6, -62]], CHAIN_R: Leg = [[24, 74], [8, 74]];
+/**
+ * 動力鏈分解的腿：兩隻腳踩在同一個地方，只有骨盆在轉、後腳跟跟著離地。角度是先定好腳和骨盆的位置再反過來算的
+ * （前腳先斜斜朝目標 50 度、整隻不動；後腳用前腳掌當軸心轉；重心從兩腳中間往前腳移 15 公分），不要單獨改其中一個。
+ */
+const CHAIN_LEGS: Record<'ready' | 'hips' | 'chest' | 'hand', { lLeg: Leg; rLeg: Leg }> = {
+  ready: { lLeg: [[27, -73], [12, -156], [90, -50]], rLeg: [[22, 51], [20, 165], [90, 12]] },
+  hips: { lLeg: [[32, -9], [7, -129], [90, 2]], rLeg: [[21, 115], [39, 179], [66, 30]] },
+  chest: { lLeg: [[31, 12], [5, -108], [90, 24]], rLeg: [[25, 162], [40, -179], [52, 26]] },
+  hand: { lLeg: [[33, 17], [7, -146], [90, 30]], rLeg: [[25, 164], [45, -177], [40, 20]] },
+};
+/** 慣用手舉在耳朵旁邊，另一隻手指向目標 */
 const COCKED = [[88, 90], [168, -90], [160, -60], [90, 0], 0.45] as const, POINT = [[90, -90], [92, -90], null, [60, 0], 0.2] as const;
 
 export const HOW_TO_POSES: Record<string, KeyPose[]> = {
@@ -378,24 +387,24 @@ export const HOW_TO_POSES: Record<string, KeyPose[]> = {
   // 丟球的站法、慢慢做：目標在左邊（畫面右邊）。髖轉過去時胸口還對著鏡頭，肩膀和手依序跟上
   kinetic_chain: [
     {
-      name: '準備', pose: { view: 'front', turnHead: -75, lLeg: CHAIN_L, rLeg: CHAIN_R, rArm: COCKED, lArm: POINT },
+      name: '準備', pose: { view: 'front', turnHead: -75, ...CHAIN_LEGS.ready, rArm: COCKED, lArm: POINT },
       marks: { hi: ['rUpper', 'rFore'] },
       body: [['身體', '側身站，胸口對鏡頭'], ['慣用手', '舉在耳朵旁邊，手肘彎'], ['另一隻手', '指向旁邊的目標']],
     },
     {
-      name: '髖先轉', pose: { view: 'front', chest: -8, turnHead: -70, ...planted(-52, CHAIN_L, CHAIN_R, 0.7), rLeg: [[24, 90], [22, 126], [78, 40]], rArm: COCKED, lArm: POINT },
+      name: '髖先轉', pose: { view: 'front', chest: -8, turnHead: -70, hips: -52, ...CHAIN_LEGS.hips, rArm: COCKED, lArm: POINT },
       marks: { hi: ['lThigh', 'rThigh'] },
       body: [['肚臍', '轉向目標，後腳跟離地'], ['胸口', '留在原地，還對著鏡頭']],
       verify: ['hip_small'],
     },
     {
-      name: '肩膀跟上', pose: { view: 'front', chest: -68, turnHead: -20, hips: -74, lLeg: [[25, -4], [4, -4], [90, -4]], rLeg: [[16, 172], [42, 176], [45, 0]], rArm: [[92, 62], [160, 60], [150, 50], [90, 0], 0.45], lArm: [[50, -60], [112, -20], null, null, 0.5] },
+      name: '肩膀跟上', pose: { view: 'front', chest: -68, turnHead: -20, hips: -74, ...CHAIN_LEGS.chest, rArm: [[92, 62], [160, 60], [150, 50], [90, 0], 0.45], lArm: [[50, -60], [112, -20], null, null, 0.5] },
       marks: { hi: ['trunk'] },
       body: [['胸口', '數一拍，才轉向目標'], ['手肘', '還是彎的，先不要伸出去']],
       verify: ['hip_small'],
     },
     {
-      name: '手最後出去', pose: { view: 'front', trunk: [10, 0], chest: -84, turnHead: -4, hips: -80, lLeg: [[27, -2], [4, -2], [90, -2]], rLeg: [[18, 174], [44, 178], [40, 0]], rArm: [[94, 12], [92, 6], [80, 4], [20, 0], 0.3], lArm: [[36, -54], [122, -8], null, null, 0.6] },
+      name: '手最後出去', pose: { view: 'front', trunk: [10, 0], chest: -84, turnHead: -4, hips: -80, ...CHAIN_LEGS.hand, rArm: [[94, 12], [92, 6], [80, 4], [20, 0], 0.3], lArm: [[36, -54], [122, -8], null, null, 0.6] },
       marks: { hi: ['rUpper', 'rFore'] },
       body: [['手肘', '最後才伸直'], ['手', '往目標送出去，停一下']],
       verify: ['hip_small'],
